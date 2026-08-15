@@ -9,13 +9,17 @@
 //! in memory.
 
 pub mod finding;
+pub mod index;
 
-// The index, mapping, and test-case fields are the contract the checks in
-// GH-21 read; the checks registered below consume the rest. Remove this allow
-// when GH-21 lands.
+// Some fields no check reads. They are not dead: every one is required by
+// serde, so a document missing `title`, `goals`, or `out_of_scope` fails to
+// load. That is the required-fields rule in design.yaml enforced by
+// deserialization rather than by a check, and dropping the field to silence
+// the lint would drop the rule with it.
 #[allow(dead_code)]
 pub mod model;
 
+pub mod naming;
 pub mod traceability;
 
 #[cfg(test)]
@@ -43,6 +47,10 @@ const CHECKS: &[Check] = &[
     traceability::touchpoint_r_groups,
     traceability::use_case_test_suite,
     traceability::use_case_roadmap,
+    index::index_resolution,
+    index::test_case_traces,
+    naming::filename_conventions,
+    naming::test_fn_names,
 ];
 
 /// Loads the repository's own tree, for tests that assert the checks accept it.

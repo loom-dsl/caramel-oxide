@@ -22,6 +22,7 @@ pub struct TreeBuilder {
     use_cases: Vec<Doc<super::model::UseCase>>,
     suites: Vec<Doc<super::model::TestSuite>>,
     roadmap_ids: Vec<String>,
+    spec_yaml: String,
 }
 
 impl TreeBuilder {
@@ -32,6 +33,7 @@ impl TreeBuilder {
             use_cases: Vec::new(),
             suites: Vec::new(),
             roadmap_ids: Vec::new(),
+            spec_yaml: spec_yaml(&SpecIndex::default()),
         }
     }
 
@@ -59,6 +61,12 @@ impl TreeBuilder {
         self
     }
 
+    /// Declares the specifications index. Absent, every section is empty.
+    pub fn specifications(mut self, index: &SpecIndex<'_>) -> Self {
+        self.spec_yaml = spec_yaml(index);
+        self
+    }
+
     pub fn build(self) -> DocsTree {
         let root = PathBuf::from(format!("fixtures/{}", self.name));
         DocsTree {
@@ -68,7 +76,7 @@ impl TreeBuilder {
                 "road-map.yaml",
                 &roadmap_yaml(&self.roadmap_ids),
             ),
-            specifications: parse(&self.name, "", "SPECIFICATIONS.yaml", SPEC_YAML),
+            specifications: parse(&self.name, "", "SPECIFICATIONS.yaml", &self.spec_yaml),
             root,
             srds: self.srds,
             use_cases: self.use_cases,
@@ -155,6 +163,101 @@ pub fn suite_yaml(id: &str, traces: &[&str]) -> String {
     out
 }
 
+/// One test case in a fixture suite.
+#[derive(Clone)]
+pub struct Case {
+    name: String,
+    test_fn: String,
+    traces: Vec<String>,
+}
+
+impl Case {
+    pub fn new(name: &str, test_fn: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            test_fn: test_fn.to_string(),
+            traces: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn traces(mut self, traces: &[&str]) -> Self {
+        self.traces = traces.iter().map(|t| (*t).to_string()).collect();
+        self
+    }
+}
+
+/// Builds a test suite holding the given cases.
+pub fn suite_with_cases(id: &str, cases: &[Case]) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "id: {id}");
+    out.push_str("title: Fixture\nrelease: rel00.0\ntraces:\n  []\ntest_cases:\n");
+    if cases.is_empty() {
+        out.push_str("  []\n");
+    }
+    for case in cases {
+        let _ = writeln!(out, "  - name: {}", case.name);
+        let _ = writeln!(out, "    test_fn: {}", case.test_fn);
+        out.push_str("    inputs:\n      operation: none\n    expected:\n      - none\n");
+        out.push_str("    traces:\n");
+        if case.traces.is_empty() {
+            out.push_str("      []\n");
+        }
+        for trace in &case.traces {
+            let _ = writeln!(out, "      - \"{trace}\"");
+        }
+    }
+    out
+}
+
+/// The three index sections a specifications fixture declares.
+#[derive(Default)]
+pub struct SpecIndex<'a> {
+    /// `(id, path)` per software requirements document.
+    pub srds: &'a [(&'a str, &'a str)],
+    /// `(id, path, test_suite)` per use case.
+    pub use_cases: &'a [(&'a str, &'a str, &'a str)],
+    /// `(id, path, test_case_count)` per test suite.
+    pub suites: &'a [(&'a str, &'a str, usize)],
+}
+
+/// Builds a specifications document carrying the given index entries.
+fn spec_yaml(index: &SpecIndex<'_>) -> String {
+    let mut out =
+        String::from("id: fixture-specs\ntitle: Fixture\noverview: none\nroadmap_summary: []\n");
+    out.push_str("srd_index:\n");
+    if index.srds.is_empty() {
+        out.push_str("  []\n");
+    }
+    for (id, path) in index.srds {
+        let _ = writeln!(out, "  - id: {id}");
+        out.push_str("    title: Fixture\n");
+        let _ = writeln!(out, "    path: {path}");
+    }
+    out.push_str("use_case_index:\n");
+    if index.use_cases.is_empty() {
+        out.push_str("  []\n");
+    }
+    for (id, path, suite) in index.use_cases {
+        let _ = writeln!(out, "  - id: {id}");
+        out.push_str("    title: Fixture\n    release: \"00.0\"\n    status: planned\n");
+        let _ = writeln!(out, "    test_suite: {suite}");
+        let _ = writeln!(out, "    path: {path}");
+    }
+    out.push_str("test_suite_index:\n");
+    if index.suites.is_empty() {
+        out.push_str("  []\n");
+    }
+    for (id, path, count) in index.suites {
+        let _ = writeln!(out, "  - id: {id}");
+        out.push_str("    title: Fixture\n    traces:\n      []\n");
+        let _ = writeln!(out, "    test_case_count: {count}");
+        let _ = writeln!(out, "    path: {path}");
+    }
+    out.push_str("srd_to_use_case_mapping: []\ncoverage_gaps: none\n");
+    out
+}
+
 /// Builds a roadmap listing the given use case ids under one release.
 ///
 /// Written line by line rather than as one continued literal, because a `\`
@@ -175,7 +278,3 @@ fn roadmap_yaml(use_case_ids: &[String]) -> String {
     }
     out
 }
-
-const SPEC_YAML: &str = "id: fixture-specs\ntitle: Fixture\noverview: none\n\
-    roadmap_summary: []\nsrd_index: []\nuse_case_index: []\ntest_suite_index: []\n\
-    srd_to_use_case_mapping: []\ncoverage_gaps: none\n";

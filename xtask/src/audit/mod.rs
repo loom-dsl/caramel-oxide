@@ -8,16 +8,18 @@
 //! no I/O and hold no state, so each is testable against a fixture tree built
 //! in memory.
 
-// The constructors are exercised by this module's own tests and by the checks
-// landing in GH-20 and GH-21. Remove this allow with the last of those.
-#[allow(dead_code)]
 pub mod finding;
 
-// Every field here is the contract the checks in GH-20 and GH-21 read. The
-// registry below is empty until they land, so nothing consumes the model yet.
-// Remove this allow with the last of those units.
+// The index, mapping, and test-case fields are the contract the checks in
+// GH-21 read; the checks registered below consume the rest. Remove this allow
+// when GH-21 lands.
 #[allow(dead_code)]
 pub mod model;
+
+pub mod traceability;
+
+#[cfg(test)]
+pub mod tests_support;
 
 use std::path::{Path, PathBuf};
 
@@ -35,7 +37,19 @@ type Check = fn(&DocsTree) -> Vec<Finding>;
 /// Every check the audit runs, in the order they report.
 ///
 /// Adding a check means adding an entry here; no dispatch site changes.
-const CHECKS: &[Check] = &[];
+const CHECKS: &[Check] = &[
+    traceability::requirement_id_format,
+    traceability::acceptance_criterion_coverage,
+    traceability::touchpoint_r_groups,
+    traceability::use_case_test_suite,
+    traceability::use_case_roadmap,
+];
+
+/// Loads the repository's own tree, for tests that assert the checks accept it.
+#[cfg(test)]
+pub fn load_repository_tree() -> DocsTree {
+    DocsTree::load(&docs_root()).expect("the repository tree loads")
+}
 
 /// Runs the audit against the repository's `docs/` tree.
 ///
@@ -185,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_check_registry_reports_no_findings() {
-        run_at(&docs_root()).expect("no checks registered means no findings");
+    fn the_repository_tree_passes_every_registered_check() {
+        run_at(&docs_root()).expect("the repository tree must satisfy its own rules");
     }
 }

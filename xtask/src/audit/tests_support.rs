@@ -1,0 +1,181 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! Fixture trees for check tests.
+//!
+//! Documents are written as YAML strings and deserialized in memory, so a
+//! fixture needs no temp directory and a check test touches no filesystem.
+//! Paths are synthetic and appear only in findings.
+
+use std::fmt::Write as _;
+use std::path::PathBuf;
+
+use super::model::{Doc, DocsTree};
+
+/// Assembles a [`DocsTree`] from YAML fragments.
+///
+/// Every collection starts empty, so a test declares only the documents its
+/// check reads.
+pub struct TreeBuilder {
+    name: String,
+    srds: Vec<Doc<super::model::Srd>>,
+    use_cases: Vec<Doc<super::model::UseCase>>,
+    suites: Vec<Doc<super::model::TestSuite>>,
+    roadmap_ids: Vec<String>,
+}
+
+impl TreeBuilder {
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            srds: Vec::new(),
+            use_cases: Vec::new(),
+            suites: Vec::new(),
+            roadmap_ids: Vec::new(),
+        }
+    }
+
+    pub fn srd(mut self, file: &str, yaml: &str) -> Self {
+        self.srds
+            .push(parse(&self.name, "software-requirements", file, yaml));
+        self
+    }
+
+    pub fn use_case(mut self, file: &str, yaml: &str) -> Self {
+        self.use_cases
+            .push(parse(&self.name, "use-cases", file, yaml));
+        self
+    }
+
+    pub fn suite(mut self, file: &str, yaml: &str) -> Self {
+        self.suites
+            .push(parse(&self.name, "test-suites", file, yaml));
+        self
+    }
+
+    /// Declares the use case ids the roadmap lists, all under one release.
+    pub fn roadmap(mut self, use_case_ids: &[&str]) -> Self {
+        self.roadmap_ids = use_case_ids.iter().map(|s| (*s).to_string()).collect();
+        self
+    }
+
+    pub fn build(self) -> DocsTree {
+        let root = PathBuf::from(format!("fixtures/{}", self.name));
+        DocsTree {
+            roadmap: parse(
+                &self.name,
+                "",
+                "road-map.yaml",
+                &roadmap_yaml(&self.roadmap_ids),
+            ),
+            specifications: parse(&self.name, "", "SPECIFICATIONS.yaml", SPEC_YAML),
+            root,
+            srds: self.srds,
+            use_cases: self.use_cases,
+            suites: self.suites,
+        }
+    }
+}
+
+/// Deserializes one fixture document, panicking with the YAML on failure.
+fn parse<T: for<'de> serde::Deserialize<'de>>(
+    tree: &str,
+    dir: &str,
+    file: &str,
+    yaml: &str,
+) -> Doc<T> {
+    let path = if dir.is_empty() {
+        PathBuf::from(format!("fixtures/{tree}/{file}"))
+    } else {
+        PathBuf::from(format!("fixtures/{tree}/specs/{dir}/{file}"))
+    };
+    let doc = serde_yaml::from_str(yaml)
+        .unwrap_or_else(|e| panic!("fixture {file} is not valid YAML for its kind: {e}\n{yaml}"));
+    Doc { path, doc }
+}
+
+/// Builds a requirements document with the given groups and criteria.
+///
+/// `groups` maps a group id to its item ids; `criteria` maps a criterion id to
+/// the item ids it traces.
+pub fn srd_yaml(id: &str, groups: &[(&str, &[&str])], criteria: &[(&str, &[&str])]) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "id: {id}");
+    out.push_str("title: Fixture\nproblem: |\n  none\ngoals:\n  - G1: none\nrequirements:\n");
+    for (group, items) in groups {
+        let _ = writeln!(out, "  {group}:");
+        out.push_str("    title: Fixture group\n    items:\n");
+        for item in *items {
+            let _ = writeln!(out, "      - \"{item}\": fixture requirement");
+        }
+    }
+    out.push_str("non_goals:\n  - none\nacceptance_criteria:\n");
+    for (ac, traces) in criteria {
+        let _ = writeln!(out, "  - id: {ac}");
+        out.push_str("    criterion: fixture\n    traces:\n");
+        for trace in *traces {
+            let _ = writeln!(out, "      - \"{trace}\"");
+        }
+    }
+    out
+}
+
+/// Builds a use case whose touchpoints are the given strings, numbered T1..Tn.
+pub fn use_case_yaml(id: &str, test_suite: &str, touchpoints: &[&str]) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "id: {id}");
+    out.push_str(
+        "title: Fixture\nsummary: |\n  none\nactor: none\ntrigger: none\n\
+         flow:\n  - F1: none\ntouchpoints:\n",
+    );
+    for (index, text) in touchpoints.iter().enumerate() {
+        let quoted = text.replace('"', "'");
+        let _ = writeln!(out, "  - T{}: \"{}\"", index + 1, quoted);
+    }
+    out.push_str(
+        "success_criteria:\n  - id: S1\n    criterion: fixture\n    traces: []\n\
+         out_of_scope:\n  - none\n",
+    );
+    let _ = writeln!(out, "test_suite: {test_suite}");
+    out
+}
+
+/// Builds a test suite that traces the given use case ids and holds no cases.
+pub fn suite_yaml(id: &str, traces: &[&str]) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "id: {id}");
+    out.push_str("title: Fixture\nrelease: rel00.0\ntraces:\n");
+    if traces.is_empty() {
+        out.push_str("  []\n");
+    } else {
+        for trace in traces {
+            let _ = writeln!(out, "  - {trace}");
+        }
+    }
+    out
+}
+
+/// Builds a roadmap listing the given use case ids under one release.
+///
+/// Written line by line rather than as one continued literal, because a `\`
+/// continuation strips the leading indentation that YAML depends on.
+fn roadmap_yaml(use_case_ids: &[String]) -> String {
+    let mut out = String::from(
+        "id: fixture-roadmap\ntitle: Fixture\nreleases:\n  - version: \"00.0\"\n\
+         ",
+    );
+    out.push_str("    name: Fixture\n    status: planned\n    use_cases:\n");
+    if use_case_ids.is_empty() {
+        out.push_str("      []\n");
+    } else {
+        for id in use_case_ids {
+            let _ = writeln!(out, "      - id: {id}");
+            out.push_str("        status: planned\n");
+        }
+    }
+    out
+}
+
+const SPEC_YAML: &str = "id: fixture-specs\ntitle: Fixture\noverview: none\n\
+    roadmap_summary: []\nsrd_index: []\nuse_case_index: []\ntest_suite_index: []\n\
+    srd_to_use_case_mapping: []\ncoverage_gaps: none\n";

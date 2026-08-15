@@ -1,0 +1,386 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: test-rel-00.3
+title: Release 00.3 test suite
+release: rel00.3
+traces:
+  - rel00.3-uc001-exercise-file-tools
+
+tags:
+  - unit
+  - integration
+
+harness:
+  file: tests/rel00_3/uc001.rs
+  suite_command: cargo test --test rel00_3
+  case_command: cargo test rel00_3_uc001
+  note: |
+    Each case creates its own temporary directory and lets it drop; no case
+    writes to a shared fixture path, because cargo runs tests in parallel.
+    Each case's test_fn names the Rust function that implements it.
+
+preconditions:
+  - Clean git repository on main branch
+  - Cargo workspace initialized with the agent-machine crate
+  - The crate compiles with the 00.3 implementation (ReadTool, WriteTool,
+    EditTool, FindTool, ListTool, BuilderRegistry, and the Dispatcher's
+    builder path)
+  - A writable temporary directory for the file tool cases
+
+test_cases:
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # S1: The machine loads and the dispatch loop reaches the Succeeded
+  #     terminal state after dispatching all five file tools in sequence.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-S1-machine-reaches-succeeded-terminal
+    test_fn: rel00_3_uc001_s1_machine_reaches_succeeded_terminal
+    inputs:
+      machine: |
+        states: reading (initial), writing, editing, finding, listing, succeeded (terminal), failed (terminal)
+        transitions:
+          - state: reading, signal: ToolDone, next: writing, action: read_source, builder: seed
+          - state: reading, signal: ToolFailed, next: failed, action: noop
+          - state: writing, signal: ToolDone, next: editing, action: write_target, builder: write
+          - state: writing, signal: ToolFailed, next: failed, action: noop
+          - state: editing, signal: ToolDone, next: finding, action: edit_target, builder: edit
+          - state: editing, signal: ToolFailed, next: failed, action: noop
+          - state: finding, signal: ToolDone, next: listing, action: find_target, builder: find
+          - state: finding, signal: ToolFailed, next: failed, action: noop
+          - state: listing, signal: ToolDone, next: succeeded, action: list_dir, builder: list
+          - state: listing, signal: ToolFailed, next: failed, action: noop
+      tools:
+        - name: read_source
+          emits: [ToolDone, ToolFailed]
+          behavior: "reads the source file via a fixed ReadTool, returning contents as a JSON string"
+        - name: write_target
+          emits: [ToolDone, ToolFailed]
+          behavior: "writes transformed content to the target path via WriteTool"
+        - name: edit_target
+          emits: [ToolDone, ToolFailed]
+          behavior: "edits the target file via EditTool, replacing the first match"
+        - name: find_target
+          emits: [ToolDone, ToolFailed]
+          behavior: "finds lines matching a pattern via FindTool"
+        - name: list_dir
+          emits: [ToolDone, ToolFailed]
+          behavior: "lists directory entries via ListTool"
+      builders:
+        - name: seed
+          output_keys: ["path:string"]
+        - name: write
+          output_keys: ["path:string", "content:string"]
+        - name: edit
+          output_keys: ["path:string", "pattern:string", "replacement:string"]
+        - name: find
+          output_keys: ["path:string", "pattern:string"]
+        - name: list
+          output_keys: ["directory:string"]
+      operation: |
+        Engine::with_builders(machine, registry, builders, noop_tracer)?.run(&token).await
+    expected:
+      - run returns Ok
+      - the execution record is non-empty
+      - the last entry has state == "listing", tool == "list_dir",
+        signal == ToolDone
+      - the machine halts at terminal state "succeeded"
+    traces:
+      - srd001-machine-core AC5
+      - srd003-async-dispatcher AC1
+      - srd006-file-tools AC6
+      - rel00.3-uc001-exercise-file-tools S1
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # S1: ReadTool reads the source file and returns its contents via ToolDone.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-S1-read-tool-reads-source-file
+    test_fn: rel00_3_uc001_s1_read_tool_reads_source_file
+    inputs:
+      operation: |
+        ReadTool.execute(params!{"path": source_path}, &token).await on a temp
+        file containing "hello world"
+    expected:
+      - execute returns Ok
+      - the signal is ToolDone
+      - the result's output == "hello world"
+    traces:
+      - srd006-file-tools AC1
+      - rel00.3-uc001-exercise-file-tools S1
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # S2: WriteTool writes the transformed content to the target file and
+  #     returns ToolDone.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-S2-write-tool-writes-transformed-content
+    test_fn: rel00_3_uc001_s2_write_tool_writes_transformed_content
+    inputs:
+      operation: |
+        WriteTool.execute(params!{"path": target_path, "content": "HELLO WORLD"}, &token).await
+    expected:
+      - execute returns Ok
+      - the signal is ToolDone
+      - the result's output == "HELLO WORLD"
+      - the target file contains "HELLO WORLD"
+    traces:
+      - srd006-file-tools AC2
+      - rel00.3-uc001-exercise-file-tools S2
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # S3: EditTool edits the target file, replacing the first match and
+  #     recording prior content for undo.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-S3-edit-tool-edits-target-file
+    test_fn: rel00_3_uc001_s3_edit_tool_edits_target_file
+    inputs:
+      operation: |
+        EditTool.execute(params!{"path": target_path, "pattern": "HELLO", "replacement": "GREETING"}, &token).await
+        on a file containing "HELLO WORLD\n"
+    expected:
+      - execute returns Ok
+      - the signal is ToolDone
+      - the result's output == "GREETING WORLD\n"
+      - metadata["prior_content"] == "HELLO WORLD\n"
+      - the target file contains "GREETING WORLD\n"
+    traces:
+      - srd006-file-tools AC3
+      - srd006-file-tools AC7
+      - rel00.3-uc001-exercise-file-tools S3
+
+  - name: rel00.3-uc001-S3-edit-tool-replaces-only-first-occurrence
+    test_fn: rel00_3_uc001_s3_edit_tool_replaces_only_first_occurrence
+    inputs:
+      operation: |
+        EditTool.execute(params!{"path": target_path, "pattern": "HELLO", "replacement": "GREETING"}, &token).await
+        on a file containing "HELLO WORLD\nHELLO AGAIN\n"
+    expected:
+      - the result's output == "GREETING WORLD\nHELLO AGAIN\n"
+      - the second occurrence is untouched, because the replacement is bounded
+        to one match per srd006-file-tools R3.2
+    traces:
+      - srd006-file-tools AC3
+
+  - name: rel00.3-uc001-S3-edit-tool-undo-restores
+    test_fn: rel00_3_uc001_s3_edit_tool_undo_restores
+    inputs:
+      operation: |
+        EditTool.execute on an existing file, then EditTool.undo with the
+        recorded result
+    expected:
+      - undo returns Ok(())
+      - the file content is restored to the prior content "HELLO WORLD\n"
+    traces:
+      - srd006-file-tools AC3
+      - srd006-file-tools AC7
+      - rel00.3-uc001-exercise-file-tools S3
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # S4: FindTool returns the line EditTool produced, matching the search
+  #     pattern to the replacement.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-S4-find-tool-returns-edited-line
+    test_fn: rel00_3_uc001_s4_find_tool_returns_edited_line
+    inputs:
+      operation: |
+        FindTool.execute(params!{"path": target_path, "pattern": "GREETING"}, &token).await
+        on a file containing "GREETING WORLD\nalpha\n"
+    expected:
+      - execute returns Ok
+      - the signal is ToolDone
+      - the result's output == "GREETING WORLD"
+    traces:
+      - srd006-file-tools AC4
+      - rel00.3-uc001-exercise-file-tools S4
+
+  - name: rel00.3-uc001-S4-find-returns-edited-line-end-to-end
+    test_fn: rel00_3_uc001_s4_find_returns_edited_line_end_to_end
+    inputs:
+      machine: |
+        end-to-end five-tool machine: read "hello world" -> write uppercased
+        -> edit "HELLO" to "GREETING" -> find "GREETING" -> list directory
+      operation: |
+        Engine::with_builders(...)?.run(&token).await, then inspect the find
+        tool's result output
+    expected:
+      - the execution has length 5
+      - exec[3].result.output == "GREETING WORLD"
+    traces:
+      - srd006-file-tools AC3
+      - srd006-file-tools AC4
+      - srd013-data-flow AC3
+      - rel00.3-uc001-exercise-file-tools S4
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # S5: ListTool lists the directory entries including the target file
+  #     produced by the earlier steps.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-S5-list-tool-lists-directory
+    test_fn: rel00_3_uc001_s5_list_tool_lists_directory
+    inputs:
+      operation: |
+        ListTool.execute(params!{"directory": dir}, &token).await on a temp dir
+        containing source.txt and target.txt
+    expected:
+      - execute returns Ok
+      - the signal is ToolDone
+      - the result's output includes "source.txt" and "target.txt"
+      - the entries are sorted, so the output is identical across runs
+        regardless of the platform's directory iteration order
+    traces:
+      - srd006-file-tools AC5
+      - rel00.3-uc001-exercise-file-tools S5
+
+  - name: rel00.3-uc001-S5-listing-includes-target-file
+    test_fn: rel00_3_uc001_s5_listing_includes_target_file
+    inputs:
+      machine: |
+        end-to-end five-tool machine with a list step over the working directory
+      operation: |
+        Engine::with_builders(...)?.run(&token).await, then inspect the list
+        tool's result output
+    expected:
+      - the execution has length 5
+      - exec[4].result.output includes "source.txt" and "target.txt"
+    traces:
+      - srd006-file-tools AC5
+      - rel00.3-uc001-exercise-file-tools S5
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.3-uc001-exercise-file-tools
+  # Execution record and end-to-end content verification.
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-execution-record-contains-all-transitions
+    test_fn: rel00_3_uc001_execution_record_contains_all_transitions
+    inputs:
+      machine: |
+        states: reading, writing, editing, finding, listing, succeeded, failed
+        transitions: the five-tool sequence with ToolFailed routed to failed
+      operation: |
+        Engine::with_builders(...)?.run(&token).await
+    expected:
+      - run returns Ok
+      - the execution has length 5
+      - exec[0].state == "reading", tool == "read_source", signal == ToolDone
+      - exec[0].result.output == "hello world"
+      - exec[1].state == "writing", tool == "write_target", signal == ToolDone
+      - exec[2].state == "editing", tool == "edit_target", signal == ToolDone
+      - exec[3].state == "finding", tool == "find_target", signal == ToolDone
+      - exec[4].state == "listing", tool == "list_dir", signal == ToolDone
+    traces:
+      - srd003-async-dispatcher AC1
+      - srd006-file-tools AC6
+      - rel00.3-uc001-exercise-file-tools S1
+
+  - name: rel00.3-uc001-transformed-and-edited-file-contains-expected-content
+    test_fn: rel00_3_uc001_transformed_and_edited_file_contains_expected_content
+    inputs:
+      machine: |
+        end-to-end five-tool machine with transform and edit builders
+      operation: |
+        Engine::with_builders(...)?.run(&token).await, then read the target file
+    expected:
+      - the execution has length 5
+      - the target file contains "GREETING WORLD"
+      - exec[2].result.output == "GREETING WORLD"
+    traces:
+      - srd006-file-tools AC2
+      - srd006-file-tools AC3
+      - rel00.3-uc001-exercise-file-tools S2
+      - rel00.3-uc001-exercise-file-tools S3
+
+  # ------------------------------------------------------------------
+  # srd006-file-tools: factory dispatch and reversibility declarations
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-srd006-file-factory-dispatches-all-five-tools
+    test_fn: rel00_3_uc001_srd006_file_factory_dispatches_all_five_tools
+    inputs:
+      operation: |
+        FileFactory::build with operation "read", "write", "edit", "find", and "list"
+    expected:
+      - the read tool's name() == "src" and reversibility() == Reversibility::NoOp
+      - the write tool's name() == "dst" and reversibility() == Reversibility::Reversible
+      - the edit tool's name() == "ed" and reversibility() == Reversibility::Reversible
+      - the find tool's name() == "fd" and reversibility() == Reversibility::NoOp
+      - the list tool's name() == "ls" and reversibility() == Reversibility::NoOp
+    traces:
+      - srd006-file-tools AC6
+      - srd006-file-tools AC7
+
+  - name: rel00.3-uc001-srd006-reversibility-declarations
+    test_fn: rel00_3_uc001_srd006_reversibility_declarations
+    inputs:
+      operation: |
+        reversibility() for ReadTool, WriteTool, EditTool, FindTool, and ListTool
+    expected:
+      - ReadTool.reversibility() == Reversibility::NoOp
+      - WriteTool.reversibility() == Reversibility::Reversible
+      - EditTool.reversibility() == Reversibility::Reversible
+      - FindTool.reversibility() == Reversibility::NoOp
+      - ListTool.reversibility() == Reversibility::NoOp
+    traces:
+      - srd006-file-tools AC1
+      - srd006-file-tools AC2
+      - srd006-file-tools AC3
+      - srd006-file-tools AC4
+      - srd006-file-tools AC5
+      - srd006-file-tools AC7
+
+  - name: rel00.3-uc001-srd006-read-only-tools-undo-is-noop
+    test_fn: rel00_3_uc001_srd006_read_only_tools_undo_is_noop
+    inputs:
+      operation: |
+        undo(ToolResult::default()).await for ReadTool, FindTool, and ListTool
+    expected:
+      - each undo returns Ok(())
+    traces:
+      - srd006-file-tools AC1
+      - srd006-file-tools AC4
+      - srd006-file-tools AC5
+      - srd006-file-tools AC7
+
+  # ------------------------------------------------------------------
+  # srd013-data-flow: builder registry and custom builders
+  # ------------------------------------------------------------------
+
+  - name: rel00.3-uc001-srd013-custom-builder-shapes-write-parameters
+    test_fn: rel00_3_uc001_srd013_custom_builder_shapes_write_parameters
+    inputs:
+      machine: |
+        end-to-end five-tool machine with a write builder uppercasing the source
+      operation: |
+        Engine::with_builders(...)?.run(&token).await, then inspect the write
+        tool's result output
+    expected:
+      - the execution has length 5
+      - exec[1].result.output == "HELLO WORLD", the uppercased source
+    traces:
+      - srd013-data-flow AC1
+      - srd013-data-flow AC3
+      - srd013-data-flow AC4
+      - rel00.3-uc001-exercise-file-tools S2
+
+  - name: rel00.3-uc001-srd013-builder-registry-injectable
+    test_fn: rel00_3_uc001_srd013_builder_registry_injectable
+    inputs:
+      operation: |
+        Engine::with_builders, then the builders accessor and run
+    expected:
+      - the builders accessor returns the registry that was supplied
+      - run dispatches 5 tools successfully
+    traces:
+      - srd013-data-flow AC4
+      - srd003-async-dispatcher AC1

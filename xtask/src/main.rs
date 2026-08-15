@@ -11,6 +11,8 @@
 #![warn(clippy::pedantic)]
 #![deny(unsafe_code)]
 
+mod audit;
+
 use std::fmt;
 use std::str::FromStr;
 
@@ -48,7 +50,7 @@ enum Command {
 impl Command {
     fn run(self) -> Result<()> {
         match self {
-            Self::Audit => bail!("audit is not implemented yet"),
+            Self::Audit => audit::run(),
             Self::TestRelease { rel } => bail!(
                 "test-release is not implemented yet (release {rel}, target {})",
                 rel.target_name()
@@ -162,10 +164,12 @@ mod tests {
         }
     }
 
+    /// `audit` is implemented and covered by the audit module's own tests;
+    /// these two land in GH-22.
     #[test]
-    fn every_subcommand_reports_itself_unimplemented() {
+    fn the_remaining_subcommands_report_themselves_unimplemented() {
         let rel = "00.0".parse().expect("well-formed release parses");
-        let commands = [Command::Audit, Command::TestRelease { rel }, Command::Ci];
+        let commands = [Command::TestRelease { rel }, Command::Ci];
         for command in commands {
             assert!(command.run().is_err(), "should be unimplemented");
         }

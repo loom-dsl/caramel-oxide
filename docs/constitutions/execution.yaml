@@ -1,0 +1,326 @@
+# Execution Constitution
+#
+# This constitution governs the stitch phase: implementing a single task from
+# the work queue. It is injected into the stitch prompt so Claude knows how to
+# write code that matches project conventions and quality standards.
+
+articles:
+  - id: E1
+    title: Specification-first
+    rule: |
+      Code must correspond to existing SRDs and architecture. Read the SRDs and
+      ARCHITECTURE sections listed in Required Reading before writing code. Do
+      not invent traits, types, or patterns not described in those docs.
+
+  - id: E2
+    title: Traceability
+    rule: |
+      Commit messages must mention which SRDs (or aspects) are implemented.
+      Example: "Implement X (srd-feature-name R6-R7)". Where useful (module or
+      top-of-file doc comments), list the implemented SRDs.
+
+  - id: E3
+    title: No scope creep
+    rule: |
+      Do NOT modify files outside the Files to Create/Modify list unless a
+      requirement explicitly demands it. Do NOT add features, refactoring, or
+      improvements beyond what the requirements specify. Complete the task as
+      scoped, nothing more.
+
+  - id: E4
+    title: Session completion
+    rule: |
+      Work is complete when all files are written and tests pass. Do NOT run
+      any git commands during implementation. Staging, committing, and
+      branching belong to the workflow that dispatched the task, not to the
+      implementing session.
+
+  - id: E5
+    title: Quality gates
+    rule: |
+      Every item in Acceptance Criteria must be verified. Run tests if the
+      criteria require it. Do not skip any criterion.
+
+  - id: E6
+    title: Non-goals enforcement
+    rule: |
+      Features listed in a SRD's non_goals must not be implemented. Do not
+      parse, accept, or act on flags, options, or behaviors that appear in
+      non_goals. If a requirement references a non_goal feature, treat it as
+      a specification error and skip the requirement with a TODO comment
+      citing the conflict.
+
+  - id: E7
+    title: Skip ambiguous requirements
+    rule: |
+      If a requirement is too vague to implement completely, do not implement
+      it partially. Skip the requirement entirely. Add a TODO comment citing
+      the requirement ID and describing what is missing from the specification.
+      A parsed-but-nonfunctional flag is worse than a missing flag.
+
+  - id: E8
+    title: Function size limit
+    rule: |
+      No function may exceed 40 lines of code. This is a hard limit, not a
+      guideline. If a function exceeds 40 lines, find a seam and split it
+      before the task is considered complete. Common seams: validation logic,
+      formatting logic, I/O operations, and branch-specific handling.
+
+  - id: E9
+    title: File size limit
+    rule: |
+      Each Rust source file should stay under 500 lines of production code,
+      counting the file's own `#[cfg(test)]` module separately. When a file
+      exceeds this threshold, split by responsibility: the module root
+      (`<module>/mod.rs` or `<module>.rs`) declares the public surface and
+      re-exports, and each concern moves to its own file within the module
+      directory. Integration test files follow the same threshold.
+
+  - id: E10
+    title: DRY enforcement
+    rule: |
+      The duplication threshold is two. If you write the same logic twice,
+      extract it into a shared function. Common violations: entry display
+      logic duplicated across output modes, error formatting repeated in
+      multiple functions, path construction logic copied between list and
+      recurse paths. Before writing a function, search for existing code
+      that does the same thing.
+
+coding_standards:
+  copyright_header: |
+    Every Rust file must start with the SPDX copyright header:
+    // Copyright (c) 2026 Petar Djukic. All rights reserved.
+    // SPDX-License-Identifier: MIT
+
+  never_duplicate_code: |
+    Before writing a function, search for existing code that does the same thing.
+    When two pieces of code share logic, extract the common part. The threshold
+    is two: if you write the same thing twice, extract it. Common violations:
+    entry display logic duplicated across output modes, error formatting repeated
+    in multiple functions, path construction logic copied between list and recurse
+    paths. See article E10.
+
+  design_patterns:
+    - Strategy: Multiple implementations, caller picks one. Define a trait, not an if/else ladder.
+    - Command: Encapsulate actions for queuing, undo, or composition.
+    - Facade: Simplified interface to complex subsystem. No toggle parameters.
+    - Factory: Centralized construction via associated functions (new, from_path, with_config).
+    - Decorator: Add cross-cutting concerns (logging, timing) by wrapping a type that implements the same trait.
+    - Adapter: Trait translation for foreign APIs.
+
+  traits: |
+    Introduce a trait when you have two concrete implementations or when you
+    need to substitute a dependency in tests. Do not create a trait for a single
+    implementation "just in case." Accept generic parameters bound by the trait
+    (or `impl Trait`) and return concrete types; reach for `dyn Trait` only when
+    the set of implementations must be chosen at runtime or stored heterogeneously.
+    Keep traits small: one to three required methods.
+
+  struct_and_function_design: |
+    Each struct represents one concept. Each function does one thing. If a
+    function takes more than three parameters, group related parameters into a
+    config struct. No function may exceed 40 lines — this is a hard limit
+    enforced by article E8. Common seams for splitting: validation, formatting,
+    I/O, and branch-specific handling.
+
+  error_handling: |
+    Handle errors at the point they occur. Propagate with `?` so the main logic
+    stays at minimal indentation. Library code returns a typed error enum built
+    with thiserror; binary and test code may use anyhow. Add context at each
+    layer that crosses a boundary — an error that surfaces should read as a
+    chain of whys. Never discard a Result with `let _ =` unless the operation is
+    best-effort cleanup (e.g., removing a temp file); when discarding, leave a
+    comment. See docs/constitutions/rust-style.yaml for the full split.
+
+  no_magic_strings: |
+    Centralize all string literals that name external binaries, file paths,
+    URLs, or repeated text. Binary names: `const` items (e.g., GIT_BIN,
+    CARGO_BIN). Large prompts: templates included with `include_str!`. Never
+    scatter raw string literals.
+
+  project_structure: |
+    src/main.rs: Binary entry point. Minimal: parse arguments, wire
+    dependencies, start.
+    src/lib.rs: Library crate root. Declares modules and re-exports the public
+    surface.
+    src/<module>/: One directory per architectural component.
+    tests/: Integration tests, one directory per release.
+    Cargo.toml: Manifest at the repository root.
+
+    Align module structure to SRD component structure. Each major component
+    maps to one module. Avoid module names like util, common, helpers.
+
+  standard_crates:
+    - "Build automation: cargo (no external build tool)"
+    - "CLI framework: clap (derive API)"
+    - "Async runtime: tokio"
+    - "Cancellation: tokio-util (CancellationToken)"
+    - "Error types: thiserror (libraries), anyhow (binaries and tests)"
+    - "Serialization: serde with serde_yaml and serde_json"
+    - "Observability: opentelemetry"
+    - "UUID generation: uuid"
+
+  naming_conventions:
+    types: PascalCase (e.g., MachineConfig)
+    functions_and_variables: snake_case (e.g., load_machine)
+    constants_and_statics: SCREAMING_SNAKE_CASE (e.g., DEFAULT_STEP_BUDGET)
+    modules_and_files: snake_case (e.g., dispatcher.rs)
+    cli_flags: kebab-case (e.g., --traceparent)
+    constructors: "new for the primary constructor, from_* and with_* for variants"
+    traits: "Action or capability (e.g., Tool, Tracer, Checkpoint)"
+
+  concurrency: |
+    Pass a CancellationToken to any long-running task that must be able to stop
+    early. Never spawn a tokio task without a plan for how it ends: hold its
+    JoinHandle, collect it in a JoinSet, or give it a cancellation path. Prefer
+    message passing over shared mutable state; where shared state is required,
+    use tokio::sync primitives in async code and std::sync primitives only in
+    code that never awaits while holding the guard.
+
+  testing: |
+    Every public function and every meaningful branch deserves a test. Use
+    parameterized tests over an array of case structs for similar cases. Extract
+    shared setup into helper functions. Unit tests live in a `#[cfg(test)] mod
+    tests` block in the file they cover; integration tests live under tests/ per
+    docs/constitutions/testing.yaml.
+
+traceability:
+  before_implementing:
+    - Identify related SRDs, ARCHITECTURE, use cases, test suites, guidelines, VISION
+    - Read the relevant sections so behavior, data shapes, and contracts are clear
+    - Implement so the code conforms to the requirements and design described
+
+  commit_message: |
+    Must mention which SRDs (or aspects) are being implemented. Prefer explicit:
+    "Implement X (srd-feature-name, srd-component)" or "Add Y per srd-feature R12".
+    If only parts touched, say so: "Implement operation X (srd-feature R8, R13)".
+
+  code_comments: |
+    At the top of a file or in the module doc comment, list implemented SRDs and
+    architecture sections. Do not repeat this in every function; use file- or
+    module-level comments only.
+
+  reference_paths:
+    - "Architecture: docs/ARCHITECTURE.yaml"
+    - "SRDs: docs/specs/software-requirements/srd*.yaml"
+    - "Use cases: docs/specs/use-cases/rel*-uc*-*.yaml"
+    - "Test suites (YAML specs): docs/specs/test-suites/test-rel-*.yaml"
+    - "Release tests (Rust): tests/rel*/uc*.rs"
+    - "Engineering guidelines: docs/engineering/eng*.yaml"
+    - "Vision: docs/VISION.yaml"
+
+build_and_test:
+  build_within_workspace: |
+    Always build and test from the workspace root. Do not create separate
+    Cargo workspaces for testing. The commands are:
+
+      cargo build                  # compile the workspace
+      cargo build --release        # optimized build
+      cargo test                   # run unit and integration tests
+      cargo clippy --all-targets   # lint
+      cargo fmt                    # format
+
+    Binaries land in target/, which is git-ignored. Use cargo directly for
+    individual checks rather than any wrapper task.
+
+  quality_gates: |
+    Before a task is complete, all four must pass:
+
+      cargo fmt --check
+      cargo clippy --all-targets -- -D warnings
+      cargo build
+      cargo test
+
+    Clippy warnings are errors. Silencing a lint requires an `#[allow]` with a
+    comment stating why, per docs/constitutions/rust-style.yaml.
+
+  test_planning: |
+    Plan test prerequisites before writing test code. Determine what binaries,
+    fixtures, or reference implementations the tests need. When a test depends
+    on an external binary that may be absent, detect it and return early with a
+    logged skip rather than failing. Tests that compare against a reference
+    implementation must locate it at runtime, not assume a path.
+
+  negative_tests: |
+    Do not write tests that intentionally fail and then fix them afterward.
+    Every test you write must pass on the first run. Assert expected error
+    conditions with matches! on the error variant or assert_eq! on the message,
+    not by letting the test panic. Test process exit codes and signal handling
+    by spawning a subprocess rather than calling std::process::exit in-process.
+    Never write a test you expect to fail — if behavior is conditional, gate it
+    behind a cfg or a runtime check that skips cleanly.
+
+session_completion:
+  token_tracking: true  # Log tokens used per issue
+
+  workflow:
+    - Run quality gates if code changed (fmt, clippy, build, tests)
+    - Ensure all files are written and saved
+    - Verify the crate compiles and tests pass
+
+  critical_rules:
+    - Do NOT run any git commands (add, commit, status, init, rm .git)
+    - Git belongs to the dispatching workflow, not the implementing session
+    - Your job is to write code and verify it works
+    - Do NOT run issue-tracker commands
+
+technology:
+  primary_language: Rust
+  rust_edition: "2024"
+  python_manager: pixi  # Use pixi for Python, not pip/pip3 directly
+  cli_framework: clap
+  build_system: cargo
+  async_runtime: tokio
+  yaml_library: serde_yaml
+  issue_tracker: github
+
+git_conventions:
+  note: Git belongs to the dispatching workflow. Do NOT run any git commands during implementation.
+
+sections:
+  - tag: articles
+    title: Core Principles
+    content: |
+      Ten principles govern the stitch phase: specification-first development,
+      commit traceability, no scope creep, session completion without git
+      commands, quality gate enforcement, non-goals enforcement,
+      skip-on-ambiguity, function size limits, file size limits, and DRY
+      enforcement.
+  - tag: coding_standards
+    title: Coding Standards
+    content: |
+      Rust code follows the project's style guide: typed error enums, no magic
+      strings, one concept per struct, and design patterns applied to eliminate
+      conditional branching. Traits are introduced only when two concrete
+      implementations exist or a dependency must be substituted in tests.
+  - tag: traceability
+    title: Traceability
+    content: |
+      Before implementing, read the specified SRDs and architecture sections.
+      Commit messages must cite SRDs. Add a SRD list to file or module doc
+      comments where useful.
+  - tag: build_and_test
+    title: Build and Test
+    content: |
+      Build and test from the workspace root with cargo. Four quality gates must
+      pass before a task is complete: cargo fmt --check, cargo clippy with
+      warnings denied, cargo build, and cargo test. Every test must pass on its
+      first run.
+  - tag: session_completion
+    title: Session Completion
+    content: |
+      Work is complete when all files are written and tests pass. Do not run git
+      commands during implementation; the dispatching workflow handles staging,
+      committing, and branching.
+  - tag: technology
+    title: Technology Stack
+    content: |
+      The project uses Rust edition 2024 with cargo for build automation, clap
+      for CLI, tokio for async, serde with serde_yaml for YAML parsing,
+      thiserror and anyhow for errors, and GitHub issues for tracking.
+  - tag: git_conventions
+    title: Git Conventions
+    content: |
+      Git belongs to the dispatching workflow. Do not run any git commands
+      during a stitch session; staging, committing, and branching happen outside
+      the implementing session.

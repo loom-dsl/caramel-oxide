@@ -222,8 +222,10 @@ document_types:
     purpose: |
       Groups test cases for a full release. Each use case in the release appears
       as a sub-section within the suite. The YAML provides quick human/Claude
-      consumption of test coverage; Rust integration tests in tests/rel01.0/
-      use flat top-level functions named rel{NN}_uc{NNN}_descriptive_name. See
+      consumption of test coverage; Rust integration tests in tests/rel01_0/
+      use functions named rel{NN}_{N}_uc{NNN}_descriptive_name. The release
+      directory replaces the dot with an underscore because cargo target names
+      and Rust identifiers cannot contain dots. See
       docs/constitutions/testing.yaml for the naming convention.
 
   engineering_guideline:

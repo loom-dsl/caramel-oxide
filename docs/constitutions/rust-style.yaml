@@ -1,0 +1,742 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# Rust Style Constitution
+#
+# This constitution defines Rust coding standards and design patterns for the
+# project. It is injected into the stitch prompt alongside the execution
+# constitution so Claude knows how to write idiomatic, maintainable Rust code.
+
+copyright_header: |
+  Every Rust file must start with the SPDX copyright header before any item:
+
+    // Copyright (c) 2026 Petar Djukic. All rights reserved.
+    // SPDX-License-Identifier: MIT
+
+  This applies to every file under src/, tests/, and any build tooling. The
+  header occupies lines 1-2, followed by a blank line, then the inner module
+  documentation (//!) if the file has any, then the items.
+
+edition_and_toolchain: |
+  The crate targets Rust edition 2024. The edition is declared once in
+  Cargo.toml and never overridden per-target.
+
+  Pin the toolchain in rust-toolchain.toml so every contributor and every CI
+  run compiles with the same compiler and the same lint set. A lint that fires
+  on one machine and not another is a toolchain drift bug, not a style
+  disagreement.
+
+  Do not use nightly-only features. If a nightly feature looks necessary,
+  the design is reaching past what the specification asked for.
+
+lints_and_clippy: |
+  The crate opts in to the pedantic lint group. In lib.rs and main.rs:
+
+    #![warn(clippy::pedantic)]
+    #![deny(unsafe_code)]
+
+  CI and the local quality gate run clippy with warnings denied:
+
+    cargo clippy --all-targets -- -D warnings
+
+  Pedantic is opinionated and a small number of its lints fight the way this
+  project writes code. Silence them one at a time, never in bulk:
+
+  - Allow at the narrowest scope that works — the item, not the module; the
+    module, not the crate.
+  - Every #[allow] carries a comment on the line above stating why the lint
+    is wrong here. "Clippy is annoying" is not a reason; "the cast is bounded
+    by the validated step budget" is.
+  - A crate-level allow requires the same comment and is a signal to
+    re-examine the design first.
+
+  Never use #[allow(clippy::all)] or blanket #[allow(warnings)]. They hide
+  the next lint as well as the current one.
+
+unsafe_code: |
+  The crate denies unsafe_code at the root. This is a state machine engine
+  over YAML and async I/O; nothing in the specifications requires manual
+  memory management or FFI.
+
+  If a requirement genuinely cannot be met in safe Rust, the unsafe block
+  needs all four of the following before it is written:
+
+  1. A #[allow(unsafe_code)] on the smallest enclosing item.
+  2. A // SAFETY: comment directly above the block stating the invariants
+     the caller must uphold and why they hold here.
+  3. The unsafe block scoped to the minimum number of statements.
+  4. A note in the SRD explaining why safe Rust was insufficient.
+
+  Unsafe code introduced without the SRD note is a specification violation,
+  not a style violation, and the reviewer rejects it on that basis.
+
+duplication: |
+  Before writing a function, search for existing code that does the same thing.
+  Before adding a field, check whether a struct already carries it. When two
+  pieces of code share logic, extract the common part. Use a shared function to
+  share behavior, a trait to share contracts, and composition — a field holding
+  the common struct — to share data. Rust has no inheritance; a struct that
+  wants a parent's fields holds them, and forwards the methods it needs. The
+  threshold is two: if you write the same thing twice, extract it.
+
+implementation_strategy: |
+  Write all source files before running any build or test commands. Plan the
+  full implementation (types, functions, imports) mentally, then write each
+  file in dependency order. Only run `cargo build` or `cargo clippy` after all
+  files are written. This minimizes turns and avoids incremental compile-fix
+  loops that re-send the entire prompt context on each iteration.
+
+  When writing a new module:
+  1. Read the SRD and the existing public surface it must fit.
+  2. Write the types and the trait first, then the implementation, in one pass.
+  3. Write the tests with all cases in one pass.
+  4. Run `cargo clippy --all-targets` once to verify compilation and lints.
+  5. Run `cargo test` once to verify behavior.
+  6. Fix any issues in a single edit pass.
+
+  Common Rust compilation errors to avoid on first write:
+  - Borrow conflicts: do not hold a borrow across a mutation; bind the value
+    first or clone at the boundary where the cost is bounded and stated.
+  - Moved values: pass by reference unless the callee needs ownership.
+  - Missing trait imports: a trait's methods are only callable where the trait
+    is in scope.
+  - Lifetime over-reach: a struct that borrows is harder to store than one that
+    owns; prefer owned fields unless profiling says otherwise.
+  - Async mismatches: an async function returns a future; it does nothing until
+    awaited or spawned.
+
+design_patterns:
+  - name: Strategy
+    description: |
+      Use when multiple implementations of the same operation exist and the
+      caller picks one. Define a small trait. Each implementation is a struct
+      implementing that trait. The caller selects at configuration time, not
+      with if chains. Prefer a generic parameter bound by the trait; use
+      Box<dyn Trait> when the choice is made at runtime from configuration.
+    symptoms: |
+      A match or if/else ladder choosing between behaviors, a function parameter
+      named mode or kind, boolean flags that toggle logic branches.
+
+  - name: Command
+    description: |
+      Use when an action needs to be stored, queued, undone, or composed. Each
+      command is a struct with an execute method. Commands can carry undo logic,
+      be chained into sequences, or be logged for replay.
+    symptoms: |
+      Inline Command::new calls scattered across a function, repeated sequences
+      of shell operations that differ only in arguments, actions that should be
+      retryable or reversible.
+
+  - name: Facade
+    description: |
+      Use when a caller should not know about the internal steps of a multi-step
+      process. The facade exposes one method; internally it orchestrates several
+      components. Do not add toggle parameters to a facade. If the caller needs
+      to control sub-steps, they should use the components directly.
+    symptoms: |
+      A function that grew boolean parameters to skip internal steps, a caller
+      that must call three functions in a specific order, a new/run/cleanup
+      sequence that keeps getting duplicated.
+
+  - name: Factory
+    description: |
+      Construct through associated functions: new for the primary constructor,
+      from_path and from_str for parsing, with_config for variants. Factories
+      centralize validation so callers never hold a partially initialized value.
+      A constructor that can fail returns Result, never a value with empty
+      fields waiting to be filled in.
+
+  - name: Typestate
+    description: |
+      Use when an object is only valid for certain operations in certain states.
+      Encode the state as a type parameter so the compiler rejects the invalid
+      call rather than a runtime check rejecting it. A machine that must be
+      validated before it runs is the canonical case: Machine<Unvalidated> has
+      no run method at all.
+    symptoms: |
+      A boolean field named is_initialized or validated, a method that returns
+      an error solely because it was called too early, documentation that says
+      "call X before Y."
+
+  - name: Decorator
+    description: |
+      Use to add cross-cutting concerns (logging, timing, retries) without
+      modifying the wrapped value. The decorator implements the same trait as
+      the type it wraps and holds it as a field.
+    symptoms: |
+      Logging or timing code copy-pasted around every call through a trait,
+      optional behavior toggled by a boolean that wraps the real logic.
+
+  - name: Builder
+    description: |
+      Use when a struct has many optional fields and constructing it in one call
+      is unwieldy. The builder's setters take self by value and return Self so
+      calls chain; build returns Result when the combination can be invalid.
+
+  - name: Adapter
+    description: |
+      Use when existing code does not satisfy the trait a consumer expects.
+      Write a thin wrapper — a newtype holding the foreign value — that
+      implements the local trait. Do not modify the foreign code.
+
+traits: |
+  A trait defines a contract at a component boundary. Introduce one when a
+  second implementation exists, when tests need to substitute the dependency,
+  or when ARCHITECTURE.yaml names it as a port. Do not introduce a trait for a
+  single implementation with no test seam; a plain struct is the honest shape.
+
+  Accept generics bound by the trait and return concrete types. Generic
+  parameters monomorphize, so the call costs nothing at runtime and the error
+  messages name real types. Reach for dyn Trait only when implementations must
+  be chosen at runtime or stored together in one collection — a tool registry
+  holding heterogeneous tools is the case that earns it.
+
+  Keep traits small: one to three required methods. A large trait is a sign the
+  abstraction is wrong; split it and let a type implement several.
+
+  Async trait methods use the native async fn in trait syntax available in
+  edition 2024. Where a trait object is required and the async method must be
+  boxed, state that in the trait's doc comment so implementers know the cost.
+
+  Prefer the standard library's traits where they fit: From and TryFrom for
+  conversion, Display for user-facing text, Debug for diagnostics, Default for
+  a meaningful zero value. Implementing From gives ? conversion for free.
+
+ownership_and_borrowing: |
+  Take the least ownership the function needs.
+
+  - Read a string: take &str, not &String and not String.
+  - Read a slice: take &[T], not &Vec<T>.
+  - Store the value: take String or Vec<T> by value and let the caller decide
+    whether to clone. A function that takes &str and immediately calls
+    to_string() has moved the allocation decision away from the caller for no
+    benefit — take String instead and let the caller pass an owned value it
+    already has.
+  - Mutate in place: take &mut T.
+
+  Return owned values. Returning a borrow ties the caller's lifetime to yours
+  and turns a later refactor into a lifetime cascade. Structs hold owned fields
+  for the same reason; a borrowing struct is justified only by a measured
+  allocation cost, and the justification goes in the doc comment.
+
+  Clone when the alternative is a lifetime parameter threaded through five
+  types. Clone is not a failure — an unnecessary Rc<RefCell<T>> to avoid one
+  clone of a small value is. Clone in a hot loop is a different matter; move
+  the allocation out of the loop instead.
+
+  Use Cow<str> only where a function genuinely returns borrowed data most of
+  the time and owned data occasionally, such as an escaping routine that
+  usually finds nothing to escape.
+
+error_handling: |
+  Libraries return typed errors. Binaries and tests use anyhow. The split is
+  not a preference; it follows from who consumes the error. A caller of the
+  engine library must be able to match on what went wrong and route on it — a
+  machine that failed validation is a different outcome from a tool that failed
+  at runtime. A caller of the binary reads a message and exits.
+
+  Library errors use thiserror:
+
+    #[derive(Debug, thiserror::Error)]
+    pub enum MachineError {
+        #[error("unknown tool {name} referenced in state {state}")]
+        UnknownTool { name: String, state: String },
+
+        #[error("reading machine definition")]
+        Io(#[from] std::io::Error),
+    }
+
+  Rules for library error types:
+  - One error enum per module that owns a failure domain. Do not funnel every
+    module through one crate-wide enum; that makes every caller match on
+    variants it cannot receive.
+  - Variants carry the data a caller needs to act or report — the tool name,
+    the state, the offending signal — not a pre-formatted string.
+  - #[error] messages are lowercase, no trailing period, and describe the
+    operation, not the outcome. The chain reads "reading machine definition:
+    no such file or directory."
+  - #[from] on a source variant gives ? conversion. Use it for genuine
+    wrapping; do not add #[from] for a type the module does not truly own.
+
+  Binaries and tests use anyhow::Result and add context at boundaries:
+
+    let machine = load_machine(&path)
+        .with_context(|| format!("loading machine from {}", path.display()))?;
+
+  Propagate with ?. Guard clauses and early returns keep the main path at
+  minimal indentation. Never discard a Result with `let _ =` unless the
+  operation is best-effort cleanup after the real work succeeded, and leave a
+  comment when discarding.
+
+  Do not implement Display for an error by hand when thiserror generates it,
+  and do not stringify an error only to parse it back — that is a missing
+  variant.
+
+panic_vs_error: |
+  Return Result from any function where the failure is a runtime condition:
+  missing files, bad machine definitions, network failures, tool errors. Use
+  panic only for violations of a programming contract — an index that cannot be
+  out of range given a validated machine, an enum variant that cannot exist, an
+  internal invariant the caller broke.
+
+  unwrap() and expect() are panics. In library code they are acceptable only
+  where the invariant is local and provable in the same function, and expect()
+  states the invariant: expect("validated machine always has an initial state").
+  Never unwrap a value that came from user input, a file, or the network.
+
+  A panic reachable from external input is a bug. The engine loads
+  user-authored YAML; every failure path through the loader returns Result.
+
+lazy_initialization: |
+  There is no init() in Rust and nothing should imitate one. Package-level
+  state that must be computed once uses std::sync::OnceLock (or LazyLock for
+  the infallible case), initialized on first use by the code that needs it.
+
+  Fallible initialization does not belong in a static at all. A value that
+  requires reading a file or opening a connection is constructed by an explicit
+  function called from main or from a constructor, so the caller sees the
+  Result. A static that panics on initialization failure moves an I/O error to
+  a place where no caller can handle it.
+
+no_magic_strings: |
+  Centralize all string literals that name external binaries, file paths, URLs,
+  or repeated text. Binary names, paths, prefixes: const items with
+  SCREAMING_SNAKE_CASE names. Large templates with interpolation: separate files
+  pulled in with include_str!. Short messages with interpolation: format! at the
+  call site. Static messages or labels: const. When adding a new external
+  command or path, define the constant first, then use it. Never scatter raw
+  string literals across files.
+
+constants_and_enums: |
+  Prefer an enum over a set of string or integer constants when the values form
+  a fixed set. Rust enums are exhaustive, so a match over them fails to compile
+  when a variant is added — that is the property worth having, and it is why an
+  enum beats a group of consts for signals, states, and outcome types.
+
+  Derive what the type needs and no more: Debug always, Clone and Copy for
+  small value types, PartialEq and Eq for types compared in tests or matched,
+  Hash only for keys. Deriving Copy on a type that later grows a String is a
+  breaking change, so derive it only where the type is genuinely small and
+  stable.
+
+  Do not add a catch-all variant to an enum to avoid handling a case; the
+  compiler error is the feature. Where an external protocol may send unknown
+  values, model that explicitly with an Unknown(String) variant and document
+  why it exists.
+
+  Keep constants private unless callers outside the module need them.
+
+configuration: |
+  All configuration flows through the project's configuration files — the
+  machine definition, the profile, and any run configuration — loaded into
+  typed structs with serde. Do not read environment variables to control engine
+  behaviour, select execution modes, set file paths, or pass any option a user
+  would otherwise set in configuration.
+
+  std::env::var is permitted for two purposes: reading platform context the
+  operating system provides (HOME, PATH, TMPDIR) and, in test code only,
+  reading variables the test harness itself sets. In both cases the call site
+  carries a comment explaining why the value cannot come from configuration.
+
+  The concrete consequence: if you find yourself writing
+  std::env::var("SOME_MODE") outside those two contexts, stop and add a field
+  to the relevant configuration struct instead.
+
+project_structure: |
+  src/main.rs: Binary entry point. Parse arguments, wire dependencies, start.
+  src/lib.rs: Library crate root. Module declarations, crate-level lints, and
+  the public re-export surface. No logic.
+  src/<module>/: One directory per architectural component, each with a mod.rs
+  declaring its own submodules and public surface.
+  tests/: Integration tests, one directory per release.
+  Cargo.toml: Manifest at the repository root.
+
+  Align module structure to SRD component structure. Each major component maps
+  to one module. Avoid module names like util, common, helpers; name modules by
+  domain: dispatcher, registry, validator.
+
+visibility: |
+  Default to private. Add pub only when a name is part of the module's
+  contract, and pub(crate) when it crosses modules but not the crate boundary.
+  The public surface of the crate is exactly what lib.rs re-exports; anything
+  reachable only through a long path is an accident, not an API.
+
+  Do not use pub(crate) as a synonym for "I could not decide." A type that
+  three modules construct belongs in a module they all depend on, exported
+  properly.
+
+  Fields are private unless the struct is a plain data carrier deserialized
+  from configuration, in which case pub fields are simpler than accessors that
+  do nothing. When a field has an invariant, it is private and the constructor
+  enforces it.
+
+file_organization: |
+  Name files by the concern or feature they implement: dispatcher.rs,
+  validator.rs, checkpoint.rs. Do not name files by kind — types.rs, helpers.rs,
+  utils.rs are forbidden names.
+
+  Within a file, order items as follows: inner doc comment (//!), imports,
+  constants and types, trait definitions, inherent impls with the constructor
+  first, trait impls, then private helper functions, then the #[cfg(test)]
+  module last. A reader scanning top to bottom meets definitions before uses.
+
+  Unit tests live at the bottom of the file they cover, in a
+  #[cfg(test)] mod tests block. Integration tests live under tests/ per
+  docs/constitutions/testing.yaml.
+
+import_organization: |
+  Group imports into three blocks separated by blank lines, in this order:
+  standard library, external crates, then this crate. rustfmt orders within
+  each block. Never use glob imports (use foo::*) outside a prelude module or a
+  test module bringing in its own helpers.
+
+  Correct example:
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    use serde::Deserialize;
+    use tokio_util::sync::CancellationToken;
+
+    use crate::registry::Registry;
+
+  Import types and traits, not functions from deep paths — a call reading
+  fs::read_to_string is clearer than one reading read_to_string.
+
+standard_crates:
+  - "Build automation: cargo (no external build tool)"
+  - "CLI framework: clap (derive API)"
+  - "Async runtime: tokio"
+  - "Cancellation: tokio-util (CancellationToken)"
+  - "Error types: thiserror (library), anyhow (binary and tests)"
+  - "Serialization: serde with serde_yaml and serde_json"
+  - "Observability: opentelemetry"
+  - "UUID generation: uuid"
+
+  # Adding a dependency is a design decision. It needs a line in
+  # ARCHITECTURE.yaml technology_choices stating why the standard library or an
+  # already-present crate does not cover the need.
+
+cli_conventions: |
+  The command line is defined with clap's derive API, not the builder API. A
+  struct with #[derive(Parser)] carries the flags; a doc comment on each field
+  is the help text, so the help output cannot drift from the definition.
+
+  Rules:
+  - Long flags are kebab-case (--traceparent, --machine-file). Short flags are
+    added only for options used interactively and often.
+  - Subcommands are an enum with #[derive(Subcommand)], one variant per verb.
+  - Parse once in main and pass the resulting struct — or values taken from it
+    — into the library. The library never reads argv and never depends on clap.
+  - Values that must be validated are parsed into their real type by clap
+    (PathBuf, a custom FromStr), not accepted as String and validated later.
+  - Errors from parsing print through clap; errors from the run print the
+    anyhow chain and exit non-zero.
+
+naming_conventions:
+  - "Types, traits, and enum variants: PascalCase (e.g., MachineError, Tool)"
+  - "Functions, methods, variables, and fields: snake_case (e.g., load_machine)"
+  - "Constants and statics: SCREAMING_SNAKE_CASE (e.g., DEFAULT_STEP_BUDGET)"
+  - "Modules and file names: snake_case (e.g., outcome_classifier.rs)"
+  - "Crates: kebab-case in Cargo.toml, snake_case when referenced in code"
+  - "CLI flags: kebab-case (e.g., --traceparent)"
+  - "Constructors: new for the primary one, from_* for conversions, with_* for variants"
+  - "Trait names: a capability or an action (e.g., Tool, Tracer, Checkpoint)"
+  - "Getters take no get_ prefix: name() not get_name(); setters keep set_"
+  - "Conversions follow the standard convention: as_ borrows, to_ clones, into_ consumes"
+  - "Test helpers: verb-named functions describing what they do (e.g., build_fixture, write_file)"
+  - "Type parameters: single capital letters where meaning is obvious (T, E), descriptive PascalCase otherwise"
+
+self_conventions: |
+  Take &self to read, &mut self to mutate, and self by value only when the
+  method consumes the receiver — a builder's build, a conversion's into_inner.
+  Do not take self by value to avoid a borrow; that pushes the problem to the
+  caller.
+
+  Methods that could be free functions because they never touch self should be
+  free functions or associated functions, not methods with an unused receiver.
+
+comment_style: |
+  Every public item — function, type, trait, constant — has a doc comment
+  (///). The first line is a single sentence in the third person: "Loads the
+  machine definition from path." Module-level documentation goes in an inner
+  doc comment (//!) at the top of the file, after the copyright header.
+
+  Document what a caller needs that the signature does not say: the invariants
+  a constructor enforces, the conditions under which each error variant is
+  returned, whether a method blocks, and what cancellation does to work in
+  flight. A # Errors section on a fallible public function is required by
+  pedantic and is worth writing properly rather than filling in.
+
+  Private functions need a comment only when the logic is non-obvious; a
+  function named build_prompt_manifest does not need a comment saying it builds
+  the prompt manifest. Write comments that explain why, not what. When
+  discarding a Result, the comment states the reasoning.
+
+  Reference requirement IDs when implementing a specific requirement:
+  // R1.2: truncate output at max_lines to bound memory usage.
+
+  Doc examples in /// blocks compile and run under cargo test. An example that
+  cannot compile is marked no_run or ignore with a reason, never left broken.
+
+async_conventions: |
+  The runtime is tokio. Async is for I/O and for waiting, not for CPU work; a
+  computation that does not await belongs in a plain function, and heavy
+  blocking work goes through spawn_blocking rather than stalling the executor.
+
+  Cancellation is explicit. A task that can run long takes a CancellationToken
+  and selects on it; dropping a future cancels it at the next await point, so
+  any cleanup that must happen goes in a Drop impl or an explicit cancellation
+  branch, never after the await that may never resume.
+
+  Never spawn a task without a plan for how it ends: hold the JoinHandle,
+  collect it in a JoinSet, or give it a cancellation token. A spawned task
+  whose handle is dropped runs detached and its panic is invisible.
+
+  Do not hold a std::sync::Mutex guard across an await. Use tokio::sync::Mutex
+  where the critical section awaits, and the std one where it does not — the
+  std mutex is faster and its guard is not Send, which is exactly the property
+  that catches the mistake at compile time.
+
+  Prefer message passing with tokio::sync channels over shared mutable state.
+  Where shared state is unavoidable, wrap it once at the boundary rather than
+  spreading Arc<Mutex<T>> through every signature.
+
+testing: |
+  Every public function and every meaningful branch deserves a test. Use
+  parameterized tests over an array of case structs for similar cases:
+
+    #[test]
+    fn counts_lines() {
+        struct Case {
+            name: &'static str,
+            input: &'static str,
+            want: usize,
+        }
+        let cases = [
+            Case { name: "empty", input: "", want: 0 },
+            Case { name: "one line", input: "hello\n", want: 1 },
+        ];
+        for case in cases {
+            assert_eq!(count_lines(case.input), case.want, "case: {}", case.name);
+        }
+    }
+
+  The name field goes in the assertion message so a failure identifies the row.
+
+  Async tests use #[tokio::test]. Tests that need a temporary directory create
+  one per test and let it drop; tests never write to a shared fixture path and
+  never depend on execution order. Cargo runs tests in parallel by default, so
+  a test that mutates process-wide state — the current directory, an
+  environment variable — must not exist. Pass the path or the value in instead.
+
+  Extract shared setup into helper functions in the release's helpers module.
+  When writing tests, ask what inputs break assumptions: empty collections,
+  duplicate keys, boundary lengths, a signal no state handles. If a bug could
+  hide there, write a case for it.
+
+  Tests assert on the contract, not the implementation. A test that breaks when
+  a private function is renamed was testing the wrong thing.
+
+code_review_checklist:
+  - "No duplicated logic exists that could be extracted into a shared function or type."
+  - "No magic strings remain: all binaries, paths, and repeated text are centralized as named constants."
+  - "Every Result is propagated with ? or explicitly discarded with a comment."
+  - "Library errors are typed enums built with thiserror; anyhow appears only in the binary and tests."
+  - "Every error variant carries the data a caller needs, not a pre-formatted string."
+  - "No unwrap() or expect() on a value derived from user input, a file, or the network."
+  - "No panic is reachable from a runtime condition or external input."
+  - "Every struct has a single, nameable responsibility."
+  - "No function exceeds 40 lines."
+  - "Every trait is small (one to three required methods) and has more than one implementation or a test seam."
+  - "Generic parameters are used where the implementation is known at compile time; dyn appears only where runtime selection requires it."
+  - "Functions take &str and &[T] to read, owned values to store."
+  - "No struct borrows where owning would do, absent a stated allocation reason."
+  - "No boolean parameters toggle behavior that should be a Strategy or a typestate."
+  - "Visibility is minimal: pub only on the module's contract, pub(crate) only where it crosses modules."
+  - "No std::sync::Mutex guard is held across an await."
+  - "Every spawned task has a join handle, a JoinSet, or a cancellation token."
+  - "Cancellation tokens are threaded through long-running async paths."
+  - "No std::env::var call controls engine behaviour, execution mode, or file paths."
+  - "No static performs fallible initialization."
+  - "Enums are used for fixed value sets, with no catch-all variant hiding an unhandled case."
+  - "Every public item has a doc comment; fallible public functions document their error conditions."
+  - "Imports are grouped: std, external, crate — each group separated by a blank line."
+  - "No #[allow] appears without a comment stating why the lint is wrong here."
+  - "No unsafe block exists without #[allow(unsafe_code)], a SAFETY comment, and a note in the SRD."
+  - "cargo fmt --check, cargo clippy -- -D warnings, cargo build, and cargo test all pass."
+  - "All source files are written before running build or test commands — no incremental compile-fix loops."
+
+sections:
+  - tag: copyright_header
+    title: Copyright Header
+    content: |
+      Every Rust file begins with the SPDX copyright header, followed by the
+      module documentation and then the items.
+  - tag: edition_and_toolchain
+    title: Edition and Toolchain
+    content: |
+      The crate targets edition 2024 and pins its toolchain in
+      rust-toolchain.toml so lints fire identically everywhere. Nightly-only
+      features are not used.
+  - tag: lints_and_clippy
+    title: Lints and Clippy
+    content: |
+      The crate warns on clippy::pedantic and denies unsafe_code. Clippy runs
+      with warnings denied. Individual lints are silenced at the narrowest
+      scope with a comment stating why; blanket allows are forbidden.
+  - tag: unsafe_code
+    title: Unsafe Code
+    content: |
+      Unsafe is denied at the crate root. An unsafe block requires a scoped
+      allow, a SAFETY comment naming the invariants, minimal scope, and a note
+      in the SRD explaining why safe Rust was insufficient.
+  - tag: duplication
+    title: Code Duplication
+    content: |
+      Search for existing code before writing a new function. Extract shared
+      logic at the two-occurrence threshold. Rust has no inheritance: share
+      behavior with functions, contracts with traits, and data with composition.
+  - tag: implementation_strategy
+    title: Implementation Strategy
+    content: |
+      Write all source files before running any build or test commands, then
+      compile and test once. This avoids incremental compile-fix loops that
+      waste turns re-sending the entire prompt context.
+  - tag: design_patterns
+    title: Design Patterns
+    content: |
+      Eight patterns apply: Strategy, Command, Facade, Factory, Typestate,
+      Decorator, Builder, and Adapter. Select patterns to eliminate match
+      ladders, centralize construction, and move state errors to compile time.
+  - tag: traits
+    title: Traits
+    content: |
+      Introduce a trait when a second implementation exists, tests need a seam,
+      or the architecture names it as a port. Accept generics bound by the
+      trait and return concrete types; use dyn only for runtime selection. Keep
+      traits to one to three required methods.
+  - tag: ownership_and_borrowing
+    title: Ownership and Borrowing
+    content: |
+      Take the least ownership the function needs: &str and &[T] to read, owned
+      values to store, &mut T to mutate. Return owned values and hold owned
+      fields. Clone rather than thread a lifetime through five types, but move
+      allocations out of hot loops.
+  - tag: error_handling
+    title: Error Handling
+    content: |
+      Libraries return typed enums built with thiserror, one per failure
+      domain, with variants carrying actionable data. Binaries and tests use
+      anyhow and add context at boundaries. Propagate with the question mark
+      operator; never discard a Result without a comment.
+  - tag: panic_vs_error
+    title: Panic vs Error
+    content: |
+      Return Result for runtime conditions. Panic only on programming contract
+      violations. unwrap and expect are panics and never apply to values from
+      input, files, or the network.
+  - tag: lazy_initialization
+    title: Lazy Initialization
+    content: |
+      Compute one-time state with OnceLock or LazyLock at first use. Fallible
+      initialization uses an explicit function called from main or a
+      constructor, so the caller sees the Result.
+  - tag: no_magic_strings
+    title: No Magic Strings
+    content: |
+      Centralize string literals for binary names, file paths, URLs, and
+      repeated text as named constants. Large templates come in through
+      include_str!.
+  - tag: constants_and_enums
+    title: Constants and Enums
+    content: |
+      Prefer an exhaustive enum over a group of constants for fixed value sets,
+      so adding a variant fails compilation at every match. Derive only what the
+      type needs. No catch-all variant hides an unhandled case.
+  - tag: configuration
+    title: Configuration
+    content: |
+      Configuration flows through the project's configuration files into typed
+      serde structs. Environment variables are not a configuration channel;
+      std::env::var is permitted only for platform context and, in tests, for
+      variables the harness itself sets.
+  - tag: project_structure
+    title: Project Structure
+    content: |
+      src/main.rs for the entry point, src/lib.rs for module declarations and
+      re-exports, src/<module>/ per architectural component, tests/ for
+      integration tests, and Cargo.toml at the root. Module structure follows
+      SRD component structure.
+  - tag: visibility
+    title: Visibility
+    content: |
+      Default to private, pub(crate) for cross-module names, pub for the
+      module's contract. The crate's public surface is exactly what lib.rs
+      re-exports. Fields are private where they carry an invariant.
+  - tag: file_organization
+    title: File Organization
+    content: |
+      Name files by concern, not by kind. Within a file: module docs, imports,
+      constants and types, traits, inherent impls, trait impls, private
+      helpers, then the test module last.
+  - tag: import_organization
+    title: Import Organization
+    content: |
+      Three import groups separated by blank lines: std, external crates, then
+      this crate. No glob imports outside a prelude or a test module. Import
+      types and traits rather than deeply-pathed functions.
+  - tag: standard_crates
+    title: Standard Crates
+    content: |
+      Approved dependencies: cargo for builds, clap for CLI, tokio and
+      tokio-util for async and cancellation, thiserror and anyhow for errors,
+      serde with serde_yaml and serde_json, opentelemetry, and uuid. A new
+      dependency needs a rationale in ARCHITECTURE.yaml.
+  - tag: cli_conventions
+    title: CLI Conventions
+    content: |
+      The command line uses clap's derive API, with doc comments as help text
+      and kebab-case long flags. Subcommands are an enum. Parsing happens once
+      in main; the library never reads argv or depends on clap.
+  - tag: naming_conventions
+    title: Naming Conventions
+    content: |
+      Types and traits use PascalCase; functions, fields, and modules use
+      snake_case; constants use SCREAMING_SNAKE_CASE. Constructors are new,
+      from_*, and with_*. Getters carry no get_ prefix, and conversions follow
+      the as_/to_/into_ convention.
+  - tag: self_conventions
+    title: Receiver Conventions
+    content: |
+      Take &self to read, &mut self to mutate, and self by value only when the
+      method consumes the receiver. A method that never touches self should be
+      a free or associated function.
+  - tag: comment_style
+    title: Comment Style
+    content: |
+      Every public item has a doc comment whose first line is one sentence in
+      the third person. Document invariants, error conditions, blocking, and
+      cancellation behavior. Comments explain why, not what. Doc examples
+      compile under cargo test.
+  - tag: async_conventions
+    title: Async Conventions
+    content: |
+      Tokio is the runtime. Async is for I/O and waiting; blocking work goes
+      through spawn_blocking. Cancellation is explicit through
+      CancellationToken. Every spawned task has a handle, a JoinSet, or a
+      token. No std mutex guard is held across an await.
+  - tag: testing
+    title: Testing
+    content: |
+      Use parameterized tests over arrays of case structs, with the case name
+      in the assertion message. Async tests use #[tokio::test]. Tests never
+      mutate process-wide state, because cargo runs them in parallel. Tests
+      assert on the contract, not the implementation.
+  - tag: code_review_checklist
+    title: Code Review Checklist
+    content: |
+      Before closing: no duplicated logic, no magic strings, every Result
+      handled, typed library errors, no unwrap on external input, functions
+      under 40 lines, small traits, minimal visibility, no mutex guard across
+      an await, every task accounted for, no unjustified allow or unsafe, and
+      all four quality gates passing.

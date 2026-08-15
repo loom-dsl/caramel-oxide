@@ -1,0 +1,418 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: test-rel-00.9
+title: Release 00.9 test suite
+release: rel00.9
+traces:
+  - rel00.9-uc001-checkpoint-dolt-persistence
+
+tags:
+  - unit
+  - integration
+
+harness:
+  file: tests/rel00_9/uc001.rs
+  suite_command: cargo test --test rel00_9
+  case_command: cargo test rel00_9_uc001
+  note: |
+    Dolt cases run against a fake connection unless a real database is
+    reachable; a case that needs one and cannot find it logs a skip rather
+    than failing. Each case's test_fn names the Rust function that implements
+    it.
+
+preconditions:
+  - Cargo workspace initialized with the agent-machine crate
+  - The crate compiles with the 00.9 implementation (save timing, resume,
+    InMemoryCheckpoint, idempotent save, the Dolt schema initialization,
+    commit-per-step, load and resume, and concurrent branches per
+    srd009 R1-R3 and R5-R8, and srd015 R1-R6 and R8)
+  - A DoltCheckpoint adapter implemented behind the srd009 Checkpoint port
+  - A Dolt database available or a writable repository path
+
+test_cases:
+
+  # ------------------------------------------------------------------
+  # S1: Save timing — the engine calls Checkpoint::save after each tool
+  #     completes and before the next lookup (srd009 R2, AC2).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S1-save-timing-after-each-tool
+    test_fn: rel00_9_uc001_s1_save_timing_after_each_tool
+    inputs:
+      machine: two-cycle (Start -> Mid -> Done) with step1 and step2 tools
+      checkpoint: a recording adapter that records every save call
+      operation: |
+        let engine = Engine::with_checkpoint(machine, registry, Box::new(recorder.clone()))?;
+        engine.run(&token).await?;
+    expected:
+      - save is called at least twice, once after each tool
+      - each save receives the full execution accumulated so far
+      - save is called at the same recorded boundary the cancellation check
+        uses, so the snapshot always reflects the last completed tool
+    traces:
+      - srd009-checkpoint-port AC2
+      - rel00.9-uc001-checkpoint-dolt-persistence S1
+
+  - name: rel00.9-uc001-S1-save-error-halts-run
+    test_fn: rel00_9_uc001_s1_save_error_halts_run
+    inputs:
+      machine: two-cycle
+      checkpoint: an adapter returning Err from save
+      operation: |
+        let engine = Engine::with_checkpoint(machine, registry, Box::new(failing))?;
+        let err = engine.run(&token).await.unwrap_err();
+    expected:
+      - run returns Err carrying the checkpoint failure as the source
+      - the dispatcher does not continue dispatching after a save failure
+    traces:
+      - srd009-checkpoint-port AC2
+      - rel00.9-uc001-checkpoint-dolt-persistence S1
+
+  # ------------------------------------------------------------------
+  # S2: Resume — load returns the last persisted snapshot and the engine
+  #     re-enters at the restored position without re-executing recorded
+  #     tools (srd009 R3, AC3).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S2-resume-restores-position
+    test_fn: rel00_9_uc001_s2_resume_restores_position
+    inputs:
+      machine: one-cycle (Start -> Done)
+      checkpoint: InMemoryCheckpoint seeded with a terminal-state position
+      operation: |
+        cp.save(&Position { current_state: "Done".into(), last_signal: tool_done() },
+                &execution, &token).await?;
+        let exec = engine.resume(&token).await?;
+    expected:
+      - resume returns the restored execution
+      - no new entries are appended, because the dispatcher halts at the
+        terminal state
+      - no recorded tool is executed a second time
+    traces:
+      - srd009-checkpoint-port AC3
+      - rel00.9-uc001-checkpoint-dolt-persistence S2
+
+  # ------------------------------------------------------------------
+  # S3: Checkpoint port and adapter registration (srd009 AC1, AC5).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S3-checkpoint-port-adapter-registration
+    test_fn: rel00_9_uc001_s3_checkpoint_port_adapter_registration
+    inputs:
+      machine: one-cycle
+      checkpoint: InMemoryCheckpoint
+      operation: |
+        let with_adapter = Engine::with_checkpoint(machine.clone(), registry.clone(),
+            Box::new(InMemoryCheckpoint::new()))?;
+        let default_engine = Engine::new(machine, registry)?;
+    expected:
+      - the adapter is supplied through the constructor and reached through an
+        accessor, not assigned to a public field, because the constructor
+        establishes that it is wired before the first dispatch
+      - the default adapter is NoopCheckpoint when none is supplied
+      - the Checkpoint trait is object-safe and requires Send plus Sync, so
+        the adapter is held as a trait object
+    traces:
+      - srd009-checkpoint-port AC1
+      - srd009-checkpoint-port AC5
+      - rel00.9-uc001-checkpoint-dolt-persistence S3
+
+  # ------------------------------------------------------------------
+  # S4: InMemoryCheckpoint and NoopCheckpoint (srd009 AC6, AC7).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S4-in-memory-store-and-restore
+    test_fn: rel00_9_uc001_s4_in_memory_store_and_restore
+    inputs:
+      checkpoint: InMemoryCheckpoint
+      position: {current_state: Mid, last_signal: ToolDone}
+      execution: one entry
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+        let (loaded_pos, loaded_exec) = cp.load(&token).await?;
+    expected:
+      - load returns the saved Position and Execution
+      - the adapter holds its snapshot behind a std mutex and never holds the
+        guard across an await
+    traces:
+      - srd009-checkpoint-port AC6
+      - rel00.9-uc001-checkpoint-dolt-persistence S4
+
+  - name: rel00.9-uc001-S4-in-memory-load-without-save
+    test_fn: rel00_9_uc001_s4_in_memory_load_without_save
+    inputs:
+      checkpoint: InMemoryCheckpoint with no save called
+      operation: |
+        let err = cp.load(&token).await.unwrap_err();
+    expected:
+      - load returns Err
+    traces:
+      - srd009-checkpoint-port AC6
+      - rel00.9-uc001-checkpoint-dolt-persistence S4
+
+  - name: rel00.9-uc001-S4-noop-load-error
+    test_fn: rel00_9_uc001_s4_noop_load_error
+    inputs:
+      checkpoint: NoopCheckpoint
+      operation: |
+        let err = cp.load(&token).await.unwrap_err();
+    expected:
+      - load returns Err indicating no snapshot exists
+      - load does not return an empty Position and Execution alongside the
+        error, so a caller that ignores the error cannot resume from a
+        fabricated position
+    traces:
+      - srd009-checkpoint-port AC7
+      - rel00.9-uc001-checkpoint-dolt-persistence S4
+
+  # ------------------------------------------------------------------
+  # S5: Idempotent save (srd009 AC8).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S5-idempotent-save-skips-equal
+    test_fn: rel00_9_uc001_s5_idempotent_save_skips_equal
+    inputs:
+      backend: a counting adapter
+      position: {current_state: Mid, last_signal: ToolDone}
+      execution: one entry
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+        cp.save(&pos, &exec, &token).await?;
+    expected:
+      - the backend recorded exactly 1 save, because the equal save was skipped
+      - equality is structural through PartialEq rather than a hand-rolled
+        traversal, and the result comparison skips the metadata field, which
+        is not part of the wire format
+    traces:
+      - srd009-checkpoint-port AC8
+      - rel00.9-uc001-checkpoint-dolt-persistence S5
+
+  - name: rel00.9-uc001-S5-idempotent-save-delegates-diff
+    test_fn: rel00_9_uc001_s5_idempotent_save_delegates_diff
+    inputs:
+      backend: a counting adapter
+      operation: |
+        cp.save(&Position { current_state: "s1".into(), .. }, &exec, &token).await?;
+        cp.save(&Position { current_state: "s2".into(), .. }, &exec, &token).await?;
+    expected:
+      - the backend recorded exactly 2 saves, because each non-equal save
+        reaches the backend
+    traces:
+      - srd009-checkpoint-port AC8
+      - rel00.9-uc001-checkpoint-dolt-persistence S5
+
+  # ------------------------------------------------------------------
+  # S6: Dolt adapter integration (srd015 AC1).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S6-dolt-implements-checkpoint
+    test_fn: rel00_9_uc001_s6_dolt_implements_checkpoint
+    inputs:
+      dsn: file:///tmp/test
+      operation: |
+        let cp: Box<dyn Checkpoint> = Box::new(DoltCheckpoint::new("run-1", dsn)?);
+    expected:
+      - the value coerces to Box<dyn Checkpoint>, which is the compile-time
+        proof that DoltCheckpoint satisfies the port
+    traces:
+      - srd015-dolt-state-persistence AC1
+      - rel00.9-uc001-checkpoint-dolt-persistence S6
+
+  - name: rel00.9-uc001-S6-dolt-load-no-checkpoint
+    test_fn: rel00_9_uc001_s6_dolt_load_no_checkpoint
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection returning no rows
+      operation: |
+        let err = cp.load(&token).await.unwrap_err();
+    expected:
+      - load returns Err, because no checkpoint exists
+    traces:
+      - srd015-dolt-state-persistence AC1
+      - rel00.9-uc001-checkpoint-dolt-persistence S6
+
+  - name: rel00.9-uc001-S6-dolt-connection-closes-on-error-path
+    test_fn: rel00_9_uc001_s6_dolt_connection_closes_on_error_path
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection whose insert fails
+      operation: |
+        let err = cp.save(&pos, &exec, &token).await.unwrap_err();
+    expected:
+      - save returns Err
+      - the connection is closed, because it is held in a value whose Drop
+        closes it rather than by an explicit close the error path could skip
+      - the transaction rolled back, so no partial step was committed
+    traces:
+      - srd015-dolt-state-persistence AC1
+      - srd015-dolt-state-persistence AC3
+
+  # ------------------------------------------------------------------
+  # S7: Dolt schema initialization (srd015 AC2).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S7-dolt-schema-creates-idempotently
+    test_fn: rel00_9_uc001_s7_dolt_schema_creates_idempotently
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+    expected:
+      - four CREATE TABLE IF NOT EXISTS statements were executed, one per
+        table
+      - a second save issues no further CREATE statements
+    traces:
+      - srd015-dolt-state-persistence AC2
+      - rel00.9-uc001-checkpoint-dolt-persistence S7
+
+  # ------------------------------------------------------------------
+  # S8: Commit per step (srd015 AC3).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S8-dolt-commit-per-step
+    test_fn: rel00_9_uc001_s8_dolt_commit_per_step
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection and fake transaction
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+    expected:
+      - the transaction was committed exactly once
+      - the transaction was not rolled back
+      - the commit message carries the run_id and step_index, and the commit
+        metadata carries the step_index and the driving signal
+    traces:
+      - srd015-dolt-state-persistence AC3
+      - rel00.9-uc001-checkpoint-dolt-persistence S8
+
+  # ------------------------------------------------------------------
+  # S9: Execution step persistence (srd015 AC4).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S9-dolt-backfills-prior-entries
+    test_fn: rel00_9_uc001_s9_dolt_backfills_prior_entries
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection for a run new to the database
+      execution: 3 entries
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+    expected:
+      - three execution_steps insert-or-replace statements were issued, so the
+        run back-fills its history rather than persisting only the latest step
+      - a repeated save for the same (run_id, step_index) replaces the row
+        rather than duplicating it
+    traces:
+      - srd015-dolt-state-persistence AC4
+      - rel00.9-uc001-checkpoint-dolt-persistence S9
+
+  # ------------------------------------------------------------------
+  # S10: Tool result persistence with the receipt column (srd015 AC5).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S10-dolt-receipt-column
+    test_fn: rel00_9_uc001_s10_dolt_receipt_column
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection
+      receipt: '{"path":"/tmp/x","prior_existed":false}'
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+    expected:
+      - the tool_results insert carries the receipt value verbatim, byte for
+        byte, with no reserialization
+      - the output column holds the serialized Value, which cannot fail to
+        encode because the field is already a serde_json::Value
+      - the error column is NULL when the result's error is None
+    traces:
+      - srd015-dolt-state-persistence AC5
+      - rel00.9-uc001-checkpoint-dolt-persistence S10
+
+  # ------------------------------------------------------------------
+  # S11: Dolt load and resume (srd015 AC6).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S11-dolt-load-reconstructs
+    test_fn: rel00_9_uc001_s11_dolt_load_reconstructs
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection returning 3 steps and results
+      operation: |
+        let (pos, exec) = cp.load(&token).await?;
+    expected:
+      - the Position's current_state comes from the last execution_steps row
+      - the Execution is reconstructed from all rows ordered by step_index
+        ascending
+      - the receipt is restored from the receipt column verbatim
+      - the read is taken from the latest commit on the run's branch, not from
+        main
+    traces:
+      - srd015-dolt-state-persistence AC6
+      - rel00.9-uc001-checkpoint-dolt-persistence S11
+
+  # ------------------------------------------------------------------
+  # S12: Concurrent branches (srd015 AC8).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S12-dolt-branch-created-on-first-save
+    test_fn: rel00_9_uc001_s12_dolt_branch_created_on_first_save
+    inputs:
+      checkpoint: DoltCheckpoint over a fake connection
+      operation: |
+        cp.save(&pos, &exec, &token).await?;
+    expected:
+      - the branch-creation call carries the run_id
+      - subsequent save and load calls operate on that branch, not on main
+    traces:
+      - srd015-dolt-state-persistence AC8
+      - rel00.9-uc001-checkpoint-dolt-persistence S12
+
+  - name: rel00.9-uc001-S12-dolt-merge-requires-terminal-state
+    test_fn: rel00_9_uc001_s12_dolt_merge_requires_terminal_state
+    inputs:
+      checkpoint: DoltCheckpoint for a run that has not reached a terminal state
+      operation: |
+        let err = cp.merge("run-1").await.unwrap_err();
+    expected:
+      - merge returns Err, so an incomplete run does not merge partial state
+        into main (srd015 R8.4)
+      - merge is an inherent method on the adapter, not part of the Checkpoint
+        trait, since no other adapter has branches
+    traces:
+      - srd015-dolt-state-persistence AC8
+      - rel00.9-uc001-checkpoint-dolt-persistence S12
+
+  - name: rel00.9-uc001-S12-dolt-merge-deletes-branch
+    test_fn: rel00_9_uc001_s12_dolt_merge_deletes_branch
+    inputs:
+      checkpoint: DoltCheckpoint for a run that has reached a terminal state
+      operation: |
+        cp.merge("run-1").await?;
+        let save_err = cp.save(&pos, &exec, &token).await.unwrap_err();
+        let load_err = cp.load(&token).await.unwrap_err();
+    expected:
+      - merge succeeds and deletes the run's branch
+      - a save after merge returns Err (srd015 R8.6)
+      - a load after merge returns Err (srd015 R8.6)
+    traces:
+      - srd015-dolt-state-persistence AC8
+      - rel00.9-uc001-checkpoint-dolt-persistence S12
+
+  # ------------------------------------------------------------------
+  # Cancellation leaves a resumable snapshot (srd009 AC2, srd003 AC8).
+  # ------------------------------------------------------------------
+
+  - name: rel00.9-uc001-S13-cancelled-run-resumes-from-last-snapshot
+    test_fn: rel00_9_uc001_s13_cancelled_run_resumes_from_last_snapshot
+    inputs:
+      machine: three-cycle (Start -> Mid -> Late -> Done)
+      checkpoint: InMemoryCheckpoint
+      operation: |
+        cancel the token after the second tool completes, await run, then
+        construct a fresh engine over the same adapter and call resume
+    expected:
+      - the cancelled run halts with two entries recorded
+      - the snapshot written before cancellation loads cleanly
+      - resume continues from the third cycle without re-executing the first
+        two tools
+      - the adapter abandoned no save partway through, because cancellation is
+        observed only between transactions
+    traces:
+      - srd009-checkpoint-port AC2
+      - srd003-async-dispatcher AC8
+      - rel00.9-uc001-checkpoint-dolt-persistence S13

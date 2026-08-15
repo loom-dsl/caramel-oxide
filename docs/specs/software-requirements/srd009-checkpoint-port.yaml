@@ -1,0 +1,160 @@
+id: srd009-checkpoint-port
+title: Checkpoint Port (Serialize, Restore, Adapter Pattern)
+
+problem: |
+  The engine's position reduces to two values: the current state and the last
+  signal. After any tool completes, the engine can serialize that position
+  alongside the execution record and resume later from the restored snapshot.
+  Together these make a run replayable and auditable without re-executing
+  tools.
+
+  An earlier design coupled the persistence contract to one storage backend.
+  That coupling blocks the Dolt persistence work: Dolt would have to
+  re-implement the engine's checkpoint calls instead of supplying a storage
+  adapter behind a shared contract.
+
+  We separate the port from the adapters. This SRD defines the Checkpoint
+  trait — what gets persisted, when the engine calls save, what the resume
+  contract guarantees, and the wire format Position, Execution, and Result
+  serialize to — and leaves the storage backend to adapters. The in-memory and
+  no-op adapters ship with the engine; the Dolt adapter is srd015. Dolt becomes
+  one adapter, not a coupled implementation.
+
+goals:
+  - G1: Define a Checkpoint port that serializes engine position and execution and restores them on resume
+  - G2: Specify when the engine calls save so a snapshot exists after every tool completion
+  - G3: Specify the resume contract so the engine re-enters the dispatch loop at the restored position
+  - G4: Specify the wire format Position, Execution, and Result serialize to, so adapters share one encoding
+  - G5: Make the storage backend injectable so adapters arrive through the Engine's constructor
+  - G6: Ship an in-memory reference adapter and a no-op adapter alongside the port
+
+requirements:
+  R1:
+    title: "Checkpoint Port Trait"
+    items:
+      - R1.1: "The Checkpoint trait must declare an async save method accepting a Position, an Execution, and a CancellationToken, returning Result<(), CheckpointError>."
+      - R1.2: "The Checkpoint trait must declare an async load method accepting a CancellationToken and returning Result<(Position, Execution), CheckpointError>."
+      - R1.3: The Position type must hold a current_state (String) and a last_signal (Signal) and nothing else, because the engine's position reduces to exactly those two values.
+      - R1.4: The Execution type must be a list of Entry values, where each Entry holds the state (String), signal (Signal), tool (String), and result (Result) of one dispatch cycle.
+      - R1.5: The Entry, Position, Execution, and Checkpoint types must be defined in the engine crate so the engine, adapters, and tools share one set of declarations. The trait must be object-safe and require Send and Sync, since adapters are held as trait objects and the dispatch loop may move across tasks.
+      - R1.6: Position must serialize as a JSON object with two fields, state (string) and signal (string), through a serde implementation, so an adapter persists the two-value position in one canonical encoding.
+      - R1.7: Execution must serialize as a JSON array of Entry values, so an adapter persists the ordered execution record in one canonical encoding.
+      - R1.8: Each Entry must serialize as a JSON object with fields state (string), signal (string), tool (string), and result (the Result serialized per R1.9 and R1.10), so an adapter persists one dispatch cycle in one canonical encoding.
+      - R1.9: The Result output field is already a serde_json::Value per srd002-tool-contract R2.2, so it is JSON-serializable by construction and save cannot receive a value it fails to encode. The reference implementation needed a runtime rejection path here because its output field held an arbitrary value; the type makes that path unreachable, and save must not carry a check for a condition the compiler prevents.
+      - R1.10: The Result error field must serialize as a string or null, following directly from its Option<String> type in srd002-tool-contract R2.3. The Result receipt field (srd002-tool-contract R2.5) must serialize as an opaque JSON string the adapter persists and load restores verbatim; the adapter never interprets the receipt. The Result metadata field (srd002-tool-contract R2.4) is not part of the wire format and is not serialized; the receipt field carries the rollback context that metadata held.
+
+  R2:
+    title: "Save Timing"
+    items:
+      - R2.1: The engine must call Checkpoint::save after each tool completes and before the next Machine::lookup, so a snapshot exists after every dispatch cycle.
+      - R2.2: The engine must pass the current Position and the full Execution (including the just-appended Entry) to save.
+      - R2.3: The engine must propagate a save error to the caller as a run-ending failure; it must not silently continue dispatching after a checkpoint failure.
+      - R2.4: The save call must happen at the same recorded boundary the cancellation check uses (srd003-async-dispatcher R8.2), so a cancelled run's last snapshot reflects the last completed tool.
+
+  R3:
+    title: "Resume Contract"
+    items:
+      - R3.1: load must return the Position and Execution persisted by the most recent successful save, or an error when no snapshot exists or the snapshot is unreadable.
+      - R3.2: On resume, the engine must re-enter the dispatch loop at the restored Position's current_state and last_signal and continue as if the run had never halted.
+      - R3.3: The engine must load the Machine and Registry independently before calling load, so the checkpoint stores only position and execution, not machine or tool definitions.
+      - R3.4: Resume must not re-execute tools whose Entries already appear in the restored Execution; the engine continues forward from the last recorded position.
+
+  R5:
+    title: "Adapter Registration"
+    items:
+      - R5.1: Every adapter must implement the Checkpoint trait; adapters implement no other engine-facing trait.
+      - R5.2: The engine must accept a Checkpoint through its constructors (Engine::new and Engine::from_file) and expose it through an accessor method rather than a public field, because the Engine's constructor establishes the invariant that the adapter is wired before the first dispatch.
+      - R5.3: The engine module must not name any concrete adapter; adapters depend on the engine crate's port, never the reverse.
+
+  R6:
+    title: "In-Memory Adapter"
+    items:
+      - R6.1: An InMemoryCheckpoint adapter must store the last saved Position and Execution in memory and return them from load.
+      - R6.2: InMemoryCheckpoint::save must replace the stored Position and Execution with the values passed in; it must not append to a log or grow unbounded.
+      - R6.3: InMemoryCheckpoint::load must return an error when save has never been called, because there is no snapshot to restore.
+      - R6.4: InMemoryCheckpoint must be Send and Sync, as R1.5 requires of every adapter. Because save takes a shared reference, the adapter holds its snapshot behind a std::sync::Mutex, and it must not hold the guard across an await, per docs/constitutions/rust-style.yaml.
+
+  R7:
+    title: "No-Op Adapter"
+    items:
+      - R7.1: A NoopCheckpoint adapter must implement the Checkpoint trait with a save method that returns Ok(()) without persisting anything.
+      - R7.2: NoopCheckpoint::load must return an error indicating no snapshot exists, so callers can detect that persistence was disabled. It must not return an empty Position and Execution paired with an error, because a caller that ignores the error would then resume from a fabricated position.
+      - R7.3: NoopCheckpoint must be the default adapter when the caller does not supply one, so runs that do not need persistence pay no overhead.
+
+  R8:
+    title: "Idempotent Save"
+    items:
+      - R8.1: A save where the incoming Position and Execution compare equal to the last saved values must be a no-op and must not write a new snapshot to the backend.
+      - R8.2: A non-no-op save must persist exactly one new snapshot; the adapter must not produce duplicate snapshots for a single save call.
+      - R8.3: Equality for R8.1 must be structural equality derived on Position and Execution. Position, Entry, Result, and Signal all derive PartialEq, so the comparison is the derived one and needs no hand-written traversal.
+      - R8.4: Each Entry comparison compares state, signal, tool, and result field by field through the derived implementation. The result output field is a serde_json::Value, whose PartialEq is already structural, so no JSON round-trip is needed to compare it. The error and receipt fields compare as Option<String> and String. The metadata field is not part of the wire format and must be excluded from the comparison, so the derived PartialEq cannot be used on Result directly and a hand-written implementation must skip that one field.
+
+non_goals:
+  - We do not implement the Engine, the dispatch loop, or the run entry point. That is srd010-engine and srd003-async-dispatcher.
+  - We do not implement the Tool trait, the Result struct, or undo semantics. That is srd002-tool-contract.
+  - We do not implement the Registry or tool name resolution. That is srd011-registry.
+  - We do not implement a file-based adapter or any disk-persistent backend other than the port contract. The Dolt adapter is srd015-dolt-state-persistence.
+  - We do not implement the outcome classifier. That is srd008-outcome-classifier.
+  - We do not implement cross-process resume orchestration, scheduling, or transport. This SRD defines the in-process contract that a transport layer would call.
+  - We do not implement rollback, the rollback walk over Execution calling Tool::undo, selective undo, or compensation transactions. Rollback is not planned in any 00.x release; the Tool::undo method on the Tool trait stays (existing tools implement it), but the engine's rollback walk that consumes undo is not specified here. A later release may specify that walk; this SRD does not.
+
+acceptance_criteria:
+  - id: AC1
+    criterion: The Checkpoint trait, Position, Execution, and Entry types are defined with async save and load methods and the fields specified in R1, the trait is object-safe and Send plus Sync, and the wire format for Position, Execution, Entry, and the Result output, error, and receipt fields is as specified in R1
+    traces:
+      - R1.1
+      - R1.2
+      - R1.3
+      - R1.4
+      - R1.5
+      - R1.6
+      - R1.7
+      - R1.8
+      - R1.9
+      - R1.10
+
+  - id: AC2
+    criterion: The engine calls save after each tool completes and before the next lookup at the same recorded boundary the cancellation check uses, passing the current position and full execution, and propagates save errors as run-ending failures as specified in R2
+    traces:
+      - R2.1
+      - R2.2
+      - R2.3
+      - R2.4
+
+  - id: AC3
+    criterion: load returns the last persisted snapshot and the engine re-enters the dispatch loop at the restored position with machine and registry loaded independently, without re-executing recorded tools, as specified in R3
+    traces:
+      - R3.1
+      - R3.2
+      - R3.3
+      - R3.4
+
+  - id: AC5
+    criterion: Adapters implement Checkpoint and the engine accepts one through its constructors, exposing it through an accessor without naming any concrete adapter, as specified in R5
+    traces:
+      - R5.1
+      - R5.2
+      - R5.3
+
+  - id: AC6
+    criterion: InMemoryCheckpoint stores the last saved position and execution, replaces them on save, errors from load when save was never called, and is Send plus Sync with no mutex guard held across an await as specified in R6
+    traces:
+      - R6.1
+      - R6.2
+      - R6.3
+      - R6.4
+
+  - id: AC7
+    criterion: NoopCheckpoint implements save as a no-op, returns an error from load rather than an empty snapshot, and is the default adapter when none is supplied as specified in R7
+    traces:
+      - R7.1
+      - R7.2
+      - R7.3
+
+  - id: AC8
+    criterion: save is idempotent — equal position and execution produce no new snapshot, non-no-op saves produce exactly one new snapshot, equality is structural through PartialEq, and the Result comparison excludes the metadata field via a hand-written implementation as specified in R8
+    traces:
+      - R8.1
+      - R8.2
+      - R8.3
+      - R8.4

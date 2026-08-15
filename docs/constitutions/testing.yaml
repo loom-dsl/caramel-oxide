@@ -1,0 +1,124 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# Testing Constitution
+#
+# Rules for test naming, organization, and traceability. Scaffolded into
+# consuming projects so Claude and contributors follow a consistent
+# test structure.
+
+articles:
+  - id: T1
+    title: Hierarchical test naming
+    rule: |
+      Encode the release and use case into every test function name using a
+      fixed prefix: rel{NN}_{N}_uc{NNN}_descriptive_name.
+
+      rel{NN}_{N} identifies the release with the dot replaced by an
+      underscore (rel00.1 becomes rel00_1), because Rust identifiers and
+      cargo target names cannot contain dots.
+      uc{NNN} is the zero-padded use case number from the spec.
+      descriptive_name is snake_case and describes the behavior under test
+      in action-outcome form (e.g., create_returns_id,
+      start_fails_when_locked).
+
+      The prefix hierarchy enables filtering at any granularity, because
+      cargo test matches its filter as a substring of the full test path:
+
+        cargo test rel00_1                        # entire release suite
+        cargo test rel00_1_uc001                  # one use case
+        cargo test rel00_1_uc001_reaches_terminal # one test
+
+  - id: T2
+    title: One file per use case
+    rule: |
+      Group tests into one file per use case under a per-release directory:
+      tests/rel{NN}_{N}/uc{NNN}.rs (e.g., tests/rel00_1/uc001.rs). Cargo
+      compiles each tests/ subdirectory that contains a main.rs into one
+      integration test target, so each release directory carries a main.rs
+      that declares its use case modules and nothing else:
+
+        // tests/rel00_1/main.rs
+        mod helpers;
+        mod uc001;
+
+      Shared test infrastructure (fixtures, builders, setup) lives in
+      tests/rel{NN}_{N}/helpers.rs. Do not mix tests from different use cases
+      in the same file.
+
+      Release directories use an underscore where the release number has a
+      dot: release rel00.1 maps to tests/rel00_1/. The cargo target name is
+      the directory name, so the whole suite runs with
+      cargo test --test rel00_1.
+
+  - id: T3
+    title: Spec-to-code traceability
+    rule: |
+      Every test case entry in the test suite spec must reference the test
+      function that implements it. Every test function must appear in the
+      spec. No orphans in either direction.
+
+      When one test function covers multiple spec entries, each entry
+      references the same function. The entry with the closest name match
+      is the primary; others note the shared coverage.
+
+  - id: T4
+    title: Test count invariant
+    rule: |
+      The number of test functions in a suite must be greater than or equal
+      to the number of test case entries in the corresponding spec. Tests
+      may exceed the spec count (edge cases, performance tests) but must
+      never fall below it. Reorganizing tests must not reduce the total.
+
+  - id: T5
+    title: Cargo invocations per scope
+    rule: |
+      Cargo needs no per-use-case build targets; the naming convention in T1
+      and the directory layout in T2 give every scope a command:
+
+        cargo test                          # everything
+        cargo test --lib                    # unit tests only
+        cargo test --test rel00_1           # one release suite
+        cargo test rel00_1_uc001            # one use case, any suite
+        cargo test --test rel00_1 uc001     # one use case within one suite
+
+      Document the release-suite commands in the README build-and-test
+      section as releases land, so a reader does not have to derive them from
+      the directory listing.
+
+assertions: |
+  Use the standard library assertion macros: assert!, assert_eq!, and
+  assert_ne!. They carry no dependency and their failure output names the
+  file and line.
+
+  Assert on error variants with matches!:
+
+    assert!(matches!(err, MachineError::UnknownTool { .. }));
+
+  Prefer a test that returns Result and uses `?` for fallible setup over a
+  chain of unwrap() calls; reserve unwrap() and expect() for values whose
+  failure means the test itself is broken. When expect() is used, its message
+  states what was expected, not that something failed.
+
+  Do not add an external assertion crate. The built-in macros plus matches!
+  cover every case the specifications assert on, and each added test
+  dependency is one more thing a differential run has to reproduce.
+
+sections:
+  - tag: articles
+    title: Testing Principles
+    content: |
+      Five principles govern the testing phase: hierarchical test naming
+      (rel{NN}_{N}_uc{NNN}_descriptive_name), one file per use case under a
+      per-release directory with a main.rs declaring the modules,
+      bidirectional spec-to-code traceability, a test count invariant that
+      never allows fewer tests than spec entries, and cargo invocations that
+      select any scope from the whole workspace down to a single test.
+
+  - tag: assertions
+    title: Assertion Library
+    content: |
+      Tests use the standard library macros assert!, assert_eq!, and
+      assert_ne!, with matches! for error variants. Tests that need fallible
+      setup return Result and use the question mark operator. No external
+      assertion crate is used.

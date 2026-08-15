@@ -1,0 +1,351 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: test-rel-00.5
+title: Release 00.5 test suite
+release: rel00.5
+traces:
+  - rel00.5-uc001-budget-exhaustion
+
+tags:
+  - unit
+  - integration
+
+harness:
+  file: tests/rel00_5/uc001.rs
+  suite_command: cargo test --test rel00_5
+  case_command: cargo test rel00_5_uc001
+  note: |
+    Each case's test_fn names the Rust function that implements it, per
+    docs/constitutions/testing.yaml T1 and T3.
+
+preconditions:
+  - Clean git repository on main branch
+  - Cargo workspace initialized with the agent-machine crate
+  - The crate compiles with the 00.5 implementation (the classifier,
+    StateRole on State, and Dispatcher budget enforcement)
+
+test_cases:
+
+  # ------------------------------------------------------------------
+  # Use case: rel00.5-uc001-budget-exhaustion
+  # S1: The dispatcher halts with BudgetExceeded after the step budget is
+  #     exceeded and the machine routes to Failed; the classifier assigns
+  #     Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5).
+  # ------------------------------------------------------------------
+
+  - name: rel00.5-uc001-S1-clean-success-with-no-retry-cycles
+    test_fn: rel00_5_uc001_s1_clean_success_with_no_retry_cycles
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+        - {name: Validating, role: validation}
+        - {name: Succeeded, role: plain, terminal: true}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+        - {state: Validating, tool: validate}
+      terminal_success: true
+      operation: |
+        let convergence = classify(&machine, &execution, true, &ClassifierConfig::default());
+    expected:
+      - convergence == Convergence::Clean
+    traces:
+      - srd008-outcome-classifier AC1
+      - srd008-outcome-classifier AC2
+
+  - name: rel00.5-uc001-S1-recovery-after-validation-to-composing-return
+    test_fn: rel00_5_uc001_s1_recovery_after_validation_to_composing_return
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+        - {name: Validating, role: validation}
+        - {name: Succeeded, role: plain, terminal: true}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+        - {state: Validating, tool: validate}
+        - {state: Composing, tool: invoke_llm}
+        - {state: Succeeded, tool: finish}
+      terminal_success: true
+      operation: |
+        let convergence = classify(&machine, &execution, true, &ClassifierConfig::default());
+    expected:
+      - convergence == Convergence::Recovery
+      - the retry cycle is detected by StateRole (Validation to Composing),
+        not by state name
+    traces:
+      - srd008-outcome-classifier AC1
+      - srd008-outcome-classifier AC3
+
+  - name: rel00.5-uc001-S1-stuck-on-budget-exhaustion-with-repetition
+    test_fn: rel00_5_uc001_s1_stuck_on_budget_exhaustion_with_repetition
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+        - {name: Failed, role: plain, terminal: true}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+        - {state: Composing, tool: invoke_llm}
+        - {state: Composing, tool: invoke_llm}
+      terminal_success: false
+      operation: |
+        let config = ClassifierConfig { repetition_threshold: 3, late_window: 20 };
+        let convergence = classify(&machine, &execution, false, &config);
+    expected:
+      - convergence == Convergence::Stuck
+      - the (Composing, invoke_llm) pair recurs at the threshold within the
+        late-entries window
+    traces:
+      - srd008-outcome-classifier AC4
+      - srd008-outcome-classifier AC7
+
+  - name: rel00.5-uc001-S1-divergent-on-budget-exhaustion-without-repetition
+    test_fn: rel00_5_uc001_s1_divergent_on_budget_exhaustion_without_repetition
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+        - {name: Failed, role: plain, terminal: true}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+        - {state: Composing, tool: parse}
+        - {state: Composing, tool: search}
+      terminal_success: false
+      operation: |
+        let convergence = classify(&machine, &execution, false, &ClassifierConfig::default());
+    expected:
+      - convergence == Convergence::Divergent
+      - no (state, tool) pair recurs at or above the threshold in the late
+        entries
+    traces:
+      - srd008-outcome-classifier AC5
+
+  - name: rel00.5-uc001-S1-determinism-same-execution-same-type
+    test_fn: rel00_5_uc001_s1_determinism_same_execution_same_type
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+        - {name: Validating, role: validation}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+        - {state: Validating, tool: validate}
+        - {state: Composing, tool: invoke_llm}
+      operation: |
+        let first = classify(&machine, &execution, true, &ClassifierConfig::default());
+        let second = classify(&machine, &execution, true, &ClassifierConfig::default());
+    expected:
+      - first == second
+      - the classifier holds no mutable state between calls and performs no
+        I/O, clock, random, or network access
+      - repeated runs of the same binary agree, because the repetition count
+        does not read results back in HashMap iteration order
+    traces:
+      - srd008-outcome-classifier AC6
+
+  - name: rel00.5-uc001-S1-threshold-and-window-configurable-with-defaults
+    test_fn: rel00_5_uc001_s1_threshold_and_window_configurable_with_defaults
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+        - {state: Composing, tool: invoke_llm}
+      operation: |
+        let default_config = ClassifierConfig::default();
+        let custom = ClassifierConfig { repetition_threshold: 2, late_window: 20 };
+        let with_default = classify(&machine, &execution, false, &default_config);
+        let with_custom = classify(&machine, &execution, false, &custom);
+    expected:
+      - the Default implementation gives repetition_threshold 3 and
+        late_window 20
+      - with_default == Convergence::Divergent, since the count of 2 is below
+        the threshold of 3
+      - with_custom == Convergence::Stuck, since the count of 2 meets the
+        threshold of 2
+      - the decision tree applies terminal state first, then cycle count on
+        success, then repetition flag on failure
+    traces:
+      - srd008-outcome-classifier AC7
+
+  - name: rel00.5-uc001-S1-state-role-read-from-machine-not-name-matched
+    test_fn: rel00_5_uc001_s1_state_role_read_from_machine_not_name_matched
+    inputs:
+      machine_states:
+        - {name: Builder, role: composing}
+        - {name: Checker, role: validation}
+        - {name: Done, role: plain, terminal: true}
+      execution:
+        - {state: Builder, tool: build}
+        - {state: Checker, tool: check}
+        - {state: Builder, tool: build}
+        - {state: Done, tool: finish}
+      terminal_success: true
+      operation: |
+        let convergence = classify(&machine, &execution, true, &ClassifierConfig::default());
+    expected:
+      - convergence == Convergence::Recovery
+      - the validation state is named "Checker" and the composing state is
+        named "Builder"; neither name contains "valid" or "compos", so
+        name-matching would miss the cycle, and role-based detection catches it
+    traces:
+      - srd008-outcome-classifier AC1
+      - srd008-outcome-classifier AC3
+
+  - name: rel00.5-uc001-S1-empty-and-single-entry-executions-are-total
+    test_fn: rel00_5_uc001_s1_empty_and_single_entry_executions_are_total
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+      execution_empty: []
+      execution_single:
+        - {state: Composing, tool: invoke_llm}
+      operation: |
+        let empty_success = classify(&machine, &[], true, &ClassifierConfig::default());
+        let empty_failure = classify(&machine, &[], false, &ClassifierConfig::default());
+        let single_success = classify(&machine, &single, true, &ClassifierConfig::default());
+        let single_failure = classify(&machine, &single, false, &ClassifierConfig::default());
+    expected:
+      - empty_success == Convergence::Clean
+      - empty_failure == Convergence::Divergent
+      - single_success == Convergence::Clean
+      - single_failure == Convergence::Divergent
+      - classification is exhaustive and total for every execution
+    traces:
+      - srd008-outcome-classifier AC1
+
+  - name: rel00.5-uc001-S1-cancelled-execution-is-not-classified
+    test_fn: rel00_5_uc001_s1_cancelled_execution_is_not_classified
+    inputs:
+      machine_states:
+        - {name: Composing, role: composing}
+      execution:
+        - {state: Composing, tool: invoke_llm}
+      operation: |
+        run the dispatch loop with a token cancelled after the first tool,
+        then inspect the halt reason before classifying
+    expected:
+      - the halt reason reports cancellation, distinct from reaching a
+        terminal state and from budget exhaustion
+      - the caller does not pass a cancelled execution to the classifier, so
+        an operator-stopped run is never reported as Stuck or Divergent
+    traces:
+      - srd008-outcome-classifier AC1
+      - srd003-async-dispatcher AC8
+      - rel00.5-uc001-budget-exhaustion S2
+
+  # ------------------------------------------------------------------
+  # Budget enforcement and per-tool timeout (srd003 R6, AC6)
+  # ------------------------------------------------------------------
+
+  - name: rel00.5-uc001-S1-budget-exceeded-routes-to-failed
+    test_fn: rel00_5_uc001_s1_budget_exceeded_routes_to_failed
+    inputs:
+      machine_yaml: |
+        name: budget-loop
+        initial_state: Composing
+        terminal_states: [Failed]
+        states:
+          - {name: Composing, role: composing}
+          - {name: Failed, role: plain}
+        transitions:
+          - {state: Composing, signal: ToolDone, next: Composing, action: loop}
+          - {state: Composing, signal: BudgetExceeded, next: Failed}
+      step_budget: 3
+      operation: |
+        let d = Dispatcher::new(machine, registry, DefaultBuilder, NoopTracer::new(),
+            DispatcherConfig { step_budget: 3, ..Default::default() });
+        let exec = d.run("Composing", &SIGNAL_TOOL_DONE, &token).await?;
+    expected:
+      - run returns Ok, because BudgetExceeded routes to Failed rather than
+        producing an error
+      - the last execution entry carries the BudgetExceeded signal
+      - the entry's result error mentions the step budget
+      - the entry's metadata["budget_exceeded"] is "true"
+      - the machine halts at the Failed terminal state
+    traces:
+      - srd003-async-dispatcher AC6
+
+  - name: rel00.5-uc001-S1-budget-exceeded-no-handling-halts-with-error
+    test_fn: rel00_5_uc001_s1_budget_exceeded_no_handling_halts_with_error
+    inputs:
+      machine_yaml: |
+        name: budget-unhandled
+        initial_state: Composing
+        terminal_states: [Done]
+        transitions:
+          - {state: Composing, signal: ToolDone, next: Composing, action: loop}
+      step_budget: 2
+      operation: |
+        let d = Dispatcher::new(machine, registry, DefaultBuilder, NoopTracer::new(),
+            DispatcherConfig { step_budget: 2, ..Default::default() });
+        let err = d.run("Composing", &SIGNAL_TOOL_DONE, &token).await.unwrap_err();
+    expected:
+      - run returns Err carrying the budget-exceeded variant
+      - the execution record ends with a BudgetExceeded entry
+      - the dispatcher halts because no transition handles BudgetExceeded
+    traces:
+      - srd003-async-dispatcher AC6
+
+  - name: rel00.5-uc001-S1-default-budget-allows-normal-run
+    test_fn: rel00_5_uc001_s1_default_budget_allows_normal_run
+    inputs:
+      machine_yaml: |
+        name: budget-default
+        initial_state: Start
+        terminal_states: [Done]
+        transitions:
+          - {state: Start, signal: ToolDone, next: Done, action: step1}
+      operation: |
+        let d = Dispatcher::new(machine, registry, DefaultBuilder, NoopTracer::new(),
+            DispatcherConfig::default());
+        let exec = d.run("Start", &SIGNAL_TOOL_DONE, &token).await?;
+    expected:
+      - run returns Ok
+      - the execution has length 1
+      - the default step budget is 1000 and does not trigger BudgetExceeded
+        for a single-step run, so releases 00.1 through 00.4 do not regress
+    traces:
+      - srd003-async-dispatcher AC6
+
+  - name: rel00.5-uc001-S1-per-tool-timeout-emits-toolfailed
+    test_fn: rel00_5_uc001_s1_per_tool_timeout_emits_toolfailed
+    inputs:
+      machine_yaml: |
+        name: timeout-machine
+        initial_state: Start
+        terminal_states: [Failed]
+        transitions:
+          - {state: Start, signal: ToolDone, next: Mid, action: slow}
+          - {state: Mid, signal: ToolFailed, next: Failed, action: recover}
+      tool_timeout: 50ms
+      operation: |
+        let d = Dispatcher::new(machine, registry, DefaultBuilder, NoopTracer::new(),
+            DispatcherConfig { tool_timeout: Duration::from_millis(50), ..Default::default() });
+        let exec = d.run("Start", &SIGNAL_TOOL_DONE, &token).await?;
+    expected:
+      - run returns Ok, because the ToolFailed signal routes to Failed rather
+        than producing an error
+      - the first entry's signal is ToolFailed
+      - the first entry's result error mentions the timeout
+      - the first entry's metadata["timeout"] is "true"
+      - the second entry dispatches the recover tool and reaches Failed
+    traces:
+      - srd003-async-dispatcher AC6
+
+  - name: rel00.5-uc001-S1-per-tool-timeout-default-allows-normal-run
+    test_fn: rel00_5_uc001_s1_per_tool_timeout_default_allows_normal_run
+    inputs:
+      machine_yaml: |
+        name: timeout-default
+        initial_state: Start
+        terminal_states: [Done]
+        transitions:
+          - {state: Start, signal: ToolDone, next: Done, action: step1}
+      operation: |
+        let d = Dispatcher::new(machine, registry, DefaultBuilder, NoopTracer::new(),
+            DispatcherConfig::default());
+        let exec = d.run("Start", &SIGNAL_TOOL_DONE, &token).await?;
+    expected:
+      - run returns Ok
+      - the execution has length 1
+      - the default 300-second timeout does not interfere with normal execution
+    traces:
+      - srd003-async-dispatcher AC6

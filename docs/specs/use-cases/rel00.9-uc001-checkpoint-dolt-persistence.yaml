@@ -1,0 +1,113 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: rel00.9-uc001-checkpoint-dolt-persistence
+title: Checkpoint and Dolt State Persistence (Save Timing, Resume, Dolt Adapter)
+
+summary: |
+  The engine calls Checkpoint::save after each tool completes, persisting
+  the current position and execution record through an adapter supplied at
+  construction. A halted run resumes via load at the restored position without
+  re-executing recorded tools. The Dolt adapter persists each step as a
+  versioned commit with a receipt column holding the tool's opaque JSON
+  receipt, isolates concurrent runs on Dolt branches, and restores the
+  full execution from the latest commit on resume. This use case verifies
+  save timing, the resume contract, the Dolt schema, commit-per-step, and
+  branch isolation end-to-end. Rollback and undo are out of scope.
+
+actor: Developer running a state machine that must survive a process restart and audit each step
+
+trigger: Running the engine with a DoltCheckpoint adapter supplied at construction and resuming after a halt
+
+flow:
+  - F1: "Construct an Engine with a DoltCheckpoint adapter passed to Engine::new"
+  - F2: "Run the dispatch loop from the initial state"
+  - F3: "After each tool completes, the engine calls Checkpoint::save with the current Position and full Execution"
+  - F4: "The Dolt adapter initializes the schema (machines, transitions, execution_steps, tool_results) on first connection when the tables do not exist"
+  - F5: "The Dolt adapter inserts the step's execution_steps and tool_results rows, then commits the Dolt database with a message carrying run_id and step_index"
+  - F6: "The tool_results row persists output as a JSON blob, error as text or NULL, and the result's receipt as an opaque JSON string in the receipt column"
+  - F7: "Halt the run (process restart, crash, scheduled suspend, or cancellation at a recorded boundary)"
+  - F8: "On resume, construct a new Engine with the same Machine and Registry loaded independently, and the same Dolt adapter"
+  - F9: "Call Checkpoint::load to read the latest Dolt commit for the run_id on the run's branch"
+  - F10: "load reconstructs the Position from the last execution_steps row and the full Execution from all execution_steps and tool_results rows ordered by step_index ascending"
+  - F11: "load deserializes the output, error, and receipt columns back into the Result struct's fields"
+  - F12: "The engine re-enters the dispatch loop at the restored Position and continues forward without re-executing recorded tools"
+  - F13: "For a concurrent run, the adapter creates a Dolt branch named after the run_id so each run writes to an isolated branch; save and load operate on the run's branch, not main"
+
+touchpoints:
+  - T1: "Checkpoint port: save persists Position and Execution after each tool, load restores them on resume (srd009-checkpoint-port R1, R2, R3)"
+  - T2: "Checkpoint wire format: Position serializes as {state, signal}, Execution as a JSON array of Entry, the result's output as a serde_json::Value, the receipt as an opaque JSON string (srd009-checkpoint-port R1, R8)"
+  - T3: "Adapter registration: DoltCheckpoint implements Checkpoint and is supplied through the Engine's constructor; the engine names no concrete adapter (srd009-checkpoint-port R5)"
+  - T4: "In-memory and no-op adapters: NoopCheckpoint is the default when none is supplied; InMemoryCheckpoint stores the last saved position and execution (srd009-checkpoint-port R6, R7)"
+  - T5: "Idempotent save: equal position and execution produce no new snapshot; equality is structural through PartialEq, excluding the result metadata field (srd009-checkpoint-port R8)"
+  - T6: "Dolt integration: DoltCheckpoint implements Checkpoint, accepts a Dolt connection or repository path, initializes the schema on first use, and propagates save and load errors as run-ending failures (srd015-dolt-state-persistence R1)"
+  - T7: "Dolt schema: machines, transitions, execution_steps, and tool_results tables with a receipt column holding the opaque JSON string, generic across all state machines, created idempotently (srd015-dolt-state-persistence R2)"
+  - T8: "Dolt commit strategy: save commits exactly once per call after inserting the step's rows, carries step_index and signal as commit metadata, rolls back on insert failure and on early return (srd015-dolt-state-persistence R3)"
+  - T9: "Dolt execution step persistence: save inserts one execution_steps row per step with the correct step_index, replaces rather than duplicates on retry, back-fills prior entries for a run new to the database (srd015-dolt-state-persistence R4)"
+  - T10: "Dolt tool result persistence: save inserts one tool_results row per step with a deterministic result_id, serializes output as a JSON blob, error as text or NULL, persists the receipt as an opaque JSON string, and load deserializes them back into the Result (srd015-dolt-state-persistence R5)"
+  - T11: "Dolt resume: load reconstructs Position and Execution from the latest commit on the run's branch, errors when no checkpoint exists, the engine re-enters the dispatch loop at the restored position with the machine and registry loaded independently, without re-executing recorded tools (srd015-dolt-state-persistence R6)"
+  - T12: "Dolt concurrent runs: each run gets a Dolt branch named after its run_id, save and load operate on the run's branch, merge merges the branch back to main only after a terminal state and deletes the branch (srd015-dolt-state-persistence R8)"
+
+success_criteria:
+  - id: S1
+    criterion: The engine calls Checkpoint::save after each tool completes and before the next lookup, passing the current position and full execution, and propagates save errors as run-ending failures
+    traces:
+      - srd009-checkpoint-port AC2
+  - id: S2
+    criterion: load returns the last persisted snapshot and the engine re-enters the dispatch loop at the restored position with machine and registry loaded independently, without re-executing recorded tools
+    traces:
+      - srd009-checkpoint-port AC3
+  - id: S3
+    criterion: The Checkpoint trait, Position, Execution, and Entry types are defined with the wire format specified in R1, and adapters implement Checkpoint and are supplied through the Engine's constructor without the engine naming any concrete adapter
+    traces:
+      - srd009-checkpoint-port AC1
+      - srd009-checkpoint-port AC5
+  - id: S4
+    criterion: InMemoryCheckpoint stores the last saved position and execution and errors from load when save was never called, and NoopCheckpoint is the default adapter when none is supplied
+    traces:
+      - srd009-checkpoint-port AC6
+      - srd009-checkpoint-port AC7
+  - id: S5
+    criterion: save is idempotent, with equality structural through PartialEq over Position and Execution and a Result comparison that excludes the metadata field
+    traces:
+      - srd009-checkpoint-port AC8
+  - id: S6
+    criterion: The DoltCheckpoint adapter implements the Checkpoint trait, accepts a Dolt connection or repository path at construction, initializes the database on first use, propagates save and load errors as run-ending failures, and returns an error from load when no commit exists
+    traces:
+      - srd015-dolt-state-persistence AC1
+  - id: S7
+    criterion: The schema includes the machines, transitions, execution_steps, and tool_results tables with a receipt column holding the opaque JSON string, is generic across all state machines, and is created idempotently with CREATE TABLE IF NOT EXISTS
+    traces:
+      - srd015-dolt-state-persistence AC2
+  - id: S8
+    criterion: save commits exactly once per call after inserting the step's rows, carries step_index and signal as commit metadata, rolls back on insert failure and on early return, and does not commit on load
+    traces:
+      - srd015-dolt-state-persistence AC3
+  - id: S9
+    criterion: save inserts one execution_steps row per step with the correct step_index, state, and signal from the Entry, replaces rather than duplicates on retry, and back-fills prior entries for a run new to the database
+    traces:
+      - srd015-dolt-state-persistence AC4
+  - id: S10
+    criterion: save inserts one tool_results row per step with a deterministic result_id, serializes output as a JSON blob, serializes error as text or NULL, persists the receipt as an opaque JSON string in the receipt column, and load deserializes output, error, and receipt back into the Result
+    traces:
+      - srd015-dolt-state-persistence AC5
+  - id: S11
+    criterion: load reconstructs Position and Execution from the latest commit on the run's branch, errors when no checkpoint exists, and the engine re-enters the dispatch loop at the restored position without re-executing recorded tools
+    traces:
+      - srd015-dolt-state-persistence AC6
+  - id: S12
+    criterion: Each run gets a Dolt branch named after its run_id, save and load operate on the run's branch, merge merges the branch back to main only after a terminal state and deletes the branch, and calls referencing a deleted branch error
+    traces:
+      - srd015-dolt-state-persistence AC8
+  - id: S13
+    criterion: A run cancelled at a recorded boundary leaves a snapshot that resumes cleanly, because the save call and the cancellation check share the same boundary
+    traces:
+      - srd009-checkpoint-port AC2
+      - srd003-async-dispatcher AC8
+
+out_of_scope:
+  - Rollback, the rollback walk over Execution calling Tool::undo, and any engine-level rollback semantics (not planned in 00.x; the Tool::undo method stays on the Tool trait but the engine's rollback walk that consumes undo is not specified in srd009 or srd015)
+  - Undo semantics, reversibility enforcement, and the rollback walk (deferred to a later release)
+  - Cross-process resume orchestration, scheduling, or transport (srd009 and srd015 define the in-process contract a transport layer would call)
+  - Partial rollback, selective undo, or compensation transactions
+test_suite: test-rel-00.9

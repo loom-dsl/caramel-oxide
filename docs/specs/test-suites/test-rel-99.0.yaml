@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: test-rel-99.0
+title: Release 99.0 test suite
+release: rel99.0
+traces:
+  - rel99.0-uc001-rollback-execution
+
+tags:
+  - unit
+
+harness:
+  file: tests/rel99_0/uc001.rs
+  suite_command: cargo test --test rel99_0
+  case_command: cargo test rel99_0_uc001
+
+preconditions:
+  - Rollback (deferred) implemented
+  - Tools implement undo with recorded results
+
+# Placeholder: test cases will be added if the deferred rollback use case is scheduled.

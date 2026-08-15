@@ -1,0 +1,166 @@
+id: agent-machine-roadmap
+title: Agent Machine Roadmap
+
+releases:
+  - version: "00.0"
+    name: Core Engine and Machine Model
+    status: planned
+    description: |
+      Core engine library with Machine, Registry, Validator, and the
+      Engine::new and Engine::from_file constructors. This release delivers
+      load-time validation of every referenced tool and emittable signal
+      against the transition table.
+    use_cases:
+      - id: rel00.0-uc001-load-and-validate-machine
+        summary: Load machine.yaml and profile.yaml, validate tool references and signal coverage, reject on any failure
+        status: planned
+
+  - version: "00.1"
+    name: Dispatch Loop
+    status: planned
+    description: |
+      Async dispatcher with the fixed dispatch loop from the initial state to a
+      terminal state. This release delivers Engine::run and the per-transition
+      execution record built on the Machine, Registry, and Validator from 00.0.
+    use_cases:
+      - id: rel00.1-uc001-run-dispatch-loop
+        summary: Run the dispatch loop from the initial state to a terminal state, recording each transition
+        status: planned
+
+  - version: "00.2"
+    name: File Read/Write Machine
+    status: planned
+    description: |
+      ExecTool, ReadTool, and WriteTool via native file I/O, plus the
+      data-flow builder that turns one tool's Result into the next tool's
+      parameters. This release exercises the dispatch loop from 00.1 against
+      file tools and delivers ExecTool as a standalone dispatchable tool.
+    use_cases:
+      - id: rel00.2-uc001-read-write-file-machine
+        summary: State machine reads a source file, writes a transformed version, and validates the result
+        status: planned
+
+  - version: "00.3"
+    name: File Tools Exercise
+    status: planned
+    description: |
+      EditTool, FindTool, and ListTool via native file I/O. This release
+      exercises the file tools layer against the dispatcher from 00.2.
+    use_cases:
+      - id: rel00.3-uc001-exercise-file-tools
+        summary: State machine dispatches read, write, edit, find, and list tools in sequence
+        status: planned
+
+  - version: "00.4"
+    name: Dynamic Dispatch
+    status: planned
+    description: |
+      $tool resolution from the previous Result's output. This release delivers
+      runtime tool name resolution from the previous result against the
+      data-flow builder from 00.2.
+    use_cases:
+      - id: rel00.4-uc001-dynamic-dispatch
+        summary: Machine uses $tool dynamic dispatch where the tool name is resolved from the previous result
+        status: planned
+
+  - version: "00.5"
+    name: Budget Exhaustion
+    status: planned
+    description: |
+      Step budget enforcement and the BudgetExceeded signal routed to a Failed
+      terminal state. This release delivers budget control on top of the
+      dispatcher from 00.1.
+    use_cases:
+      - id: rel00.5-uc001-budget-exhaustion
+        summary: Machine loops until step budget exceeded, BudgetExceeded routes to Failed
+        status: planned
+
+  - version: "00.6"
+    name: Error Recovery
+    status: planned
+    description: |
+      ToolFailed routing to a recovery state, with the corrective tool
+      succeeding and the machine continuing to a terminal state. This release
+      delivers fault routing on top of the dispatcher from 00.1.
+    use_cases:
+      - id: rel00.6-uc001-error-recovery
+        summary: Tool emits ToolFailed, machine routes to recovery state, corrective tool succeeds
+        status: planned
+
+  - version: "00.7"
+    name: OTel Tracer Integration
+    status: planned
+    description: |
+      Tracer port integrated with the engine. This release delivers NDJSON
+      OpenTelemetry spans for each dispatch cycle and tool execution against the
+      Engine and Dispatcher from 00.1.
+    use_cases:
+      - id: rel00.7-uc001-machine-to-otel-traces
+        summary: Engine reads machine.yaml, runs the dispatch loop, and writes the execution as NDJSON OTel spans
+        status: planned
+
+  - version: "00.8"
+    name: Traceparent Linking
+    status: planned
+    description: |
+      CLI --traceparent flag linking the root run span to an upstream caller
+      trace. This release delivers W3C trace context parsing on top of the
+      Tracer from 00.7.
+    use_cases:
+      - id: rel00.8-uc001-traceparent-linking
+        summary: Engine accepts --traceparent CLI flag and links the root run span to the upstream trace
+        status: planned
+
+  - version: "00.9"
+    name: Checkpoint & Dolt State Persistence
+    status: planned
+    description: |
+      Checkpoint save timing, resume, and adapters from srd009, with the Dolt
+      schema, commit-per-step, and concurrent branches from srd015. The
+      engine calls Checkpoint::save after each tool completes, resumes via
+      load at the restored position without re-executing recorded tools, and
+      the Dolt adapter persists each step as a versioned commit with a
+      receipt column holding the tool's opaque JSON receipt. Rollback and
+      undo are excluded; the Tool::undo method stays on the Tool trait
+      but the engine's rollback walk that consumes undo is not specified in
+      00.x.
+    use_cases:
+      - id: rel00.9-uc001-checkpoint-dolt-persistence
+        summary: Engine calls Checkpoint::save after each tool, resumes via load, and the Dolt adapter persists each step as a versioned commit with branch isolation
+        status: planned
+
+  - version: "01.0"
+    name: Scoped Toolsets
+    status: planned
+    description: |
+      Per-state visible_tools declaration, PromptAssembler manifest
+      filtering, and manifest-violation rejection of hallucinated tool calls
+      from srd007. The machine declares which tools each state may call; the
+      PromptAssembler builds a filtered ToolManifest from the current
+      state's visible list and the Registry; a model call naming a tool
+      absent from the manifest is rejected before dispatch with a
+      ToolFailed manifest-violation error. Default visibility is full
+      Registry when a state omits the declaration.
+    use_cases:
+      - id: rel01.0-uc001-scoped-toolsets
+        summary: Machine declares visible_tools per state, PromptAssembler builds a filtered manifest, and the dispatcher rejects a hallucinated tool name before dispatch
+        status: planned
+
+  - version: "99.0"
+    name: Unscheduled
+    status: planned
+    description: |
+      Work items not yet assigned to a release. Rollback is deferred here:
+      the engine's rollback walk over Execution calling Tool::undo is not
+      specified in any 00.x or 01.0 release. The Tool::undo method stays on
+      the Tool trait (existing tools implement it); the walk that consumes
+      it is a future plan.
+    use_cases:
+      - id: rel99.0-uc001-rollback-execution
+        summary: Walk the execution backward calling undo on each tool with its recorded result (deferred)
+        status: planned
+
+prioritization:
+  - Focus on the earliest incomplete release
+  - Later use cases can be partially implemented if they share functionality with the current release
+  - Each issue should map to a use case in the roadmap

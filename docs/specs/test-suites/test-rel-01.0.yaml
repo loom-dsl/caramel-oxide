@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: test-rel-01.0
+title: Release 01.0 test suite
+release: rel01.0
+traces:
+  - rel01.0-uc001-scoped-toolsets
+
+tags:
+  - unit
+  - integration
+
+harness:
+  file: tests/rel01_0/uc001.rs
+  suite_command: cargo test --test rel01_0
+  case_command: cargo test rel01_0_uc001
+
+preconditions:
+  - Release 01.0 complete
+  - The machine declares visible_tools per state
+  - The PromptAssembler builds a filtered ToolManifest
+  - The Dispatcher rejects hallucinated tool names before Registry resolution
+
+# Placeholder: test cases will be added as the 01.0 use case is implemented.

@@ -1,0 +1,170 @@
+id: srd003-async-dispatcher
+title: Async Dispatcher with Per-Tool Tasks
+
+problem: |
+  A synchronous dispatch loop calls execute, waits for the result, and loops.
+  This couples the dispatcher to each tool's latency. A tool that blocks — an
+  LLM call, a human approval gate, a long-running build — blocks the entire
+  engine. There is no way to enforce a per-tool timeout without wrapping every
+  call in a task anyway, and no way to run tools concurrently when the machine
+  eventually allows it.
+
+  We need an asynchronous dispatcher where the dispatch loop waits on a channel
+  for messages from tools, and each tool runs in its own task. The dispatcher
+  is a message router: it receives a (state, signal, result) tuple, looks up
+  the next transition, spawns a task for the next tool, and waits for the next
+  message. Tools report back through the channel when they finish. This
+  decouples tool execution from the dispatch loop, makes per-tool timeouts
+  straightforward, and opens a path to concurrent tool dispatch in future
+  releases.
+
+goals:
+  - G1: Dispatcher task waits on a channel for tool results and routes transitions
+  - G2: Each tool dispatch spawns a task that runs execute and sends the result back
+  - G3: Typed message on the result channel carries signal, result, and originating state
+  - G4: $tool dynamic dispatch resolves the tool name from the previous tool's result
+  - G5: Previous tool's result feeds the next tool's parameters via a builder
+  - G6: Per-tool timeout and step budget enforced by the dispatcher
+  - G7: Tool panics, closed channels, and unexpected signals handled without crashing the engine
+  - G8: Cancellation halts the run at a recorded boundary so the checkpoint stays resumable
+
+requirements:
+  R1:
+    title: "Dispatcher Loop"
+    items:
+      - R1.1: The Dispatcher must run a single loop that receives messages from a result channel and routes transitions.
+      - R1.2: The Dispatcher must look up the next transition via Machine::lookup(state, signal) on each received message.
+      - R1.3: The Dispatcher must halt when the transition's next state is terminal, returning the complete execution record.
+      - R1.4: The Dispatcher must record each (state, signal, tool, result) tuple into the execution record before dispatching the next tool.
+      - R1.5: The Dispatcher must accept a ValidatedMachine (srd012-validator), a Registry, and a result channel receiver at construction time.
+  R2:
+    title: "Per-Tool Task"
+    items:
+      - R2.1: The Dispatcher must spawn a new tokio task for each tool dispatch via tokio::spawn.
+      - R2.2: The per-tool task must call Tool::execute(params, token) and send the result back on the result channel.
+      - R2.3: The per-tool task must convert a panic into a ToolFailed signal instead of crashing the engine. A panic in a spawned task aborts only that task and surfaces to the dispatcher as a JoinError whose is_panic method returns true; the dispatcher maps it to ToolFailed carrying the panic payload rendered as a string. The crate must build with the unwind panic strategy, because panic=abort would terminate the process before the JoinError is observed.
+      - R2.4: The per-tool task must respect a per-tool timeout via tokio::time::timeout; if execute does not return within the timeout, the task sends a ToolFailed signal with a timeout error.
+      - R2.5: The per-tool task must not block the dispatcher; the dispatcher continues waiting on the result channel after spawning the task.
+  R3:
+    title: "Result Channel and Message Type"
+    items:
+      - R3.1: The result channel must be a tokio::sync::mpsc channel of Message, where Message carries a Signal, a Result, and an originating state name (String).
+      - R3.2: The result channel must be created with capacity 1, the closest available equivalent to the reference implementation's unbuffered channel. A sender blocks until the dispatcher takes the previous message, so the dispatcher observes each result before the next is produced.
+      - R3.3: The Message type must hold the tool name (String) so the dispatcher knows which tool produced the result.
+      - R3.4: The Dispatcher must drop the sender when the machine halts, closing the channel and signalling completion to any waiting task.
+  R4:
+    title: "Dynamic Dispatch ($tool)"
+    items:
+      - R4.1: When a transition's action is "$tool", the Dispatcher must resolve the actual tool name from the previous tool's result output field.
+      - R4.2: The resolved tool name must be looked up in the Registry to obtain the Tool implementation.
+      - R4.3: If the resolved tool name does not exist in the Registry, the Dispatcher must emit a ToolFailed signal with an unknown-tool error.
+      - R4.4: When a transition's action is a static tool name (not "$tool"), the Dispatcher must look up that name directly in the Registry.
+  R5:
+    title: "Result Passing"
+    items:
+      - R5.1: The Dispatcher must pass the previous tool's Result into a builder that constructs the next tool's parameters.
+      - R5.2: The builder must accept a Result and return a HashMap<String, serde_json::Value> of named parameters for the next tool.
+      - R5.3: When the transition's action is a static tool name with no $tool dependency, the builder may return an empty or default parameter map.
+      - R5.4: The builder must be injectable so consuming projects can customize how tool outputs become tool inputs. Builders are supplied as trait objects held in a builder registry resolved at load time, so the Validator can check every referenced builder name before the first dispatch.
+  R6:
+    title: "Budget and Timeout"
+    items:
+      - R6.1: The Dispatcher must enforce a step budget (maximum number of dispatches); when exceeded, the Dispatcher halts with a BudgetExceeded signal.
+      - R6.2: The step budget must be configurable via the Dispatcher's constructor and defaults to a reasonable maximum (e.g., 1000).
+      - R6.3: The per-tool timeout must be configurable and defaults to a reasonable duration (e.g., 300 seconds).
+      - R6.4: When the step budget is exceeded, the Dispatcher must record the budget-exceeded condition in the execution record and halt.
+      - R6.5: The BudgetExceeded signal must route to a transition in the machine; if no transition handles it, the Dispatcher halts with an error.
+  R7:
+    title: "Error Handling"
+    items:
+      - R7.1: When a tool task sends a ToolFailed signal, the Dispatcher must route it via Machine::lookup; if no transition handles ToolFailed in the current state, the Dispatcher halts with an unhandled-signal error.
+      - R7.2: When the result channel closes unexpectedly (every sender dropped without the Dispatcher halting), the Dispatcher must halt with a channel-closed error.
+      - R7.3: When a tool task panics, the recovered payload must be packaged as a ToolFailed signal with the panic message in the Result error field.
+      - R7.4: The Dispatcher must never panic; every failure must be returned as a Result or routed as a signal. The Dispatcher must not call unwrap or expect on any value derived from a machine definition, a tool result, or a channel operation.
+  R8:
+    title: "Cancellation"
+    items:
+      - R8.1: The Dispatcher must accept a CancellationToken at construction and pass it into every Tool::execute call.
+      - R8.2: The Dispatcher must check the token between transitions, after recording the completed tool's tuple into the execution record and before dispatching the next tool.
+      - R8.3: When the token is cancelled, the Dispatcher must halt and return the execution record recorded so far, so a checkpoint written before cancellation remains resumable.
+      - R8.4: A cancelled run must be distinguishable from a completed run and from a budget-exhausted run, so the outcome classifier (srd008-outcome-classifier) is never handed a cancelled execution as if it were a terminal outcome.
+      - R8.5: The Dispatcher must not rely on dropping the dispatch future to cancel a run. Dropping cancels at the next await point, which may fall inside a tool that has already produced a side effect not yet recorded; R8.2 halts at a recorded boundary instead.
+
+non_goals:
+  - We do not implement the Machine struct or its loader. That is srd001-machine-core.
+  - We do not implement the Tool trait, Result, or Signal types. That is srd002-tool-contract.
+  - We do not implement the Registry or tool name resolution. That is srd011-registry.
+  - We do not implement concurrent multi-tool dispatch. The dispatcher dispatches one tool at a time but receives results asynchronously.
+  - We do not implement checkpoint, resume, or rollback. That is srd009-checkpoint-port.
+  - We do not implement the outcome classifier. That is srd008-outcome-classifier.
+  - We do not implement scoped toolsets or prompt assembly. That is srd007-scoped-toolsets.
+  - We do not define the builder functions themselves or the default builder's mapping. That is srd013-data-flow.
+
+acceptance_criteria:
+  - id: AC1
+    criterion: The Dispatcher runs a single loop that receives messages from a result channel and routes transitions via Machine::lookup as specified in R1
+    traces:
+      - R1.1
+      - R1.2
+      - R1.3
+      - R1.4
+      - R1.5
+
+  - id: AC2
+    criterion: Each tool dispatch spawns a tokio task that runs execute, sends the result back, converts a panic into ToolFailed through JoinError, and respects a timeout as specified in R2
+    traces:
+      - R2.1
+      - R2.2
+      - R2.3
+      - R2.4
+      - R2.5
+
+  - id: AC3
+    criterion: The result channel is an mpsc channel of Message carrying signal, result, tool name, and originating state, created with capacity 1 and closed on halt as specified in R3
+    traces:
+      - R3.1
+      - R3.2
+      - R3.3
+      - R3.4
+
+  - id: AC4
+    criterion: $tool dynamic dispatch resolves the tool name from the previous result and falls back to static lookup as specified in R4
+    traces:
+      - R4.1
+      - R4.2
+      - R4.3
+      - R4.4
+
+  - id: AC5
+    criterion: The builder passes the previous tool's result into the next tool's parameters as a HashMap of JSON values and is injectable through a builder registry as specified in R5
+    traces:
+      - R5.1
+      - R5.2
+      - R5.3
+      - R5.4
+
+  - id: AC6
+    criterion: The step budget and per-tool timeout are enforced and configurable as specified in R6
+    traces:
+      - R6.1
+      - R6.2
+      - R6.3
+      - R6.4
+      - R6.5
+
+  - id: AC7
+    criterion: Tool panics, closed channels, and unhandled signals are handled without crashing the engine, and the Dispatcher calls no unwrap or expect on external data, as specified in R7
+    traces:
+      - R7.1
+      - R7.2
+      - R7.3
+      - R7.4
+
+  - id: AC8
+    criterion: Cancellation is taken as a token, checked at a recorded boundary between transitions, halts with the execution record intact, and is distinguishable from completion and budget exhaustion, as specified in R8
+    traces:
+      - R8.1
+      - R8.2
+      - R8.3
+      - R8.4
+      - R8.5

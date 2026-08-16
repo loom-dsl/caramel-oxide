@@ -412,7 +412,7 @@ standard_crates:
   - "Async runtime: tokio"
   - "Cancellation: tokio-util (CancellationToken)"
   - "Error types: thiserror (library), anyhow (binary and tests)"
-  - "Serialization: serde with serde_yaml and serde_json"
+  - "Serialization: serde with serde_yaml and serde_json. serde_yaml is archived upstream at 0.9.34 and stays by ARCHITECTURE.yaml design decision 8; do not swap it for a fork without reading that decision first"
   - "Observability: opentelemetry"
   - "UUID generation: uuid"
 
@@ -697,7 +697,9 @@ sections:
       workspace crate, clap for CLI, tokio and tokio-util for async and
       cancellation, thiserror and anyhow for errors, serde with serde_yaml and
       serde_json, opentelemetry, and uuid. A new dependency needs a rationale
-      in ARCHITECTURE.yaml.
+      in ARCHITECTURE.yaml. serde_yaml is archived upstream at its final
+      release; design decision 8 records why we stay on it and what would
+      change that, so read it before proposing a fork.
   - tag: cli_conventions
     title: CLI Conventions
     content: |

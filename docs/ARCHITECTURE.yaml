@@ -591,6 +591,41 @@ design_decisions:
       - "Generics throughout: the registry cannot hold a heterogeneous tool set without an enum listing every tool type, which reintroduces the code change per tool that the YAML declaration exists to avoid"
       - "Trait objects throughout: pays dynamic dispatch on every internal call and degrades error messages for no seam anyone uses"
 
+  - id: 8
+    title: Staying on serde_yaml after its author archived it
+    decision: |
+      We keep serde_yaml 0.9.34 as the YAML deserializer. Its author archived
+      the crate and 0.9.34 is the final release, so the +deprecated suffix in
+      the version string is permanent. We reviewed the serde-compatible
+      alternatives in August 2026 and none improves on it. serde_norway and
+      serde_yaml_ng are forks of the same source; their last releases predate
+      the review by twenty and twenty-seven months against serde_yaml's
+      twenty-nine, and both wrap the same c2rust transliteration of libyaml
+      that serde_yaml wraps, one of them under a renamed crate. serde_yml
+      carries RUSTSEC-2025-0068, which reports a segmentation fault in its
+      serializer and an archived repository. The advisory database holds
+      nothing against the versions we ship: RUSTSEC-2018-0005 reaches
+      serde_yaml 0.8.4 and earlier, and RUSTSEC-2023-0075 reaches
+      unsafe-libyaml 0.2.10 and earlier, while we build against 0.9.34 and
+      0.2.11.
+
+      Three conditions reopen this. An advisory filed against serde_yaml or
+      unsafe-libyaml that reaches a version we ship. A serde-integrated
+      successor that accumulates a release history rather than a rename. A
+      YAML feature the specifications need that 0.9.34 cannot parse. saphyr is
+      the candidate to watch, because it parses YAML in safe Rust with no
+      transpiled C, but it exposes no serde deserializer, so adopting it means
+      writing deserialization for every document type by hand.
+    benefits:
+      - No migration is imposed on the parser that reads every machine definition, profile, and specification document
+      - A crate frozen at its final release cannot deliver a compromised update, which each maintained fork could
+      - The next reader who notices the +deprecated suffix finds a review with dates and advisory numbers instead of an oversight
+    alternatives_rejected:
+      - "serde_norway: renames unsafe-libyaml rather than replacing it, and had been quiet for twenty months at the time of review, so the migration buys a version string without a maintainer"
+      - "serde_yaml_ng: depends on the identical unsafe-libyaml crate and had been quiet longer than serde_yaml itself"
+      - "serde_yml: RUSTSEC-2025-0068 declares it unsound and unmaintained, trading an archived crate carrying no advisories for an archived crate carrying one"
+      - "saphyr: the only alternative with a genuinely different parser, but it is not serde-integrated, so it replaces a dependency swap with hand-written deserialization for every document type, which is a design change rather than a dependency change"
+
 technology_choices:
   - component: Language
     technology: Rust (edition 2024)
@@ -609,7 +644,11 @@ technology_choices:
     purpose: Explicit cancellation through the dispatch loop and into nested engines, per design decision 6
   - component: Serialization
     technology: serde with serde_yaml and serde_json
-    purpose: Machine, tool declarations, and profile parsing; execution and receipt encoding for checkpoint adapters
+    purpose: |
+      Machine, tool declarations, and profile parsing; execution and receipt
+      encoding for checkpoint adapters. serde_yaml is archived upstream at
+      0.9.34; design decision 8 records the review of the alternatives and the
+      conditions that reopen the choice.
   - component: Error types
     technology: thiserror (library), anyhow (binary and tests)
     purpose: Callers match on typed variants to route on failure kind; the binary reports a context chain

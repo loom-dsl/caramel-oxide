@@ -146,6 +146,20 @@ releases:
         summary: Machine declares visible_tools per state, PromptAssembler builds a filtered manifest, and the dispatcher rejects a hallucinated tool name before dispatch
         status: planned
 
+  - version: "01.1"
+    name: Boundary Tool
+    status: planned
+    description: |
+      The model-call boundary tool from srd014: a tool that carries a request
+      across the engine boundary to an external model or a nested engine,
+      propagates cancellation into the nested run, and maps the response to a
+      declared signal set. Scheduled here because the declarative end-state
+      leans on the boundary tool — a platform whose tools are declared rather
+      than coded still needs one tool that reaches the model. The use case and
+      test suite for this release are authored in a follow-up issue; this
+      entry records the scheduling decision.
+    use_cases: []
+
   - version: "99.0"
     name: Unscheduled
     status: planned

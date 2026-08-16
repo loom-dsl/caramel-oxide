@@ -189,6 +189,20 @@ releases:
         summary: A machine fans out to concurrent branches and a join state merges them under a declared policy, with deterministic recording and classification
         status: planned
 
+  - version: "99.2"
+    name: Declarative REST Tools (unscheduled)
+    status: planned
+    description: |
+      REST tools generated from profile declarations per
+      srd017-declarative-rest-tools: endpoint, method, located parameters,
+      and an ordered response-to-signal mapping, dispatched through the
+      host-bound HTTP capability port. Unscheduled; assigned a numbered
+      release when the core engine work it composes with is complete.
+    use_cases:
+      - id: rel99.2-uc001-declared-rest-tool
+        summary: A machine dispatches a tool that exists only as a declaration, generated at load time and exercised against a scripted stub through the HTTP port
+        status: planned
+
 prioritization:
   - Focus on the earliest incomplete release
   - Later use cases can be partially implemented if they share functionality with the current release

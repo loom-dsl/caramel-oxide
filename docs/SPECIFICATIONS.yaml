@@ -85,6 +85,11 @@ roadmap_summary:
     use_cases_done: 0
     use_cases_total: 1
     status: planned
+  - version: "99.2"
+    name: Declarative REST Tools (unscheduled)
+    use_cases_done: 0
+    use_cases_total: 1
+    status: planned
 
 srd_index:
   - id: srd001-machine-core
@@ -237,6 +242,12 @@ use_case_index:
     status: planned
     test_suite: test-rel-99.1
     path: specs/use-cases/rel99.1-uc001-parallel-fan-out-join.yaml
+  - id: rel99.2-uc001-declared-rest-tool
+    title: Declared REST Tool
+    release: "99.2"
+    status: planned
+    test_suite: test-rel-99.2
+    path: specs/use-cases/rel99.2-uc001-declared-rest-tool.yaml
 
 test_suite_index:
   - id: test-rel-00.0
@@ -330,6 +341,13 @@ test_suite_index:
       - rel99.1-uc001-parallel-fan-out-join
     test_case_count: 14
     path: specs/test-suites/test-rel-99.1.yaml
+  - id: test-rel-99.2
+    title: Release 99.2 test suite
+    release: rel99.2
+    traces:
+      - rel99.2-uc001-declared-rest-tool
+    test_case_count: 15
+    path: specs/test-suites/test-rel-99.2.yaml
 
 srd_to_use_case_mapping:
   - use_case: rel00.0-uc001-load-and-validate-machine
@@ -480,6 +498,22 @@ srd_to_use_case_mapping:
     srd: srd003-async-dispatcher
     why_required: Each branch runs the sequential dispatch cycle unchanged
     coverage: R1
+  - use_case: rel99.2-uc001-declared-rest-tool
+    srd: srd017-declarative-rest-tools
+    why_required: The use case exercises the declaration schema, generation, HTTP port, mapping, error taxonomy, and parameter binding end to end
+    coverage: R1, R2, R3, R4, R5, R6
+  - use_case: rel99.2-uc001-declared-rest-tool
+    srd: srd011-registry
+    why_required: The registry factory's rest arm generates the tool at load time
+    coverage: R3
+  - use_case: rel99.2-uc001-declared-rest-tool
+    srd: srd012-validator
+    why_required: Signal coverage validates against the declaration's derived emittable set
+    coverage: R2
+  - use_case: rel99.2-uc001-declared-rest-tool
+    srd: srd013-data-flow
+    why_required: The mapped response body reaches the next tool through the default builder
+    coverage: R2
 
 coverage_gaps: |
   The engine is not implemented. Sixteen SRDs, thirteen use cases, and

@@ -2,8 +2,8 @@ id: srd006-file-tools
 title: File Tools (Read, Write, Edit, Find, List) via Native File I/O
 
 problem: |
-  Agents manipulate files: read a source, write a target, edit a line, find
-  files matching a pattern, list a directory. Each operation is a file-system
+  Agents manipulate files: read a source, write a target, edit a line, scan
+  a file for matching lines, list a directory. Each operation is a file-system
   mutation or query that the tool layer performs through native I/O.
 
   We define five file tools that reach the filesystem through the capability
@@ -13,6 +13,17 @@ problem: |
   reversibility so the machine can validate it at load time. Read, find, and
   list are read-only (undo no-op, Reversibility::NoOp). Write and edit modify
   files (undo reverses, Reversibility::Reversible).
+
+  FindTool's name promises more than its behaviour delivers, and that gap is
+  kept knowingly. The tool reads one named file and returns its matching
+  lines (R4); it does not walk directories. The name and the narrow behaviour
+  are both inherited from spindle, and differential testing binds us to both:
+  machines reference tools by name and run on both engines, so renaming the
+  tool breaks name parity, and widening it to a directory search diverges
+  from the behaviour spindle implements. Directory traversal belongs to no
+  current tool — ListTool lists one directory without recursion — and a
+  future search tool with traversal, symlink, and ignore rules would be a new
+  SRD, not a change to this one.
 
   An earlier revision of this SRD specified that each file tool compose the
   exec tool (srd004-exec-tool) to shell out to cat, tee, sed, find, and ls. The

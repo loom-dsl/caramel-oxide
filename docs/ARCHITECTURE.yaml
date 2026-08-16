@@ -88,6 +88,7 @@ overview:
 
 interfaces:
   - name: Engine and Machine
+    spec_file: interfaces/ifc-engine-and-machine.yaml
     summary: |
       The Engine is the composition root. Consuming programs place a machine.yaml
       and a profile.yaml at configured paths and call the from_file constructor,
@@ -103,6 +104,7 @@ interfaces:
       drives tool calls that block.
 
   - name: Registry and Tool Declarations
+    spec_file: interfaces/ifc-registry-and-tool-declarations.yaml
     summary: |
       The Registry holds every registered tool (name, parameters, emittable
       signals, contract, reversibility, side effects). Tools are referenced by
@@ -117,6 +119,7 @@ interfaces:
       resolution touches no I/O.
 
   - name: Boundary Tool
+    spec_file: interfaces/ifc-boundary-tool.yaml
     summary: |
       A BoundaryTool extends Tool with a configured external target. For release
       00.x the only adapter is recursive agent delegation: the tool instantiates a
@@ -133,6 +136,7 @@ interfaces:
       would otherwise make the type infinitely sized.
 
   - name: Validator
+    spec_file: interfaces/ifc-validator.yaml
     summary: |
       The Validator runs cross-artifact consistency checks before the first
       transition. It confirms every referenced tool resolves, every emittable
@@ -147,6 +151,7 @@ interfaces:
       unvalidated machine cannot reach it.
 
   - name: Dispatcher
+    spec_file: interfaces/ifc-dispatcher.yaml
     summary: |
       The Dispatcher runs the fixed loop: look up the transition, resolve the
       tool, call execute, record the result, loop with the returned signal. It
@@ -159,6 +164,7 @@ interfaces:
       both arrive as trait objects from the Engine.
 
   - name: PromptAssembler
+    spec_file: interfaces/ifc-prompt-assembler.yaml
     summary: |
       The PromptAssembler reads the machine's per-state tool list for the current
       state, resolves it against the Registry, and emits a filtered ToolManifest.
@@ -170,6 +176,7 @@ interfaces:
       cancellation.
 
   - name: Outcome Classifier
+    spec_file: interfaces/ifc-outcome-classifier.yaml
     summary: |
       The Classifier is a pure, inference-free function from execution to
       convergence type. It reads the transition trace, counts retry cycles,
@@ -183,6 +190,7 @@ interfaces:
       in memory.
 
   - name: Tracer
+    spec_file: interfaces/ifc-tracer.yaml
     summary: |
       The Tracer port receives span events for each dispatch cycle and each tool
       execution, and writes them through an adapter. The NDJSON adapter emits
@@ -197,6 +205,7 @@ interfaces:
       is cancelling.
 
   - name: Checkpoint and Resume
+    spec_file: interfaces/ifc-checkpoint-and-resume.yaml
     summary: |
       The Checkpoint port separates what gets persisted (engine position and
       execution) from how a storage backend persists it. The engine's position
@@ -211,12 +220,6 @@ interfaces:
       are held as Box<dyn Checkpoint>. The port defines the serialized shapes
       for Position, Execution, and Result through serde, so adapters share one
       encoding rather than each inventing its own.
-
-  # Every entry above carries name and summary but no spec_file, because the
-  # standalone specification files that docs/constitutions/interface.yaml I1
-  # and I2 require do not exist in this repository yet. Authoring them is
-  # tracked separately; adding spec_file paths now would point at files that
-  # are not there.
 
 components:
   - name: Engine

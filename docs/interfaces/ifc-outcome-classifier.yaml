@@ -1,0 +1,38 @@
+id: ifc-outcome-classifier
+name: Outcome Classifier
+
+summary: |
+  The classifier is a pure, inference-free function from a completed
+  execution record to exactly one convergence type. It reads only the trace —
+  retry cycles between validation and composing states, repetition in late
+  dispatches, the terminal state — and the same record always yields the same
+  type.
+
+data_structures:
+  - name: Convergence type
+    description: The closed outcome taxonomy
+    fields:
+      - "one of: Clean — reached a terminal state with no retry cycles; Recovery — reached a terminal state after retry cycles; Stuck — repetition without progress in the late trace; Divergent — halted without reaching a terminal state"
+  - name: Classifier thresholds
+    description: The configuration fixed at construction
+    fields:
+      - "repetition threshold: how many identical (state, tool) late entries count as stuck"
+      - "late-entries window: how much of the record's tail the repetition scan reads"
+
+operations:
+  - name: classify
+    description: |
+      Assign the convergence type from the record alone. Retry cycles are
+      counted by state role — a return from a validation state to a composing
+      state — never by parsing state names. For a record containing fan-outs,
+      classification consumes the declaration-ordered fold, so branch
+      interleaving cannot change the answer.
+    parameters:
+      - "execution: the completed execution record"
+    returns: "exactly one Convergence type"
+
+references:
+  - srd008-outcome-classifier
+  - srd016-parallel-machines
+  - rel00.5-uc001-budget-exhaustion
+  - rel00.6-uc001-error-recovery

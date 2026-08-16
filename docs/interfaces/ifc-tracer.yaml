@@ -1,0 +1,45 @@
+id: ifc-tracer
+name: Tracer
+
+summary: |
+  The Tracer port receives span events for the run, each dispatch cycle, and
+  each tool execution, and an adapter writes them out — one JSON object per
+  line for the OpenTelemetry NDJSON adapter, nowhere for the no-op adapter.
+  The root span links to an upstream caller when a trace context is supplied,
+  so an engine run appears inside the caller's trace.
+
+data_structures:
+  - name: Span
+    description: One traced operation with explicit context, never ambient state
+    fields:
+      - "name: which operation — run, dispatch cycle, or tool execution"
+      - "context: the span's identity and its parent's, carried explicitly"
+      - "attributes: the operation's recorded details — state, signal, tool name, outcome"
+      - "timing: start and end"
+  - name: Trace context
+    description: The upstream link a caller may supply
+    fields:
+      - "traceparent: the W3C trace context string identifying the caller's trace and span"
+
+operations:
+  - name: start span
+    description: Open a span under an explicit parent context; the root run span parents to the supplied trace context when one exists
+    parameters:
+      - "name: the operation"
+      - "parent: the enclosing span's context, or the upstream Trace context for the root"
+    returns: "the new span's context, passed explicitly to children"
+  - name: end span
+    description: Close a span with its attributes and timing; emission completes even during cancellation, because an abandoned write leaves a truncated trace
+    parameters:
+      - "context: the span being closed"
+      - "attributes: the recorded details"
+    returns: nothing
+  - name: flush
+    description: Drain buffered spans through the adapter; the engine flushes on every exit path
+    parameters: []
+    returns: "nothing, or the write failure"
+
+references:
+  - srd005-otel-trace-instrumentation
+  - rel00.7-uc001-machine-to-otel-traces
+  - rel00.8-uc001-traceparent-linking

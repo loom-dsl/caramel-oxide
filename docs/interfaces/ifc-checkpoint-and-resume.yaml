@@ -1,0 +1,44 @@
+id: ifc-checkpoint-and-resume
+name: Checkpoint and Resume
+
+summary: |
+  The Checkpoint port separates what gets persisted — engine position and
+  execution — from how a backend stores it. The engine saves after every tool
+  completion, so a snapshot always exists at a recorded boundary, and resume
+  re-enters the loop at the restored position without re-executing recorded
+  tools. This contract is the engine-facing half of the port; the
+  storage-facing contract belongs to the persistence requirements.
+
+data_structures:
+  - name: Position
+    description: Where the run stands, sufficient to resume
+    fields:
+      - "state: current state name"
+      - "signal: last signal"
+      - "branches: per unresolved branch during a fan-out, that branch's state and last signal"
+  - name: Serialized snapshot
+    description: The persisted pair, in the port's shared encoding so every adapter reads every adapter's writes
+    fields:
+      - "position: Position"
+      - "execution: the execution record, including each result's receipt exactly as the tool produced it"
+
+operations:
+  - name: save
+    description: Persist the snapshot after a tool completes; saving the same snapshot twice is harmless, so a retried save cannot corrupt the record
+    parameters:
+      - "position: Position"
+      - "execution: the execution record"
+      - "cancellation token: the run's token, honoured because an adapter may write to slow storage"
+    returns: "nothing, or the persistence failure"
+  - name: load
+    description: Restore the most recent snapshot for the run being resumed
+    parameters:
+      - "cancellation token: the run's token"
+    returns: "the Serialized snapshot, or the absence of one, or the read failure"
+
+announcements:
+  - "The engine calls save after every tool completion and before the next dispatch, so cancellation between transitions always finds a persisted boundary"
+
+references:
+  - srd009-checkpoint-port
+  - rel00.9-uc001-checkpoint-dolt-persistence

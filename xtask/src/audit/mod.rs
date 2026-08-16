@@ -167,7 +167,7 @@ mod tests {
         assert_eq!(tree.srds.len(), 15, "software requirements documents");
         assert_eq!(tree.use_cases.len(), 12, "use cases");
         assert_eq!(tree.suites.len(), 12, "test suites");
-        assert_eq!(tree.roadmap.doc.releases.len(), 12, "roadmap releases");
+        assert_eq!(tree.roadmap.doc.releases.len(), 13, "roadmap releases");
         assert_eq!(tree.specifications.doc.srd_index.len(), 15, "srd index");
     }
 

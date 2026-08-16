@@ -46,7 +46,11 @@ overview:
     the registry, calls the tool's execute method, records the result, and loops
     with the returned signal. The tool never knows the machine's state; the
     machine never knows the tool's internals. The engine is the only participant
-    that touches both, and it does so generically.
+    that touches both, and it does so generically. Design decision 10 extends
+    the cycle with declared fan-out and join: a parallel state runs the same
+    cycle per branch and a join state merges branches under a declared policy.
+    The parallel constructs are specified in a forthcoming SRD; until it lands,
+    the sequential cycle described here is the whole coordination story.
 
     The machine declares control flow but not the data that moves between
     tools. The builder layer (srd013) supplies that data flow: each transition
@@ -626,6 +630,111 @@ design_decisions:
       - "serde_yml: RUSTSEC-2025-0068 declares it unsound and unmaintained, trading an archived crate carrying no advisories for an archived crate carrying one"
       - "saphyr: the only alternative with a genuinely different parser, but it is not serde-integrated, so it replaces a dependency swap with hand-written deserialization for every document type, which is a design change rather than a dependency change"
 
+  - id: 9
+    title: Runtime-agnostic core
+    decision: |
+      The engine core names no executor. Library code uses plain async fns and
+      awaits futures; spawning, timeouts, channels, and cancellation tokens are
+      obtained through the engine's construction parameters or realized in
+      adapters. tokio and tokio-util appear in the native binary and in native
+      adapters only. The core's cancellation contract from decision 6 stands
+      unchanged — cancellation is explicit, checked between transitions, and
+      halts at a recorded boundary — but the token type that carries it is a
+      construction-time binding, satisfied by tokio-util natively and by the
+      host's equivalent in a WASM component.
+
+      The wasmCloud target forces this. A WASM component has no tokio runtime;
+      it gets async from the host through WASI interfaces. A core that calls
+      an executor by name runs on exactly one platform, and the difference
+      never surfaces natively — it surfaces the day the second target is
+      attempted, as a rewrite.
+    benefits:
+      - One engine core compiles for native and wasm32 targets; the platform difference lives in adapters small enough to review
+      - Specifications state behaviour (spawn, timeout, deliver, cancel) rather than vendor APIs, so they remain testable on both targets
+      - The executor becomes a construction-time choice, which is the same seam the Checkpoint and Tracer ports already use
+    alternatives_rejected:
+      - "tokio throughout the core: compiles today, and welds the engine to the one platform that has tokio; the cost is invisible until the WASM build fails wholesale"
+      - "A runtime abstraction crate (async-executor, agnostik): adds a dependency to abstract two cases we can name, when a construction parameter does the same with none"
+      - "Separate native and WASM engine cores: two implementations of one specification is the divergence problem this project exists to measure, imported into its own codebase"
+
+  - id: 10
+    title: Concurrency as machine constructs
+    decision: |
+      Parallelism is declared in machine.yaml — parallel states that fan a
+      transition out to concurrent branches, and join states that merge them
+      under a declared policy — and interpreted by the engine. Machine authors
+      never touch a thread, a task handle, or a lock; the engine may realize
+      branches however the platform allows, concurrent tasks natively or
+      host-scheduled work in a component. Synchronization is the join state's
+      declared policy, validated at load time like every other construct, and
+      branch executions are recorded so the audit and resume properties of
+      decision 5 survive fan-out.
+
+      This is the only concurrency model that works on every target. WASM
+      components have no threads, and wasmCloud scales by instances, not by
+      shared memory. A machine whose concurrency is declared routes around
+      that constraint; a machine whose concurrency is a thread primitive
+      cannot run there at all. It is also the declarative bet this project
+      makes, applied to one more dimension: control flow moved into data, and
+      concurrency follows it.
+    benefits:
+      - Concurrency is readable in the YAML and validated before any tool runs, like every transition already is
+      - The same machine runs on hosts with threads, with an executor, or with neither
+      - Deterministic outcome classification extends to concurrent runs because branch results merge at declared points rather than at arbitrary interleavings
+    alternatives_rejected:
+      - "Thread or task primitives in tool code: invisible to the validator, unportable to WASM, and concurrency becomes a property of the implementation instead of the machine"
+      - "Instance-level concurrency only (one machine per wasmCloud instance): pushes fan-out into the host application, so the machine no longer describes the agent's actual control flow"
+
+  - id: 11
+    title: Tool effects through capability ports
+    decision: |
+      Every effectful facility a tool touches — network, filesystem, clock,
+      process execution — is reached through a port the host binds at engine
+      construction, not through ambient authority. On native, the bindings
+      wrap std, reqwest, or equivalents; in a wasmCloud component, they wrap
+      wasi:http, wasi:filesystem, and the host's clock. A tool declaration
+      names the capabilities it needs, and a host that does not grant a
+      capability fails the tool at load time, not mid-run.
+
+      WASM makes this mandatory — a component has no ambient filesystem or
+      network, only granted interfaces — but the design earns its place
+      natively too: a tool whose effects are enumerated in its declaration can
+      be sandboxed, audited, and mocked at the port, and the load-time
+      validation that already covers signals extends to capabilities.
+    benefits:
+      - The same tool specification runs on both targets; only the port bindings differ
+      - A machine's full effect surface is readable from its tool declarations before anything runs
+      - Test doubles bind at the ports, so tool contract tests run without a network or a real filesystem
+    alternatives_rejected:
+      - "Ambient authority natively, ports only for WASM: the two targets then run different tool code, and the native build stops being evidence about the component build"
+      - "Effect enumeration by convention (documentation only): unverifiable; the validator cannot reject a tool that reaches past its declaration"
+
+  - id: 12
+    title: Storage port with key-value semantics and versioned serialization
+    decision: |
+      The checkpoint storage contract is get, put, and scan over keys. Version
+      awareness lives in the serialized envelope, not in the store: every
+      persisted position and execution carries a schema version, and adapters
+      migrate on read. Any store that provides ordered key access can be an
+      adapter — wasi:keyvalue in a wasmCloud component, an embedded store or
+      GlueSQL natively — and no adapter is asked for SQL, transactions, or
+      branch history.
+
+      Narrowing the contract to the least capable target is what makes the
+      port portable; pushing versioning into the envelope is what makes
+      persisted state outlive any one store. A run checkpointed under an old
+      schema restores under a new engine because the envelope announces its
+      version and the adapter migrates it, regardless of which backend held
+      the bytes.
+    benefits:
+      - wasi:keyvalue satisfies the contract natively, so the component target needs no storage shim
+      - Serialized state is portable across adapters; migrating stores is a copy, not a schema conversion
+      - Adapters stay small enough to verify, because the contract is three operations rather than a query language
+    alternatives_rejected:
+      - "SQL as the port contract (GlueSQL as the interface): couples every adapter to the fattest option; wasi:keyvalue cannot satisfy it without an embedded SQL engine in the component"
+      - "Dolt as the named backend: does not run in a WASM host, and its branch history couples versioning to one database when the envelope can carry the version itself"
+      - "Version-per-store (each adapter defines its own migration): persisted runs stop being portable across adapters, and each backend re-solves the same migration problem"
+
 technology_choices:
   - component: Language
     technology: Rust (edition 2024)
@@ -636,12 +745,25 @@ technology_choices:
       concurrent dispatcher would otherwise carry. The absence of a runtime
       makes the library embeddable in a consuming binary without imposing a
       scheduler on it.
-  - component: Async runtime
+  - component: Async runtime (native)
     technology: tokio
-    purpose: Tool execution, boundary tools, and checkpoint adapters perform I/O; tokio supplies the executor and the task primitives
-  - component: Cancellation
+    purpose: |
+      Executor for the native binary and native adapters. The engine core
+      names no executor per design decision 9; tokio supplies task primitives
+      at the adapter layer, and a wasmCloud component gets its async from the
+      host instead.
+  - component: Cancellation (native)
     technology: tokio-util (CancellationToken)
-    purpose: Explicit cancellation through the dispatch loop and into nested engines, per design decision 6
+    purpose: |
+      Native realization of the explicit cancellation contract from design
+      decision 6. The core's contract names the behaviour; the token type is
+      bound at construction per design decision 9.
+  - component: WASM host bindings
+    technology: wasi:http, wasi:keyvalue, wasi:filesystem
+    purpose: |
+      Component-target realizations of the capability ports from design
+      decision 11 and the storage port from design decision 12. Bound in
+      place of the native adapters when the engine runs in wasmCloud.
   - component: Serialization
     technology: serde with serde_yaml and serde_json
     purpose: |

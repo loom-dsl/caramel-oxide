@@ -202,6 +202,8 @@ mod tests {
         for dir in ["software-requirements", "use-cases", "test-suites"] {
             fs::create_dir_all(docs.join("specs").join(dir)).expect("create fixture dir");
         }
+        fs::create_dir_all(docs.join("interfaces")).expect("create interfaces dir");
+        fs::write(docs.join("ARCHITECTURE.yaml"), "interfaces: []\n").expect("write architecture");
         fs::write(
             docs.join("road-map.yaml"),
             "id: r\ntitle: t\nreleases: []\n",

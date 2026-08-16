@@ -533,11 +533,10 @@ coverage_gaps: |
 
   The interface specification files exist under docs/interfaces/ — nine
   ports, one per ARCHITECTURE.yaml interface entry, each referenced by a
-  spec_file field — but the audit does not read them. None of its checks
-  resolves spec_file paths, matches interface names, or verifies the
-  references lists, so the interface layer's consistency rests on review
-  until the audit gains an interface check, which is tracked as its own
-  issue.
+  spec_file field — and the audit reads them: its interface checks resolve
+  every spec_file, match ids to filenames and names to their ARCHITECTURE
+  entries, flag orphaned files, and verify the references lists and any
+  SRD interface references against the tree.
 
   Two releases carry stub test suites. test-rel-01.0 and test-rel-99.0 have no
   test cases, matching spindle, because their releases are unstarted. Their

@@ -51,6 +51,13 @@ pub struct Srd {
     pub requirements: IndexMap<String, RequirementGroup>,
     pub non_goals: Vec<String>,
     pub acceptance_criteria: Vec<AcceptanceCriterion>,
+    /// Interfaces this SRD provides an implementation for. Optional per
+    /// `interface.yaml`; every entry must name a declared interface.
+    #[serde(default)]
+    pub implemented_by: Vec<String>,
+    /// Interfaces this SRD consumes. Optional, same resolution rule.
+    #[serde(default)]
+    pub used_by: Vec<String>,
 }
 
 /// One `R<n>` group of requirement items.
@@ -203,6 +210,38 @@ pub struct Mapping {
     pub coverage: String,
 }
 
+/// An interface specification file under `docs/interfaces/`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct InterfaceSpec {
+    pub id: String,
+    pub name: String,
+    pub summary: String,
+    /// SRD and use case ids the interface traces to. Optional per the
+    /// interface-specification format; every entry must resolve.
+    #[serde(default)]
+    pub references: Vec<String>,
+}
+
+/// The slice of `ARCHITECTURE.yaml` the interface check reads.
+///
+/// The document holds far more; only the interface declarations are typed
+/// here, and serde ignores the rest.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Architecture {
+    pub interfaces: Vec<ArchInterface>,
+}
+
+/// One interface entry in `ARCHITECTURE.yaml`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ArchInterface {
+    pub name: String,
+    /// Required by `interface.yaml` I2; typed as optional so an entry that
+    /// omits it loads and the check can report the omission as a finding
+    /// rather than the loader failing the whole tree.
+    #[serde(default)]
+    pub spec_file: Option<String>,
+}
+
 /// Everything under `docs/` that a check reads, loaded once.
 #[derive(Debug)]
 pub struct DocsTree {
@@ -210,8 +249,10 @@ pub struct DocsTree {
     pub srds: Vec<Doc<Srd>>,
     pub use_cases: Vec<Doc<UseCase>>,
     pub suites: Vec<Doc<TestSuite>>,
+    pub interfaces: Vec<Doc<InterfaceSpec>>,
     pub roadmap: Doc<Roadmap>,
     pub specifications: Doc<Specifications>,
+    pub architecture: Doc<Architecture>,
 }
 
 /// Returned when the specification tree cannot be read.
@@ -251,8 +292,10 @@ impl DocsTree {
             srds: load_dir(&specs.join("software-requirements"))?,
             use_cases: load_dir(&specs.join("use-cases"))?,
             suites: load_dir(&specs.join("test-suites"))?,
+            interfaces: load_dir(&root.join("interfaces"))?,
             roadmap: load_file(&root.join("road-map.yaml"))?,
             specifications: load_file(&root.join("SPECIFICATIONS.yaml"))?,
+            architecture: load_file(&root.join("ARCHITECTURE.yaml"))?,
         })
     }
 }

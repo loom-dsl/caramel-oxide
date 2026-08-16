@@ -21,8 +21,10 @@ pub struct TreeBuilder {
     srds: Vec<Doc<super::model::Srd>>,
     use_cases: Vec<Doc<super::model::UseCase>>,
     suites: Vec<Doc<super::model::TestSuite>>,
+    interfaces: Vec<Doc<super::model::InterfaceSpec>>,
     roadmap_ids: Vec<String>,
     spec_yaml: String,
+    arch_yaml: String,
 }
 
 impl TreeBuilder {
@@ -32,8 +34,10 @@ impl TreeBuilder {
             srds: Vec::new(),
             use_cases: Vec::new(),
             suites: Vec::new(),
+            interfaces: Vec::new(),
             roadmap_ids: Vec::new(),
             spec_yaml: spec_yaml(&SpecIndex::default()),
+            arch_yaml: arch_yaml(&[]),
         }
     }
 
@@ -52,6 +56,21 @@ impl TreeBuilder {
     pub fn suite(mut self, file: &str, yaml: &str) -> Self {
         self.suites
             .push(parse(&self.name, "test-suites", file, yaml));
+        self
+    }
+
+    /// Adds an interface specification file under `interfaces/`.
+    pub fn interface(mut self, file: &str, yaml: &str) -> Self {
+        let path = PathBuf::from(format!("fixtures/{}/interfaces/{file}", self.name));
+        let doc = serde_yaml::from_str(yaml)
+            .unwrap_or_else(|e| panic!("fixture {file} is not a valid interface: {e}\n{yaml}"));
+        self.interfaces.push(Doc { path, doc });
+        self
+    }
+
+    /// Declares the ARCHITECTURE interface entries. Absent, the list is empty.
+    pub fn architecture(mut self, yaml: &str) -> Self {
+        self.arch_yaml = yaml.to_string();
         self
     }
 
@@ -77,10 +96,12 @@ impl TreeBuilder {
                 &roadmap_yaml(&self.roadmap_ids),
             ),
             specifications: parse(&self.name, "", "SPECIFICATIONS.yaml", &self.spec_yaml),
+            architecture: parse(&self.name, "", "ARCHITECTURE.yaml", &self.arch_yaml),
             root,
             srds: self.srds,
             use_cases: self.use_cases,
             suites: self.suites,
+            interfaces: self.interfaces,
         }
     }
 }
@@ -275,6 +296,40 @@ fn roadmap_yaml(use_case_ids: &[String]) -> String {
             let _ = writeln!(out, "      - id: {id}");
             out.push_str("        status: planned\n");
         }
+    }
+    out
+}
+
+/// Builds an interface specification with the given references.
+pub fn interface_yaml(id: &str, name: &str, references: &[&str]) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "id: {id}");
+    let _ = writeln!(out, "name: {name}");
+    out.push_str("summary: |\n  fixture\n");
+    if !references.is_empty() {
+        out.push_str("references:\n");
+        for reference in references {
+            let _ = writeln!(out, "  - {reference}");
+        }
+    }
+    out
+}
+
+/// Builds an ARCHITECTURE document holding the given interface entries.
+///
+/// Each entry is a name and an optional `spec_file`, matching the two shapes
+/// the check distinguishes.
+pub fn arch_yaml(entries: &[(&str, Option<&str>)]) -> String {
+    let mut out = String::from("interfaces:\n");
+    if entries.is_empty() {
+        out = String::from("interfaces: []\n");
+    }
+    for (name, spec_file) in entries {
+        let _ = writeln!(out, "  - name: {name}");
+        if let Some(path) = spec_file {
+            let _ = writeln!(out, "    spec_file: {path}");
+        }
+        let _ = writeln!(out, "    summary: fixture");
     }
     out
 }

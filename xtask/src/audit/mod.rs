@@ -10,6 +10,7 @@
 
 pub mod finding;
 pub mod index;
+pub mod interfaces;
 
 // Some fields no check reads. They are not dead: every one is required by
 // serde, so a document missing `title`, `goals`, or `out_of_scope` fails to
@@ -51,6 +52,8 @@ const CHECKS: &[Check] = &[
     index::test_case_traces,
     naming::filename_conventions,
     naming::test_fn_names,
+    interfaces::interface_resolution,
+    interfaces::srd_interface_references,
 ];
 
 /// Loads the repository's own tree, for tests that assert the checks accept it.
@@ -83,10 +86,11 @@ pub fn run_at(docs: &Path) -> Result<()> {
 
     if findings.is_empty() {
         println!(
-            "audit: {} SRDs, {} use cases, {} test suites, {} releases, {} indexed SRDs — no findings",
+            "audit: {} SRDs, {} use cases, {} test suites, {} interfaces, {} releases, {} indexed SRDs — no findings",
             tree.srds.len(),
             tree.use_cases.len(),
             tree.suites.len(),
+            tree.interfaces.len(),
             tree.roadmap.doc.releases.len(),
             tree.specifications.doc.srd_index.len()
         );
@@ -133,6 +137,9 @@ mod tests {
             for dir in ["software-requirements", "use-cases", "test-suites"] {
                 fs::create_dir_all(docs.join("specs").join(dir)).expect("create fixture dir");
             }
+            fs::create_dir_all(docs.join("interfaces")).expect("create interfaces dir");
+            fs::write(docs.join("ARCHITECTURE.yaml"), "interfaces: []\n")
+                .expect("write architecture");
             fs::write(
                 docs.join("road-map.yaml"),
                 "id: r\ntitle: t\nreleases: []\n",
@@ -167,6 +174,7 @@ mod tests {
         assert_eq!(tree.srds.len(), 17, "software requirements documents");
         assert_eq!(tree.use_cases.len(), 14, "use cases");
         assert_eq!(tree.suites.len(), 14, "test suites");
+        assert_eq!(tree.interfaces.len(), 9, "interface specifications");
         assert_eq!(tree.roadmap.doc.releases.len(), 15, "roadmap releases");
         assert_eq!(tree.specifications.doc.srd_index.len(), 17, "srd index");
     }

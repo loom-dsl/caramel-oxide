@@ -174,6 +174,21 @@ releases:
         summary: Walk the execution backward calling undo on each tool with its recorded result (deferred)
         status: planned
 
+  - version: "99.1"
+    name: Parallel Machines (unscheduled)
+    status: planned
+    description: |
+      Fan-out and join from srd016-parallel-machines: parallel states running
+      concurrent branches, join states resolving under all_branches,
+      first_success, or quorum, branch-aware execution recording, cancellation
+      propagation, and interleaving-invariant classification. Unscheduled;
+      assigned a numbered release when the core engine work it composes with
+      is complete.
+    use_cases:
+      - id: rel99.1-uc001-parallel-fan-out-join
+        summary: A machine fans out to concurrent branches and a join state merges them under a declared policy, with deterministic recording and classification
+        status: planned
+
 prioritization:
   - Focus on the earliest incomplete release
   - Later use cases can be partially implemented if they share functionality with the current release

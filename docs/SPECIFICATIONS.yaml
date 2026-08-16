@@ -80,6 +80,11 @@ roadmap_summary:
     use_cases_done: 0
     use_cases_total: 1
     status: planned
+  - version: "99.1"
+    name: Parallel Machines (unscheduled)
+    use_cases_done: 0
+    use_cases_total: 1
+    status: planned
 
 srd_index:
   - id: srd001-machine-core
@@ -221,6 +226,12 @@ use_case_index:
     status: planned
     test_suite: test-rel-99.0
     path: specs/use-cases/rel99.0-uc001-rollback-execution.yaml
+  - id: rel99.1-uc001-parallel-fan-out-join
+    title: Parallel Fan-Out and Join
+    release: "99.1"
+    status: planned
+    test_suite: test-rel-99.1
+    path: specs/use-cases/rel99.1-uc001-parallel-fan-out-join.yaml
 
 test_suite_index:
   - id: test-rel-00.0
@@ -307,6 +318,13 @@ test_suite_index:
       - rel99.0-uc001-rollback-execution
     test_case_count: 0
     path: specs/test-suites/test-rel-99.0.yaml
+  - id: test-rel-99.1
+    title: Release 99.1 test suite
+    release: rel99.1
+    traces:
+      - rel99.1-uc001-parallel-fan-out-join
+    test_case_count: 14
+    path: specs/test-suites/test-rel-99.1.yaml
 
 srd_to_use_case_mapping:
   - use_case: rel00.0-uc001-load-and-validate-machine
@@ -441,22 +459,38 @@ srd_to_use_case_mapping:
     srd: srd009-checkpoint-port
     why_required: The checkpoint port persists the execution record the rollback walk reads
     coverage: R1, R3
+  - use_case: rel99.1-uc001-parallel-fan-out-join
+    srd: srd016-parallel-machines
+    why_required: The use case exercises the parallel schema, validation, branch recording, cancellation, join policies, and interleaving-invariant classification end to end
+    coverage: R1, R2, R3, R4, R5, R6
+  - use_case: rel99.1-uc001-parallel-fan-out-join
+    srd: srd012-validator
+    why_required: The parallel construct checks join the sequential validation pass and report in its error style
+    coverage: R5
+  - use_case: rel99.1-uc001-parallel-fan-out-join
+    srd: srd008-outcome-classifier
+    why_required: Classification of the folded record must be deterministic over concurrent runs
+    coverage: R6
+  - use_case: rel99.1-uc001-parallel-fan-out-join
+    srd: srd003-async-dispatcher
+    why_required: Each branch runs the sequential dispatch cycle unchanged
+    coverage: R1
 
 coverage_gaps: |
-  Nothing is implemented. Fifteen SRDs, twelve use cases, and twelve test
-  suites holding 126 test cases are authored; no Rust source and no Cargo
-  manifest exist. Every acceptance criterion in every SRD is therefore
+  The engine is not implemented. Sixteen SRDs, thirteen use cases, and
+  thirteen test suites holding 140 test cases are authored; the only Rust in
+  the workspace is the xtask build tooling, and no engine crate exists. Every
+  engine acceptance criterion in every SRD is therefore
   uncovered by any passing test, and every release in the roadmap reads
   planned. This is the expected state for a specification seed, not a
   shortfall against it — the gap closes one release at a time, starting at
   00.0.
 
-  One SRD is orphaned. srd014-boundary-tool is authored but no use case
-  declares a touchpoint to it, so nothing in the roadmap exercises the
+  One SRD awaits its use case. srd014-boundary-tool is scheduled as release
+  01.1, but the release holds no use case yet, so nothing exercises the
   BoundaryTool trait, the recursive adapter, or the nesting of a sub-machine's
-  execution record and trace spans. rel00.1-uc001-run-dispatch-loop names it
-  only to place it out of scope. A use case for boundary delegation would have
-  to be added to a release before that SRD becomes reachable.
+  execution record and trace spans. Authoring the 01.1 use case and test
+  suite is tracked as a follow-up to the scheduling decision.
 
   The interface specification files that docs/constitutions/interface.yaml I1
   and I2 require do not exist. ARCHITECTURE.yaml declares ten interfaces with
@@ -469,11 +503,12 @@ coverage_gaps: |
   acceptance criteria in srd007-scoped-toolsets and srd002-tool-contract R5 are
   consequently unreached even at the specification level.
 
-  The specification consistency check the constitutions reference is not built.
-  design.yaml names it in the requirement-id rule and the completeness
-  checklists, and interface.yaml names it in the validation section, but no
-  tool implements it. The traceability claims in this document were verified by
-  scripts written for the port rather than by a checked-in checker.
+  The specification consistency check is `cargo xtask audit`: nine checks
+  over requirement ids, traceability, indexes, naming, and this document's
+  resolution, run in every `cargo xtask ci` pass. The interface.yaml
+  validation section predates it and still describes the check as absent;
+  that text is corrected when the interface specification files it governs
+  are authored.
 
 references:
   - VISION.yaml

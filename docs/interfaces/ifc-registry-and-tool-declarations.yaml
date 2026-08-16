@@ -1,0 +1,59 @@
+id: ifc-registry-and-tool-declarations
+name: Registry and Tool Declarations
+
+summary: |
+  The Registry holds every registered tool and resolves the symbolic names
+  the machine uses. Tools enter it from YAML declarations dispatched through
+  a factory by tool type, so extending an agent's toolset is a declaration,
+  not code. Resolution happens at load time; the dispatch loop never meets an
+  unresolved name.
+
+data_structures:
+  - name: Tool declaration
+    description: One tool as the profile document declares it
+    fields:
+      - "name: string — the symbolic name the machine references"
+      - "type: one of exec, rest, builtin, boundary — selects the factory"
+      - "parameters: list of Parameter — what the tool accepts"
+      - "emits: list of signals — every outcome the tool can produce"
+      - "reversibility: one of reversible, no-op, irreversible"
+      - "configuration: type-specific fields, such as the binary and args of an exec tool"
+  - name: Parameter
+    description: One named input a tool accepts
+    fields:
+      - "name: string"
+      - "type: domain type of the value"
+      - "required: flag — whether dispatch must supply it"
+  - name: Tool manifest entry
+    description: The registry's answer about one tool, consumed by the prompt assembler
+    fields:
+      - "name: string"
+      - "parameters: list of Parameter"
+      - "emits: list of signals"
+
+operations:
+  - name: register
+    description: Construct a tool from its declaration through the type's factory and store it under its name; a duplicate name is an error
+    parameters:
+      - "declaration: Tool declaration"
+    returns: "nothing, or a registration error naming the duplicate or the failed factory"
+  - name: resolve
+    description: Look a tool up by symbolic name
+    parameters:
+      - "name: tool name"
+    returns: "the tool, or nothing when the name is unregistered"
+  - name: emittable signals
+    description: Report every signal a named tool can produce, so the validator can check coverage
+    parameters:
+      - "name: tool name"
+    returns: "the declared signal list"
+  - name: visible subset
+    description: Answer a visibility query with the registered tools whose names appear in the given list, in a deterministic order
+    parameters:
+      - "names: list of tool names"
+    returns: "the matching tools in a stable order"
+
+references:
+  - srd002-tool-contract
+  - srd011-registry
+  - rel00.0-uc001-load-and-validate-machine

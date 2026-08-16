@@ -1,0 +1,55 @@
+id: ifc-dispatcher
+name: Dispatcher
+
+summary: |
+  The Dispatcher runs the fixed loop: look up the transition for the current
+  (state, signal), resolve the tool, build its parameters from the previous
+  result, run it as a concurrent task, record the outcome, and loop with the
+  returned signal. It holds no domain logic, and a parallel state fans the
+  same cycle out per branch until the declared join resolves.
+
+data_structures:
+  - name: Message
+    description: One tool outcome delivered back to the loop over the result channel
+    fields:
+      - "signal: signal — the outcome that routes the next transition"
+      - "result: tool result — output, error text, receipt, metadata"
+      - "state: state name — where the dispatch originated"
+  - name: Position
+    description: Where a run stands; enough to serialize and resume
+    fields:
+      - "state: current state name"
+      - "signal: last signal"
+      - "branches: per unresolved branch during a fan-out, that branch's state and last signal"
+
+operations:
+  - name: run
+    description: Drive the loop from the machine's initial state until a terminal state, budget exhaustion, or cancellation; between transitions the cancellation token is checked and the completed tuple is already recorded
+    parameters:
+      - "cancellation token: the run-scoped token"
+    returns: "the execution record with the halt reason"
+  - name: resume
+    description: Re-enter the loop at a restored position with the machine and registry loaded, without re-executing recorded tools; a mid-fan-out position re-enters each unresolved branch at its recorded state
+    parameters:
+      - "position: Position"
+      - "execution: the record restored alongside it"
+      - "cancellation token: the run-scoped token"
+    returns: "the execution record continued to a halt"
+  - name: dispatch tool
+    description: Run one tool as a concurrent task with its built parameters and a per-tool timeout; a panic or timeout surfaces as a tool-failed outcome, never as a crashed loop
+    parameters:
+      - "tool: the resolved tool"
+      - "parameters: the map the data-flow builder produced"
+      - "cancellation token: forwarded into the tool"
+    returns: "nothing directly; the outcome arrives as a Message on the result channel"
+
+announcements:
+  - "Each completed transition appends its (state, signal, tool, result) tuple to the execution record before the next dispatch begins"
+  - "Join resolution emits JoinSucceeded or JoinFailed per the declared policy, and early resolution cancels still-running branches at recorded boundaries"
+
+references:
+  - srd003-async-dispatcher
+  - srd013-data-flow
+  - srd016-parallel-machines
+  - rel00.1-uc001-run-dispatch-loop
+  - rel99.1-uc001-parallel-fan-out-join

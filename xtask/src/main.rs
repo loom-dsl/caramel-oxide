@@ -44,8 +44,11 @@ enum Command {
         rel: ReleaseId,
     },
 
-    /// Run the full gate: fmt, clippy, tests, then audit.
+    /// Run the full gate: fmt, clippy, tests, audit, then advisories.
     Ci,
+
+    /// Check the dependency tree against the `RustSec` advisory database.
+    Advisories,
 }
 
 impl Command {
@@ -54,6 +57,7 @@ impl Command {
             Self::Audit => audit::run(),
             Self::TestRelease { rel } => tasks::test_release(rel),
             Self::Ci => tasks::ci(),
+            Self::Advisories => tasks::advisories(),
         }
     }
 }

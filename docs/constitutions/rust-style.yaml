@@ -409,8 +409,8 @@ import_organization: |
 standard_crates:
   - "Build automation: cargo, with composite gates in an xtask workspace crate invoked by cargo alias"
   - "CLI framework: clap (derive API)"
-  - "Async runtime: tokio"
-  - "Cancellation: tokio-util (CancellationToken)"
+  - "Async runtime: tokio, in the native binary and native adapters only; the engine core names no executor per ARCHITECTURE.yaml design decision 9"
+  - "Cancellation: tokio-util (CancellationToken) as the native binding of the core's cancellation contract"
   - "Error types: thiserror (library), anyhow (binary and tests)"
   - "Serialization: serde with serde_yaml and serde_json. serde_yaml is archived upstream at 0.9.34 and stays by ARCHITECTURE.yaml design decision 8; do not swap it for a fork without reading that decision first"
   - "Observability: opentelemetry"
@@ -483,7 +483,11 @@ comment_style: |
   cannot compile is marked no_run or ignore with a reason, never left broken.
 
 async_conventions: |
-  The runtime is tokio. Async is for I/O and for waiting, not for CPU work; a
+  The engine core names no executor: library code writes plain async fns and
+  obtains spawning, timeouts, channels, and cancellation through construction
+  parameters, per ARCHITECTURE.yaml design decision 9. The conventions below
+  govern the native binary, native adapters, and tests, where the runtime is
+  tokio. Async is for I/O and for waiting, not for CPU work; a
   computation that does not await belongs in a plain function, and heavy
   blocking work goes through spawn_blocking rather than stalling the executor.
 
@@ -694,7 +698,8 @@ sections:
     title: Standard Crates
     content: |
       Approved dependencies: cargo for builds with composite gates in an xtask
-      workspace crate, clap for CLI, tokio and tokio-util for async and
+      workspace crate, clap for CLI, tokio and tokio-util in the native
+      binary and native adapters for async and
       cancellation, thiserror and anyhow for errors, serde with serde_yaml and
       serde_json, opentelemetry, and uuid. A new dependency needs a rationale
       in ARCHITECTURE.yaml. serde_yaml is archived upstream at its final

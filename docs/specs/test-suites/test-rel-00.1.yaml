@@ -16,7 +16,8 @@ harness:
   suite_command: cargo test --test rel00_1
   case_command: cargo test rel00_1_uc001
   note: |
-    Cases that drive the dispatch loop are async and carry #[tokio::test].
+    Cases that drive the dispatch loop are async and carry #[tokio::test],
+    the native test harness's async entry point.
     Each case's test_fn names the Rust function that implements it, per
     docs/constitutions/testing.yaml T1 and T3.
 
@@ -101,7 +102,7 @@ test_cases:
           emits: [ToolDone]
           behavior: "returns a result whose output is Value::Null, with ToolDone"
       operation: |
-        engine.run(&token).await — the dispatcher spawns a tokio task per tool dispatch
+        engine.run(&token).await — the dispatcher runs each tool dispatch as a concurrent task per srd003 R2.1
     expected:
       - the tool's execute is called from a spawned task, not inline on the
         dispatch loop

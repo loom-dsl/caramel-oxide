@@ -32,8 +32,8 @@ requirements:
   R1:
     title: "Checkpoint Port Trait"
     items:
-      - R1.1: "The Checkpoint trait must declare an async save method accepting a Position, an Execution, and a CancellationToken, returning Result<(), CheckpointError>."
-      - R1.2: "The Checkpoint trait must declare an async load method accepting a CancellationToken and returning Result<(Position, Execution), CheckpointError>."
+      - R1.1: "The Checkpoint trait must declare an async save method accepting a Position, an Execution, and the engine's cancellation token (the construction-time binding of ARCHITECTURE design decision 9), returning Result<(), CheckpointError>."
+      - R1.2: "The Checkpoint trait must declare an async load method accepting the engine's cancellation token and returning Result<(Position, Execution), CheckpointError>."
       - R1.3: The Position type must hold a current_state (String) and a last_signal (Signal) and nothing else, because the engine's position reduces to exactly those two values.
       - R1.4: The Execution type must be a list of Entry values, where each Entry holds the state (String), signal (Signal), tool (String), and result (Result) of one dispatch cycle.
       - R1.5: The Entry, Position, Execution, and Checkpoint types must be defined in the engine crate so the engine, adapters, and tools share one set of declarations. The trait must be object-safe and require Send and Sync, since adapters are held as trait objects and the dispatch loop may move across tasks.

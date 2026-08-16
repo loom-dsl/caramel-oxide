@@ -99,8 +99,8 @@ interfaces:
       Engine is a struct, not a trait; it has one implementation by
       construction. Its constructors are Engine::new(machine, registry) and
       Engine::from_file(machine_path, profile_path), both returning Result.
-      Engine::run is async and takes a CancellationToken, because it drives tool
-      calls that block.
+      Engine::run is async and takes the engine's cancellation token, because it
+      drives tool calls that block.
 
   - name: Registry and Tool Declarations
     summary: |
@@ -127,7 +127,7 @@ interfaces:
       adapter are separate SRDs for later releases.
     rust_realization: |
       BoundaryTool is a trait with Tool as a supertrait. Its methods are async
-      and take a CancellationToken, which the recursive adapter forwards into the
+      and take the engine's cancellation token, which the recursive adapter forwards into the
       nested Engine so cancelling the parent cancels the child. A boundary tool
       that runs a nested engine holds it behind a Box, because the recursion
       would otherwise make the type infinitely sized.
@@ -153,8 +153,8 @@ interfaces:
       holds no domain logic; if conditionals accumulate there, they belong in a
       tool or the machine.
     rust_realization: |
-      Dispatcher is a struct. Its run and resume methods are async and take a
-      CancellationToken, which it checks between transitions and passes into
+      Dispatcher is a struct. Its run and resume methods are async and take the
+      engine's cancellation token, which it checks between transitions and passes into
       each tool call. It is generic over neither the tool nor the checkpoint;
       both arrive as trait objects from the Engine.
 
@@ -206,8 +206,8 @@ interfaces:
       and later file or Dolt) implement the port and inject through the Engine's
       constructor; the engine names no concrete adapter.
     rust_realization: |
-      Checkpoint is a trait with async save and load methods, both taking a
-      CancellationToken, because an adapter may write to a database. Adapters
+      Checkpoint is a trait with async save and load methods, both taking the
+      engine's cancellation token, because an adapter may write to a database. Adapters
       are held as Box<dyn Checkpoint>. The port defines the serialized shapes
       for Position, Execution, and Result through serde, so adapters share one
       encoding rather than each inventing its own.
@@ -566,8 +566,10 @@ design_decisions:
   - id: 6
     title: Explicit cancellation over implicit future drop
     decision: |
-      The engine threads a CancellationToken through the dispatch loop and into
-      every tool call that can block. Dropping a future cancels it at the next
+      The engine threads a cancellation token through the dispatch loop and into
+      every tool call that can block. The token type is a construction-time
+      binding per design decision 9; tokio-util's CancellationToken realizes it
+      natively. Dropping a future cancels it at the next
       await point, which is not enough: a tool that has produced a side effect
       must be recorded in the execution before the run stops, or resume replays
       it. The dispatcher checks the token between transitions and halts at a

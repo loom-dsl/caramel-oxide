@@ -40,15 +40,15 @@ requirements:
   R2:
     title: "Per-Tool Task"
     items:
-      - R2.1: The Dispatcher must spawn a new tokio task for each tool dispatch via tokio::spawn.
+      - R2.1: "The Dispatcher must run each tool dispatch as a concurrently executing task obtained from the engine's task spawner, so the dispatcher is free while the tool runs. Native realization: tokio::spawn."
       - R2.2: The per-tool task must call Tool::execute(params, token) and send the result back on the result channel.
-      - R2.3: The per-tool task must convert a panic into a ToolFailed signal instead of crashing the engine. A panic in a spawned task aborts only that task and surfaces to the dispatcher as a JoinError whose is_panic method returns true; the dispatcher maps it to ToolFailed carrying the panic payload rendered as a string. The crate must build with the unwind panic strategy, because panic=abort would terminate the process before the JoinError is observed.
-      - R2.4: The per-tool task must respect a per-tool timeout via tokio::time::timeout; if execute does not return within the timeout, the task sends a ToolFailed signal with a timeout error.
+      - R2.3: "The per-tool task must convert a panic into a ToolFailed signal instead of crashing the engine: a panic in a tool task aborts only that task, and the dispatcher observes the failure and maps it to ToolFailed carrying the panic payload rendered as a string. The crate must build with the unwind panic strategy, because panic=abort would terminate the process before the failure is observed. Native realization: the spawned task's JoinError, whose is_panic method distinguishes a panic from a cancellation."
+      - R2.4: "The per-tool task must enforce a per-tool timeout; if execute does not return within the timeout, the task sends a ToolFailed signal with a timeout error. Native realization: tokio::time::timeout."
       - R2.5: The per-tool task must not block the dispatcher; the dispatcher continues waiting on the result channel after spawning the task.
   R3:
     title: "Result Channel and Message Type"
     items:
-      - R3.1: The result channel must be a tokio::sync::mpsc channel of Message, where Message carries a Signal, a Result, and an originating state name (String).
+      - R3.1: "The result channel must be an async multi-producer single-consumer channel of Message, where Message carries a Signal, a Result, and an originating state name (String). Native realization: tokio::sync::mpsc."
       - R3.2: The result channel must be created with capacity 1, the closest available equivalent to the reference implementation's unbuffered channel. A sender blocks until the dispatcher takes the previous message, so the dispatcher observes each result before the next is produced.
       - R3.3: The Message type must hold the tool name (String) so the dispatcher knows which tool produced the result.
       - R3.4: The Dispatcher must drop the sender when the machine halts, closing the channel and signalling completion to any waiting task.
@@ -84,7 +84,7 @@ requirements:
   R8:
     title: "Cancellation"
     items:
-      - R8.1: The Dispatcher must accept a CancellationToken at construction and pass it into every Tool::execute call.
+      - R8.1: "The Dispatcher must accept a cancellation token at construction and pass it into every Tool::execute call. The token type is the engine's construction-time cancellation binding per ARCHITECTURE design decision 9; native realization: tokio_util::sync::CancellationToken."
       - R8.2: The Dispatcher must check the token between transitions, after recording the completed tool's tuple into the execution record and before dispatching the next tool.
       - R8.3: When the token is cancelled, the Dispatcher must halt and return the execution record recorded so far, so a checkpoint written before cancellation remains resumable.
       - R8.4: A cancelled run must be distinguishable from a completed run and from a budget-exhausted run, so the outcome classifier (srd008-outcome-classifier) is never handed a cancelled execution as if it were a terminal outcome.
@@ -111,7 +111,7 @@ acceptance_criteria:
       - R1.5
 
   - id: AC2
-    criterion: Each tool dispatch spawns a tokio task that runs execute, sends the result back, converts a panic into ToolFailed through JoinError, and respects a timeout as specified in R2
+    criterion: Each tool dispatch runs as a concurrent task that executes the tool, sends the result back, converts a panic into ToolFailed without crashing the engine, and respects a timeout as specified in R2
     traces:
       - R2.1
       - R2.2

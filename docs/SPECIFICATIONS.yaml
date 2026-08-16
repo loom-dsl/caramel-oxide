@@ -92,7 +92,7 @@ srd_index:
     path: specs/software-requirements/srd002-tool-contract.yaml
   - id: srd003-async-dispatcher
     title: Async Dispatcher with Per-Tool Tasks
-    summary: Defines the asynchronous dispatcher that waits on an mpsc channel for tool results, spawns a tokio task per tool, routes transitions by message passing, and halts at a recorded boundary on cancellation
+    summary: Defines the asynchronous dispatcher that waits on an mpsc channel for tool results, runs each tool as a concurrent task, routes transitions by message passing, and halts at a recorded boundary on cancellation
     path: specs/software-requirements/srd003-async-dispatcher.yaml
   - id: srd004-exec-tool
     title: Exec Tool (Configurable CLI Program Launcher)
@@ -104,7 +104,7 @@ srd_index:
     path: specs/software-requirements/srd005-otel-trace-instrumentation.yaml
   - id: srd006-file-tools
     title: File Tools (Read, Write, Edit, Find, List) via Native File I/O
-    summary: Defines five file tools that use tokio::fs and the standard library to perform file operations directly, with declared signals, reversibility, and clean failure on non-UTF-8 content
+    summary: Defines five file tools that reach the filesystem through the capability port, with declared signals, reversibility, and clean failure on non-UTF-8 content
     path: specs/software-requirements/srd006-file-tools.yaml
   - id: srd007-scoped-toolsets
     title: Scoped Toolsets (Per-State Tool Visibility, Manifest Filtering, Hallucinated-Tool Rejection)

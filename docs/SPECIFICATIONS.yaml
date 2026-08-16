@@ -153,6 +153,11 @@ srd_index:
     summary: Extends machine.yaml with parallel states that fan a transition out into concurrent branches and join states that merge them under a closed policy set, with load-time validation, branch-aware execution recording, cancellation propagation, and interleaving-invariant classification
     path: specs/software-requirements/srd016-parallel-machines.yaml
 
+  - id: srd017-declarative-rest-tools
+    title: Declarative REST Tools (HTTP Port, Load-Time Generation from Configuration)
+    summary: Extends the profile document with rest tool declarations — endpoint, method, located parameters, and an ordered response-to-signal mapping — generated into registered tools at load time and reaching the network through a host-bound HTTP capability port
+    path: specs/software-requirements/srd017-declarative-rest-tools.yaml
+
 use_case_index:
   - id: rel00.0-uc001-load-and-validate-machine
     title: Load and Validate Machine

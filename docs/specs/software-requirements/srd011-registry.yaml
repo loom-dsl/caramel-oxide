@@ -33,7 +33,7 @@ requirements:
   R2:
     title: "YAML Tool Declarations"
     items:
-      - R2.1: "The ToolDef schema must include name (string, required) and type (string, required: exec, boundary, or builtin), deserialized with serde. The Rust field for `type` must be named tool_type with a serde rename, because `type` is a keyword."
+      - R2.1: "The ToolDef schema must include name (string, required) and type (string, required: exec, rest, boundary, or builtin), deserialized with serde. The Rust field for `type` must be named tool_type with a serde rename, because `type` is a keyword. The rest type's fields are srd017-declarative-rest-tools R1."
       - R2.2: The ToolDef schema must include parameters (list of Param from srd002-tool-contract R4).
       - R2.3: The ToolDef schema must include emits (list of Signal from srd001-machine-core R4).
       - R2.4: "The ToolDef schema must include reversibility (no-op, reversible, or irreversible) deserialized into the Reversibility enum from srd002-tool-contract R5."
@@ -46,6 +46,7 @@ requirements:
       - R3.2: The exec factory must construct an ExecTool (srd004-exec-tool) from the ToolDef's exec-specific fields.
       - R3.3: The builtin factory must construct a Rust-implemented tool (for example ReadTool or WriteTool from srd006-file-tools) registered programmatically.
       - R3.4: The boundary factory must construct a boundary tool from the ToolDef's boundary-specific fields per srd014-boundary-tool R8.
+      - R3.5: The rest factory must construct a generated REST tool from the ToolDef's rest-specific fields per srd017-declarative-rest-tools R2.
       - R3.5: A ToolDef whose type string does not deserialize into a known variant must produce an error at load time, naming the offending value and the declaration it came from.
   R4:
     title: "Load-Time Resolution"

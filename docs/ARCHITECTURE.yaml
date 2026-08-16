@@ -620,15 +620,21 @@ technology_choices:
     technology: opentelemetry
     purpose: Span model for the tracer port; the NDJSON adapter serializes those spans
   - component: Build system
-    technology: cargo
-    purpose: Build, test, lint, and format; no external build tool
+    technology: cargo, with composite gates in an xtask workspace crate
+    purpose: |
+      Build, test, lint, and format run as plain cargo. Gates that chain
+      several of those, or that read the docs tree, run through xtask — a
+      workspace binary invoked by cargo alias, so no build tool beyond cargo
+      is installed.
   - component: Version control
     technology: git
     purpose: Resume and rollback rely on serialized execution records
 
 project_structure:
   - path: Cargo.toml
-    role: Manifest and dependencies for the agent-machine crate
+    role: Workspace manifest listing the members; the agent-machine crate joins at release 00.0
+  - path: .cargo/config.toml
+    role: The cargo alias that makes `cargo xtask` resolve to the xtask crate
   - path: rust-toolchain.toml
     role: Pinned toolchain so lints fire identically everywhere
   - path: src/lib.rs
@@ -655,6 +661,8 @@ project_structure:
     role: Checkpoint port, in-memory, no-op, and Dolt adapters
   - path: tests/
     role: Integration tests, one directory per release (tests/rel00_1/) with one file per use case (uc001.rs)
+  - path: xtask/
+    role: Build automation — audit, test-release, and ci; a workspace binary, not part of the engine's component graph
   - path: docs/
     role: VISION, ARCHITECTURE, SRDs, use cases, test suites, constitutions
 

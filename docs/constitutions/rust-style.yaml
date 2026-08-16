@@ -349,7 +349,11 @@ project_structure: |
   src/<module>/: One directory per architectural component, each with a mod.rs
   declaring its own submodules and public surface.
   tests/: Integration tests, one directory per release.
-  Cargo.toml: Manifest at the repository root.
+  xtask/: Build automation. A workspace binary crate holding the composite
+  gates; not part of the engine's component graph.
+  Cargo.toml: Workspace manifest at the repository root, listing the members.
+  .cargo/config.toml: The cargo alias that makes `cargo xtask` work.
+  rust-toolchain.toml: The pinned toolchain.
 
   Align module structure to SRD component structure. Each major component maps
   to one module. Avoid module names like util, common, helpers; name modules by
@@ -403,7 +407,7 @@ import_organization: |
   fs::read_to_string is clearer than one reading read_to_string.
 
 standard_crates:
-  - "Build automation: cargo (no external build tool)"
+  - "Build automation: cargo, with composite gates in an xtask workspace crate invoked by cargo alias"
   - "CLI framework: clap (derive API)"
   - "Async runtime: tokio"
   - "Cancellation: tokio-util (CancellationToken)"
@@ -665,8 +669,9 @@ sections:
     content: |
       src/main.rs for the entry point, src/lib.rs for module declarations and
       re-exports, src/<module>/ per architectural component, tests/ for
-      integration tests, and Cargo.toml at the root. Module structure follows
-      SRD component structure.
+      integration tests, xtask/ for build automation, and a workspace
+      Cargo.toml at the root beside .cargo/config.toml and
+      rust-toolchain.toml. Module structure follows SRD component structure.
   - tag: visibility
     title: Visibility
     content: |
@@ -688,10 +693,11 @@ sections:
   - tag: standard_crates
     title: Standard Crates
     content: |
-      Approved dependencies: cargo for builds, clap for CLI, tokio and
-      tokio-util for async and cancellation, thiserror and anyhow for errors,
-      serde with serde_yaml and serde_json, opentelemetry, and uuid. A new
-      dependency needs a rationale in ARCHITECTURE.yaml.
+      Approved dependencies: cargo for builds with composite gates in an xtask
+      workspace crate, clap for CLI, tokio and tokio-util for async and
+      cancellation, thiserror and anyhow for errors, serde with serde_yaml and
+      serde_json, opentelemetry, and uuid. A new dependency needs a rationale
+      in ARCHITECTURE.yaml.
   - tag: cli_conventions
     title: CLI Conventions
     content: |

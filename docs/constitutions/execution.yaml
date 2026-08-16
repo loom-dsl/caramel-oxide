@@ -151,7 +151,7 @@ coding_standards:
     maps to one module. Avoid module names like util, common, helpers.
 
   standard_crates:
-    - "Build automation: cargo (no external build tool)"
+    - "Build automation: cargo, with composite gates in an xtask workspace crate invoked by cargo alias"
     - "CLI framework: clap (derive API)"
     - "Async runtime: tokio"
     - "Cancellation: tokio-util (CancellationToken)"
@@ -220,8 +220,32 @@ build_and_test:
       cargo clippy --all-targets   # lint
       cargo fmt                    # format
 
-    Binaries land in target/, which is git-ignored. Use cargo directly for
-    individual checks rather than any wrapper task.
+    Composite gates run through xtask, which is itself cargo:
+
+      cargo xtask ci                    # fmt, clippy, test, then audit
+      cargo xtask audit                 # validate the docs tree
+      cargo xtask test-release --rel NN.N  # one release's integration tests
+
+    Binaries land in target/, which is git-ignored. The split is by kind:
+    an individual check is plain cargo, and xtask owns only the composites
+    that chain several checks together.
+
+  xtask_convention: |
+    xtask is a convention, not a dependency. It is a binary crate in the
+    workspace, invoked through a cargo alias declared in .cargo/config.toml,
+    so `cargo xtask ci` is `cargo run --package xtask -- ci` under a shorter
+    name. Nothing beyond cargo is installed to run it, and the automation is
+    written in the same language as the engine, checked by the same lints.
+
+    xtask owns composite gates only. A task cargo already does — building,
+    testing, linting, formatting — is invoked as plain cargo, because a
+    wrapper that only forwards arguments adds a layer without adding
+    behaviour. A task that chains several of those, or reads the docs tree,
+    belongs in xtask.
+
+    The audit subcommand is the specification consistency check the design
+    constitution refers to. It validates the docs tree against the formats
+    design.yaml defines and reports every finding in one run.
 
   quality_gates: |
     Before a task is complete, all four must pass:
@@ -305,7 +329,9 @@ sections:
       Build and test from the workspace root with cargo. Four quality gates must
       pass before a task is complete: cargo fmt --check, cargo clippy with
       warnings denied, cargo build, and cargo test. Every test must pass on its
-      first run.
+      first run. Composite gates run through xtask, a workspace binary invoked
+      by cargo alias: cargo xtask ci chains all four and the docs audit, and
+      cargo xtask test-release runs one release's integration tests.
   - tag: session_completion
     title: Session Completion
     content: |

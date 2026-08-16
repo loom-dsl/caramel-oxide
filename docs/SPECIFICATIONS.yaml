@@ -143,6 +143,11 @@ srd_index:
     summary: Defines the DoltCheckpoint adapter behind the srd009 Checkpoint port, with a generic schema, per-step commits carrying step index and signal as metadata, a receipt column holding the tool's opaque JSON string, resume from the last commit, and concurrent run isolation via Dolt branches
     path: specs/software-requirements/srd015-dolt-state-persistence.yaml
 
+  - id: srd016-parallel-machines
+    title: Parallel Machines (Fan-Out, Join Policies, Concurrent Branches)
+    summary: Extends machine.yaml with parallel states that fan a transition out into concurrent branches and join states that merge them under a closed policy set, with load-time validation, branch-aware execution recording, cancellation propagation, and interleaving-invariant classification
+    path: specs/software-requirements/srd016-parallel-machines.yaml
+
 use_case_index:
   - id: rel00.0-uc001-load-and-validate-machine
     title: Load and Validate Machine

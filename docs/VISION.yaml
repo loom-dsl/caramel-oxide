@@ -180,8 +180,9 @@ implementation_phases:
     focus: Checkpoint and state persistence
     deliverables: |
       Checkpoint save after each tool, resume at the restored position without
-      re-executing recorded tools, and the Dolt adapter persisting each step as
-      a versioned commit with branch isolation.
+      re-executing recorded tools, and the persistent adapter writing
+      schema-versioned envelopes under run-prefixed keys through the storage
+      port.
   - phase: "01.0"
     focus: Scoped toolsets
     deliverables: |

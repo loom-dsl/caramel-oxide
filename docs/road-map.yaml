@@ -112,21 +112,21 @@ releases:
         status: planned
 
   - version: "00.9"
-    name: Checkpoint & Dolt State Persistence
+    name: Checkpoint & State Persistence
     status: planned
     description: |
-      Checkpoint save timing, resume, and adapters from srd009, with the Dolt
+      Checkpoint save timing, resume, and adapters from srd009, with the persistent
       schema, commit-per-step, and concurrent branches from srd015. The
       engine calls Checkpoint::save after each tool completes, resumes via
       load at the restored position without re-executing recorded tools, and
-      the Dolt adapter persists each step as a versioned commit with a
-      receipt column holding the tool's opaque JSON receipt. Rollback and
+      adapter persisting schema-versioned envelopes under run-prefixed keys
+      with scan-ordered replay per srd015.
       undo are excluded; the Tool::undo method stays on the Tool trait
       but the engine's rollback walk that consumes undo is not specified in
       00.x.
     use_cases:
-      - id: rel00.9-uc001-checkpoint-dolt-persistence
-        summary: Engine calls Checkpoint::save after each tool, resumes via load, and the Dolt adapter persists each step as a versioned commit with branch isolation
+      - id: rel00.9-uc001-checkpoint-state-persistence
+        summary: Engine calls Checkpoint::save after each tool, resumes via load, and the persistent adapter writes versioned envelopes under run-prefixed keys with scan-ordered replay
         status: planned
 
   - version: "01.0"

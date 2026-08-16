@@ -41,4 +41,4 @@ announcements:
 
 references:
   - srd009-checkpoint-port
-  - rel00.9-uc001-checkpoint-dolt-persistence
+  - rel00.9-uc001-checkpoint-state-persistence

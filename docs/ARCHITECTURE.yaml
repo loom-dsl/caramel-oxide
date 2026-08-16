@@ -212,7 +212,8 @@ interfaces:
       reduces to (current state, last signal), so a run can be serialized after
       any tool completes. Resume re-enters the loop at the restored position
       with the full machine and registry loaded. Adapters (in-memory, no-op,
-      and later file or Dolt) implement the port and inject through the Engine's
+      and the persistent key-value adapter of design decision 12) implement the
+      port and inject through the Engine's
       constructor; the engine names no concrete adapter.
     rust_realization: |
       Checkpoint is a trait with async save and load methods, both taking the
@@ -476,7 +477,7 @@ components:
       - Checkpoint
       - InMemoryCheckpoint
       - NoopCheckpoint
-      - DoltCheckpoint
+      - PersistentCheckpoint
       - CheckpointError
     capabilities:
       - Serialize engine position and execution to a persistent record
@@ -485,7 +486,7 @@ components:
       - Accept storage backends as adapters behind the port
     references:
       - srd009-checkpoint-port
-      - srd015-dolt-state-persistence
+      - srd015-state-persistence
 
 design_decisions:
   - id: 1
@@ -824,7 +825,7 @@ project_structure:
   - path: src/tracer/
     role: Tracer port, NDJSON and no-op adapters, W3C traceparent linking
   - path: src/checkpoint/
-    role: Checkpoint port, in-memory, no-op, and Dolt adapters
+    role: Checkpoint port, in-memory, no-op, and persistent key-value adapters
   - path: tests/
     role: Integration tests, one directory per release (tests/rel00_1/) with one file per use case (uc001.rs)
   - path: xtask/

@@ -66,7 +66,7 @@ roadmap_summary:
     use_cases_total: 1
     status: planned
   - version: "00.9"
-    name: Checkpoint & Dolt State Persistence
+    name: Checkpoint & State Persistence
     use_cases_done: 0
     use_cases_total: 1
     status: planned
@@ -148,10 +148,10 @@ srd_index:
     title: Boundary Tool (Recursive Agent Delegation via Sub-Machine)
     summary: Defines the BoundaryTool trait extending Tool with a configured external target, the recursive adapter that runs a sub-machine via a boxed nested Engine and returns its terminal state as a Signal, execution record and trace nesting, undo delegation, and the YAML declaration for boundary tools
     path: specs/software-requirements/srd014-boundary-tool.yaml
-  - id: srd015-dolt-state-persistence
-    title: Dolt Database State Persistence (Schema, Commits, Resume)
-    summary: Defines the DoltCheckpoint adapter behind the srd009 Checkpoint port, with a generic schema, per-step commits carrying step index and signal as metadata, a receipt column holding the tool's opaque JSON string, resume from the last commit, and concurrent run isolation via Dolt branches
-    path: specs/software-requirements/srd015-dolt-state-persistence.yaml
+  - id: srd015-state-persistence
+    title: State Persistence Adapter (Versioned Key-Value)
+    summary: Defines the persistent adapter behind the srd009 Checkpoint port over the get/put/scan storage contract, with run-prefixed key isolation, step keys that scan in dispatch order, schema-versioned envelopes migrated on read, and wasi:keyvalue or an embedded store as realizations
+    path: specs/software-requirements/srd015-state-persistence.yaml
 
   - id: srd016-parallel-machines
     title: Parallel Machines (Fan-Out, Join Policies, Concurrent Branches)
@@ -218,12 +218,12 @@ use_case_index:
     status: planned
     test_suite: test-rel-00.8
     path: specs/use-cases/rel00.8-uc001-traceparent-linking.yaml
-  - id: rel00.9-uc001-checkpoint-dolt-persistence
-    title: Checkpoint and Dolt State Persistence (Save Timing, Resume, Dolt Adapter)
+  - id: rel00.9-uc001-checkpoint-state-persistence
+    title: Checkpoint and State Persistence (Save Timing, Resume, Persistent Adapter)
     release: "00.9"
     status: planned
     test_suite: test-rel-00.9
-    path: specs/use-cases/rel00.9-uc001-checkpoint-dolt-persistence.yaml
+    path: specs/use-cases/rel00.9-uc001-checkpoint-state-persistence.yaml
   - id: rel01.0-uc001-scoped-toolsets
     title: Scoped Toolsets (Per-State Visibility, Manifest Filtering, Hallucinated-Tool Rejection)
     release: "01.0"
@@ -317,8 +317,8 @@ test_suite_index:
     title: Release 00.9 test suite
     release: rel00.9
     traces:
-      - rel00.9-uc001-checkpoint-dolt-persistence
-    test_case_count: 21
+      - rel00.9-uc001-checkpoint-state-persistence
+    test_case_count: 22
     path: specs/test-suites/test-rel-00.9.yaml
   - id: test-rel-01.0
     title: Release 01.0 test suite
@@ -458,13 +458,13 @@ srd_to_use_case_mapping:
     srd: srd005-otel-trace-instrumentation
     why_required: The binary parses the traceparent and the root run span links to the upstream trace
     coverage: R1, R4
-  - use_case: rel00.9-uc001-checkpoint-dolt-persistence
+  - use_case: rel00.9-uc001-checkpoint-state-persistence
     srd: srd009-checkpoint-port
-    why_required: The engine calls save after each tool, resumes via load at the restored position, and the port defines the wire format and adapter contract the Dolt adapter implements
+    why_required: The engine calls save after each tool, resumes via load at the restored position, and the port defines the wire format, storage contract, and envelope the persistent adapter implements
     coverage: R1, R2, R3, R5, R6, R7, R8
-  - use_case: rel00.9-uc001-checkpoint-dolt-persistence
-    srd: srd015-dolt-state-persistence
-    why_required: The Dolt adapter persists each step as a versioned commit with a receipt column, resumes from the latest commit, and isolates concurrent runs on branches
+  - use_case: rel00.9-uc001-checkpoint-state-persistence
+    srd: srd015-state-persistence
+    why_required: The persistent adapter writes versioned envelopes under run-prefixed keys, reassembles the execution from an ordered scan, and migrates old envelopes on read
     coverage: R1, R2, R3, R4, R5, R6, R8
   - use_case: rel01.0-uc001-scoped-toolsets
     srd: srd007-scoped-toolsets

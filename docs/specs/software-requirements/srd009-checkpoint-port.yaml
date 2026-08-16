@@ -8,17 +8,19 @@ problem: |
   Together these make a run replayable and auditable without re-executing
   tools.
 
-  An earlier design coupled the persistence contract to one storage backend.
-  That coupling blocks the Dolt persistence work: Dolt would have to
-  re-implement the engine's checkpoint calls instead of supplying a storage
-  adapter behind a shared contract.
+  An earlier design coupled the persistence contract to one storage backend —
+  first as engine calls a versioned SQL database would re-implement, later as
+  an adapter specified against that one database. Both couplings die the same
+  way: the moment a second backend matters, the contract turns out to belong
+  to the first one.
 
-  We separate the port from the adapters. This SRD defines the Checkpoint
-  trait — what gets persisted, when the engine calls save, what the resume
-  contract guarantees, and the wire format Position, Execution, and Result
-  serialize to — and leaves the storage backend to adapters. The in-memory and
-  no-op adapters ship with the engine; the Dolt adapter is srd015. Dolt becomes
-  one adapter, not a coupled implementation.
+  We separate the port from the adapters and narrow what adapters must
+  provide. This SRD defines the Checkpoint trait — what gets persisted, when
+  the engine calls save, what the resume contract guarantees, the wire format
+  Position, Execution, and Result serialize to — and the storage contract
+  behind it: three key-value operations and a versioned envelope, per
+  ARCHITECTURE design decision 12. The in-memory and no-op adapters ship with
+  the engine; the persistent adapter is srd015-state-persistence.
 
 goals:
   - G1: Define a Checkpoint port that serializes engine position and execution and restores them on resume
@@ -27,6 +29,8 @@ goals:
   - G4: Specify the wire format Position, Execution, and Result serialize to, so adapters share one encoding
   - G5: Make the storage backend injectable so adapters arrive through the Engine's constructor
   - G6: Ship an in-memory reference adapter and a no-op adapter alongside the port
+  - G7: Narrow the storage contract to get, put, and ordered scan so the least capable target satisfies it natively
+  - G8: Version every persisted envelope so state outlives any one schema and any one store
 
 requirements:
   R1:
@@ -34,10 +38,10 @@ requirements:
     items:
       - R1.1: "The Checkpoint trait must declare an async save method accepting a Position, an Execution, and the engine's cancellation token (the construction-time binding of ARCHITECTURE design decision 9), returning Result<(), CheckpointError>."
       - R1.2: "The Checkpoint trait must declare an async load method accepting the engine's cancellation token and returning Result<(Position, Execution), CheckpointError>."
-      - R1.3: The Position type must hold a current_state (String) and a last_signal (Signal) and nothing else, because the engine's position reduces to exactly those two values.
+      - R1.3: "The Position type must hold a current_state (String), a last_signal (Signal), and — when serialized during a fan-out — the per-branch positions of srd016-parallel-machines R3.2, and nothing else. Outside a fan-out the branch collection is empty and the position reduces to the two scalar values."
       - R1.4: The Execution type must be a list of Entry values, where each Entry holds the state (String), signal (Signal), tool (String), and result (Result) of one dispatch cycle.
       - R1.5: The Entry, Position, Execution, and Checkpoint types must be defined in the engine crate so the engine, adapters, and tools share one set of declarations. The trait must be object-safe and require Send and Sync, since adapters are held as trait objects and the dispatch loop may move across tasks.
-      - R1.6: Position must serialize as a JSON object with two fields, state (string) and signal (string), through a serde implementation, so an adapter persists the two-value position in one canonical encoding.
+      - R1.6: "Position must serialize as a JSON object with fields state (string), signal (string), and, when branches are unresolved, branches (array of per-branch state and signal objects keyed by branch entry name per srd016-parallel-machines R3.2), through a serde implementation, so an adapter persists the position in one canonical encoding. The branches field is omitted when empty, so pre-parallel snapshots and sequential runs keep the two-field encoding."
       - R1.7: Execution must serialize as a JSON array of Entry values, so an adapter persists the ordered execution record in one canonical encoding.
       - R1.8: Each Entry must serialize as a JSON object with fields state (string), signal (string), tool (string), and result (the Result serialized per R1.9 and R1.10), so an adapter persists one dispatch cycle in one canonical encoding.
       - R1.9: The Result output field is already a serde_json::Value per srd002-tool-contract R2.2, so it is JSON-serializable by construction and save cannot receive a value it fails to encode. The reference implementation needed a runtime rejection path here because its output field held an arbitrary value; the type makes that path unreachable, and save must not carry a check for a condition the compiler prevents.
@@ -89,11 +93,27 @@ requirements:
       - R8.3: Equality for R8.1 must be structural equality derived on Position and Execution. Position, Entry, Result, and Signal all derive PartialEq, so the comparison is the derived one and needs no hand-written traversal.
       - R8.4: Each Entry comparison compares state, signal, tool, and result field by field through the derived implementation. The result output field is a serde_json::Value, whose PartialEq is already structural, so no JSON round-trip is needed to compare it. The error and receipt fields compare as Option<String> and String. The metadata field is not part of the wire format and must be excluded from the comparison, so the derived PartialEq cannot be used on Result directly and a hand-written implementation must skip that one field.
 
+  R9:
+    title: "Storage Contract"
+    items:
+      - R9.1: "The storage contract every persistent adapter implements must be three operations over binary keys and values: get by key, put by key, and scan over a key range returning entries in ascending key order."
+      - R9.2: The port's save and load must be expressible entirely in those three operations, so any store providing ordered key access can be an adapter and none is asked for SQL, transactions, or history.
+      - R9.3: Scan order must be the replay order — an adapter that returns a run's step keys in ascending order has returned its execution in dispatch order, with no sort step in the port.
+      - R9.4: The storage contract is realized natively by an embedded store or an SQL store behind the three operations, and in a wasmCloud component by wasi:keyvalue; realizations are bindings per ARCHITECTURE design decision 9 and appear in no contract language.
+
+  R10:
+    title: "Versioned Envelope"
+    items:
+      - R10.1: Every value persisted through the storage contract must be wrapped in an envelope carrying a schema version (integer) and the payload, so a reader knows the shape before decoding it.
+      - R10.2: Adapters must migrate on read — a load that encounters an envelope older than the current schema converts it forward before returning, and never writes the migrated form back unless a subsequent save occurs.
+      - R10.3: A load that encounters an envelope newer than the engine's schema must fail with an error naming both versions, never guess at a forward-compatible reading.
+      - R10.4: The envelope, not the store, owns versioning; a snapshot written under an old schema through one adapter must restore under a new engine through another adapter, so persisted state is portable across backends by copy.
+
 non_goals:
   - We do not implement the Engine, the dispatch loop, or the run entry point. That is srd010-engine and srd003-async-dispatcher.
   - We do not implement the Tool trait, the Result struct, or undo semantics. That is srd002-tool-contract.
   - We do not implement the Registry or tool name resolution. That is srd011-registry.
-  - We do not implement a file-based adapter or any disk-persistent backend other than the port contract. The Dolt adapter is srd015-dolt-state-persistence.
+  - We do not implement a persistent adapter. The versioned key-value adapter, its key layout, and its migration cases are srd015-state-persistence.
   - We do not implement the outcome classifier. That is srd008-outcome-classifier.
   - We do not implement cross-process resume orchestration, scheduling, or transport. This SRD defines the in-process contract that a transport layer would call.
   - We do not implement rollback, the rollback walk over Execution calling Tool::undo, selective undo, or compensation transactions. Rollback is not planned in any 00.x release; the Tool::undo method on the Tool trait stays (existing tools implement it), but the engine's rollback walk that consumes undo is not specified here. A later release may specify that walk; this SRD does not.
@@ -158,3 +178,19 @@ acceptance_criteria:
       - R8.2
       - R8.3
       - R8.4
+
+  - id: AC9
+    criterion: The storage contract is get, put, and ordered scan, save and load are expressible in those three operations, scan order is replay order, and realizations appear only as bindings as specified in R9
+    traces:
+      - R9.1
+      - R9.2
+      - R9.3
+      - R9.4
+
+  - id: AC10
+    criterion: Every persisted value carries a schema-versioned envelope, adapters migrate old envelopes on read, refuse newer-than-engine envelopes naming both versions, and persisted state ports across backends by copy as specified in R10
+    traces:
+      - R10.1
+      - R10.2
+      - R10.3
+      - R10.4

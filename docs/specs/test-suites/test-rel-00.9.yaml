@@ -5,7 +5,7 @@ id: test-rel-00.9
 title: Release 00.9 test suite
 release: rel00.9
 traces:
-  - rel00.9-uc001-checkpoint-dolt-persistence
+  - rel00.9-uc001-checkpoint-state-persistence
 
 tags:
   - unit
@@ -16,19 +16,18 @@ harness:
   suite_command: cargo test --test rel00_9
   case_command: cargo test rel00_9_uc001
   note: |
-    Dolt cases run against a fake connection unless a real database is
-    reachable; a case that needs one and cannot find it logs a skip rather
-    than failing. Each case's test_fn names the Rust function that implements
-    it.
+    Adapter cases run over in-memory storage bindings that record the get,
+    put, and scan operations they receive, so every case is hermetic. Each
+    case's test_fn names the Rust function that implements it.
 
 preconditions:
   - Cargo workspace initialized with the agent-machine crate
   - The crate compiles with the 00.9 implementation (save timing, resume,
-    InMemoryCheckpoint, idempotent save, the Dolt schema initialization,
-    commit-per-step, load and resume, and concurrent branches per
-    srd009 R1-R3 and R5-R8, and srd015 R1-R6 and R8)
-  - A DoltCheckpoint adapter implemented behind the srd009 Checkpoint port
-  - A Dolt database available or a writable repository path
+    InMemoryCheckpoint, idempotent save, the persistent adapter's key
+    layout, envelope migration, and realization bindings per srd009 R1-R3,
+    R5-R10, and srd015 R1-R5)
+  - The persistent adapter implemented behind the srd009 Checkpoint port
+  - No external database; storage bindings are in-memory doubles
 
 test_cases:
 
@@ -52,7 +51,7 @@ test_cases:
         uses, so the snapshot always reflects the last completed tool
     traces:
       - srd009-checkpoint-port AC2
-      - rel00.9-uc001-checkpoint-dolt-persistence S1
+      - rel00.9-uc001-checkpoint-state-persistence S1
 
   - name: rel00.9-uc001-S1-save-error-halts-run
     test_fn: rel00_9_uc001_s1_save_error_halts_run
@@ -67,7 +66,7 @@ test_cases:
       - the dispatcher does not continue dispatching after a save failure
     traces:
       - srd009-checkpoint-port AC2
-      - rel00.9-uc001-checkpoint-dolt-persistence S1
+      - rel00.9-uc001-checkpoint-state-persistence S1
 
   # ------------------------------------------------------------------
   # S2: Resume — load returns the last persisted snapshot and the engine
@@ -91,7 +90,7 @@ test_cases:
       - no recorded tool is executed a second time
     traces:
       - srd009-checkpoint-port AC3
-      - rel00.9-uc001-checkpoint-dolt-persistence S2
+      - rel00.9-uc001-checkpoint-state-persistence S2
 
   # ------------------------------------------------------------------
   # S3: Checkpoint port and adapter registration (srd009 AC1, AC5).
@@ -116,7 +115,7 @@ test_cases:
     traces:
       - srd009-checkpoint-port AC1
       - srd009-checkpoint-port AC5
-      - rel00.9-uc001-checkpoint-dolt-persistence S3
+      - rel00.9-uc001-checkpoint-state-persistence S3
 
   # ------------------------------------------------------------------
   # S4: InMemoryCheckpoint and NoopCheckpoint (srd009 AC6, AC7).
@@ -137,7 +136,7 @@ test_cases:
         guard across an await
     traces:
       - srd009-checkpoint-port AC6
-      - rel00.9-uc001-checkpoint-dolt-persistence S4
+      - rel00.9-uc001-checkpoint-state-persistence S4
 
   - name: rel00.9-uc001-S4-in-memory-load-without-save
     test_fn: rel00_9_uc001_s4_in_memory_load_without_save
@@ -149,7 +148,7 @@ test_cases:
       - load returns Err
     traces:
       - srd009-checkpoint-port AC6
-      - rel00.9-uc001-checkpoint-dolt-persistence S4
+      - rel00.9-uc001-checkpoint-state-persistence S4
 
   - name: rel00.9-uc001-S4-noop-load-error
     test_fn: rel00_9_uc001_s4_noop_load_error
@@ -164,7 +163,7 @@ test_cases:
         fabricated position
     traces:
       - srd009-checkpoint-port AC7
-      - rel00.9-uc001-checkpoint-dolt-persistence S4
+      - rel00.9-uc001-checkpoint-state-persistence S4
 
   # ------------------------------------------------------------------
   # S5: Idempotent save (srd009 AC8).
@@ -186,7 +185,7 @@ test_cases:
         is not part of the wire format
     traces:
       - srd009-checkpoint-port AC8
-      - rel00.9-uc001-checkpoint-dolt-persistence S5
+      - rel00.9-uc001-checkpoint-state-persistence S5
 
   - name: rel00.9-uc001-S5-idempotent-save-delegates-diff
     test_fn: rel00_9_uc001_s5_idempotent_save_delegates_diff
@@ -200,198 +199,173 @@ test_cases:
         reaches the backend
     traces:
       - srd009-checkpoint-port AC8
-      - rel00.9-uc001-checkpoint-dolt-persistence S5
+      - rel00.9-uc001-checkpoint-state-persistence S5
 
   # ------------------------------------------------------------------
-  # S6: Dolt adapter integration (srd015 AC1).
+  # S6: Adapter contract over the storage operations (srd015 AC1, srd009 AC9).
   # ------------------------------------------------------------------
 
-  - name: rel00.9-uc001-S6-dolt-implements-checkpoint
-    test_fn: rel00_9_uc001_s6_dolt_implements_checkpoint
+  - name: rel00.9-uc001-S6-adapter-implements-checkpoint-over-get-put-scan
+    test_fn: rel00_9_uc001_s6_adapter_implements_checkpoint_over_get_put_scan
     inputs:
-      dsn: file:///tmp/test
-      operation: |
-        let cp: Box<dyn Checkpoint> = Box::new(DoltCheckpoint::new("run-1", dsn)?);
+      checkpoint: the persistent adapter over a recording in-memory store binding
+      operation: run a two-cycle machine, then load
     expected:
-      - the value coerces to Box<dyn Checkpoint>, which is the compile-time
-        proof that DoltCheckpoint satisfies the port
+      - every operation the binding records is a get, a put, or a scan
+      - load returns the position and execution save persisted
     traces:
-      - srd015-dolt-state-persistence AC1
-      - rel00.9-uc001-checkpoint-dolt-persistence S6
+      - srd015-state-persistence AC1
+      - srd009-checkpoint-port AC9
+      - rel00.9-uc001-checkpoint-state-persistence S6
 
-  - name: rel00.9-uc001-S6-dolt-load-no-checkpoint
-    test_fn: rel00_9_uc001_s6_dolt_load_no_checkpoint
+  - name: rel00.9-uc001-S6-load-errors-when-no-snapshot-exists
+    test_fn: rel00_9_uc001_s6_load_errors_when_no_snapshot_exists
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection returning no rows
-      operation: |
-        let err = cp.load(&token).await.unwrap_err();
+      checkpoint: the persistent adapter over an empty store
+      operation: call load before any save
     expected:
-      - load returns Err, because no checkpoint exists
+      - load returns an error, not an empty snapshot
     traces:
-      - srd015-dolt-state-persistence AC1
-      - rel00.9-uc001-checkpoint-dolt-persistence S6
+      - srd015-state-persistence AC1
+      - rel00.9-uc001-checkpoint-state-persistence S6
 
-  - name: rel00.9-uc001-S6-dolt-connection-closes-on-error-path
-    test_fn: rel00_9_uc001_s6_dolt_connection_closes_on_error_path
+  - name: rel00.9-uc001-S6-storage-failure-ends-the-run
+    test_fn: rel00_9_uc001_s6_storage_failure_ends_the_run
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection whose insert fails
-      operation: |
-        let err = cp.save(&pos, &exec, &token).await.unwrap_err();
+      checkpoint: the persistent adapter over a binding scripted to fail the second put
+      operation: run a two-cycle machine
     expected:
-      - save returns Err
-      - the connection is closed, because it is held in a value whose Drop
-        closes it rather than by an explicit close the error path could skip
-      - the transaction rolled back, so no partial step was committed
+      - the run ends with the save error propagated per srd009 R2.3
+      - no torn write remains at the store; the first snapshot is intact
     traces:
-      - srd015-dolt-state-persistence AC1
-      - srd015-dolt-state-persistence AC3
+      - srd015-state-persistence AC1
+      - rel00.9-uc001-checkpoint-state-persistence S6
 
   # ------------------------------------------------------------------
-  # S7: Dolt schema initialization (srd015 AC2).
+  # S7-S8: Key layout and scan replay (srd015 AC2, srd009 AC9).
   # ------------------------------------------------------------------
 
-  - name: rel00.9-uc001-S7-dolt-schema-creates-idempotently
-    test_fn: rel00_9_uc001_s7_dolt_schema_creates_idempotently
+  - name: rel00.9-uc001-S7-keys-are-run-prefixed-and-machine-agnostic
+    test_fn: rel00_9_uc001_s7_keys_are_run_prefixed_and_machine_agnostic
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection
-      operation: |
-        cp.save(&pos, &exec, &token).await?;
+      checkpoint: the persistent adapter over a recording binding
+      operation: run the same machine under two run identifiers
     expected:
-      - four CREATE TABLE IF NOT EXISTS statements were executed, one per
-        table
-      - a second save issues no further CREATE statements
+      - every key of each run begins with that run's prefix
+      - the two runs' key sets are disjoint
+      - no key embeds the machine's name or state names
     traces:
-      - srd015-dolt-state-persistence AC2
-      - rel00.9-uc001-checkpoint-dolt-persistence S7
+      - srd015-state-persistence AC2
+      - rel00.9-uc001-checkpoint-state-persistence S7
 
-  # ------------------------------------------------------------------
-  # S8: Commit per step (srd015 AC3).
-  # ------------------------------------------------------------------
-
-  - name: rel00.9-uc001-S8-dolt-commit-per-step
-    test_fn: rel00_9_uc001_s8_dolt_commit_per_step
+  - name: rel00.9-uc001-S7-step-keys-sort-in-step-order-past-ten
+    test_fn: rel00_9_uc001_s7_step_keys_sort_in_step_order_past_ten
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection and fake transaction
-      operation: |
-        cp.save(&pos, &exec, &token).await?;
+      checkpoint: the persistent adapter over a recording binding
+      operation: run a machine for twelve cycles
     expected:
-      - the transaction was committed exactly once
-      - the transaction was not rolled back
-      - the commit message carries the run_id and step_index, and the commit
-        metadata carries the step_index and the driving signal
+      - the twelve step keys sort ascending in step order, with step 10 after step 2
     traces:
-      - srd015-dolt-state-persistence AC3
-      - rel00.9-uc001-checkpoint-dolt-persistence S8
+      - srd015-state-persistence AC2
+      - rel00.9-uc001-checkpoint-state-persistence S7
 
-  # ------------------------------------------------------------------
-  # S9: Execution step persistence (srd015 AC4).
-  # ------------------------------------------------------------------
-
-  - name: rel00.9-uc001-S9-dolt-backfills-prior-entries
-    test_fn: rel00_9_uc001_s9_dolt_backfills_prior_entries
+  - name: rel00.9-uc001-S8-load-reassembles-execution-from-ordered-scan
+    test_fn: rel00_9_uc001_s8_load_reassembles_execution_from_ordered_scan
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection for a run new to the database
-      execution: 3 entries
-      operation: |
-        cp.save(&pos, &exec, &token).await?;
+      checkpoint: the persistent adapter over a store holding five persisted steps
+      operation: load
     expected:
-      - three execution_steps insert-or-replace statements were issued, so the
-        run back-fills its history rather than persisting only the latest step
-      - a repeated save for the same (run_id, step_index) replaces the row
-        rather than duplicating it
+      - the returned execution lists the five entries in dispatch order
+      - the adapter issued one scan over the run's step range plus one get for the position
     traces:
-      - srd015-dolt-state-persistence AC4
-      - rel00.9-uc001-checkpoint-dolt-persistence S9
+      - srd015-state-persistence AC2
+      - srd009-checkpoint-port AC9
+      - rel00.9-uc001-checkpoint-state-persistence S8
 
   # ------------------------------------------------------------------
-  # S10: Tool result persistence with the receipt column (srd015 AC5).
+  # S9-S10: Versioned envelope and migration (srd015 AC3, srd009 AC10).
   # ------------------------------------------------------------------
 
-  - name: rel00.9-uc001-S10-dolt-receipt-column
-    test_fn: rel00_9_uc001_s10_dolt_receipt_column
+  - name: rel00.9-uc001-S9-every-persisted-value-carries-the-envelope
+    test_fn: rel00_9_uc001_s9_every_persisted_value_carries_the_envelope
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection
-      receipt: '{"path":"/tmp/x","prior_existed":false}'
-      operation: |
-        cp.save(&pos, &exec, &token).await?;
+      checkpoint: the persistent adapter over a recording binding
+      operation: run one cycle, inspect the stored bytes
     expected:
-      - the tool_results insert carries the receipt value verbatim, byte for
-        byte, with no reserialization
-      - the output column holds the serialized Value, which cannot fail to
-        encode because the field is already a serde_json::Value
-      - the error column is NULL when the result's error is None
+      - the position value and the entry value each decode as an envelope with the current schema version and a payload
     traces:
-      - srd015-dolt-state-persistence AC5
-      - rel00.9-uc001-checkpoint-dolt-persistence S10
+      - srd015-state-persistence AC3
+      - srd009-checkpoint-port AC10
+      - rel00.9-uc001-checkpoint-state-persistence S9
+
+  - name: rel00.9-uc001-S9-newer-envelope-fails-naming-both-versions
+    test_fn: rel00_9_uc001_s9_newer_envelope_fails_naming_both_versions
+    inputs:
+      checkpoint: the persistent adapter over a store holding an envelope one version ahead
+      operation: load
+    expected:
+      - load fails with an error naming the envelope's version and the engine's
+    traces:
+      - srd015-state-persistence AC3
+      - srd009-checkpoint-port AC10
+      - rel00.9-uc001-checkpoint-state-persistence S9
+
+  - name: rel00.9-uc001-S10-old-schema-run-migrates-on-read-and-resumes
+    test_fn: rel00_9_uc001_s10_old_schema_run_migrates_on_read_and_resumes
+    inputs:
+      checkpoint: the persistent adapter over a store holding a run persisted under the previous schema version
+      operation: load, resume, run one further cycle
+    expected:
+      - load returns the migrated execution intact without writing back
+      - the resumed run continues and the new step persists under the current schema
+      - the old entries' stored bytes are unchanged
+    traces:
+      - srd015-state-persistence AC3
+      - rel00.9-uc001-checkpoint-state-persistence S10
 
   # ------------------------------------------------------------------
-  # S11: Dolt load and resume (srd015 AC6).
+  # S11: Idempotence at the key level (srd015 AC4).
   # ------------------------------------------------------------------
 
-  - name: rel00.9-uc001-S11-dolt-load-reconstructs
-    test_fn: rel00_9_uc001_s11_dolt_load_reconstructs
+  - name: rel00.9-uc001-S11-equal-snapshot-writes-nothing-unequal-writes-only-new-keys
+    test_fn: rel00_9_uc001_s11_equal_snapshot_writes_nothing_unequal_writes_only_new_keys
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection returning 3 steps and results
-      operation: |
-        let (pos, exec) = cp.load(&token).await?;
+      checkpoint: the persistent adapter over a recording binding
+      operation: save a snapshot, save it again unchanged, then save with one appended entry
     expected:
-      - the Position's current_state comes from the last execution_steps row
-      - the Execution is reconstructed from all rows ordered by step_index
-        ascending
-      - the receipt is restored from the receipt column verbatim
-      - the read is taken from the latest commit on the run's branch, not from
-        main
+      - the second save issues no put
+      - the third save puts exactly the new step key and the position key
+      - no existing step key is rewritten
     traces:
-      - srd015-dolt-state-persistence AC6
-      - rel00.9-uc001-checkpoint-dolt-persistence S11
+      - srd015-state-persistence AC4
+      - rel00.9-uc001-checkpoint-state-persistence S11
 
   # ------------------------------------------------------------------
-  # S12: Concurrent branches (srd015 AC8).
+  # S12: Isolation and realization portability (srd015 AC2, AC5).
   # ------------------------------------------------------------------
 
-  - name: rel00.9-uc001-S12-dolt-branch-created-on-first-save
-    test_fn: rel00_9_uc001_s12_dolt_branch_created_on_first_save
+  - name: rel00.9-uc001-S12-concurrent-runs-do-not-observe-each-other
+    test_fn: rel00_9_uc001_s12_concurrent_runs_do_not_observe_each_other
     inputs:
-      checkpoint: DoltCheckpoint over a fake connection
-      operation: |
-        cp.save(&pos, &exec, &token).await?;
+      checkpoint: two persistent adapters over one shared store, distinct run identifiers
+      operation: run both machines, then load each
     expected:
-      - the branch-creation call carries the run_id
-      - subsequent save and load calls operate on that branch, not on main
+      - each load returns only its own run's position and execution
     traces:
-      - srd015-dolt-state-persistence AC8
-      - rel00.9-uc001-checkpoint-dolt-persistence S12
+      - srd015-state-persistence AC2
+      - rel00.9-uc001-checkpoint-state-persistence S12
 
-  - name: rel00.9-uc001-S12-dolt-merge-requires-terminal-state
-    test_fn: rel00_9_uc001_s12_dolt_merge_requires_terminal_state
+  - name: rel00.9-uc001-S12-snapshot-ports-across-bindings
+    test_fn: rel00_9_uc001_s12_snapshot_ports_across_bindings
     inputs:
-      checkpoint: DoltCheckpoint for a run that has not reached a terminal state
-      operation: |
-        let err = cp.merge("run-1").await.unwrap_err();
+      checkpoint: save through the embedded-store binding, copy the key range into a second binding of a different kind, load through it
+      operation: save, copy, load
     expected:
-      - merge returns Err, so an incomplete run does not merge partial state
-        into main (srd015 R8.4)
-      - merge is an inherent method on the adapter, not part of the Checkpoint
-        trait, since no other adapter has branches
+      - the loaded position and execution equal the saved ones, because the envelope, not the binding, defines the encoding
     traces:
-      - srd015-dolt-state-persistence AC8
-      - rel00.9-uc001-checkpoint-dolt-persistence S12
+      - srd015-state-persistence AC5
+      - rel00.9-uc001-checkpoint-state-persistence S12
 
-  - name: rel00.9-uc001-S12-dolt-merge-deletes-branch
-    test_fn: rel00_9_uc001_s12_dolt_merge_deletes_branch
-    inputs:
-      checkpoint: DoltCheckpoint for a run that has reached a terminal state
-      operation: |
-        cp.merge("run-1").await?;
-        let save_err = cp.save(&pos, &exec, &token).await.unwrap_err();
-        let load_err = cp.load(&token).await.unwrap_err();
-    expected:
-      - merge succeeds and deletes the run's branch
-      - a save after merge returns Err (srd015 R8.6)
-      - a load after merge returns Err (srd015 R8.6)
-    traces:
-      - srd015-dolt-state-persistence AC8
-      - rel00.9-uc001-checkpoint-dolt-persistence S12
 
   # ------------------------------------------------------------------
   # Cancellation leaves a resumable snapshot (srd009 AC2, srd003 AC8).
@@ -415,4 +389,4 @@ test_cases:
     traces:
       - srd009-checkpoint-port AC2
       - srd003-async-dispatcher AC8
-      - rel00.9-uc001-checkpoint-dolt-persistence S13
+      - rel00.9-uc001-checkpoint-state-persistence S13

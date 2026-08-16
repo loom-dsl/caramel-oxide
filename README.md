@@ -49,7 +49,7 @@ The Validator consumes a `Machine` and returns a `ValidatedMachine`, and the dis
 
 ## Scope and status
 
-No Rust source exists yet. This repository currently holds the specification set, and the first implementation target is release 00.0.
+None of the engine exists yet. What the repository holds is the specification set and the build automation that checks it; the first implementation target is release 00.0.
 
 Table 1. Specification and implementation counts
 
@@ -59,6 +59,7 @@ Table 1. Specification and implementation counts
 | Use cases (one per release) | 12 |
 | Test suites | 12 |
 | Specified test cases | 126 |
+| Audit checks over the specification graph | 9 |
 | Releases implemented | 0 of 12 |
 
 Releases 00.0 through 00.4 build the core: machine loader, registry, validator, dispatch loop, file and exec tools, the data-flow builder, and dynamic tool resolution. Releases 00.5 and 00.6 add budget control and fault routing, 00.7 and 00.8 add trace instrumentation, 00.9 adds checkpointing and Dolt-backed persistence, and 01.0 adds scoped toolsets. Rollback is deferred to 99.0. See [docs/road-map.yaml](docs/road-map.yaml) for the release list and [docs/SPECIFICATIONS.yaml](docs/SPECIFICATIONS.yaml) for the traceability index.
@@ -85,6 +86,7 @@ docs/
     software-requirements/  numbered requirements per component
     use-cases/              one tracer bullet per release
     test-suites/            inputs and expected outputs per release
+xtask/                   build automation: audit, test-release, ci
 ```
 
 ## Technology choices
@@ -95,7 +97,19 @@ Dolt for state persistence, because a versioned SQL database gives commit-per-st
 
 ## Build and test
 
-There is nothing to build yet. Once release 00.0 lands:
+The engine does not exist yet; what builds today is the build automation and the specification audit. One command runs everything:
+
+```bash
+cargo xtask ci
+```
+
+That chains formatting, lints, tests, and the specification audit, stopping at the first failure. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
+
+```bash
+cargo xtask audit
+```
+
+It validates the docs tree against the formats [docs/constitutions/design.yaml](docs/constitutions/design.yaml) defines — requirement id shapes, acceptance criterion coverage, the traceability chain from requirements through use cases to test suites, index resolution, filename conventions, and test function naming. Individual checks stay plain cargo:
 
 ```bash
 cargo build
@@ -104,9 +118,10 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-Integration tests are organized per release, one directory per release and one file per use case, so any scope runs on its own:
+Integration tests are organized per release, one directory per release and one file per use case, so any scope runs on its own. Until a release is implemented there is nothing for these to run:
 
 ```bash
+cargo xtask test-release --rel 00.0
 cargo test --test rel00_0
 cargo test rel00_0_uc001
 ```

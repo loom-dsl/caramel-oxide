@@ -156,7 +156,7 @@ coding_standards:
     - "Async runtime: tokio"
     - "Cancellation: tokio-util (CancellationToken)"
     - "Error types: thiserror (libraries), anyhow (binaries and tests)"
-    - "Serialization: serde with serde_yaml and serde_json"
+    - "Serialization: serde with serde_yaml and serde_json. serde_yaml is archived upstream at 0.9.34 and stays by ARCHITECTURE.yaml design decision 8"
     - "Observability: opentelemetry"
     - "UUID generation: uuid"
 
@@ -295,7 +295,7 @@ technology:
   cli_framework: clap
   build_system: cargo
   async_runtime: tokio
-  yaml_library: serde_yaml
+  yaml_library: serde_yaml  # Archived upstream at 0.9.34; see ARCHITECTURE.yaml design decision 8
   issue_tracker: github
 
 git_conventions:

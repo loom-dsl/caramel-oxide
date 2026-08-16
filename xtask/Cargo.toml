@@ -9,5 +9,7 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
+# Archived upstream; 0.9.34 is the final release, so this range cannot move.
+# ARCHITECTURE.yaml design decision 8 reviews the forks and says why none wins.
 serde_yaml = "0.9"
 thiserror = "2"

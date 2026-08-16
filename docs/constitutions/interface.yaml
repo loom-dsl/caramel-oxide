@@ -148,11 +148,12 @@ sections:
   - tag: validation
     title: Consistency Check Validation
     content: |
-      Interface references are checkable obligations: every entry in a
-      SRD's implemented_by and used_by lists must match the name field of
-      an interface in ARCHITECTURE.yaml, spec_file paths must point to
-      existing files, and missing or empty interface lists are not errors
-      because the fields are optional. The specification consistency check
-      (cargo xtask audit) does not yet enforce these rules; adding the
-      interface check to the audit is tracked as its own issue, and until
-      it lands the obligations are verified by review.
+      The specification consistency check (cargo xtask audit) enforces the
+      interface rules: every ARCHITECTURE interface entry carries a
+      spec_file that resolves to a file in docs/interfaces/, each file's id
+      matches its filename and its name matches the entry pointing at it,
+      an interface file no entry references is an orphan, every references
+      entry names a document that exists, and every entry in a SRD's
+      implemented_by and used_by lists matches the name of a declared
+      interface. Missing or empty interface lists are not errors; the
+      fields are optional.

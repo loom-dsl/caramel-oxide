@@ -47,7 +47,40 @@ pub fn ci() -> Result<()> {
         ),
         ("test", Box::new(|| cargo(&["test"]))),
         ("audit", Box::new(audit::run)),
+        ("advisories", Box::new(advisories)),
     ])
+}
+
+/// Checks the dependency tree against the `RustSec` advisory database.
+///
+/// # Errors
+///
+/// Returns an error when cargo-audit runs and reports an applicable advisory,
+/// or fails for any reason other than not being installed — a fetch failure
+/// fails the stage honestly rather than pretending to have checked. A machine
+/// without the tool skips with a printed notice and a passing stage, so the
+/// gate stays green for developers who have not installed it.
+pub fn advisories() -> Result<()> {
+    advisories_with("cargo-audit")
+}
+
+/// As [`advisories`], with the program injected so tests substitute a fake.
+fn advisories_with(program: &str) -> Result<()> {
+    match Command::new(program).arg("audit").status() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            println!(
+                "advisories: skipped — {program} is not installed \
+                 (cargo install cargo-audit to enable the gate)"
+            );
+            Ok(())
+        }
+        Err(source) => Err(source).with_context(|| format!("running {program}")),
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => match status.code() {
+            Some(code) => bail!("{program} audit exited with code {code}"),
+            None => bail!("{program} audit was terminated by a signal"),
+        },
+    }
 }
 
 /// Runs stages in order, stopping at the first failure.
@@ -189,6 +222,75 @@ mod tests {
             message.contains("tests/rel00_0/"),
             "names the expected directory: {message}"
         );
+    }
+
+    /// Writes an executable script and returns its path, for faking cargo-audit.
+    #[cfg(unix)]
+    fn fake_tool(name: &str, exit_code: i32) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = audit::workspace_root().join("target/advisory-fixtures");
+        fs::create_dir_all(&dir).expect("create fixture dir");
+        let path = dir.join(name);
+        fs::write(&path, format!("#!/bin/sh\nexit {exit_code}\n")).expect("write script");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+        path
+    }
+
+    #[test]
+    fn advisories_skip_when_the_tool_is_absent() {
+        advisories_with("definitely-not-cargo-audit-xyz")
+            .expect("a missing tool skips the stage rather than failing it");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn advisories_pass_when_the_tool_reports_clean() {
+        let tool = fake_tool("fake-audit-clean", 0);
+        advisories_with(tool.to_str().expect("utf-8 path"))
+            .expect("a clean advisory run passes the stage");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn advisories_fail_when_the_tool_reports_findings() {
+        let tool = fake_tool("fake-audit-dirty", 1);
+        let err = advisories_with(tool.to_str().expect("utf-8 path"))
+            .expect_err("an applicable advisory fails the stage");
+        assert!(
+            err.to_string().contains("exited with code 1"),
+            "the error carries the exit code: {err}"
+        );
+    }
+
+    #[test]
+    fn ci_keeps_the_existing_stage_order_with_advisories_last() {
+        // The stage list is data; assert its names and order without running
+        // the stages themselves, so the contract of GH-26 is pinned: the four
+        // existing stages keep their order and semantics, advisories appends.
+        let expected = ["fmt", "clippy", "test", "audit", "advisories"];
+        let source = include_str!("tasks.rs");
+        let body = source
+            .split_once("pub fn ci()")
+            .expect("ci exists")
+            .1
+            .split_once("run_stages(vec![")
+            .expect("ci builds a stage list")
+            .1
+            .split_once("\n    ])")
+            .expect("the list closes")
+            .0;
+        let mut found = Vec::new();
+        for name in expected {
+            let needle = format!("\"{name}\",");
+            found.push((name, body.find(&needle)));
+        }
+        for window in found.windows(2) {
+            let (a, pos_a) = &window[0];
+            let (b, pos_b) = &window[1];
+            let pos_a = pos_a.unwrap_or_else(|| panic!("stage {a} missing from ci"));
+            let pos_b = pos_b.unwrap_or_else(|| panic!("stage {b} missing from ci"));
+            assert!(pos_a < pos_b, "stage {a} must precede {b}");
+        }
     }
 
     /// The audit stage fails when the docs tree it reads has a defect.

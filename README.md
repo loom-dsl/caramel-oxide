@@ -93,7 +93,7 @@ xtask/                   build automation: audit, test-release, ci
 
 Rust, because sum types make the signal taxonomy and the four convergence types exhaustive: adding a variant fails compilation at every match rather than falling through a default branch. Ownership removes the aliasing bugs a concurrent dispatcher would otherwise carry, and the absence of a runtime lets a consuming binary embed the library without inheriting a scheduler.
 
-Dolt for state persistence, because a versioned SQL database gives commit-per-step checkpointing and branch-per-run isolation directly, without building either. Tokio for async, with cancellation carried explicitly through a token rather than left to future-drop, so a cancelled run halts at a recorded boundary and stays resumable. The rest of the stack and the reasoning behind each choice is in [docs/ARCHITECTURE.yaml](docs/ARCHITECTURE.yaml).
+State persistence through a key-value storage port with schema-versioned envelopes, because get/put/scan is the contract every target satisfies — wasi:keyvalue in a WASM component, an embedded store natively — and versioning carried by the envelope outlives any one backend. Tokio for async, with cancellation carried explicitly through a token rather than left to future-drop, so a cancelled run halts at a recorded boundary and stays resumable. The rest of the stack and the reasoning behind each choice is in [docs/ARCHITECTURE.yaml](docs/ARCHITECTURE.yaml).
 
 ## Build and test
 
@@ -103,7 +103,7 @@ The engine does not exist yet; what builds today is the build automation and the
 cargo xtask ci
 ```
 
-That chains formatting, lints, tests, and the specification audit, stopping at the first failure. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
+That chains formatting, lints, tests, the specification audit, and a dependency advisory check, stopping at the first failure. The advisory stage runs [cargo-audit](https://github.com/rustsec/rustsec) against the RustSec database when it is installed (`cargo install cargo-audit`) and skips with a printed notice when it is not, so the gate needs no tool beyond cargo to pass. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
 
 ```bash
 cargo xtask audit

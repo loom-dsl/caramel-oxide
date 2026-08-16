@@ -12,11 +12,12 @@
 #![deny(unsafe_code)]
 
 mod audit;
+mod tasks;
 
 use std::fmt;
 use std::str::FromStr;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 fn main() -> Result<()> {
@@ -51,11 +52,8 @@ impl Command {
     fn run(self) -> Result<()> {
         match self {
             Self::Audit => audit::run(),
-            Self::TestRelease { rel } => bail!(
-                "test-release is not implemented yet (release {rel}, target {})",
-                rel.target_name()
-            ),
-            Self::Ci => bail!("ci is not implemented yet"),
+            Self::TestRelease { rel } => tasks::test_release(rel),
+            Self::Ci => tasks::ci(),
         }
     }
 }
@@ -164,16 +162,10 @@ mod tests {
         }
     }
 
-    /// `audit` is implemented and covered by the audit module's own tests;
-    /// these two land in GH-22.
-    #[test]
-    fn the_remaining_subcommands_report_themselves_unimplemented() {
-        let rel = "00.0".parse().expect("well-formed release parses");
-        let commands = [Command::TestRelease { rel }, Command::Ci];
-        for command in commands {
-            assert!(command.run().is_err(), "should be unimplemented");
-        }
-    }
+    // Every subcommand is implemented, so no test asserts otherwise. Each is
+    // covered where it lives: `audit` in the audit module, `test-release` and
+    // `ci` in `tasks`. A test here that called `Command::Ci.run()` would spawn
+    // the whole pipeline, including a nested `cargo test`.
 
     #[test]
     fn cli_parses_each_subcommand() {

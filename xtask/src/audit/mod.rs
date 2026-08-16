@@ -108,7 +108,7 @@ fn docs_root() -> PathBuf {
 }
 
 /// Returns the workspace root, one level above the xtask crate.
-fn workspace_root() -> PathBuf {
+pub fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("the xtask crate always sits one level below the workspace root")

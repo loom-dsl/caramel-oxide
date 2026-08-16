@@ -153,8 +153,8 @@ coding_standards:
   standard_crates:
     - "Build automation: cargo, with composite gates in an xtask workspace crate invoked by cargo alias"
     - "CLI framework: clap (derive API)"
-    - "Async runtime: tokio"
-    - "Cancellation: tokio-util (CancellationToken)"
+    - "Async runtime: tokio, in the native binary and native adapters only per ARCHITECTURE.yaml design decision 9"
+    - "Cancellation: tokio-util (CancellationToken) as the native binding of the core's cancellation contract"
     - "Error types: thiserror (libraries), anyhow (binaries and tests)"
     - "Serialization: serde with serde_yaml and serde_json. serde_yaml is archived upstream at 0.9.34 and stays by ARCHITECTURE.yaml design decision 8"
     - "Observability: opentelemetry"
@@ -170,8 +170,11 @@ coding_standards:
     traits: "Action or capability (e.g., Tool, Tracer, Checkpoint)"
 
   concurrency: |
-    Pass a CancellationToken to any long-running task that must be able to stop
-    early. Never spawn a tokio task without a plan for how it ends: hold its
+    The engine core names no executor (ARCHITECTURE.yaml design decision 9);
+    the guidance here applies to the native binary, native adapters, and
+    tests. Pass a cancellation token to any long-running task that must be
+    able to stop early. Never spawn a tokio task without a plan for how it
+    ends: hold its
     JoinHandle, collect it in a JoinSet, or give it a cancellation path. Prefer
     message passing over shared mutable state; where shared state is required,
     use tokio::sync primitives in async code and std::sync primitives only in
@@ -294,7 +297,7 @@ technology:
   python_manager: pixi  # Use pixi for Python, not pip/pip3 directly
   cli_framework: clap
   build_system: cargo
-  async_runtime: tokio
+  async_runtime: tokio  # Native binary and adapters only; the core names no executor (ARCHITECTURE.yaml design decision 9)
   yaml_library: serde_yaml  # Archived upstream at 0.9.34; see ARCHITECTURE.yaml design decision 8
   issue_tracker: github
 
@@ -342,7 +345,8 @@ sections:
     title: Technology Stack
     content: |
       The project uses Rust edition 2024 with cargo for build automation, clap
-      for CLI, tokio for async, serde with serde_yaml for YAML parsing,
+      for CLI, tokio for async in the native binary and adapters, serde with
+      serde_yaml for YAML parsing,
       thiserror and anyhow for errors, and GitHub issues for tracking.
   - tag: git_conventions
     title: Git Conventions

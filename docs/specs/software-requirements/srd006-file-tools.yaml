@@ -6,7 +6,9 @@ problem: |
   files matching a pattern, list a directory. Each operation is a file-system
   mutation or query that the tool layer performs through native I/O.
 
-  We define five file tools that use the standard library and tokio::fs to
+  We define five file tools that reach the filesystem through the capability
+  port of ARCHITECTURE design decision 11, realized natively by tokio::fs and
+  the standard library, to
   perform file operations directly. Each tool declares its signals and
   reversibility so the machine can validate it at load time. Read, find, and
   list are read-only (undo no-op, Reversibility::NoOp). Write and edit modify
@@ -23,7 +25,7 @@ problem: |
 
 goals:
   - G1: Define five file tools (read, write, edit, find, list) each implementing the Tool trait from srd002-tool-contract
-  - G2: Each file tool uses native file I/O (tokio::fs and the standard library) to perform its underlying operation
+  - G2: Each file tool performs its underlying operation through the filesystem capability port, realized natively by tokio::fs and the standard library
   - G3: Each tool declares emittable signals (ToolDone, ToolFailed) and parameters
   - G4: Read, find, and list declare Reversibility::NoOp; write and edit declare Reversibility::Reversible
   - G5: Write and edit record prior file content in the Result metadata for undo
@@ -33,7 +35,7 @@ requirements:
     title: "ReadTool"
     items:
       - R1.1: ReadTool must implement the Tool trait (srd002-tool-contract R1) with the symbolic name "read".
-      - R1.2: ReadTool must use tokio::fs::read_to_string to read the configured path into memory.
+      - R1.2: "ReadTool must read the configured path into memory as UTF-8 text through the filesystem port. Native realization: tokio::fs::read_to_string."
       - R1.3: ReadTool::execute must return a Result with the output field set to the file contents as a JSON string, ToolDone on success, and ToolFailed on error.
       - R1.4: ReadTool::undo must be a no-op returning Ok(()); reading has no side effects to reverse.
       - R1.5: ReadTool::emits must return [ToolDone, ToolFailed].
@@ -44,7 +46,7 @@ requirements:
     title: "WriteTool"
     items:
       - R2.1: WriteTool must implement the Tool trait (srd002-tool-contract R1) with the symbolic name "write".
-      - R2.2: WriteTool must use tokio::fs::write to write content to the configured path.
+      - R2.2: "WriteTool must write content to the configured path through the filesystem port. Native realization: tokio::fs::write."
       - R2.3: WriteTool::execute must return a Result with ToolDone on success and ToolFailed on error, and the metadata map must record the prior file content (if the file existed) for undo.
       - R2.4: "WriteTool::undo must reverse the write: if the file did not exist before execute, undo deletes it; if the file existed, undo restores the prior content from the Result metadata."
       - R2.5: WriteTool::emits must return [ToolDone, ToolFailed].
@@ -55,7 +57,7 @@ requirements:
     title: "EditTool"
     items:
       - R3.1: EditTool must implement the Tool trait (srd002-tool-contract R1) with the symbolic name "edit".
-      - R3.2: EditTool must read the file, replace the first occurrence of pattern with replacement using str::replacen with a count of 1, and write the result back with tokio::fs::write.
+      - R3.2: "EditTool must read the file through the filesystem port, replace the first occurrence of pattern with replacement using str::replacen with a count of 1, and write the result back through the same port. Native realization: tokio::fs."
       - R3.3: EditTool::execute must return a Result with ToolDone on success and ToolFailed on error, and the metadata map must record the prior file content for undo.
       - R3.4: "EditTool::undo must restore the prior file content from the Result metadata, reversing the edit."
       - R3.5: EditTool::emits must return [ToolDone, ToolFailed].
@@ -66,7 +68,7 @@ requirements:
     title: "FindTool"
     items:
       - R4.1: FindTool must implement the Tool trait (srd002-tool-contract R1) with the symbolic name "find".
-      - R4.2: FindTool must use tokio::fs::read_to_string to read the target file and scan its lines for the pattern.
+      - R4.2: "FindTool must read the target file through the filesystem port and scan its lines for the pattern. Native realization: tokio::fs::read_to_string."
       - R4.3: FindTool::execute must return a Result with the output field set to the matching lines as a JSON string, ToolDone on success, and ToolFailed on error.
       - R4.4: FindTool::undo must be a no-op returning Ok(()); finding has no side effects to reverse.
       - R4.5: FindTool::emits must return [ToolDone, ToolFailed].
@@ -77,7 +79,7 @@ requirements:
     title: "ListTool"
     items:
       - R5.1: ListTool must implement the Tool trait (srd002-tool-contract R1) with the symbolic name "list".
-      - R5.2: ListTool must use tokio::fs::read_dir to list the entries of the configured directory.
+      - R5.2: "ListTool must list the entries of the configured directory through the filesystem port. Native realization: tokio::fs::read_dir."
       - R5.3: ListTool::execute must return a Result with the output field set to the directory listing as a JSON string, ToolDone on success, and ToolFailed on error.
       - R5.4: ListTool::undo must be a no-op returning Ok(()); listing a directory has no side effects to reverse.
       - R5.5: ListTool::emits must return [ToolDone, ToolFailed].
@@ -87,7 +89,7 @@ requirements:
   R6:
     title: "Native I/O Semantics"
     items:
-      - R6.1: Each file tool must perform its file operation through tokio::fs and the standard library without spawning subprocesses.
+      - R6.1: Each file tool must perform its file operation through the filesystem port without spawning subprocesses.
       - R6.2: Each file tool must map the native call result into its own Result with the appropriate output value, recording failure categories under the metadata key "error_kind".
       - R6.3: Each file tool must handle native I/O failure by emitting ToolFailed with the underlying io::Error rendered into the Result error field and the io::ErrorKind recorded as the error_kind metadata value.
       - R6.4: The file tool owns its Result metadata for undo; no external layer records rollback context.
@@ -111,7 +113,7 @@ non_goals:
 
 acceptance_criteria:
   - id: AC1
-    criterion: ReadTool implements Tool, reads a file with tokio::fs::read_to_string, emits ToolDone/ToolFailed, undo is a no-op, and declares Reversibility::NoOp as specified in R1
+    criterion: ReadTool implements Tool, reads a file through the filesystem port, emits ToolDone/ToolFailed, undo is a no-op, and declares Reversibility::NoOp as specified in R1
     traces:
       - R1.1
       - R1.2
@@ -123,7 +125,7 @@ acceptance_criteria:
       - R1.8
 
   - id: AC2
-    criterion: WriteTool implements Tool, writes with tokio::fs::write, records prior content in metadata, undo reverses, and declares Reversibility::Reversible as specified in R2
+    criterion: WriteTool implements Tool, writes through the filesystem port, records prior content in metadata, undo reverses, and declares Reversibility::Reversible as specified in R2
     traces:
       - R2.1
       - R2.2
@@ -135,7 +137,7 @@ acceptance_criteria:
       - R2.8
 
   - id: AC3
-    criterion: EditTool implements Tool, reads and writes through tokio::fs with str::replacen limited to one occurrence, records prior content in metadata, undo restores, and declares Reversibility::Reversible as specified in R3
+    criterion: EditTool implements Tool, reads and writes through the filesystem port with str::replacen limited to one occurrence, records prior content in metadata, undo restores, and declares Reversibility::Reversible as specified in R3
     traces:
       - R3.1
       - R3.2
@@ -159,7 +161,7 @@ acceptance_criteria:
       - R4.8
 
   - id: AC5
-    criterion: ListTool implements Tool, lists a directory with tokio::fs::read_dir, sorts entries for determinism, emits ToolDone/ToolFailed, undo is a no-op, and declares Reversibility::NoOp as specified in R5
+    criterion: ListTool implements Tool, lists a directory through the filesystem port, sorts entries for determinism, emits ToolDone/ToolFailed, undo is a no-op, and declares Reversibility::NoOp as specified in R5
     traces:
       - R5.1
       - R5.2

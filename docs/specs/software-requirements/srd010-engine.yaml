@@ -52,7 +52,7 @@ requirements:
     items:
       - R4.1: Each runtime object must receive its dependencies at construction time, not through setters or global state.
       - R4.2: The Validator must receive the Machine and Registry at construction.
-      - R4.3: The Dispatcher must receive the ValidatedMachine, Registry, Tracer, a result channel, and a CancellationToken at construction, per srd003-async-dispatcher R1.5 and R8.1.
+      - R4.3: The Dispatcher must receive the ValidatedMachine, Registry, Tracer, a result channel, and the engine's cancellation token at construction, per srd003-async-dispatcher R1.5 and R8.1.
       - R4.4: The Tracer must be constructed before the Dispatcher since the Dispatcher depends on it.
       - R4.5: The Checkpoint must be constructed before the Dispatcher, since the engine calls save inside the dispatch loop per srd009-checkpoint-port R2.1. The reference implementation passed the Dispatcher into the Checkpoint, which would make the two mutually dependent; the dependency runs one way, from the dispatch loop to the port.
   R5:
@@ -64,7 +64,7 @@ requirements:
   R6:
     title: "Run Entry Point"
     items:
-      - R6.1: The Engine must provide an async run method that enters the dispatch loop from the machine's initial state and accepts a CancellationToken per srd003-async-dispatcher R8.1.
+      - R6.1: The Engine must provide an async run method that enters the dispatch loop from the machine's initial state and accepts a cancellation token per srd003-async-dispatcher R8.1, the token type being the construction-time binding of ARCHITECTURE design decision 9.
       - R6.2: "run must return Result<Execution, EngineError>, where Execution is the list of (state, signal, tool, result) entries from srd009-checkpoint-port R1.4."
       - R6.3: run must start the Tracer's root run span before entering the dispatch loop and end it on return, including on the error and cancellation paths.
       - R6.4: run must flush the Tracer before returning so no buffered span is lost. The flush must run on every exit path; a tracer flushed only on the success path loses exactly the spans that explain a failure.

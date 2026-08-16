@@ -43,7 +43,7 @@ requirements:
   R3:
     title: "Execute Method"
     items:
-      - R3.1: ExecTool::execute must launch the configured binary via tokio::process::Command with the specified args.
+      - R3.1: "ExecTool::execute must launch the configured binary with the specified args through the process-execution capability port per ARCHITECTURE design decision 11. Native realization: tokio::process::Command."
       - R3.2: ExecTool::execute must set the working directory on the command when configured.
       - R3.3: ExecTool::execute must set environment variables on the command when configured, merging with the current environment.
       - R3.4: ExecTool::execute must capture stdout and stderr as byte vectors.
@@ -72,7 +72,7 @@ requirements:
   R7:
     title: "Timeout and Cancellation"
     items:
-      - R7.1: ExecTool::execute must enforce a per-exec timeout by wrapping the process wait in tokio::time::timeout.
+      - R7.1: "ExecTool::execute must enforce a per-exec timeout on the process wait. Native realization: tokio::time::timeout."
       - R7.2: The timeout defaults to the value configured in the YAML configuration, or 300 seconds if not configured.
       - R7.3: When the timeout elapses, ExecTool::execute must kill the child process and return ToolFailed with a timeout error. Dropping the child handle alone does not guarantee termination, so the implementation must call kill explicitly and await the child's exit before returning.
       - R7.4: The timeout is independent of the dispatcher's per-tool timeout (srd003-async-dispatcher R6); the shorter of the two applies.
@@ -138,7 +138,7 @@ acceptance_criteria:
       - R6.4
 
   - id: AC7
-    criterion: The per-exec timeout is enforced with tokio::time::timeout, defaults to 300 seconds, kills the child explicitly on expiry, interacts with the dispatcher timeout, and honours the cancellation token as specified in R7
+    criterion: The per-exec timeout is enforced, defaults to 300 seconds, kills the child explicitly on expiry, interacts with the dispatcher timeout, and honours the cancellation token as specified in R7
     traces:
       - R7.1
       - R7.2

@@ -1,0 +1,43 @@
+id: ifc-boundary-tool
+name: Boundary Tool
+
+summary: |
+  A boundary tool carries a request across the engine boundary to a
+  configured external target and maps the response onto the machine's signal
+  set. The first adapter is recursive agent delegation: the tool runs a
+  nested engine over its own machine and profile documents and returns the
+  sub-machine's terminal state as a signal, with the sub-run's record and
+  spans nested inside the parent's.
+
+data_structures:
+  - name: Boundary declaration
+    description: The YAML declaration that configures a boundary tool
+    fields:
+      - "name: tool name"
+      - "target: the external destination — for recursive delegation, the nested machine and profile paths"
+      - "signal mapping: how target outcomes map onto the emittable signal set"
+  - name: Nested run outcome
+    description: What a delegation returns to the parent dispatch
+    fields:
+      - "signal: the sub-machine's terminal state rendered as a signal"
+      - "record: the sub-run's execution record, nested in the parent result's metadata"
+
+operations:
+  - name: execute across the boundary
+    description: Run the configured target with the built parameters; for recursive delegation, instantiate the nested engine, run it to a halt, and map its terminal state to a signal. The parent's cancellation token is forwarded so cancelling the parent cancels the child at its own recorded boundary.
+    parameters:
+      - "parameters: the map the data-flow builder produced"
+      - "cancellation token: the parent run's token, forwarded into the nested run"
+    returns: "a Nested run outcome, or a tool failure when the target cannot be reached or the sub-run fails to load"
+  - name: undo
+    description: Delegate reversal to the target; for recursive delegation this is the sub-machine's concern, and the boundary tool reports the reversibility its declaration claims
+    parameters:
+      - "result: the recorded result of the execution being reversed"
+    returns: "nothing, or the reversal failure"
+
+announcements:
+  - "The sub-run's trace spans nest under the parent's tool-execution span, so one trace shows both runs"
+
+references:
+  - srd014-boundary-tool
+  - srd002-tool-contract

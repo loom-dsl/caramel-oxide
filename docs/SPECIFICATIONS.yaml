@@ -492,11 +492,13 @@ coverage_gaps: |
   execution record and trace spans. Authoring the 01.1 use case and test
   suite is tracked as a follow-up to the scheduling decision.
 
-  The interface specification files that docs/constitutions/interface.yaml I1
-  and I2 require do not exist. ARCHITECTURE.yaml declares ten interfaces with
-  a name, a summary, and a rust_realization, but no spec_file, because pointing
-  at absent files would break this index. Authoring them is tracked separately
-  and is blocked on the SRDs that define each port's operations.
+  The interface specification files exist under docs/interfaces/ — nine
+  ports, one per ARCHITECTURE.yaml interface entry, each referenced by a
+  spec_file field — but the audit does not read them. None of its checks
+  resolves spec_file paths, matches interface names, or verifies the
+  references lists, so the interface layer's consistency rests on review
+  until the audit gains an interface check, which is tracked as its own
+  issue.
 
   Two releases carry stub test suites. test-rel-01.0 and test-rel-99.0 have no
   test cases, matching spindle, because their releases are unstarted. Their

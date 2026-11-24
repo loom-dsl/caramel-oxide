@@ -1,4 +1,4 @@
-id: architecture-caramel
+id: architecture-caramel-oxide
 title: Agent Machine Architecture
 
 overview:
@@ -799,7 +799,7 @@ technology_choices:
 
 project_structure:
   - path: Cargo.toml
-    role: Workspace manifest listing the members; the caramel crate joins at release 00.0
+    role: Workspace manifest listing the members; the caramel-oxide crate joins at release 00.0
   - path: .cargo/config.toml
     role: The cargo alias that makes `cargo xtask` resolve to the xtask crate
   - path: rust-toolchain.toml

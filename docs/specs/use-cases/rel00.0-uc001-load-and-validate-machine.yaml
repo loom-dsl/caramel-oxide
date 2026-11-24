@@ -7,7 +7,7 @@ summary: |
   through the registry, and validates that every emittable signal is handled
   in every dispatching state before the first transition.
 
-actor: Developer integrating caramel into an agent harness
+actor: Developer integrating caramel-oxide into an agent harness
 
 trigger: First-time setup of a declarative agent
 

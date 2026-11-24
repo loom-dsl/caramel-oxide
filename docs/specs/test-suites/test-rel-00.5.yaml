@@ -21,7 +21,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the caramel crate
+  - Cargo workspace initialized with the caramel-oxide crate
   - The crate compiles with the 00.5 implementation (the classifier,
     StateRole on State, and Dispatcher budget enforcement)
 

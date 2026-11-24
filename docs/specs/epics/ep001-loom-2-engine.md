@@ -1,6 +1,6 @@
 ---
 id: ep001-loom-2-engine
-title: caramel implements Loom 2.0
+title: caramel-oxide implements Loom 2.0
 status: to_be_agreed
 authors: petar-djukic
 ---
@@ -17,13 +17,13 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read.
+This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel-oxide, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read.
 
 <!-- field: goals -->
 ## Goals
 
-- G1: caramel checks and runs Loom 2.0 declarations, shown statement by statement by the specification's fixtures.
-- G2: Where caramel and declarative-agents' engine both accept a definition, they agree on its runs.
+- G1: caramel-oxide checks and runs Loom 2.0 declarations, shown statement by statement by the specification's fixtures.
+- G2: Where caramel-oxide and declarative-agents' engine both accept a definition, they agree on its runs.
 
 <!-- req: R1 -->
 ## R1 - The repository
@@ -31,7 +31,7 @@ This crate, written as agent-machine from its own specifications, interprets a d
 <!-- req: R1.1 -->
 ### R1.1
 
-The crate and its binaries take the name caramel, and the README and documents name the repository mesh-intelligence/caramel.
+The crate and its binaries take the name caramel-oxide, and the README and documents name the repository mesh-intelligence/caramel-oxide.
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -62,7 +62,7 @@ A conformance harness runs the 2.0 fixtures against the engine and reports each 
 <!-- req: R3.2 -->
 ### R3.2
 
-A differential runner executes shared machine definitions on caramel and declarative-agents' engine and compares their transition sequences.
+A differential runner executes shared machine definitions on caramel-oxide and declarative-agents' engine and compares their transition sequences.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -77,7 +77,7 @@ A differential runner executes shared machine definitions on caramel and declara
 <!-- ac: AC1 -->
 ### AC1
 
-The crate builds and tests as caramel, and the check profile reads the Markdown corpus with no finding.
+The crate builds and tests as caramel-oxide, and the check profile reads the Markdown corpus with no finding.
 
 <!-- field: traces -->
 #### Traces

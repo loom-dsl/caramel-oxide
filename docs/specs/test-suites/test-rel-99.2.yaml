@@ -25,7 +25,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the caramel crate
+  - Cargo workspace initialized with the caramel-oxide crate
   - The crate compiles with the rest tool implementation (declaration
     parsing, factory generation, HTTP port, mapping evaluation)
   - The sequential dispatch loop and validator from releases 00.0 and 00.1

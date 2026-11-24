@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! Build automation for caramel.
+//! Build automation for caramel-oxide.
 //!
 //! xtask is a convention rather than a dependency: a workspace binary invoked
 //! through the `xtask` cargo alias, so automation is written in Rust with no
@@ -24,7 +24,7 @@ fn main() -> Result<()> {
     Cli::parse().command.run()
 }
 
-/// Build automation for caramel.
+/// Build automation for caramel-oxide.
 #[derive(Debug, Parser)]
 #[command(name = "xtask", about, long_about = None)]
 struct Cli {

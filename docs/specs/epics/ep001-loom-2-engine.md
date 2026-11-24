@@ -1,0 +1,139 @@
+---
+id: ep001-loom-2-engine
+title: loom-engine implements Loom 2.0
+status: to_be_agreed
+authors: petar-djukic
+---
+<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- SPDX-License-Identifier: MIT -->
+
+<!-- field: context | form: "tree" -->
+## Context
+
+- owner: technical program manager
+- horizon: 2026-W48..2027-W13
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.3.0/docs/specs/initiatives/in004-loom-2-rust.md
+
+<!-- field: problem -->
+## Problem
+
+This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, application-dsl-spec/2.0 in Nokia-Bell-Labs/declarative-agents, declares agents, machines, tools, and applications in its own YAML kinds, with 89 statements, 8 of them retired, and 279 fixtures, and no engine implements it. The repository also still carries its old name in its crate, and its corpus is YAML, which the program's checks do not read.
+
+<!-- field: goals -->
+## Goals
+
+- G1: loom-engine checks and runs Loom 2.0 declarations, shown statement by statement by the specification's fixtures.
+- G2: Where loom-engine and declarative-agents' engine both accept a definition, they agree on its runs.
+
+<!-- req: R1 -->
+## R1 - The repository
+
+<!-- req: R1.1 -->
+### R1.1
+
+The crate and its binaries take the name loom-engine, and the README and documents name the repository mesh-intelligence/loom-engine.
+
+<!-- req: R1.2 -->
+### R1.2
+
+The YAML corpus, the vision, architecture, specifications index, road map, SRDs, use cases, and test suites, moves to the program's Markdown format, so the program's checks read it.
+
+<!-- req: R2 -->
+## R2 - Loom 2.0 in the engine
+
+<!-- req: R2.1 -->
+### R2.1
+
+The processor loads Loom 2.0's kinds and refuses what the 2.0 statements binding the processor refuse, each active statement implemented.
+
+<!-- req: R2.2 -->
+### R2.2
+
+The runtime runs checked 2.0 declarations as the statements binding the runtime require, each active statement implemented and carrying evidence.
+
+<!-- req: R3 -->
+## R3 - Conformance and comparison
+
+<!-- req: R3.1 -->
+### R3.1
+
+A conformance harness runs the 2.0 fixtures against the engine and reports each statement's verdict; a gap the specification leaves pending is reported to declarative-agents, not settled here.
+
+<!-- req: R3.2 -->
+### R3.2
+
+A differential runner executes shared machine definitions on loom-engine and declarative-agents' engine and compares their transition sequences.
+
+<!-- field: non_goals -->
+## Non-goals
+
+- Changing the Loom 2.0 specification, which declarative-agents owns.
+- The retired 2.0 statements.
+- Deploying agents in production.
+
+<!-- field: acceptance_criteria -->
+## Acceptance criteria
+
+<!-- ac: AC1 -->
+### AC1
+
+The crate builds and tests as loom-engine, and the check profile reads the Markdown corpus with no finding.
+
+<!-- field: traces -->
+#### Traces
+
+- [R1.1](#r11)
+- [R1.2](#r12)
+
+<!-- field: tests -->
+#### Tests
+
+- cargo test --workspace (R1.1)
+- agent --profile .scrum-master/agents/check/profile.yaml (R1.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC2 -->
+### AC2
+
+The conformance harness reports a passing verdict for every active 2.0 statement binding the processor or the runtime.
+
+<!-- field: traces -->
+#### Traces
+
+- [R2.1](#r21)
+- [R2.2](#r22)
+- [R3.1](#r31)
+
+<!-- field: tests -->
+#### Tests
+
+- conformance run (R2.1, R2.2, R3.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC3 -->
+### AC3
+
+The differential runner reports no divergent transition sequence on the shared definitions.
+
+<!-- field: traces -->
+#### Traces
+
+- [R3.2](#r32)
+
+<!-- field: tests -->
+#### Tests
+
+- differential run (R3.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local

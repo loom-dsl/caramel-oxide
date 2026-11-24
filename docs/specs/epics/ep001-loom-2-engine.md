@@ -1,6 +1,6 @@
 ---
 id: ep001-loom-2-engine
-title: loom-engine implements Loom 2.0
+title: caramel implements Loom 2.0
 status: to_be_agreed
 authors: petar-djukic
 ---
@@ -17,13 +17,13 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, application-dsl-spec/2.0 in Nokia-Bell-Labs/declarative-agents, declares agents, machines, tools, and applications in its own YAML kinds, with 89 statements, 8 of them retired, and 279 fixtures, and no engine implements it. The repository also still carries its old name in its crate, and its corpus is YAML, which the program's checks do not read.
+This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read.
 
 <!-- field: goals -->
 ## Goals
 
-- G1: loom-engine checks and runs Loom 2.0 declarations, shown statement by statement by the specification's fixtures.
-- G2: Where loom-engine and declarative-agents' engine both accept a definition, they agree on its runs.
+- G1: caramel checks and runs Loom 2.0 declarations, shown statement by statement by the specification's fixtures.
+- G2: Where caramel and declarative-agents' engine both accept a definition, they agree on its runs.
 
 <!-- req: R1 -->
 ## R1 - The repository
@@ -31,7 +31,7 @@ This crate, written as agent-machine from its own specifications, interprets a d
 <!-- req: R1.1 -->
 ### R1.1
 
-The crate and its binaries take the name loom-engine, and the README and documents name the repository mesh-intelligence/loom-engine.
+The crate and its binaries take the name caramel, and the README and documents name the repository mesh-intelligence/caramel.
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -57,17 +57,17 @@ The runtime runs checked 2.0 declarations as the statements binding the runtime 
 <!-- req: R3.1 -->
 ### R3.1
 
-A conformance harness runs the 2.0 fixtures against the engine and reports each statement's verdict; a gap the specification leaves pending is reported to declarative-agents, not settled here.
+A conformance harness runs the 2.0 fixtures against the engine and reports each statement's verdict; a gap the specification leaves pending is reported to loom-specification, not settled here.
 
 <!-- req: R3.2 -->
 ### R3.2
 
-A differential runner executes shared machine definitions on loom-engine and declarative-agents' engine and compares their transition sequences.
+A differential runner executes shared machine definitions on caramel and declarative-agents' engine and compares their transition sequences.
 
 <!-- field: non_goals -->
 ## Non-goals
 
-- Changing the Loom 2.0 specification, which declarative-agents owns.
+- Changing the Loom 2.0 specification, which loom-specification owns.
 - The retired 2.0 statements.
 - Deploying agents in production.
 
@@ -77,7 +77,7 @@ A differential runner executes shared machine definitions on loom-engine and dec
 <!-- ac: AC1 -->
 ### AC1
 
-The crate builds and tests as loom-engine, and the check profile reads the Markdown corpus with no finding.
+The crate builds and tests as caramel, and the check profile reads the Markdown corpus with no finding.
 
 <!-- field: traces -->
 #### Traces

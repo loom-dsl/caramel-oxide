@@ -23,7 +23,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the agent-machine crate
+  - Cargo workspace initialized with the caramel crate
   - The crate compiles with the 00.0 implementation (Machine, Registry,
     Validator, Tool trait, Engine::new, Engine::from_file, Engine::run)
 

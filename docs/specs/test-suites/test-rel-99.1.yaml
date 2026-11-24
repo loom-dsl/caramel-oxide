@@ -24,7 +24,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the agent-machine crate
+  - Cargo workspace initialized with the caramel crate
   - The crate compiles with the parallel-machine implementation (schema
     extension, validator obligations, fan-out dispatch, join resolution)
   - The sequential dispatch loop, validator, and classifier from releases

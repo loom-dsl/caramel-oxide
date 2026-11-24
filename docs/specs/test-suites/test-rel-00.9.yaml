@@ -21,7 +21,7 @@ harness:
     case's test_fn names the Rust function that implements it.
 
 preconditions:
-  - Cargo workspace initialized with the agent-machine crate
+  - Cargo workspace initialized with the caramel crate
   - The crate compiles with the 00.9 implementation (save timing, resume,
     InMemoryCheckpoint, idempotent save, the persistent adapter's key
     layout, envelope migration, and realization bindings per srd009 R1-R3,

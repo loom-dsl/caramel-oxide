@@ -8,7 +8,7 @@ summary: |
   the traceparent is parsed, the root span links to the parent, and the trace
   ID is consistent across the output file.
 
-actor: Developer linking an agent-machine run into an upstream caller's trace
+actor: Developer linking an caramel run into an upstream caller's trace
 
 trigger: 'Running the engine with --traceparent 00-{trace_id}-{span_id}-{flags}'
 

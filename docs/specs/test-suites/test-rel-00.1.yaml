@@ -23,7 +23,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the agent-machine crate
+  - Cargo workspace initialized with the caramel crate
   - The crate compiles with the 00.1 implementation (Dispatcher, the default
     builder, and the Engine::run dispatch loop)
   - The crate builds with the unwind panic strategy, which srd003-async-dispatcher

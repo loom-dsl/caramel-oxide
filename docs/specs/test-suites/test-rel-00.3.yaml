@@ -22,7 +22,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the agent-machine crate
+  - Cargo workspace initialized with the caramel crate
   - The crate compiles with the 00.3 implementation (ReadTool, WriteTool,
     EditTool, FindTool, ListTool, BuilderRegistry, and the Dispatcher's
     builder path)

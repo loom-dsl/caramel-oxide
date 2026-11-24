@@ -22,7 +22,7 @@ harness:
 
 preconditions:
   - Clean git repository on main branch
-  - Cargo workspace initialized with the agent-machine crate
+  - Cargo workspace initialized with the caramel crate
   - The crate compiles with the 00.7 implementation (the Tracer port emitting
     agent.run, invoke_agent, and execute_tool spans with typed attributes and
     step_index per srd005 R2, R3, R5, R6, R7)

@@ -1,6 +1,8 @@
-# agent-machine
+# caramel
 
 A state machine engine for agentic loops: it interprets a declarative transition table, enforces scoped toolsets per state, and classifies how each run converged.
+
+caramel is the program's Rust engine for Loom 2.0 and later. The program names its Loom engines after popcorn flavours, listed in mesh-intelligence/loom-specification; this one was written as agent-machine and renamed loom-engine before it took its flavour.
 
 ## Why this exists
 
@@ -17,7 +19,7 @@ graph TD
         P[profile.yaml<br/>tool declarations]
     end
 
-    subgraph crate["agent-machine crate"]
+    subgraph crate["caramel crate"]
         E[engine<br/>composition root]
         MA[machine<br/>Machine, ValidatedMachine]
         R[registry<br/>name to tool]

@@ -43,6 +43,11 @@ The engine's runtime surface is the effect exchange: `next_step()` and `resume()
 
 The same declaration and script produce the same record on native and wasm32, and a run the specification leaves undetermined is filed as a loom-specification issue rather than settled here.
 
+<!-- req: R1.4 -->
+### R1.4
+
+The conformance suite (in020 R5) compares the transition traces of the same scripted runs between the engines, in loom-specification's trace format, and every divergence is decided by a statement or filed with loom-specification.
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -70,6 +75,26 @@ A scripted run produces the expected record, byte-identical between native and w
 - scripted runs with snapshot records (R1.1, R1.2)
 - native and wasm32 record comparison (R1.3)
 - interrupted-run record check (R1.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC2 -->
+### AC2
+
+The suite's differential run over shared scripted runs reports this slice's trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+
+<!-- field: traces -->
+#### Traces
+
+- [R1.4](#r14)
+
+<!-- field: tests -->
+#### Tests
+
+- the suite's diff of the engines' traces over the same scripted runs (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

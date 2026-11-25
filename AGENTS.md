@@ -46,3 +46,7 @@ The init or onboard profile installs them for your agent; the upgrade profile up
 - tracker: Export, migrate, or sync the program's tracker, each with the model-free profile that runs one scrum-master word.
 - upgrade: Bring a program repository to the scrum-master release installed on this host (srd043 R5): the profiles vendored, the repository repaired, and the skills refreshed.
 <!-- managed:end -->
+
+## Clean room
+
+caramel-oxide is built from its specifications alone (docs/VISION.md, specification_sufficiency). A session implementing the engine reads mesh-intelligence/loom-specification and this repository, and nothing else: not declarative-agents' agent-core, not the Go tests the 2.0 statements cite as evidence, not kernel-of-truth. A question the specification does not answer becomes a loom-specification issue, and the stall is recorded in the issue that hit it; reading the Go engine to resolve a specification question defeats the experiment this repository exists to run.

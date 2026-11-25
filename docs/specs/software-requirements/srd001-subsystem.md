@@ -25,12 +25,12 @@ Loom 2.0 is now its target: 92 statements, 8 of them retired, and 283 fixtures, 
 <!-- req: R1.1 -->
 ### R1.1
 
-The processor checks and loads Loom 2.0 declarations, implementing every active statement that binds it. The load-time components of docs/ARCHITECTURE.md satisfy it: engine, machine, registry, and validator, which check the engine's own machine format until ep001-loom-2-engine R2.1 takes them to Loom 2.0's kinds.
+The processor checks and loads Loom 2.0 declarations, implementing every active statement that binds it. The load-time components of docs/ARCHITECTURE.md satisfy it: syntax, model, and check, which target Loom 2.0's kinds directly; ft001-the-verdict records the slice (decisions 2, 3, 5, and 6).
 
 <!-- req: R1.2 -->
 ### R1.2
 
-The runtime runs checked declarations, implementing every active statement that binds it, with each run's convergence classified and traced. The run-time components of docs/ARCHITECTURE.md satisfy it: dispatcher, prompt_assembler, tool, boundary_tool, outcome_classifier, tracer, and checkpoint.
+The runtime runs checked declarations, implementing every active statement that binds it, with each run recorded as a replayable transition trace. The run-time components of docs/ARCHITECTURE.md satisfy it: engine, driven by the host adapters; ft002-the-scripted-run and ft003-the-first-real-tool record the slices (decisions 1 and 4).
 
 <!-- req: R2 -->
 ## R2 - Conformance
@@ -38,12 +38,12 @@ The runtime runs checked declarations, implementing every active statement that 
 <!-- req: R2.1 -->
 ### R2.1
 
-A conformance harness runs the specification's 2.0 fixtures against the engine and reports each statement's verdict; a gap the specification leaves pending is reported to loom-specification, not settled here. No component of docs/ARCHITECTURE.md holds the harness yet.
+A conformance harness runs the specification's 2.0 fixtures against the engine and reports each statement's verdict; a gap the specification leaves pending is reported to loom-specification, not settled here. The check component's fixture harness holds it, and the results file publishes each verdict (ft001-the-verdict).
 
 <!-- req: R2.2 -->
 ### R2.2
 
-A differential runner executes shared machine definitions on caramel-oxide and declarative-agents' engine and compares their transition sequences. No component of docs/ARCHITECTURE.md holds the runner yet.
+A differential runner executes shared machine definitions on caramel-oxide and declarative-agents' engine and compares their transition sequences. The engine's effect loop makes the runner a host that feeds both engines the same tool results (ft002-the-scripted-run).
 
 <!-- field: non_goals -->
 ## Non-goals

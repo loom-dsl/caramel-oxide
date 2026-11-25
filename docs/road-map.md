@@ -13,7 +13,7 @@ The releases build the engine one capability at a time, each specified end to en
 
 No release is implemented; each is specified. Work goes to the earliest incomplete release, a later use case may be built in part when it shares functionality with the current release, and each issue maps to a use case here. Each release proves itself with `cargo xtask audit` and its test suite, run as `cargo test --test relNN_N`.
 
-These releases target the engine's own machine format. The Loom 2.0 work of ep001-loom-2-engine, under initiative in004-loom-2-rust, has no numbered release yet: srd001-subsystem, which states it, sits in 99.0 until the epic is agreed and planned.
+These releases target the engine's own machine format. The Loom 2.0 work of ep001-loom-2-engine, under initiative in004-loom-2-rust, has no numbered release yet: srd001-subsystem, which states it, sits in 99.0 until the epic is agreed and planned. Features ft001-the-verdict to ft005-the-example-runs record its tracer use cases, in build order, for that planning.
 
 <!-- release: 00.0 | status: specified -->
 ## 00.0 - Core Engine and Machine Model

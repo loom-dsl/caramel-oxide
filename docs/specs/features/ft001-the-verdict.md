@@ -1,7 +1,7 @@
 ---
 id: ft001-the-verdict
 title: "The verdict: caramel check reads a declaration set and says what Loom says"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

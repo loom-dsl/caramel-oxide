@@ -44,6 +44,11 @@ The host applies the declared timeout to the call it drives and resumes with the
 
 `caramel run` drives a checked machine of exec tools end to end with the native host.
 
+<!-- req: R1.4 -->
+### R1.4
+
+The conformance suite (in020 R5) compares the exec effects the engines dispatch and the traces they record under the same scripted inputs, and every divergence is decided by a statement or filed with loom-specification.
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -71,6 +76,26 @@ An exec machine runs end to end with its declared outcome mapping, a hanging too
 - end-to-end exec run (R1.1, R1.3)
 - timeout and interruption runs (R1.2)
 - core dependency check in the gate (R1.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC2 -->
+### AC2
+
+The suite's differential run reports this slice's effect and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+
+<!-- field: traces -->
+#### Traces
+
+- [R1.4](#r14)
+
+<!-- field: tests -->
+#### Tests
+
+- the suite's diff of the engines' dispatched exec effects and traces under the same inputs (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

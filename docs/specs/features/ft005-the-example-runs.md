@@ -44,6 +44,11 @@ The application runs end to end on caramel-oxide with its tools through the host
 
 The release's results file lists the example, and the early examples move (in020 R4.1) is raised to the program when this lands.
 
+<!-- req: R1.4 -->
+### R1.4
+
+The conformance suite (in020 R5) compares the records of the same example run, agent-architecture end to end, between the engines, and every divergence is decided by a statement or filed with loom-specification.
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -71,6 +76,26 @@ The example checks clean, a recorded run completes end to end, and the results f
 - check over the example's declarations (R1.1)
 - recorded end-to-end run (R1.2)
 - results file entry (R1.3)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC2 -->
+### AC2
+
+The suite's differential run of the example reports this slice's record divergences, each with the statement that decides it or the loom-specification issue that records it.
+
+<!-- field: traces -->
+#### Traces
+
+- [R1.4](#r14)
+
+<!-- field: tests -->
+#### Tests
+
+- the suite's diff of the engines' records of the same example run (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

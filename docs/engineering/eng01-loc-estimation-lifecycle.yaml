@@ -18,7 +18,8 @@ introduction: |
   guideline lands.
 
 sections:
-  - title: Where estimates and actuals live
+  - id: where-estimates-and-actuals-live
+    title: Where estimates and actuals live
     content: |
       The estimate lives in the issue body, added as a structured field
       when the issue is pushed (before implementation). The actual lives in
@@ -40,7 +41,8 @@ sections:
       PR, excluding test files. We use the same definition the audit uses
       so the comparison is apples-to-apples.
 
-  - title: When to record each value
+  - id: when-to-record-each-value
+    title: When to record each value
     content: |
       Record the estimate at push time — the moment the issue is popped
       into a worktree and before any code is written. The estimate is a
@@ -52,14 +54,16 @@ sections:
       the worktree at any intermediate state. The actual is a measurement,
       not an estimate.
 
-  - title: Scope
+  - id: scope
+    title: Scope
     content: |
       The lifecycle applies to code issues only. Documentation issues
       (deliverable_type: documentation) do not carry LOC estimates because
       their output is prose, not code. A code issue that also touches
       documentation files records only the code lines in its actual.
 
-  - title: Retroactive recording
+  - id: retroactive-recording
+    title: Retroactive recording
     content: |
       Issues closed before this guideline landed have neither an estimate
       nor an actual. We do not backfill them. The audit acknowledges this in
@@ -67,7 +71,8 @@ sections:
       the first code issue opened after this guideline, not from the
       project's first commit.
 
-  - title: Audit integration
+  - id: audit-integration
+    title: Audit integration
     content: |
       The recurring audit (issue title starting with "Recurring: Audit")
       reads the Estimated LOC and Actual LOC lines from each closed code
@@ -78,7 +83,8 @@ sections:
       values for issues missing one or both fields — it skips them and
       notes the skip count.
 
-  - title: Enforcement at pop time
+  - id: enforcement-at-pop-time
+    title: Enforcement at pop time
     content: |
       The actual is enforced, not just instructed. The gh-issue-pop Phase 5
       workflow refuses to open the PR, post the completion comment, or merge

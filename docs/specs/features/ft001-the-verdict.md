@@ -49,7 +49,7 @@ The core crate builds for wasm32 with the checker usable from it, and the confor
 <!-- req: R1.4 -->
 ### R1.4
 
-The conformance suite (in020 R5) compares this slice's results files with air-apparent's over the same declaration sets, the specification's fixtures and generated sets among them, and every divergence is decided by a statement or filed with loom-specification.
+The differential suite (in020 R5) compares this slice's results files with air-apparent's over the same declaration sets, the specification's fixtures and generated sets among them, and every divergence is decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -87,7 +87,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The suite's differential run over shared declaration sets reports this slice's divergences, each with the statement that decides it or the loom-specification issue that records it.
+The differential suite's run over shared declaration sets reports this slice's divergences, each with the statement that decides it or the loom-specification issue that records it.
 
 <!-- field: traces -->
 #### Traces
@@ -97,7 +97,7 @@ The suite's differential run over shared declaration sets reports this slice's d
 <!-- field: tests -->
 #### Tests
 
-- the suite's diff of the engines' results files over the fixtures and generated sets (R1.4)
+- the differential suite's diff of the engines' results files over the fixtures and generated sets (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

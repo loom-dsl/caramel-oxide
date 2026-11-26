@@ -47,7 +47,7 @@ The host applies the declared timeout to the call it drives and resumes with the
 <!-- req: R1.4 -->
 ### R1.4
 
-The conformance suite (in020 R5) compares the exec effects the engines dispatch and the traces they record under the same scripted inputs, and every divergence is decided by a statement or filed with loom-specification.
+The differential suite (in020 R5) compares the exec effects the engines dispatch and the traces they record under the same scripted inputs, and every divergence is decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -85,7 +85,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The suite's differential run reports this slice's effect and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+The differential suite's run reports this slice's effect and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
 
 <!-- field: traces -->
 #### Traces
@@ -95,7 +95,7 @@ The suite's differential run reports this slice's effect and trace divergences, 
 <!-- field: tests -->
 #### Tests
 
-- the suite's diff of the engines' dispatched exec effects and traces under the same inputs (R1.4)
+- the differential suite's diff of the engines' dispatched exec effects and traces under the same inputs (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

@@ -47,13 +47,14 @@ The release's results file lists the example, and the early examples move (in020
 <!-- req: R1.4 -->
 ### R1.4
 
-The differential suite (in020 R5) compares the records of the same example run, agent-architecture end to end, between the engines, and every divergence is decided by a statement or filed with loom-specification.
+This slice's differential portion is the example's trace: caramel-oxide writes the trace of agent-architecture's scripted run in loom-specification's trace format and publishes it with the release, which the differential suite's adapter (in020 R5.3) reads to compare with air-apparent's; once the suite runs, each divergence it reports reaches this repository as an issue, decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - The other examples, which follow in the examples repository.
 - Matching the Go engine's internals; the engines compare on transition records.
+- Running the comparison with air-apparent, which the differential suite does once in020 R5.3 creates it; this feature closes on its own acceptance criteria, not on the suite's run.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria
@@ -85,7 +86,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The differential suite's run of the example reports this slice's record divergences, each with the statement that decides it or the loom-specification issue that records it.
+The release carries the trace of agent-architecture's scripted run, and it validates against loom-specification's trace schema.
 
 <!-- field: traces -->
 #### Traces
@@ -95,7 +96,7 @@ The differential suite's run of the example reports this slice's record divergen
 <!-- field: tests -->
 #### Tests
 
-- the differential suite's diff of the engines' records of the same example run (R1.4)
+- trace schema validation of the release's example trace (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

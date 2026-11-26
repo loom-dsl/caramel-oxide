@@ -14,33 +14,29 @@ articles:
       structures with typed fields and operations with typed parameters and
       return values.
 
-      ARCHITECTURE.yaml declares each interface in its interfaces section
-      with a name, summary, and a spec_file field pointing to the
-      specification file. The ARCHITECTURE.yaml entry is a discovery point
-      and summary; the specification file is the source of truth.
+      docs/interfaces/ is the index of interfaces: each specification file
+      declares one interface by its id and name, and the specification file
+      is the source of truth. ARCHITECTURE describes the engine's interfaces
+      by name and summary in the program's format
+      (docs/constitutions/design.md), which carries no path to a
+      specification file, so it is not the discovery point.
 
   - id: I2
     title: Required interface fields
     rule: |
-      Every interface entry in ARCHITECTURE.yaml must have a name, a
-      summary, and a spec_file. The name is a short, unique identifier
-      (e.g., "Machine and Profile", "Tool Contract"). The summary
-      describes what the interface provides in one to three sentences. The
-      spec_file is the path to the specification file in docs/interfaces/.
-      Optional fields are data_structures (list of type names with brief
-      descriptions) and operations (list of method or function signatures).
-
       Interface specification files in docs/interfaces/ must have id, name,
-      and summary. Optional fields are data_structures (with typed field
-      lists), operations (with typed parameters and returns), announcements,
-      and references.
+      and summary. The name is a short, unique identifier (e.g., "Machine
+      and Profile", "Tool Contract"). The summary describes what the
+      interface provides in one to three sentences. Optional fields are
+      data_structures (with typed field lists), operations (with typed
+      parameters and returns), announcements, and references.
 
   - id: I3
     title: Naming conventions
     rule: |
       Interface names use title case with spaces (e.g., "Dispatch
       Lifecycle", "Checkpoint Port"). Names must be unique within
-      ARCHITECTURE.yaml. Abbreviations are permitted when the abbreviation
+      docs/interfaces/. Abbreviations are permitted when the abbreviation
       is standard in the domain (e.g., "OTel" for OpenTelemetry), but must
       be explained in the summary on first use.
 
@@ -52,7 +48,7 @@ articles:
     rule: |
       SRDs may declare interface relationships using two optional fields:
       implemented_by and used_by. Both are lists of interface names that
-      must resolve to entries in ARCHITECTURE.yaml's interfaces section.
+      must resolve to the name of a specification file in docs/interfaces/.
 
       implemented_by declares that the SRD's requirements define the
       implementation of the named interface. The SRD's module_contract
@@ -70,8 +66,8 @@ articles:
     rule: |
       Interfaces follow the ports and adapters pattern. The specification
       file in docs/interfaces/ is the port: it defines the contract without
-      specifying implementation. ARCHITECTURE.yaml is the discovery index
-      that points to ports via spec_file. SRDs that list the interface in
+      specifying implementation. docs/interfaces/ is the discovery index of
+      ports. SRDs that list the interface in
       implemented_by are adapters: they provide a concrete implementation
       of the port.
 
@@ -88,13 +84,12 @@ articles:
   - id: I6
     title: Interface traceability
     rule: |
-      The traceability chain for interfaces runs: ARCHITECTURE.yaml
-      (declares the interface with spec_file) -> specification file in
-      docs/interfaces/ (defines the contract) -> SRD implemented_by
-      (provides the implementation) -> SRD used_by (consumes the
-      interface). The consistency check validates both directions: every
-      name in implemented_by and used_by must match an interface name in
-      ARCHITECTURE.yaml. Broken references fail the check.
+      The traceability chain for interfaces runs: specification file in
+      docs/interfaces/ (declares and defines the contract) -> SRD
+      implemented_by (provides the implementation) -> SRD used_by
+      (consumes the interface). The consistency check validates both
+      directions: every name in implemented_by and used_by must match an
+      interface name in docs/interfaces/. Broken references fail the check.
 
       Specification files include a references field listing SRD and use
       case IDs that the interface traces to, completing the bidirectional
@@ -126,22 +121,22 @@ sections:
     title: Core Principles
     content: |
       Seven principles govern interface specifications: interfaces live in
-      docs/interfaces/ as standalone specification files referenced from
-      ARCHITECTURE.yaml via spec_file (I1), required ARCHITECTURE.yaml
-      fields are name, summary, and spec_file (I2), names use title case
+      docs/interfaces/ as standalone specification files, which are their
+      own index (I1), required fields are id, name, and summary (I2),
+      names use title case
       and specification files use kebab case (I3), SRDs reference
       interfaces via implemented_by and used_by (I4), specification files
       are the ports in ports-and-adapters semantics (I5), traceability
-      runs from architecture through specification files through SRDs (I6),
+      runs from specification files through SRDs (I6),
       and ports stay language-neutral while Rust traits realize them (I7).
   - tag: structure
     title: Interface Structure
     content: |
-      An interface entry in ARCHITECTURE.yaml is a YAML mapping with five
-      fields: name (required), summary (required), spec_file (required),
-      data_structures (optional list), and operations (optional list). SRDs
-      reference interfaces by name using implemented_by and used_by string
-      lists.
+      An interface is declared by its specification file in
+      docs/interfaces/, a YAML mapping with id, name, and summary
+      (required), and data_structures, operations, announcements, and
+      references (optional). SRDs reference interfaces by name using
+      implemented_by and used_by string lists.
 
       Specification files in docs/interfaces/ use typed field lists for
       data structures and typed parameter/return lists for operations.
@@ -149,11 +144,9 @@ sections:
     title: Consistency Check Validation
     content: |
       The specification consistency check (cargo xtask audit) enforces the
-      interface rules: every ARCHITECTURE interface entry carries a
-      spec_file that resolves to a file in docs/interfaces/, each file's id
-      matches its filename and its name matches the entry pointing at it,
-      an interface file no entry references is an orphan, every references
-      entry names a document that exists, and every entry in a SRD's
+      interface rules: each file in docs/interfaces/ has an id matching its
+      filename and a name no other file declares, every references entry
+      names a document that exists, and every entry in a SRD's
       implemented_by and used_by lists matches the name of a declared
       interface. Missing or empty interface lists are not errors; the
       fields are optional.

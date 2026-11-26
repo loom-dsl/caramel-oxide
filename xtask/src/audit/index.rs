@@ -4,14 +4,14 @@
 //! Checks over the specifications index and test-case traces.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::finding::Finding;
 use super::model::{DocsTree, sole_entry};
 
 /// Every indexed path resolves, every id agrees, and every index is complete.
 ///
-/// `SPECIFICATIONS.yaml` asserts what the tree contains. An index that
+/// The specifications index asserts what the tree contains. An index that
 /// disagrees with the tree is worse than no index, because a reader trusts it.
 pub fn index_resolution(tree: &DocsTree) -> Vec<Finding> {
     index_resolution_with(tree, &|path: &Path| path.exists())
@@ -26,7 +26,13 @@ fn index_resolution_with(tree: &DocsTree, exists: &dyn Fn(&Path) -> bool) -> Vec
     let spec = &tree.specifications;
     let mut findings = Vec::new();
 
-    let srd_ids: BTreeSet<&str> = tree.srds.iter().map(|d| d.doc.id.as_str()).collect();
+    // An SRD still held as Markdown is on disk too; the index lists it.
+    let srd_ids: BTreeSet<&str> = tree
+        .srds
+        .iter()
+        .map(|d| d.doc.id.as_str())
+        .chain(tree.markdown_srds.iter().map(|d| d.doc.as_str()))
+        .collect();
     let uc_ids: BTreeSet<&str> = tree.use_cases.iter().map(|d| d.doc.id.as_str()).collect();
     let suite_cases: BTreeMap<&str, usize> = tree
         .suites
@@ -103,6 +109,15 @@ fn index_resolution_with(tree: &DocsTree, exists: &dyn Fn(&Path) -> bool) -> Vec
     findings
 }
 
+/// Resolves an indexed path against the docs tree.
+///
+/// The format writes an index path from the repository root
+/// (`docs/specs/...`), and `tree.root` is the `docs/` directory itself, so a
+/// path outside `docs/` resolves to nothing.
+fn resolve(tree: &DocsTree, path: &str) -> Option<PathBuf> {
+    path.strip_prefix("docs/").map(|rel| tree.root.join(rel))
+}
+
 /// Confirms an indexed path exists and names a document with a matching id.
 fn check_path(
     tree: &DocsTree,
@@ -111,7 +126,14 @@ fn check_path(
     id: &str,
     path: &str,
 ) -> Option<Finding> {
-    let resolved = tree.root.join(path);
+    let Some(resolved) = resolve(tree, path) else {
+        return Some(Finding::at(
+            &tree.specifications.path,
+            check,
+            id,
+            format!("path {path} is not a repository path under docs/"),
+        ));
+    };
     if !exists(&resolved) {
         return Some(Finding::at(
             &tree.specifications.path,
@@ -149,6 +171,12 @@ fn loaded_id_at<'a>(tree: &'a DocsTree, path: &Path) -> Option<&'a str> {
                 .iter()
                 .find(|d| d.path == path)
                 .map(|d| d.doc.id.as_str())
+        })
+        .or_else(|| {
+            tree.markdown_srds
+                .iter()
+                .find(|d| d.path == path)
+                .map(|d| d.doc.as_str())
         })
 }
 
@@ -301,7 +329,7 @@ mod tests {
         let tree = TreeBuilder::new("bad-path")
             .srd("srd001-a.yaml", &srd_yaml("srd001-a", &[], &[]))
             .specifications(&SpecIndex {
-                srds: &[("srd001-a", "specs/software-requirements/srd001-a.yaml")],
+                srds: &[("srd001-a", "docs/specs/software-requirements/srd001-a.yaml")],
                 ..SpecIndex::default()
             })
             .build();
@@ -315,6 +343,42 @@ mod tests {
     }
 
     #[test]
+    fn flags_a_path_outside_docs() {
+        let tree = TreeBuilder::new("outside-docs")
+            .srd("srd001-a.yaml", &srd_yaml("srd001-a", &[], &[]))
+            .specifications(&SpecIndex {
+                srds: &[("srd001-a", "specs/software-requirements/srd001-a.yaml")],
+                ..SpecIndex::default()
+            })
+            .build();
+
+        let findings = index_resolution_with(&tree, &all_present);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert!(
+            findings[0]
+                .message
+                .contains("not a repository path under docs/")
+        );
+    }
+
+    #[test]
+    fn a_markdown_srd_counts_as_on_disk() {
+        let tree = TreeBuilder::new("markdown-srd")
+            .markdown_srd("srd001-subsystem.md")
+            .specifications(&SpecIndex {
+                srds: &[(
+                    "srd001-subsystem",
+                    "docs/specs/software-requirements/srd001-subsystem.md",
+                )],
+                ..SpecIndex::default()
+            })
+            .build();
+
+        let findings = index_resolution_with(&tree, &all_present);
+        assert!(findings.is_empty(), "{findings:?}");
+    }
+
+    #[test]
     fn flags_a_wrong_test_case_count() {
         let tree = TreeBuilder::new("bad-count")
             .suite(
@@ -322,7 +386,11 @@ mod tests {
                 &suite_with_cases("test-rel-00.0", &[Case::new("a", "rel00_0_a")]),
             )
             .specifications(&SpecIndex {
-                suites: &[("test-rel-00.0", "specs/test-suites/test-rel-00.0.yaml", 7)],
+                suites: &[(
+                    "test-rel-00.0",
+                    "docs/specs/test-suites/test-rel-00.0.yaml",
+                    7,
+                )],
                 ..SpecIndex::default()
             })
             .build();
@@ -341,7 +409,7 @@ mod tests {
             .specifications(&SpecIndex {
                 srds: &[(
                     "srd002-ghost",
-                    "specs/software-requirements/srd002-ghost.yaml",
+                    "docs/specs/software-requirements/srd002-ghost.yaml",
                 )],
                 ..SpecIndex::default()
             })
@@ -370,7 +438,7 @@ mod tests {
             .specifications(&SpecIndex {
                 use_cases: &[(
                     "rel00.0-uc001-a",
-                    "specs/use-cases/rel00.0-uc001-a.yaml",
+                    "docs/specs/use-cases/rel00.0-uc001-a.yaml",
                     "test-rel-99.9",
                 )],
                 ..SpecIndex::default()

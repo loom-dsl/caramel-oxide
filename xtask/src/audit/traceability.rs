@@ -293,7 +293,7 @@ pub fn use_case_roadmap(tree: &DocsTree) -> Vec<Finding> {
                 &uc.path,
                 CHECK,
                 &uc.doc.id,
-                "does not appear in any release in road-map.yaml",
+                "does not appear in any release in the road map",
             ));
         }
     }

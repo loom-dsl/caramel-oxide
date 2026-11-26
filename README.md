@@ -78,10 +78,10 @@ Differential testing closes the loop. Given the same machine definition and inpu
 
 ```
 docs/
-  VISION.yaml            goals, success criteria, non-goals
-  ARCHITECTURE.yaml      components, interfaces, design decisions
-  SPECIFICATIONS.yaml    traceability index across every artifact
-  road-map.yaml          releases and the use case each delivers
+  VISION.md              goals, success criteria, non-goals
+  ARCHITECTURE.md        components, interfaces, design decisions
+  SPECIFICATIONS.md      traceability index across every artifact
+  road-map.md            releases and the use case each delivers
   constitutions/         rules governing documents, code, tests, interfaces
   engineering/           practices above the code and architecture
   specs/

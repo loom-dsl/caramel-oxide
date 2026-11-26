@@ -1,0 +1,410 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The backlog-check machine's one word (st010, sdlc-manager#15): the hierarchy
+# gate (srd045 R6.1) as a declaration over sh, yq, jq, and git, which the stock
+# agent-kernel runs (tpm ARCHITECTURE decisions 8 and 9). It reads the YAML
+# planning documents under docs/, holds each to its kind's JSON Schema in the
+# release's schemas with jv, santhosh-tekuri/jsonschema's off-the-shelf JSON
+# Schema 2020-12 validator (sdlc-manager#36), and the documents to the rules
+# between them, and writes nothing. Its parameters come from the run's request.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-backlog-check-declarations
+imports:
+  - declarations-types.yaml
+tools:
+  - name: backlog_check
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        # $1 is the checkout, by default the run's directory, and $2 the planning
+        # schemas' directory, by default the release's (vendored, else this
+        # repository's own): the request's dir and schemas. The script writes no
+        # brace parameter expansion: agent-kernel expands each dollar-brace
+        # reference in a declaration before the shell reads it, and no shipped
+        # profile reads the environment.
+        dir=.
+        schemas=
+        if [ $# -ge 1 ] && [ -n "$1" ]; then dir=$1; fi
+        if [ $# -ge 2 ]; then schemas=$2; fi
+        if [ -z "$schemas" ]; then
+          for s in .sdlc-manager/schemas plugin/schemas; do
+            if [ -d "$s" ]; then schemas=$s; break; fi
+          done
+        fi
+        if [ -z "$schemas" ] || ! ls "$schemas"/*.schema.yaml >/dev/null 2>&1; then
+          where=$schemas
+          [ -n "$where" ] || where=".sdlc-manager/schemas or plugin/schemas"
+          echo "backlog check: no planning schemas in $where; vendor the release, or name the schemas directory" >&2
+          exit 2
+        fi
+        schemas=$(cd "$schemas" && pwd)
+        cd "$dir" 2>/dev/null || { echo "backlog check: $dir is no directory" >&2; exit 2; }
+        if ! command -v jv >/dev/null 2>&1; then
+          echo "backlog check: no jv on PATH, the JSON Schema validator the check runs; install it with go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0" >&2
+          exit 2
+        fi
+
+        # The schemas, keyed by file name.
+        for f in "$schemas"/*.schema.yaml; do
+          yq -o=json -I=0 "{\"$(basename "$f")\": .}" "$f"
+        done | jq -s 'add' > "$work/schemas.json"
+
+        # Every YAML document under docs/, read as JSON, or why it does not read.
+        : > "$work/docs.ndjson"
+        : > "$work/markdown"
+        if [ -d docs ]; then
+          find docs -type d -name testdata -prune -o -type f -print | LC_ALL=C sort > "$work/files"
+          while IFS= read -r f; do
+            case $f in
+              *.yaml)
+                if ! yq -o=json -I=0 '{"path": filename, "data": .}' "$f" >> "$work/docs.ndjson" 2> "$work/err"; then
+                  jq -cn --arg p "$f" --arg e "$(tr '\n' ' ' < "$work/err")" '{path: $p, error: ("does not read as YAML: " + $e)}' >> "$work/docs.ndjson"
+                fi ;;
+              *.md) printf '%s\n' "$f" >> "$work/markdown" ;;
+            esac
+          done < "$work/files"
+        fi
+        grep -rl --include='*.yaml' --include='*.md' ' writes here ' docs 2>/dev/null | LC_ALL=C sort > "$work/unfilled" || true
+
+        # Each document that reads, against its kind's schema, with jv: the
+        # document as yq read it, as JSON, and every failure jv's detailed
+        # output names, by where in the document it is. An anyOf or oneOf
+        # none of whose forms matches is one failure naming each form's.
+        cat > "$work/kinds.jq" <<'JQ'
+        # The documents' kinds, by path (st006's planningKinds); a hierarchy or
+        # SRD document is read by its folder and prefix, as the Markdown gate
+        # globbed them, so a misnamed one is checked, not skipped. A sprint-end
+        # summary closes a period (srd038 R2.4).
+        def kind_of:
+          if test("^docs/VISION\\.yaml$") then "vision"
+          elif test("^docs/ARCHITECTURE\\.yaml$") then "architecture"
+          elif test("^docs/SPECIFICATIONS\\.yaml$") then "specifications"
+          elif test("^docs/road-map\\.yaml$") then "roadmap"
+          elif test("^docs/engineering/eng[0-9]+-[a-z0-9-]+\\.yaml$") then "engineering"
+          elif test("^docs/sprint-ends/[0-9][^/]*\\.yaml$") then "sprint_end_summary"
+          elif test("^docs/specs/software-requirements/srd[^/]*\\.yaml$") then "srd"
+          elif test("^docs/specs/themes/th[0-9][^/]*\\.yaml$") then "theme"
+          elif test("^docs/specs/(initiatives/in|objectives/obj)[0-9][^/]*\\.yaml$") then "initiative"
+          elif test("^docs/specs/epics/ep[0-9][^/]*\\.yaml$") then "epic"
+          elif test("^docs/specs/features/ft[0-9][^/]*\\.yaml$") then "feature"
+          elif test("^docs/specs/stories/st[0-9][^/]*\\.yaml$") then "story"
+          else null end;
+        JQ
+        jq -rs -L "$work" 'include "kinds";
+          group_by(.path)[] | select(length == 1) | .[0] | select(.error == null)
+          | (.path | kind_of) as $k | select($k != null) | [.path, $k + ".schema.yaml"] | @tsv' "$work/docs.ndjson" > "$work/targets"
+        : > "$work/invalid.ndjson"
+        tab=$(printf '\t')
+        while IFS=$tab read -r f s; do
+          [ -f "$schemas/$s" ] || continue
+          jq -c --arg p "$f" 'select(.path == $p) | .data' "$work/docs.ndjson" > "$work/doc.json"
+          if jv -o detailed "$schemas/$s" "$work/doc.json" > "$work/jv" 2>&1; then continue; fi
+          if head -n 1 "$work/jv" | grep -q ': failed$'; then
+            echo "backlog check: jv does not compile $s:" >&2
+            sed 1d "$work/jv" >&2
+            exit 2
+          fi
+          sed -n '/^{/,$p' "$work/jv" | jq -c --arg p "$f" '
+            def fails:
+              if (.errors // []) | length > 0 then
+                if .keywordLocation | test("/(anyOf|oneOf)$") then
+                  {at: .instanceLocation, m: ("matches none of the forms the schema allows ("
+                    + ([.errors[] | fails | (if .at == "" then "/" else .at end) + ": " + .m] | join("; ")) + ")")}
+                else .errors[] | fails end
+              else {at: .instanceLocation, m: .error} end;
+            fails | {path: $p, at, m}' >> "$work/invalid.ndjson"
+        done < "$work/targets"
+
+        # What git tracks, and the latest release's tag the authors rule measures from.
+        tracked=null untracked=null tag=null held=null
+        if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          tracked=$(git ls-files -- docs | jq -Rsc 'split("\n") | map(select(. != ""))')
+          untracked=$(git ls-files --others --exclude-standard -- docs | jq -Rsc 'split("\n") | map(select(. != ""))')
+          if [ -f docs/road-map.yaml ]; then
+            for t in $(yq -r '.releases[]? | select(.status == "released") | .release.publication.tag // ""' docs/road-map.yaml 2>/dev/null); do
+              git rev-parse --verify -q "$t^{commit}" >/dev/null 2>&1 || continue
+              # A tag that only published the plan holds a road map whose record of
+              # the release names the tag and does not mark it released (GH-117).
+              if git cat-file -e "$t:docs/road-map.yaml" 2>/dev/null; then
+                at=$(git show "$t:docs/road-map.yaml" | yq -r ".releases[]? | select(.release.publication.tag == \"$t\") | .status" 2>/dev/null | head -n 1)
+                if [ -n "$at" ] && [ "$at" != released ]; then continue; fi
+              fi
+              tag=$(jq -cn --arg t "$t" '$t')
+            done
+          fi
+          if [ "$tag" != null ]; then
+            held=$(git ls-tree -r --name-only "$(echo "$tag" | jq -r .)" -- docs | jq -Rsc 'split("\n") | map(select(. != ""))')
+          fi
+        fi
+
+        # A subsystem repository's plan comes after the system declares it
+        # (design.md D15): the system repository is the sibling checkout that holds
+        # control/trackers.
+        bootstrap=null
+        if [ -f docs/specs/software-requirements/srd001-subsystem.yaml ] && [ ! -f control/policy.md ] && [ ! -f control/policy.yaml ]; then
+          top=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+          system=
+          for t in "$top"/../*/control/trackers.md "$top"/../*/control/trackers.yaml; do
+            [ -f "$t" ] || continue
+            s=$(cd "$(dirname "$t")/.." && pwd)
+            [ "$s" = "$(cd "$top" && pwd)" ] && continue
+            case " $system " in *" $s "*) ;; *) system="$system $s" ;; esac
+          done
+          set -- $system
+          if [ $# -eq 1 ]; then
+            origin=$(git config --get remote.origin.url 2>/dev/null || true)
+            name=$(basename "$top")
+            [ -n "$origin" ] && name=$(basename "$origin" .git)
+            components=null
+            if [ -f "$1/docs/ARCHITECTURE.yaml" ]; then
+              components=$(yq -o=json -I=0 '[.components[]?.name]' "$1/docs/ARCHITECTURE.yaml" 2>/dev/null || echo null)
+            fi
+            targets=$(for f in "$1"/docs/specs/software-requirements/*.yaml; do [ -f "$f" ] && yq -o=json -I=0 '.implementation_targets // []' "$f" 2>/dev/null; done | jq -sc 'add // []')
+            bootstrap=$(jq -cn --arg system "$(basename "$1")" --arg origin "$origin" --arg repository "$name" \
+              --argjson components "$components" --argjson targets "$targets" \
+              '{system: $system, origin: $origin, repository: $repository, components: $components, targets: $targets}')
+          fi
+        fi
+
+        jq -n --slurpfile schemas "$work/schemas.json" --slurpfile docs "$work/docs.ndjson" \
+          --slurpfile invalid "$work/invalid.ndjson" \
+          --rawfile markdown "$work/markdown" --rawfile unfilled "$work/unfilled" \
+          --argjson tracked "$tracked" --argjson untracked "$untracked" --argjson tag "$tag" --argjson held "$held" \
+          --argjson bootstrap "$bootstrap" \
+          '{schemas: $schemas[0], docs: $docs, invalid: $invalid, markdown: ($markdown | split("\n") | map(select(. != ""))),
+            unfilled: ($unfilled | split("\n") | map(select(. != ""))),
+            tracked: $tracked, untracked: $untracked, tag: $tag, held: $held, bootstrap: $bootstrap}' > "$work/in.json"
+        cat > "$work/check.jq" <<'JQ'
+        include "kinds";
+        . as $in | $in.schemas as $schemas |
+        def fail($at; $m): {at: $at, m: $m};
+        # order: each key of the document that comes after a key the schema lists
+        # later, into every property whose schema, as written, lists its own.
+        def order($s; $at):
+          if ($s | type) == "object" and ($s.properties | type) == "object" and type == "object" then
+            ($s.properties | keys_unsorted) as $names
+            | reduce to_entries[] as $e ({last: -1, after: "", out: []};
+                ($names | index($e.key)) as $r
+                | if $r == null then .
+                  else (if $r < .last then .out += [fail($at + "/" + $e.key; "comes after " + .after + ", which the schema lists after it")]
+                        else .last = $r | .after = $e.key end)
+                       | .out += [$e.value | order($s.properties[$e.key]; $at + "/" + $e.key)]
+                  end)
+            | .out[]
+          else empty end;
+        def levels: ["theme", "initiative", "epic", "feature", "story"];
+        def hierarchy: . as $k | levels | index($k) != null;
+        def parent_kinds: {initiative: ["theme"], epic: ["initiative"], feature: ["epic"], story: ["feature", "epic"]};
+        def kind_of_id:
+          if test("^obj") then "initiative"
+          elif test("^th[0-9]") then "theme" elif test("^in[0-9]") then "initiative"
+          elif test("^ep[0-9]") then "epic" elif test("^ft[0-9]") then "feature"
+          elif test("^st[0-9]") then "story" else null end;
+        def article: if test("^[aeiou]") then "an " + . else "a " + . end;
+        def list: if . == null then [] elif type == "array" then . else [.] end;
+        def url: type == "string" and contains("://");
+        def finding($file; $field; $message): {file: $file, field: $field, message: $message};
+        # unpinned: why a reference to another repository's file is not pinned to a
+        # release tag, or nothing (srd007 R5; links.Parse and Ref.Pinned). An anchor
+        # is required unless $document, a reference to a whole document.
+        def unpinned($document):
+          . as $raw
+          | (capture("^[A-Za-z][A-Za-z0-9+.-]*://(?<host>[^/?#]*)(?<path>[^?#]*)(\\?[^#]*)?(#(?<frag>.*))?$") // null) as $u
+          | if $u == null or ($u.host // "") == "" then "\($raw | tojson) is not an absolute URL"
+            else ($u.path | ltrimstr("/") | [splits("/")]) as $seg
+            | if ($seg | length) < 4 or $seg[2] != "blob" then "\($raw | tojson) is not an OWNER/REPO/blob/ file URL"
+              else ($seg[3:] | join("/")) as $rest
+              | ($rest | index("/docs/")) as $d
+              | (if $d != null and $d > 0 then [$rest[:$d], $rest[$d + 1:]]
+                 elif ($rest | index("/")) != null then ($rest | index("/")) as $i | [$rest[:$i], $rest[$i + 1:]]
+                 else ["", ""] end) as [$tag, $path]
+              | if $tag == "" or $path == "" then "\($raw | tojson) names no ref and path"
+                elif ["main", "master", "develop", "HEAD", "trunk"] | index($tag) then "\($raw) is pinned to branch \($tag | tojson), not a release tag"
+                elif $tag | test("^[0-9a-f]{7,40}$") then "\($raw) is pinned to commit \($tag | tojson), not a release tag"
+                elif ($u.frag // "") == "" and ($document | not) then "\($raw) has no requirement or interface anchor"
+                else empty end
+              end
+            end;
+        def item_id: if has("id") then .id else keys_unsorted[0] end;
+        # The rules between documents (srd045 R6.1, srd007 R8.2) the schemas cannot
+        # state: an id that matches its file name, requirement items numbered by
+        # their group, traces that name items of the document, a parent of the right
+        # kind that resolves or is pinned, links and citations that resolve or are
+        # pinned, components ARCHITECTURE declares, and no parent or blocked_by
+        # cycle; and each SRD requirement some criterion traces.
+        def hierarchy_rules($byid; $components):
+          .path as $p | .kind as $k | .data as $x | ($x.context // {}) as $c
+          | ($p | sub(".*/"; "") | sub("\\.yaml$"; "")) as $name
+          | ([($x.requirements // {}) | to_entries[] | .value.items // [] | .[] | objects | item_id]) as $items
+          | (if ($x.id | type) == "string" and ($x.id | test("^(th|in|ep|ft|st|obj)[0-9]{3}-[a-z0-9-]+$")) and $x.id != $name
+             then finding($p; "id"; "\($x.id | tojson) does not match the file name") else empty end),
+            (($x.requirements // {}) | to_entries[] | .key as $g | (.value.items // [])[] | objects | item_id
+              | select((test("^R[0-9]+\\.[0-9]+$") and startswith($g + ".")) | not)
+              | finding($p; "requirements.\($g)"; "\(tojson) is not numbered \($g).n")),
+            (($x.acceptance_criteria // [])[] | objects | .id as $ac | (.traces // [])[]
+              | select(. as $t | $items | index($t) | not)
+              | finding($p; "acceptance_criteria.\($ac).traces"; "\(tojson) names no item of this document")),
+            ($c.parent as $parent
+              | if ($parent // "") == "" then (if $k == "feature" then finding($p; "parent"; "a feature must name its epic") else empty end)
+                elif $k == "theme" then finding($p; "parent"; "a theme has no parent")
+                elif ($parent | type) != "string" then empty
+                elif ($parent | url) then ($parent | unpinned(true) | finding($p; "parent"; .))
+                elif $byid | has($parent) | not then finding($p; "parent"; "\($parent | tojson) names no document in this repository")
+                elif parent_kinds[$k] | index($byid[$parent]) | not then
+                  finding($p; "parent"; "\($k | article)'s parent is \(parent_kinds[$k] | map(article) | join(" or ")), not the \($byid[$parent]) \($parent | tojson)")
+                else empty end),
+            ($c.architecture | list | .[] | strings
+              | if url then (unpinned(false) | finding($p; "architecture"; .))
+                elif $components == null then finding($p; "architecture"; "\(tojson) names a component, but docs/ARCHITECTURE.yaml is missing or declares no components list, so it declares none")
+                elif ($components | length) == 0 then finding($p; "architecture"; "\(tojson) is no component docs/ARCHITECTURE.yaml declares: it declares none yet")
+                elif . as $a | $components | index($a) | not then finding($p; "architecture"; "\(tojson) is no component docs/ARCHITECTURE.yaml declares (\($components | sort | join(", ")))")
+                else empty end),
+            (("blocked_by", "depends_on", "relates_to", "duplicates") as $l | $c[$l] | list | .[] | strings
+              | if url then (unpinned(false) | finding($p; "context.\($l)"; .))
+                elif . as $t | $byid | has($t) | not then finding($p; "context.\($l)"; "\(tojson) names no document in this repository")
+                else empty end),
+            (if $k == "story" then $c.cites | list | .[] | strings | unpinned(false) | finding($p; "cites"; .) else empty end);
+        def srd_rules:
+          .path as $p | .data as $x
+          | ([($x.acceptance_criteria // [])[] | objects | (.traces // [])[] | strings]) as $traced
+          | ($x.requirements // {}) | to_entries[] | (.value.items // [])[] | objects | item_id
+          | select(. as $i | test("^R[0-9]+\\.[0-9]+$") and ($traced | index($i) | not))
+          | finding($p; .; "no acceptance criterion traces this requirement");
+        # cycles: each set of documents the parent and blocked_by links close into a
+        # loop, once, as a path from its first id.
+        def cycles($docs):
+          ($docs | map({key: .data.id, value: .}) | from_entries) as $byid
+          | ($docs | map({key: .data.id, value: ([.data.context.parent, (.data.context.blocked_by | list | .[])] | map(select(. as $t | type == "string" and ($byid | has($t)))) | unique)}) | from_entries) as $edges
+          | (reduce range(0; $edges | length) as $_ ($edges; . as $r | with_entries(.value = (.value + [.value[] as $t | $r[$t][]] | unique)))) as $reach
+          | [$reach | to_entries[] | select(.key as $id | .value | index($id)) | .key] as $looped
+          | [$looped[] as $a | [$looped[] | select(. as $b | ($reach[$a] | index($b)) and ($reach[$b] | index($a)))] | sort] | unique[]
+          | . as $set
+          | (reduce range(0; $set | length) as $_ ([$set[0]]; . as $walk | ([$edges[$walk[-1]][] | select(. as $n | ($set | index($n)) and ($walk | index($n) | not))] | .[0]) as $next | if $next then . + [$next] else . end)) as $walk
+          | finding($byid[$set[0]].path; "context"; "parent and blocked_by links form a cycle: \($walk + [$walk[0]] | join(" -> "))");
+        # The gate's report over what the shell gathered: every finding fails it,
+        # warnings and unfilled documents are reported and pass.
+        def authors_named: .data.authors | list | map(strings | select(. != "your-tracker-username"));
+        def signed: test("^docs/(VISION|ARCHITECTURE|road-map)\\.(yaml|md)$") or test("^docs/specs/(software-requirements|objectives|use-cases|themes|initiatives|epics|features|stories)/[^/]+\\.(yaml|md)$");
+        def id_of: gsub("-"; "_");
+        def project_path: sub("\\.git$"; "") | sub("^[A-Za-z][A-Za-z0-9+.-]*://[^/]+/"; "") | sub("^[^@/]+@[^:]+:"; "");
+        ($in.docs | group_by(.path) | map(if length > 1 then {path: .[0].path, error: "holds more than one YAML document"} else .[0] end)
+          | map(.kind = (.path | kind_of)) | map(select(.kind != null))) as $docs
+        | ($docs | map(select(.error == null and (.data | type) == "object"))) as $read
+        | ($read | map(select(.kind | hierarchy))) as $h
+        | ($h | map(select(.data.id | type == "string")) | map({key: .data.id, value: .kind}) | from_entries) as $byid
+        | ($read | map(select(.kind == "architecture")) | .[0].data.components // null
+           | if type == "array" then map(.name | strings) else null end) as $components
+        | ($in.tracked != null) as $git
+        | [
+            ($docs[] | select(.error != null) | finding(.path; "parse"; .error)),
+            ($docs[] | select(.error == null) | .path as $p | (.kind + ".schema.yaml") as $f
+              | if $schemas | has($f) then (($in.invalid[] | select(.path == $p)), (.data | order($schemas[$f]; ""))) | finding($p; if .at == "" then "/" else .at end; .m)
+                else finding($p; "schema"; "no schema \($f) for its kind") end),
+            ($h[] | hierarchy_rules($byid; $components)),
+            ($read[] | select(.kind == "srd") | srd_rules),
+            cycles($h | map(select(.data.id | type == "string"))),
+            ($in.markdown[] | select((sub("\\.md$"; ".yaml") | kind_of) != null)
+              | finding(.; "format"; "a Markdown planning document; this gate reads the YAML documents (tpm ARCHITECTURE decision 9), so convert it")),
+            (if $git and $in.tag != null then
+               $read[] | select(.path | signed) | select(authors_named | length == 0) | .path as $p
+               | select([$p, ($p | sub("\\.yaml$"; ".md"))] | any(. as $q | $in.held | index($q)) | not)
+               | finding($p; "authors"; "a new document names its authors, as tracker usernames; the backlog-author profile adds one")
+             else empty end),
+            (if $in.bootstrap != null and ($h | length) > 0 then
+               $in.bootstrap as $b
+               | ($b.repository | id_of) as $repo
+               | ([$b.targets[]? | select((.repository // "" | project_path) == ($b.origin | project_path)) | .name | strings] | .[0] // null) as $named
+               | (if $named then $named | id_of else $repo end) as $sub
+               | if $b.components == null then empty
+                 elif $b.components | (index($sub) or index($repo)) then empty
+                 else finding("docs/ARCHITECTURE.yaml"; "bootstrapping_order"; "\($h | length) hierarchy documents plan this subsystem, but \($b.system)/docs/ARCHITECTURE.yaml names no component \($sub); add it to the system repository's ARCHITECTURE first (design.md D15)") end
+             else empty end)
+          ] as $all
+        | ($in.untracked // []) as $untracked
+        | ($all | map(select(.file as $f | $untracked | index($f) | not))
+           + [$untracked[] | select(test("\\.(yaml|md)$")) | finding(.; "untracked"; "git does not track it, so the gate cannot hold it to what merges; git add it")]) as $findings
+        | ($read | map(select(.path | signed) | select(.path as $p | $in.tracked // [] | index($p)) | select(authors_named | length == 0) | .path)
+           | if $in.tag != null then map(select(. as $p | [$p, ($p | sub("\\.yaml$"; ".md"))] | any(. as $q | $in.held | index($q)))) else . end) as $older
+        | {
+            documents: ($docs | length),
+            hierarchy: ($h | length),
+            findings: $findings,
+            warnings: (if $git and ($older | length) > 0
+                       then [finding("docs"; "authors"; "\($older | length) documents name no authors, such as \($older[:3] | join(", ")); the backlog-author profile adds one")]
+                       else [] end),
+            unfilled: $in.unfilled
+          }
+        JQ
+        jq -L "$work" -f "$work/check.jq" "$work/in.json" > "$work/report.json"
+        cat "$work/report.json"
+        jq -e '.findings | length == 0' "$work/report.json" >/dev/null || exit 1
+      - backlog-check
+    visibility: internal
+    description: >-
+      Check the planning documents and report every finding to fix (srd045 R6.1):
+      each YAML document against its kind's schema with jv, the off-the-shelf
+      JSON Schema 2020-12 validator, and the order of the fields it lists, and the hierarchy's rules between documents, parents that
+      resolve or are pinned, citations, links, components, numbering, traces,
+      cycles, and each SRD requirement a criterion traces.
+    category: boundary
+    signature:
+      input: builtin.Message<sdlc-manager-backlog-check-declarations-types.BacklogCheckInput>
+      emits:
+        - {signal: Passed, message: builtin.Message<sdlc-manager-backlog-check-declarations-types.BacklogCheckReport>}
+        - {signal: Findings, message: builtin.Message<sdlc-manager-backlog-check-declarations-types.BacklogCheckReport>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Passed, parse: json}
+      - {exit: 1, signal: Findings, parse: json}
+      - {default: ToolFailed}
+    output:
+      description: >-
+        The gate's report as JSON: how many planning documents and hierarchy
+        documents it read, every finding (file, field, message), the warnings
+        that do not fail it, and the documents that still hold init's
+        placeholder text.
+    side_effects:
+      - kind: child_process
+        target: sh, yq, jq, jv, and git
+        state: read_only
+        description: Reads the documents, the schemas, and what git tracks and tags; writes only its own temporary directory.
+      - kind: filesystem_read
+        target: the checkout's docs and the schemas directory
+        state: read_only
+        description: Reads the planning documents and the release's schemas.
+    reversibility:
+      classification: reversible
+      requires_confirmation: false
+    undo:
+      strategy: noop
+      description: The check writes nothing to reverse.
+    errors:
+      - signal: CommandError
+        condition: the shell cannot start
+        message_shape: 'backlog_check: <error>'
+        state_after_failure: nothing ran
+      - signal: ToolFailed
+        condition: the checkout, the schemas, or jv cannot be found, a schema does not compile, or yq, jq, jv, or git fails outside the gate's own findings
+        message_shape: 'backlog check: <reason>, or the failing command''s output'
+        state_after_failure: nothing was written
+    argv:
+      - field: dir
+        positional: true
+        position: 1
+        source: $from(seed).dir
+        optional: true
+        default: "."
+      - field: schemas
+        positional: true
+        position: 2
+        source: $from(seed).schemas
+        optional: true

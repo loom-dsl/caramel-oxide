@@ -1,0 +1,87 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The close-delivered machine's words (st008, GH-8; srd013 R5.7): the
+# request, its targets in jq, and the close word run once a target as a child
+# of agent-kernel, on the merge commit the request names. No word is an
+# sdlc-manager binary; the close word's own declarations do the work.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-close-delivered-declarations
+imports:
+  - declarations-types.yaml
+  - ../../units/request.yaml
+tools:
+  - name: delivery_targets
+    type: exec
+    binary: jq
+    args:
+      - --exit-status
+      - --compact-output
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        (.commit // "" | tostring) as $commit
+        | ((.closes // []) | if type == "array" then . else [.] end
+           | map(tostring | split(",")[] | gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $closes
+        | ([$closes[] | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*$") | not)] | first) as $bad
+        | if ($commit | test("^[0-9a-f]{7,40}$") | not) then
+            refuse("close-delivered needs the merge commit merge-branch reported: commit is \($commit | @json)")
+          elif $bad != null then refuse("closes \($bad | @json) is not project#iid")
+          else {
+            commit: $commit,
+            targets: ([{project: .project, issue: .issue, report: "false"}]
+              + [$closes[] | split("#") | {project: .[0], issue: .[1], report: "true"}]
+              | unique_by([.project, .issue]) | sort_by(.report))
+          } end
+    stdin_source: $from(request).$
+    visibility: internal
+    category: word
+    description: The issues the merge closes, the request's own first, each to report complete when it is a Sprint Goal, refusing a commit that is not one or a closes entry that is not project#iid.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: TargetsRead, message: builtin.Message<sdlc-manager-close-delivered-declarations-types.Targets>}
+        - {signal: TargetsRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: TargetsRead, parse: json}
+      - {exit: 1, signal: TargetsRefused}
+      - {default: CommandError}
+    output:
+      description: The commit and the targets.
+    side_effects:
+      - {kind: none, target: request, description: Reads the request.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: TargetsRefused, condition: 'the commit is not a commit, or a closes entry is not project#iid', message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'delivery_targets: <error>', state_after_failure: nothing was written}
+
+  - name: close_on_merge
+    type: builtin
+    init: self_invoke
+    visibility: internal
+    category: boundary
+    description: Run the close word on one target, on the merge commit, reporting a Sprint Goal complete when the target says to.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Object>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: The close word's summary for the target.
+    side_effects:
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the close machine, which comments on the target and closes it.'}
+    reversibility: {classification: irreversible, requires_confirmation: true}
+    undo: {strategy: noop, description: A person reopens the issue on GitHub.}
+    errors:
+      - {signal: ToolFailed, condition: 'the close machine refuses or fails for the target', message_shape: '<tool> failed: <status/output>', state_after_failure: the targets before it are closed}
+      - {signal: CommandError, condition: the child cannot start, message_shape: '<tool>: <error>', state_after_failure: the targets before it are closed}
+    config:
+      profile: ../close/profile.yaml
+      seed:
+        parameters:
+          project: $from(target).project
+          issue: $from(target).issue
+          commit: $from(targets).commit
+          report_complete: $from(target).report

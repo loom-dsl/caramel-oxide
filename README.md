@@ -140,27 +140,29 @@ documents name those as their parents by URL.
 
 ## Getting started
 
-Cloning this repository is the first step. To work in it, install the agent, log in to your forge's command line (gh or glab), and get the program's other repositories and the skills:
+Cloning this repository is the first step. To work in it, install agent-kernel, the engine, from loom-dsl/air-apparent, and the sdlc-manager release this repository runs, from mesh-intelligence/sdlc-manager; then get the program's other repositories and the skills. Both repositories are private, so GitHub's command line (gh) fetches each installer and each release, and its login must read both:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Nokia-Bell-Labs/declarative-agents/main/applications/scrum-master/install.sh | sh
-agent --profile .scrum-master/agents/setup/profile.yaml --core-root .scrum-master/agent-core --directory .
+gh auth login
+gh api repos/loom-dsl/air-apparent/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/mesh-intelligence/sdlc-manager/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
+agent-kernel --profile .sdlc-manager/agents/setup/profile.yaml --core-root .sdlc-manager/agent-core --directory .
 ```
 
-To install from an internal GitLab's copy of the releases, set `SCRUM_MASTER_RELEASE_FORGE=gitlab` and `SCRUM_MASTER_RELEASE_URL` to its project URL first, with `GITLAB_TOKEN` for a private one. The agent installs in `~/.local/bin`, which must be on your `PATH`.
+agent-kernel installs in `~/.local/bin` unless `--prefix` names another directory, and that directory must be on your `PATH`; it never replaces an `agent` already there. sdlc-manager's declarations install in `~/.local/share/sdlc-manager`. Either installer takes a release's tag after `sh -s --` to install that release rather than the latest.
 
 Then ask your coding agent to run the pop skill. With no issue named it lists what you can take; once you choose, it opens a worktree for the issue, and work continues there from the same session, on a remote host as on a local one.
 
 ## Read it in this order
 
-1. docs/VISION.md: what this subsystem is for, and what it is not.
-2. docs/specs/software-requirements/srd001-subsystem.md: what the subsystem must do.
+1. docs/VISION.yaml: what this subsystem is for, and what it is not.
+2. docs/specs/software-requirements/srd001-subsystem.yaml: what the subsystem must do.
 3. docs/specs/epics/: the team's large bodies of work, each under a program initiative.
 4. docs/specs/features/: optional capabilities inside an epic.
 5. docs/specs/stories/: the Product Backlog, the stories the team finishes one sprint at a time.
-6. docs/ARCHITECTURE.md: the subsystem's components and how they fit together.
+6. docs/ARCHITECTURE.yaml: the subsystem's components and how they fit together.
 7. docs/engineering/: how the subsystem is built, in the detail the architecture has no room for.
-8. docs/road-map.md: the releases, and what each one proves.
+8. docs/road-map.yaml: the releases, and what each one proves.
 
 Each folder under docs/specs/, and docs/engineering/, has a README that says what its documents are.
 
@@ -198,9 +200,8 @@ the repository's check, the one CI runs.
 Reviewers approve a branch with the approve skill and a release with the
 peer-read skill; the release skill gates and tags an artifact. The status,
 status-issues, and aggregate skills run the weekly status. The admit,
-recur, comment, close, labels, and tracker-sync skills keep issues and the
-tracker in order; tracker-migrate and tracker-export move the tracker to
-one file per issue and write it out for bd. issue-file files any issue,
+recur, comment, close, and labels skills keep issues in order on GitHub.
+issue-file files any issue,
 a recurring one included, and the model skills name a model-free profile
 for each of their words, for an agent working without a model; doctor
 repairs the drift the check skill reports.

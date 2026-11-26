@@ -1,0 +1,40 @@
+id: policy
+title: Policy
+version: 1
+admission:
+  require_milestone: true
+  require_acceptance_criteria: true
+  require_approval: false
+  audit_command: agent-kernel --profile .sdlc-manager/agents/backlog-check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
+  rules:
+    - one-plane
+    - one-type
+    - one-component
+    - one-op
+    - kind-on-data
+    - data-milestone
+    - work-sections
+    - management-filers
+escalation:
+  blocker_age_days: 14
+  waiting_chain_length: 3
+  slip_releases: 2
+  evidence_age_days: 7
+releases:
+  scheme: semver
+  breaking: major-and-minor-before-1.0
+  tag_format: '{artifact}/v{version}'
+architecture_checks: warn
+area_checks: warn
+definition_of_done:
+  corpus:
+    - kind: tests
+      environment: local
+      suite: hierarchy
+      command: agent-kernel --profile .sdlc-manager/agents/backlog-check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
+    - kind: peer-read
+  default:
+    - kind: tests
+      environment: local
+      suite: hierarchy
+      command: agent-kernel --profile .sdlc-manager/agents/backlog-check/profile.yaml --core-root .sdlc-manager/agent-core --directory .

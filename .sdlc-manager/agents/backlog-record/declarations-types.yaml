@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of declarations.yaml's tools (srd065).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-backlog-record-declarations-types
+types:
+  - name: BacklogRecordInput
+    schema:
+      properties:
+        dir:
+          description: A checkout of any of the team's repositories; with program, the system repository's or one beside it.
+          type: string
+        story:
+          description: Record one story or epic, by its id.
+          type: string
+        commit:
+          description: Commit the recorded documents on the current branch; by default true.
+          type: boolean
+        push:
+          description: Land the record on the default branch of the main checkout and push it; what stops that is a note.
+          type: boolean
+        program:
+          description: Refresh the system repository and each team's scrum repository checked out beside it, and push each (record-program).
+          type: boolean
+      type: object
+  - name: BacklogRecordResult
+    schema:
+      description: One repository's record, or with program the results of each and the notes.
+      properties:
+        scrum: {type: string, description: "The scrum repository whose stories the record holds."}
+        projects: {type: array, items: {type: string}, description: "The projects swept."}
+        stories:
+          type: array
+          items:
+            type: object
+            required: [story, path, action]
+            properties:
+              story: {type: string}
+              path: {type: string}
+              action: {type: string, enum: [recorded, unchanged]}
+              issues: {type: array, items: {type: string}}
+        commit: {type: string}
+        pushed: {type: boolean}
+        notes: {type: array, items: {type: string}}
+        dry_run: {type: boolean}
+        results: {type: array, items: {type: object}, description: "With program, each repository's record."}
+      type: object

@@ -1,0 +1,14 @@
+id: program-vision
+title: Program Vision
+executive_summary: |-
+  The Product Owner writes here what the subsystem is and who it serves, in a few paragraphs.
+problem: |-
+  The Product Owner writes here the problem the subsystem exists to solve.
+what_this_does: |-
+  The Product Owner writes here what the subsystem delivers.
+why_we_build_this: |-
+  The Product Owner writes here why the subsystem is worth doing.
+success_criteria:
+  first_criterion: The Product Owner writes here one observable outcome that says the subsystem succeeded.
+not:
+  - The Product Owner writes here what the subsystem is not.

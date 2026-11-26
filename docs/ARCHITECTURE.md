@@ -288,7 +288,7 @@ xtask/ is the build automation, the audit, test-release, and ci tasks, a workspa
 <!-- field: implementation_status -->
 ## Implementation status
 
-As of 2026-11-25 none of the engine is implemented: what builds is the xtask crate, and `cargo xtask audit` passes over the spindle-era YAML corpus, 17 SRDs, 14 use cases, 14 test suites, and 9 interfaces. The architecture above is the settled target, and features ft001-the-verdict to ft005-the-example-runs record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, and the example runs. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
+As of 2026-11-25 none of the engine is implemented: what builds is the xtask crate, and `cargo xtask audit` passes over the spindle-era YAML corpus, 17 SRDs, 14 use cases, 14 test suites, and 9 interfaces. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
 
 <!-- field: related_documents -->
 ## Related documents

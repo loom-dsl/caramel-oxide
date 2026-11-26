@@ -3,7 +3,7 @@
 
 id: st004-the-verdict-spec
 title: "The verdict's contract is specified before it is built"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 context:
   owner: Product Owner, Loom engines

@@ -46,13 +46,14 @@ One model turn runs through the declared dialect against a recorded stub, throug
 <!-- req: R1.4 -->
 ### R1.4
 
-The differential suite (in020 R5) compares the REST requests the engines dispatch against the same local stubs, method, path, and body, and the traces that follow the stubbed responses, and every divergence is decided by a statement or filed with loom-specification.
+This slice's differential portion is its requests: against local stubs, the trace records each REST request caramel-oxide dispatches, method, path, and body, beside the stubbed response it resumes with, in loom-specification's trace format, which the differential suite's adapter (in020 R5.3) reads to compare with air-apparent's; once the suite runs, each divergence it reports reaches this repository as an issue, decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - Live providers, credentials, or rate limits; the stubs are the evidence.
 - The WASM host's wire adapter, which follows the native one.
+- Running the comparison with air-apparent, which the differential suite does once in020 R5.3 creates it; this feature closes on its own acceptance criteria, not on the suite's run.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria
@@ -83,7 +84,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The differential suite's run against shared stubs reports this slice's wire and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+The trace of a run against local stubs records each request's method, path, and body beside its stubbed response, validates against loom-specification's trace schema, and a snapshot test fixes it.
 
 <!-- field: traces -->
 #### Traces
@@ -93,7 +94,7 @@ The differential suite's run against shared stubs reports this slice's wire and 
 <!-- field: tests -->
 #### Tests
 
-- the differential suite's diff of the engines' requests and traces against the same stubs (R1.4)
+- trace schema validation and snapshot tests over a stubbed run (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

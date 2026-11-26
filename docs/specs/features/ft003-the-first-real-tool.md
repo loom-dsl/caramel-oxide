@@ -47,13 +47,14 @@ The host applies the declared timeout to the call it drives and resumes with the
 <!-- req: R1.4 -->
 ### R1.4
 
-The differential suite (in020 R5) compares the exec effects the engines dispatch and the traces they record under the same scripted inputs, and every divergence is decided by a statement or filed with loom-specification.
+This slice's differential portion is its exec effects: under scripted inputs, the trace records each exec effect caramel-oxide dispatches with its payload and the signal it resumes with, in loom-specification's trace format, which the differential suite's adapter (in020 R5.3) reads to compare with air-apparent's; once the suite runs, each divergence it reports reaches this repository as an issue, decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - Network tools, which ft004-the-declared-wire brings.
 - Any I/O dependency entering the core crate.
+- Running the comparison with air-apparent, which the differential suite does once in020 R5.3 creates it; this feature closes on its own acceptance criteria, not on the suite's run.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria
@@ -85,7 +86,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The differential suite's run reports this slice's effect and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+The trace of a scripted run with exec tools records each dispatched effect, its payload, and the resuming signal, validates against loom-specification's trace schema, and a snapshot test fixes it.
 
 <!-- field: traces -->
 #### Traces
@@ -95,7 +96,7 @@ The differential suite's run reports this slice's effect and trace divergences, 
 <!-- field: tests -->
 #### Tests
 
-- the differential suite's diff of the engines' dispatched exec effects and traces under the same inputs (R1.4)
+- trace schema validation and snapshot tests over a scripted exec run (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

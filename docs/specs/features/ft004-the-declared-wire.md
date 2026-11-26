@@ -46,7 +46,7 @@ One model turn runs through the declared dialect against a recorded stub, throug
 <!-- req: R1.4 -->
 ### R1.4
 
-The conformance suite (in020 R5) compares the REST requests the engines dispatch against the same local stubs, method, path, and body, and the traces that follow the stubbed responses, and every divergence is decided by a statement or filed with loom-specification.
+The differential suite (in020 R5) compares the REST requests the engines dispatch against the same local stubs, method, path, and body, and the traces that follow the stubbed responses, and every divergence is decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -83,7 +83,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The suite's differential run against shared stubs reports this slice's wire and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+The differential suite's run against shared stubs reports this slice's wire and trace divergences, each with the statement that decides it or the loom-specification issue that records it.
 
 <!-- field: traces -->
 #### Traces
@@ -93,7 +93,7 @@ The suite's differential run against shared stubs reports this slice's wire and 
 <!-- field: tests -->
 #### Tests
 
-- the suite's diff of the engines' requests and traces against the same stubs (R1.4)
+- the differential suite's diff of the engines' requests and traces against the same stubs (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

@@ -46,7 +46,7 @@ The same declaration and script produce the same record on native and wasm32, an
 <!-- req: R1.4 -->
 ### R1.4
 
-The conformance suite (in020 R5) compares the transition traces of the same scripted runs between the engines, in loom-specification's trace format, and every divergence is decided by a statement or filed with loom-specification.
+The differential suite (in020 R5) compares the transition traces of the same scripted runs between the engines, in loom-specification's trace format, and every divergence is decided by a statement or filed with loom-specification.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -84,7 +84,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The suite's differential run over shared scripted runs reports this slice's trace divergences, each with the statement that decides it or the loom-specification issue that records it.
+The differential suite's run over shared scripted runs reports this slice's trace divergences, each with the statement that decides it or the loom-specification issue that records it.
 
 <!-- field: traces -->
 #### Traces
@@ -94,7 +94,7 @@ The suite's differential run over shared scripted runs reports this slice's trac
 <!-- field: tests -->
 #### Tests
 
-- the suite's diff of the engines' traces over the same scripted runs (R1.4)
+- the differential suite's diff of the engines' traces over the same scripted runs (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

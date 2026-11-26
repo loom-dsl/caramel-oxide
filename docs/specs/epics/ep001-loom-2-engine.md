@@ -17,7 +17,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel-oxide, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read. The features ft001-the-verdict to ft005-the-example-runs slice the work as tracer bullets in the build order docs/ARCHITECTURE.md sets, each rewriting the specification it needs. Comparing this engine with declarative-agents' is not this repository's to run: the differential suite in020 R5 plans, working name touchstone, runs both engines' releases and arbitrates each divergence by the specification, so this repository's part is to publish what it compares. Conforming means passing loom-specification's conformance suite, its fixtures and the examples' expected traces (in020 R5.1).
+This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel-oxide, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read. The features ft001-the-verdict to ft006-the-served-endpoint slice the work as tracer bullets in the build order docs/ARCHITECTURE.md sets, each rewriting the specification it needs. Comparing this engine with declarative-agents' is not this repository's to run: the differential suite in020 R5 plans, working name touchstone, runs both engines' releases and arbitrates each divergence by the specification, so this repository's part is to publish what it compares. Conforming means passing loom-specification's conformance suite, its fixtures and the examples' expected traces (in020 R5.1).
 
 <!-- field: goals -->
 ## Goals
@@ -63,6 +63,11 @@ A conformance harness runs the 2.0 fixtures against the engine and reports each 
 ### R3.2
 
 Each release publishes the artifacts the differential suite compares, its results file and the traces of its scripted runs, in loom-specification's formats; the suite (in020 R5) runs them beside declarative-agents' engine on shared definitions, and each divergence is decided by a Loom statement or filed with loom-specification, never settled by matching the other engine.
+
+<!-- req: R3.3 -->
+### R3.3
+
+A run can write, beside its trace and never into it, a timing file the benchmark suite reads (in020 R6.3): the time spent parsing, mapping, and checking the declarations, and in each transition and each effect.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -133,6 +138,27 @@ The differential suite's run over shared definitions reports no divergence a Loo
 
 - validation of a release's results and trace files against loom-specification's schemas (R3.2)
 - the differential suite's run over shared definitions (R3.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC4 -->
+### AC4
+
+A run with timing on writes a timing file covering each phase, transition, and effect, and its trace is byte-identical to the same run with timing off.
+
+<!-- field: traces -->
+#### Traces
+
+- [R3.3](#r33)
+
+<!-- field: tests -->
+#### Tests
+
+- a timing-file test over a scripted run (R3.3)
+- a byte comparison of the traces with timing on and off (R3.3)
 
 <!-- field: applicability -->
 #### Applicability

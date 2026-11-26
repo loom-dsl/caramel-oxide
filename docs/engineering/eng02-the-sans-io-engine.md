@@ -34,7 +34,7 @@ The checker's graph questions, reachability of terminals, orphan states, cycles 
 ## References
 
 - docs/ARCHITECTURE.md decision 1 (the sans-io core), decision 2 (library-parsed YAML, hand-written mapping), decision 3 (the Checked type gate), decision 4 (the crate split), decision 5 (no graph crate in the core), and decision 6 (findings are data)
-- docs/specs/features/ft001-the-verdict.md to ft005-the-example-runs.md (the tracer use cases that build this)
+- docs/specs/features/ft001-the-verdict.md to ft006-the-served-endpoint.md (the tracer use cases that build this)
 - mesh-intelligence/loom-specification v2.0 (the statements and fixtures the checker answers to)
 - rustls and quinn-proto (the sans-io precedent in Rust)
 - saphyr, tokio, reqwest, clap, miette, insta, proptest (the off-the-shelf picks, pinned in Cargo.toml as each crate lands)

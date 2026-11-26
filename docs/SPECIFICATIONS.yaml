@@ -1,0 +1,372 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: program-specifications
+title: caramel-oxide Specification Index
+overview: |-
+  We build a Rust library that interprets declarative agent control flow: a machine holds the transition table, and a fixed engine loads it, resolves tool names through a registry, validates that every signal each tool can emit is handled, and runs the dispatch loop. This document indexes every SRD, use case, and test suite of caramel-oxide and the releases they belong to. For goals and boundaries see docs/VISION.md; for components and interfaces see docs/ARCHITECTURE.md; for the releases see docs/road-map.md.
+
+  Nothing is implemented. The specification set is the deliverable at this stage, and every release below is a target rather than a record. Each release from 00.0 to 01.0 has one use case and one test suite; 01.1 schedules srd014-boundary-tool with neither yet; 99.0 to 99.2 hold rollback, parallel machines, and declarative REST tools unscheduled.
+
+  The corpus is in two formats while ep001-loom-2-engine R1.2 moves it to Markdown. The foundation documents, srd001-subsystem, and the epic ep001-loom-2-engine are Markdown, which the program's check reads. The other SRDs, the use cases, the test suites, and the interface declarations are YAML, which `cargo xtask audit` reads together with docs/ARCHITECTURE.yaml, docs/SPECIFICATIONS.yaml, and docs/road-map.yaml. The indexes below name each YAML file where it lives, and the coverage gaps list what remains to convert.
+roadmap_summary:
+  - version: "00.0"
+    name: Core Engine and Machine Model
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.1"
+    name: Dispatch Loop
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.2"
+    name: File Read/Write Machine
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.3"
+    name: File Tools Exercise
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.4"
+    name: Dynamic Dispatch
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.5"
+    name: Budget Exhaustion
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.6"
+    name: Error Recovery
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.7"
+    name: OTel Tracer Integration
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.8"
+    name: Traceparent Linking
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "00.9"
+    name: Checkpoint and State Persistence
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "01.0"
+    name: Scoped Toolsets
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "01.1"
+    name: Boundary Tool
+    use_cases_done: 0
+    use_cases_total: 0
+    status: specified
+  - version: "99.0"
+    name: Unscheduled
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "99.1"
+    name: Parallel Machines (unscheduled)
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+  - version: "99.2"
+    name: Declarative REST Tools (unscheduled)
+    use_cases_done: 0
+    use_cases_total: 1
+    status: specified
+foundation_document_index:
+  - path: docs/VISION.yaml
+    id: program-vision
+  - path: docs/ARCHITECTURE.yaml
+    id: program-architecture
+  - path: docs/constitutions/design.md
+    id: design
+  - path: docs/road-map.yaml
+    id: program-roadmap
+srd_index:
+  - id: srd001-subsystem
+    path: docs/specs/software-requirements/srd001-subsystem.yaml
+    title: 'Subsystem: caramel-oxide checks and runs Loom 2.0'
+    release: "99.0"
+  - id: srd001-machine-core
+    path: docs/specs/software-requirements/srd001-machine-core.yaml
+    title: Machine Core
+    release: "00.0"
+  - id: srd002-tool-contract
+    path: docs/specs/software-requirements/srd002-tool-contract.yaml
+    title: Tool Trait
+    release: "00.2"
+  - id: srd003-async-dispatcher
+    path: docs/specs/software-requirements/srd003-async-dispatcher.yaml
+    title: Async Dispatcher with Per-Tool Tasks
+    release: "00.1"
+  - id: srd004-exec-tool
+    path: docs/specs/software-requirements/srd004-exec-tool.yaml
+    title: Exec Tool (Configurable CLI Program Launcher)
+    release: "00.2"
+  - id: srd005-otel-trace-instrumentation
+    path: docs/specs/software-requirements/srd005-otel-trace-instrumentation.yaml
+    title: OpenTelemetry Trace Instrumentation with CLI Trace Context
+    release: "00.7"
+  - id: srd006-file-tools
+    path: docs/specs/software-requirements/srd006-file-tools.yaml
+    title: File Tools (Read, Write, Edit, Find, List) via Native File I/O
+    release: "00.2"
+  - id: srd007-scoped-toolsets
+    path: docs/specs/software-requirements/srd007-scoped-toolsets.yaml
+    title: Scoped Toolsets (Per-State Tool Visibility, Manifest Filtering, Hallucinated-Tool Rejection)
+    release: "01.0"
+  - id: srd008-outcome-classifier
+    path: docs/specs/software-requirements/srd008-outcome-classifier.yaml
+    title: Outcome Classifier (Clean, Recovery, Stuck, Divergent from Trace)
+    release: "00.5"
+  - id: srd009-checkpoint-port
+    path: docs/specs/software-requirements/srd009-checkpoint-port.yaml
+    title: Checkpoint Port (Serialize, Restore, Adapter Pattern)
+    release: "00.9"
+  - id: srd010-engine
+    path: docs/specs/software-requirements/srd010-engine.yaml
+    title: Engine Composition Root
+    release: "00.0"
+  - id: srd011-registry
+    path: docs/specs/software-requirements/srd011-registry.yaml
+    title: Registry (Tool Name Resolution, YAML Declarations, Factory)
+    release: "00.0"
+  - id: srd012-validator
+    path: docs/specs/software-requirements/srd012-validator.yaml
+    title: Validator (Static Validation of Machine, Tools, Signals, Reachability)
+    release: "00.0"
+  - id: srd013-data-flow
+    path: docs/specs/software-requirements/srd013-data-flow.yaml
+    title: Data Flow (Result-to-Parameter Builder Between Tools)
+    release: "00.1"
+  - id: srd014-boundary-tool
+    path: docs/specs/software-requirements/srd014-boundary-tool.yaml
+    title: Boundary Tool (Recursive Agent Delegation via Sub-Machine)
+    release: "01.1"
+  - id: srd015-state-persistence
+    path: docs/specs/software-requirements/srd015-state-persistence.yaml
+    title: State Persistence Adapter (Versioned Key-Value)
+    release: "00.9"
+  - id: srd016-parallel-machines
+    path: docs/specs/software-requirements/srd016-parallel-machines.yaml
+    title: Parallel Machines (Fan-Out, Join Policies, Concurrent Branches)
+    release: "99.1"
+  - id: srd017-declarative-rest-tools
+    path: docs/specs/software-requirements/srd017-declarative-rest-tools.yaml
+    title: Declarative REST Tools (HTTP Port, Load-Time Generation from Configuration)
+    release: "99.2"
+config_format_index: []
+semantic_model_index: []
+use_case_index:
+  - id: rel00.0-uc001-load-and-validate-machine
+    title: Load and Validate Machine
+    release: "00.0"
+    status: specified
+    test_suite: test-rel-00.0
+    path: docs/specs/use-cases/rel00.0-uc001-load-and-validate-machine.yaml
+  - id: rel00.1-uc001-run-dispatch-loop
+    title: Run Dispatch Loop
+    release: "00.1"
+    status: specified
+    test_suite: test-rel-00.1
+    path: docs/specs/use-cases/rel00.1-uc001-run-dispatch-loop.yaml
+  - id: rel00.2-uc001-read-write-file-machine
+    title: Read/Write File Machine
+    release: "00.2"
+    status: specified
+    test_suite: test-rel-00.2
+    path: docs/specs/use-cases/rel00.2-uc001-read-write-file-machine.yaml
+  - id: rel00.3-uc001-exercise-file-tools
+    title: Exercise File Tools (Read, Write, Edit, Find, List)
+    release: "00.3"
+    status: specified
+    test_suite: test-rel-00.3
+    path: docs/specs/use-cases/rel00.3-uc001-exercise-file-tools.yaml
+  - id: rel00.4-uc001-dynamic-dispatch
+    title: Dynamic Dispatch ($tool Resolved from Previous Result)
+    release: "00.4"
+    status: specified
+    test_suite: test-rel-00.4
+    path: docs/specs/use-cases/rel00.4-uc001-dynamic-dispatch.yaml
+  - id: rel00.5-uc001-budget-exhaustion
+    title: Budget Exhaustion (Step Budget Enforced, BudgetExceeded Routes to Failed)
+    release: "00.5"
+    status: specified
+    test_suite: test-rel-00.5
+    path: docs/specs/use-cases/rel00.5-uc001-budget-exhaustion.yaml
+  - id: rel00.6-uc001-error-recovery
+    title: Error Recovery (ToolFailed Routes to Recovery State)
+    release: "00.6"
+    status: specified
+    test_suite: test-rel-00.6
+    path: docs/specs/use-cases/rel00.6-uc001-error-recovery.yaml
+  - id: rel00.7-uc001-machine-to-otel-traces
+    title: Machine to OpenTelemetry Traces
+    release: "00.7"
+    status: specified
+    test_suite: test-rel-00.7
+    path: docs/specs/use-cases/rel00.7-uc001-machine-to-otel-traces.yaml
+  - id: rel00.8-uc001-traceparent-linking
+    title: Traceparent Linking (CLI --traceparent Links Run to Upstream Trace)
+    release: "00.8"
+    status: specified
+    test_suite: test-rel-00.8
+    path: docs/specs/use-cases/rel00.8-uc001-traceparent-linking.yaml
+  - id: rel00.9-uc001-checkpoint-state-persistence
+    title: Checkpoint and State Persistence (Save Timing, Resume, Persistent Adapter)
+    release: "00.9"
+    status: specified
+    test_suite: test-rel-00.9
+    path: docs/specs/use-cases/rel00.9-uc001-checkpoint-state-persistence.yaml
+  - id: rel01.0-uc001-scoped-toolsets
+    title: Scoped Toolsets (Per-State Visibility, Manifest Filtering, Hallucinated-Tool Rejection)
+    release: "01.0"
+    status: specified
+    test_suite: test-rel-01.0
+    path: docs/specs/use-cases/rel01.0-uc001-scoped-toolsets.yaml
+  - id: rel99.0-uc001-rollback-execution
+    title: Rollback Execution
+    release: "99.0"
+    status: specified
+    test_suite: test-rel-99.0
+    path: docs/specs/use-cases/rel99.0-uc001-rollback-execution.yaml
+  - id: rel99.1-uc001-parallel-fan-out-join
+    title: Parallel Fan-Out and Join
+    release: "99.1"
+    status: specified
+    test_suite: test-rel-99.1
+    path: docs/specs/use-cases/rel99.1-uc001-parallel-fan-out-join.yaml
+  - id: rel99.2-uc001-declared-rest-tool
+    title: Declared REST Tool
+    release: "99.2"
+    status: specified
+    test_suite: test-rel-99.2
+    path: docs/specs/use-cases/rel99.2-uc001-declared-rest-tool.yaml
+test_suite_index:
+  - id: test-rel-00.0
+    title: Release 00.0 test suite
+    release: "00.0"
+    test_case_count: 14
+    traces:
+      - rel00.0-uc001-load-and-validate-machine
+    path: docs/specs/test-suites/test-rel-00.0.yaml
+  - id: test-rel-00.1
+    title: Release 00.1 test suite
+    release: "00.1"
+    test_case_count: 10
+    traces:
+      - rel00.1-uc001-run-dispatch-loop
+    path: docs/specs/test-suites/test-rel-00.1.yaml
+  - id: test-rel-00.2
+    title: Release 00.2 test suite
+    release: "00.2"
+    test_case_count: 24
+    traces:
+      - rel00.2-uc001-read-write-file-machine
+    path: docs/specs/test-suites/test-rel-00.2.yaml
+  - id: test-rel-00.3
+    title: Release 00.3 test suite
+    release: "00.3"
+    test_case_count: 17
+    traces:
+      - rel00.3-uc001-exercise-file-tools
+    path: docs/specs/test-suites/test-rel-00.3.yaml
+  - id: test-rel-00.4
+    title: Release 00.4 test suite
+    release: "00.4"
+    test_case_count: 4
+    traces:
+      - rel00.4-uc001-dynamic-dispatch
+    path: docs/specs/test-suites/test-rel-00.4.yaml
+  - id: test-rel-00.5
+    title: Release 00.5 test suite
+    release: "00.5"
+    test_case_count: 14
+    traces:
+      - rel00.5-uc001-budget-exhaustion
+    path: docs/specs/test-suites/test-rel-00.5.yaml
+  - id: test-rel-00.6
+    title: Release 00.6 test suite
+    release: "00.6"
+    test_case_count: 10
+    traces:
+      - rel00.6-uc001-error-recovery
+    path: docs/specs/test-suites/test-rel-00.6.yaml
+  - id: test-rel-00.7
+    title: Release 00.7 test suite
+    release: "00.7"
+    test_case_count: 8
+    traces:
+      - rel00.7-uc001-machine-to-otel-traces
+    path: docs/specs/test-suites/test-rel-00.7.yaml
+  - id: test-rel-00.8
+    title: Release 00.8 test suite
+    release: "00.8"
+    test_case_count: 4
+    traces:
+      - rel00.8-uc001-traceparent-linking
+    path: docs/specs/test-suites/test-rel-00.8.yaml
+  - id: test-rel-00.9
+    title: Release 00.9 test suite
+    release: "00.9"
+    test_case_count: 22
+    traces:
+      - rel00.9-uc001-checkpoint-state-persistence
+    path: docs/specs/test-suites/test-rel-00.9.yaml
+  - id: test-rel-01.0
+    title: Release 01.0 test suite
+    release: "01.0"
+    test_case_count: 0
+    traces:
+      - rel01.0-uc001-scoped-toolsets
+    path: docs/specs/test-suites/test-rel-01.0.yaml
+  - id: test-rel-99.0
+    title: Release 99.0 test suite
+    release: "99.0"
+    test_case_count: 0
+    traces:
+      - rel99.0-uc001-rollback-execution
+    path: docs/specs/test-suites/test-rel-99.0.yaml
+  - id: test-rel-99.1
+    title: Release 99.1 test suite
+    release: "99.1"
+    test_case_count: 14
+    traces:
+      - rel99.1-uc001-parallel-fan-out-join
+    path: docs/specs/test-suites/test-rel-99.1.yaml
+  - id: test-rel-99.2
+    title: Release 99.2 test suite
+    release: "99.2"
+    test_case_count: 15
+    traces:
+      - rel99.2-uc001-declared-rest-tool
+    path: docs/specs/test-suites/test-rel-99.2.yaml
+coverage_gaps:
+  - id: GAP1
+    gap: The engine is not implemented. 17 YAML SRDs, 14 use cases, and 14 test suites holding 156 test cases are authored, the only Rust in the workspace is the xtask build tooling, and every engine acceptance criterion is uncovered by a passing test. This is the expected state of a specification seed; the gap closes one release at a time from 00.0.
+  - id: GAP2
+    gap: srd014-boundary-tool is scheduled as release 01.1, but 01.1 holds no use case or test suite yet, so nothing exercises the BoundaryTool trait, the recursive adapter, or the nesting of a sub-machine's execution record and trace spans.
+  - id: GAP3
+    gap: test-rel-01.0 and test-rel-99.0 are stubs with no test cases, because their releases are unstarted, so the acceptance criteria of srd007-scoped-toolsets and srd002-tool-contract R5 are unreached even at the specification level.
+  - id: GAP4
+    gap: srd001-subsystem's requirements, the Loom 2.0 processor and runtime, the conformance harness, and the differential runner against declarative-agents' engine, have no use case or test suite and no numbered release; they sit in 99.0 until ep001-loom-2-engine is agreed and planned.
+  - id: GAP5
+    gap: 'ep001-loom-2-engine R1.2 is done for the foundation documents only. Still YAML: the 17 SRDs srd001-machine-core to srd017-declarative-rest-tools, the 14 use cases, the 14 test suites, the 9 interface declarations under docs/interfaces/, the constitutions other than design.md, and docs/engineering/eng01-loc-estimation-lifecycle.yaml. docs/VISION.yaml, docs/ARCHITECTURE.yaml, docs/SPECIFICATIONS.yaml, and docs/road-map.yaml stay beside the Markdown, because `cargo xtask audit` reads the last three and the YAML SRDs and constitutions cite them, so until they retire the two forms are kept in step by hand.'
+  - id: GAP6
+    gap: The SRD-to-use-case mapping, which names the requirement groups each use case exercises in each SRD, has no field in this document's Markdown format; it stays in docs/SPECIFICATIONS.yaml and in each use case's touchpoints until the use cases convert.
+  - id: GAP7
+    gap: srd001-subsystem.md and srd001-machine-core.yaml share the number srd001; converting the YAML SRDs has to resolve the collision.
+  - id: GAP8
+    gap: docs/constitutions/interface.yaml's validation section still describes the specification consistency check as absent, though `cargo xtask audit` runs its nine checks, the interface checks among them, in every `cargo xtask ci` pass.

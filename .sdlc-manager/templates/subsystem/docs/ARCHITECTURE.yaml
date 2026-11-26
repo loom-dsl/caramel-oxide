@@ -1,0 +1,21 @@
+id: program-architecture
+title: Program Architecture
+overview: |-
+  The Product Owner writes here the subsystem's structure: its parts, their owners, and how they connect. Under the headings below, the Product Owner adds the interfaces the subsystem defines and implements, the parts of the subsystem and the components each holds, and each design decision with the alternatives it rejected, each as its own node. This document is the index: a part or a decision that needs more than a paragraph, such as how the subsystem runs or is deployed, is described in an engineering document under docs/engineering/ and named here.
+interfaces: []
+components: []
+design_decisions: []
+technology_choices:
+  - component: subsystem
+    technology: The Product Owner names it here
+    purpose: The Product Owner writes here why
+project_structure: |-
+  The Product Owner writes here which repository holds which part.
+implementation_status: |-
+  The Product Owner writes here what is built and what is next.
+related_documents:
+  - docs/VISION.yaml
+  - docs/SPECIFICATIONS.yaml
+  - docs/road-map.yaml
+  - docs/engineering/README.md
+  - docs/constitutions/design.md

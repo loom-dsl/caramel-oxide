@@ -1,0 +1,175 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The backlog-author machine's word (st010, sdlc-manager#17): a yq edit of a
+# document's authors key, committed with git on request, which the stock
+# agent-kernel runs (tpm ARCHITECTURE decisions 8 and 9). The run starts in a
+# checkout of the repository holding the document; its parameters come from
+# the run's request.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-backlog-author-declarations
+imports:
+  - declarations-types.yaml
+tools:
+  - name: backlog_author
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # backlog author: add or remove a document's author, a tracker username, in
+        # its authors key (srd045 R2.6), with yq; with --commit, commit it on the
+        # current branch. Agents never run it: only a person names who wrote a
+        # document.
+        dir=. document= person= remove=no commit=no
+        while [ $# -gt 0 ]; do
+          case $1 in
+            --dir) dir=$2; shift 2 ;;
+            --document) document=$2; shift 2 ;;
+            --person) person=$2; shift 2 ;;
+            --remove) remove=yes; shift ;;
+            --commit) commit=yes; shift ;;
+            *) echo "backlog author: no flag $1"; exit 2 ;;
+          esac
+        done
+        if [ -z "$document" ] || [ -z "$person" ]; then
+          echo "backlog author: name the document and the person"
+          exit 2
+        fi
+        case $person in
+          *[[:space:]/\\,]*) echo "backlog author: \"$person\" is not a username"; exit 2 ;;
+        esac
+        work=$(mktemp -d)
+        # What the commands say on stderr goes to a log, printed only when the word
+        # fails: agent-kernel reads stdout and stderr together, and a pass is JSON.
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        exec 2> "$work/log"
+        root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || { echo "backlog author: $dir is not inside a checkout"; exit 2; }
+        cd "$root"
+        # find_document <name>: the signed document a name means, by its id or its
+        # path in the checkout (srd045 R2.6): the vision, the architecture, the road
+        # map, an SRD, a use case, or a planning document; empty, with why on
+        # stdout, when the checkout holds none.
+        signed() {
+          case $1 in
+            docs/VISION.yaml | docs/ARCHITECTURE.yaml | docs/road-map.yaml) return 0 ;;
+            docs/specs/software-requirements/*/* | docs/specs/objectives/*/* | docs/specs/use-cases/*/*) return 1 ;;
+            docs/specs/themes/*/* | docs/specs/initiatives/*/* | docs/specs/epics/*/* | docs/specs/features/*/* | docs/specs/stories/*/*) return 1 ;;
+            docs/specs/software-requirements/*.yaml | docs/specs/objectives/*.yaml | docs/specs/use-cases/*.yaml) return 0 ;;
+            docs/specs/themes/*.yaml | docs/specs/initiatives/*.yaml | docs/specs/epics/*.yaml | docs/specs/features/*.yaml | docs/specs/stories/*.yaml) return 0 ;;
+          esac
+          return 1
+        }
+        find_document() {
+          case $1 in
+            */*)
+              if ! signed "$1"; then
+                echo "$1 carries no authors or reviewer: it is not the vision, the architecture, the road map, an SRD, a use case, or a planning document"
+                return 1
+              fi
+              if [ ! -f "$1" ]; then echo "$(pwd) holds no $1"; return 1; fi
+              printf '%s\n' "$1"
+              return 0 ;;
+          esac
+          case $1 in
+            th[0-9]*) set -- "$1" docs/specs/themes ;;
+            in[0-9]*) set -- "$1" docs/specs/initiatives ;;
+            obj[0-9]*) set -- "$1" docs/specs/objectives ;;
+            ep[0-9]*) set -- "$1" docs/specs/epics ;;
+            ft[0-9]*) set -- "$1" docs/specs/features ;;
+            st[0-9]*) set -- "$1" docs/specs/stories ;;
+            *) set -- "$1" docs/specs/hierarchy-none ;;
+          esac
+          for p in "$2/$1.yaml" "docs/specs/software-requirements/$1.yaml" "docs/specs/use-cases/$1.yaml"; do
+            if [ -f "$p" ]; then printf '%s\n' "$p"; return 0; fi
+          done
+          for p in docs/VISION.yaml docs/ARCHITECTURE.yaml docs/road-map.yaml; do
+            if [ -f "$p" ] && [ "$(yq -r '.id // ""' "$p" 2>/dev/null)" = "$1" ]; then printf '%s\n' "$p"; return 0; fi
+          done
+          echo "$(pwd) holds no document $1"
+          return 1
+        }
+        path=$(find_document "$document") || { echo "backlog author: $path"; exit 2; }
+        before=$(yq -o=json -I=0 '[(.authors // []) | ((select(tag == "!!seq") | .[]), select(tag == "!!str")) | select(. != "your-tracker-username")]' "$path" 2>&1) \
+          || { echo "backlog author: $path does not read as YAML: $before"; exit 2; }
+        has=$(printf '%s' "$before" | jq --arg p "$person" 'index($p) != null')
+        if { [ "$has" = true ] && [ "$remove" = no ]; } || { [ "$has" = false ] && [ "$remove" = yes ]; }; then
+          printf '%s' "$before" | jq -c --arg path "$path" '{path: $path, authors: ., action: "unchanged"} | if .authors == [] then del(.authors) else . end'
+          exit 0
+        fi
+        if [ "$remove" = yes ]; then
+          action=removed
+          after=$(printf '%s' "$before" | jq -c --arg p "$person" 'map(select(. != $p))')
+        else
+          action=added
+          after=$(printf '%s' "$before" | jq -c --arg p "$person" '. + [$p]')
+        fi
+        # One author is a name, several a list (common.schema.yaml authors), in the
+        # place the schemas give it: after the id, title, status, and what replaced it.
+        AUTHORS=$after yq -i '(env(AUTHORS)) as $a
+          | if ($a | length) == 0 then del(.authors)
+            elif has("authors") then .authors = (if ($a | length) == 1 then $a[0] else $a end)
+            else (pick(["id", "title", "status", "retired_in", "replaced_by"]) + {"authors": (if ($a | length) == 1 then $a[0] else $a end)}) * . end
+          | with(select(has("authors")); (.authors | ..) style = "")' "$path"
+        sha=
+        if [ "$commit" = yes ]; then
+          git add -- "$path"
+          git commit -q -m "$path: author $action (the backlog-author profile)"
+          sha=$(git rev-parse HEAD)
+        fi
+        printf '%s' "$after" | jq -c --arg path "$path" --arg action "$action" --arg sha "$sha" \
+          '{path: $path, authors: ., action: $action, commit: $sha} | with_entries(select(.value != "" and .value != []))'
+      - backlog-author
+    visibility: internal
+    description: 'Add or remove a document''s author, in its authors key (srd045 R2.6).'
+    category: boundary
+    signature:
+      input: builtin.Message<sdlc-manager-backlog-author-declarations-types.BacklogAuthorInput>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<sdlc-manager-backlog-author-declarations-types.BacklogAuthorResult>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ToolDone, parse: json}
+      - {default: ToolFailed}
+    output:
+      description: "The author word's report as JSON: the document, who it names now, what it did, and the commit."
+    side_effects:
+      - kind: filesystem_write
+        target: the document
+        description: "Writes the authors into the document's authors key and, with commit, commits it."
+    reversibility:
+      classification: irreversible
+      requires_confirmation: false
+    undo:
+      strategy: noop
+      description: "The word's write is a person's to reverse, by running it the other way."
+    errors:
+      - signal: CommandError
+        condition: the shell cannot start
+        message_shape: 'backlog_author: <error>'
+        state_after_failure: nothing ran
+      - signal: ToolFailed
+        condition: the request names no document or person, a person who is not a username, or a document the checkout does not hold or that carries no authors
+        message_shape: 'backlog author: <reason>'
+        state_after_failure: the document is as it was
+    argv:
+      - field: dir
+        flag: --dir
+        source: $from(seed).dir
+        optional: true
+      - field: document
+        flag: --document
+        source: $from(seed).document
+        optional: true
+      - field: person
+        flag: --person
+        source: $from(seed).person
+        optional: true
+      - field: remove
+        flag: --remove
+        bool_flag: true
+      - field: commit
+        flag: --commit
+        bool_flag: true

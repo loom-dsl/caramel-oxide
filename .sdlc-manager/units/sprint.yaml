@@ -1,0 +1,71 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# What choosing a data issue's sprint reads from GitHub (st012): the caller,
+# the repository's milestones, a sprint's Start line in its description
+# beside its due date, and the sprints that ended, their kind::release issue
+# closed in the repository or the system repository, as the Go words'
+# program.SprintMilestone read them through the tracker. gh reads it all, so
+# the milestones and issues page past GitHub's hundred. A machine labels the
+# step facts; it reads the steps labelled request and control.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-sprint
+imports:
+  - sprint-types.yaml
+tools:
+  - name: sprint_facts
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        refuse() { echo "$*"; exit 1; }
+        project=$1
+        system=$2
+        if [ "$system" = "-" ]; then system=; fi
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        caller=$(gh api user --jq .login 2> "$work/err") || refuse "gh cannot read the caller: $(cat "$work/err")"
+        gh api --paginate "repos/$project/milestones?state=all&per_page=100" \
+          --jq '.[] | {number, title, state, description: (.description // ""), due_on: (.due_on // "")}' > "$work/milestones" 2> "$work/err" \
+          || refuse "gh cannot read $project's milestones: $(cat "$work/err")"
+        : > "$work/released"
+        released() {
+          gh api --paginate "repos/$1/issues?state=closed&labels=kind%3A%3Arelease&per_page=100" \
+            --jq '.[] | .milestone.title // empty' >> "$work/released" 2> "$work/err"
+        }
+        released "$project" || refuse "gh cannot read $project's closed release issues: $(cat "$work/err")"
+        # A system repository GitHub does not hold adds no ended sprint.
+        if [ -n "$system" ] && [ "$system" != "$project" ]; then
+          released "$system" || grep -q 'HTTP 404' "$work/err" || refuse "gh cannot read $system's closed release issues: $(cat "$work/err")"
+        fi
+        jq -n --compact-output --arg caller "$caller" --arg today "$(date +%Y-%m-%d)" \
+          --slurpfile milestones "$work/milestones" --rawfile released "$work/released" \
+          '{caller: $caller, today: $today, milestones: $milestones, released: ($released | split("\n") | map(select(. != "")) | unique)}'
+      - sprint-facts
+    argv:
+      - {field: project, positional: true, position: 1, source: $from(request).project}
+      - {field: system, positional: true, position: 2, source: $from(control).system, optional: true, default: "-"}
+    visibility: internal
+    category: boundary
+    description: "Read what filing and admitting need from GitHub: the caller, the repository's milestones, and the sprints whose release or sprint-end issue is closed in it or the system repository."
+    signature:
+      input: builtin.Message<sdlc-manager-sprint-types.FactsInput>
+      emits:
+        - {signal: FactsRead, message: builtin.Message<sdlc-manager-sprint-types.SprintFacts>}
+        - {signal: FactsRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: FactsRead, parse: json}
+      - {exit: 1, signal: FactsRefused}
+      - {default: CommandError}
+    output:
+      description: The caller's login, today's date, the milestones, and the ended sprints' milestones.
+    side_effects:
+      - {kind: external_api, target: github.milestones, state: read_only, description: 'Reads the caller, the milestones, and the closed release issues.'}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: FactsRefused, condition: 'gh cannot read the caller, the repository''s milestones, or its closed release issues', message_shape: 'gh cannot read <what>: <gh''s output>', state_after_failure: GitHub is unchanged}
+      - {signal: CommandError, condition: 'sh, gh, or jq cannot start', message_shape: 'sprint_facts: <error>', state_after_failure: GitHub is unchanged}

@@ -10,8 +10,8 @@ story in an Implements line.
 
 ## Documents here
 
-- Name: `stNNN-short-name.md`, numbered in order and never reused.
-- Format: an SRD in the pinned parent release's Markdown format, with the fields docs/constitutions/design.md lists for this level; the draft skill drafts one in that layout.
+- Name: `stNNN-short-name.yaml`, numbered in order and never reused.
+- Format: a YAML document that passes this level's schema in .sdlc-manager/schemas, with the fields docs/constitutions/design.md lists for this level; the draft skill drafts one in that layout.
 - Status: `to_be_agreed` while it is drafted, `agreed` once it passes review, and `retired` when it is replaced. Only agreed documents are planned and rolled up. A retired document keeps its path, because links pin it.
 - Parent: a feature or an epic.
 - Changes go through an issue and the corpus gate, never a direct edit on main.

@@ -1,0 +1,74 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of doctor.yaml's words (st017 R1.2). Inputs name every argv
+# field and require none, so a word refuses in its own predicate (st012).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-doctor-types
+types:
+  - name: Facts
+    schema:
+      type: object
+      required: [release, root, agents, units, schemas, roster, templates, core_tools, reason, level, vendored, pinned, from]
+      properties:
+        release: {type: string, description: The release doctor repairs to.}
+        root: {type: string}
+        agents: {type: string}
+        units: {type: string}
+        schemas: {type: string}
+        roster: {type: string}
+        templates: {type: string}
+        core_tools: {type: string}
+        reason: {type: string, description: 'Why doctor cannot run; empty when it can.'}
+        level: {type: string, description: 'system, subsystem, or site.'}
+        vendored: {type: string, description: 'The release .sdlc-manager vendors; empty when it vendors none.'}
+        pinned: {type: string, description: The parent release docs/external-pins.yaml pins.}
+        from: {type: string, description: 'vendored, or installed when nothing is vendored.'}
+  - name: LevelInput
+    schema:
+      type: object
+      properties:
+        level: {type: string}
+  - name: PlanInput
+    schema:
+      type: object
+      properties:
+        level: {type: string}
+        templates: {type: string}
+        schemas: {type: string}
+        vendored: {type: string}
+        pinned: {type: string}
+        skills: {type: string}
+  - name: DoctorPlan
+    schema:
+      type: object
+      required: [level, files, repair, skills, vendored, pinned, drift, drifted, writes]
+      properties:
+        level: {type: string}
+        files: {type: array, items: {type: object}}
+        repair: {type: object, description: 'The documents repaired to their canonical form, and the findings no repair fixes.'}
+        skills: {type: array, items: {type: object}}
+        vendored: {type: string}
+        pinned: {type: string}
+        drift: {type: array, items: {type: string}, description: What a run would change.}
+        drifted: {type: string, description: '"true" when there is drift.'}
+        writes: {type: array, items: {type: object}}
+  - name: ApplyInput
+    schema:
+      type: object
+      properties:
+        dry_run: {description: '"true" writes nothing; read from the request.'}
+  - name: Report
+    schema:
+      type: object
+      required: [level, files, drift, dry_run]
+      properties:
+        level: {type: string}
+        files: {type: array, items: {type: object}}
+        repair: {type: object}
+        skills: {type: array, items: {type: object}}
+        vendored: {type: string}
+        pinned: {type: string}
+        drift: {type: array, items: {type: string}}
+        drifted: {type: string}
+        dry_run: {type: boolean}

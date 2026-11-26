@@ -1,0 +1,14 @@
+id: program-vision
+title: Program Vision
+executive_summary: |-
+  The technical program manager writes here what the system is and who it serves, in a few paragraphs.
+problem: |-
+  The technical program manager writes here the problem the system exists to solve.
+what_this_does: |-
+  The technical program manager writes here what the system delivers.
+why_we_build_this: |-
+  The technical program manager writes here why the system is worth doing.
+success_criteria:
+  first_criterion: The technical program manager writes here one observable outcome that says the system succeeded.
+not:
+  - The technical program manager writes here what the system is not.

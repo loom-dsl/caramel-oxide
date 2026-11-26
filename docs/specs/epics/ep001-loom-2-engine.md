@@ -12,18 +12,18 @@ authors: petar-djukic
 
 - owner: technical program manager
 - horizon: 2026-W48..2027-W13
-- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.3.0/docs/specs/initiatives/in004-loom-2-rust.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.18.0/docs/specs/initiatives/in004-loom-2-rust.md
 
 <!-- field: problem -->
 ## Problem
 
-This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel-oxide, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read.
+This crate, written as agent-machine from its own specifications, interprets a declarative transition table, scopes tools to each state, and proves at load time that every signal a dispatched tool can emit is handled. It implements its own machine format, not Loom: Loom 2.0, edited in mesh-intelligence/declarative-agents `spec/` until the cutover after 2026-11-27 and in mesh-intelligence/loom-specification `v2.0/` after it, declares agents, machines, tools, and applications in its own YAML kinds, with 92 statements, 8 of them retired, and 283 fixtures. The repository took the name caramel-oxide, its flavour among the program's Loom engines, on 2026-11-24, and its corpus is YAML, which the program's checks do not read. The features ft001-the-verdict to ft005-the-example-runs slice the work as tracer bullets in the build order docs/ARCHITECTURE.md sets, each rewriting the specification it needs. Comparing this engine with declarative-agents' is not this repository's to run: the conformance suite in020 R5 plans, working name touchstone, runs both engines' releases and arbitrates each divergence by the specification, so this repository's part is to publish what the suite compares.
 
 <!-- field: goals -->
 ## Goals
 
 - G1: caramel-oxide checks and runs Loom 2.0 declarations, shown statement by statement by the specification's fixtures.
-- G2: Where caramel-oxide and declarative-agents' engine both accept a definition, they agree on its runs.
+- G2: Where caramel-oxide and declarative-agents' engine both accept a definition, they agree on its runs, and the specification, not either engine, decides each divergence.
 
 <!-- req: R1 -->
 ## R1 - The repository
@@ -62,7 +62,7 @@ A conformance harness runs the 2.0 fixtures against the engine and reports each 
 <!-- req: R3.2 -->
 ### R3.2
 
-A differential runner executes shared machine definitions on caramel-oxide and declarative-agents' engine and compares their transition sequences.
+Each release publishes the artifacts the conformance suite compares, its results file and the traces of its scripted runs, in loom-specification's formats; the suite (in020 R5) runs them beside declarative-agents' engine on shared definitions, and each divergence is decided by a Loom statement or filed with loom-specification, never settled by matching the other engine.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -121,7 +121,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-The differential runner reports no divergent transition sequence on the shared definitions.
+The conformance suite's run over shared definitions reports no divergence a Loom statement decides against caramel-oxide, and every divergence no statement decides is an open loom-specification issue.
 
 <!-- field: traces -->
 #### Traces
@@ -131,7 +131,8 @@ The differential runner reports no divergent transition sequence on the shared d
 <!-- field: tests -->
 #### Tests
 
-- differential run (R3.2)
+- validation of a release's results and trace files against loom-specification's schemas (R3.2)
+- the conformance suite's differential run over shared definitions (R3.2)
 
 <!-- field: applicability -->
 #### Applicability

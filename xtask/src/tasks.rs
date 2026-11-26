@@ -305,7 +305,6 @@ mod tests {
             fs::create_dir_all(docs.join("specs").join(dir)).expect("create fixture dir");
         }
         fs::create_dir_all(docs.join("interfaces")).expect("create interfaces dir");
-        fs::write(docs.join("ARCHITECTURE.yaml"), "interfaces: []\n").expect("write architecture");
         fs::write(
             docs.join("road-map.yaml"),
             "id: r\ntitle: t\nreleases: []\n",
@@ -314,8 +313,7 @@ mod tests {
         fs::write(
             docs.join("SPECIFICATIONS.yaml"),
             "id: s\ntitle: t\noverview: o\nroadmap_summary: []\nsrd_index: []\n\
-             use_case_index: []\ntest_suite_index: []\nsrd_to_use_case_mapping: []\n\
-             coverage_gaps: none\n",
+             use_case_index: []\ntest_suite_index: []\ncoverage_gaps: []\n",
         )
         .expect("write specifications");
         fs::write(

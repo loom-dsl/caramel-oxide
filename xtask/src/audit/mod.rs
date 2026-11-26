@@ -11,6 +11,7 @@
 pub mod finding;
 pub mod index;
 pub mod interfaces;
+pub mod markdown;
 
 // Some fields no check reads. They are not dead: every one is required by
 // serde, so a document missing `title`, `goals`, or `out_of_scope` fails to
@@ -138,8 +139,6 @@ mod tests {
                 fs::create_dir_all(docs.join("specs").join(dir)).expect("create fixture dir");
             }
             fs::create_dir_all(docs.join("interfaces")).expect("create interfaces dir");
-            fs::write(docs.join("ARCHITECTURE.yaml"), "interfaces: []\n")
-                .expect("write architecture");
             fs::write(
                 docs.join("road-map.yaml"),
                 "id: r\ntitle: t\nreleases: []\n",
@@ -165,8 +164,7 @@ mod tests {
     }
 
     const SPEC_STUB: &str = "id: s\ntitle: t\noverview: o\nroadmap_summary: []\n\
-        srd_index: []\nuse_case_index: []\ntest_suite_index: []\n\
-        srd_to_use_case_mapping: []\ncoverage_gaps: none\n";
+        srd_index: []\nuse_case_index: []\ntest_suite_index: []\ncoverage_gaps: []\n";
 
     #[test]
     fn loads_the_repository_docs_tree() {
@@ -176,7 +174,26 @@ mod tests {
         assert_eq!(tree.suites.len(), 14, "test suites");
         assert_eq!(tree.interfaces.len(), 9, "interface specifications");
         assert_eq!(tree.roadmap.doc.releases.len(), 15, "roadmap releases");
-        assert_eq!(tree.specifications.doc.srd_index.len(), 17, "srd index");
+        assert_eq!(tree.markdown_srds.len(), 1, "SRDs still held as Markdown");
+        assert_eq!(tree.specifications.doc.srd_index.len(), 18, "srd index");
+    }
+
+    #[test]
+    fn a_foundation_document_loads_from_its_yaml_copy() {
+        let fixture = Fixture::new("yaml-copy");
+        let tree = DocsTree::load(&fixture.docs).expect("the YAML copies load");
+        assert_eq!(tree.specifications.doc.id, "s");
+        assert!(tree.roadmap.doc.releases.is_empty());
+    }
+
+    #[test]
+    fn two_copies_of_a_foundation_document_are_refused() {
+        let fixture = Fixture::new("two-copies");
+        fs::write(fixture.docs.join("road-map.md"), "---\nid: r\n---\n").expect("write md");
+
+        let err = DocsTree::load(&fixture.docs).expect_err("two copies must not load");
+        assert!(matches!(err, model::LoadError::TwoCopies { .. }), "{err:?}");
+        assert!(err.to_string().contains("road-map.md"), "names both: {err}");
     }
 
     #[test]

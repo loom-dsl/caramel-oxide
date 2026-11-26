@@ -152,6 +152,8 @@ pub struct Release {
     pub version: String,
     pub name: String,
     pub status: String,
+    /// Absent from a release that schedules SRDs before its use case exists.
+    #[serde(default)]
     pub use_cases: Vec<RoadmapUseCase>,
 }
 
@@ -169,7 +171,6 @@ pub struct Specifications {
     pub srd_index: Vec<IndexEntry>,
     pub use_case_index: Vec<UseCaseIndexEntry>,
     pub test_suite_index: Vec<TestSuiteIndexEntry>,
-    pub srd_to_use_case_mapping: Vec<Mapping>,
 }
 
 /// An `srd_index` entry.
@@ -201,15 +202,6 @@ pub struct TestSuiteIndexEntry {
     pub path: String,
 }
 
-/// One row of `srd_to_use_case_mapping`.
-#[derive(Debug, Clone, Deserialize)]
-pub struct Mapping {
-    pub use_case: String,
-    pub srd: String,
-    pub why_required: String,
-    pub coverage: String,
-}
-
 /// An interface specification file under `docs/interfaces/`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterfaceSpec {
@@ -222,26 +214,6 @@ pub struct InterfaceSpec {
     pub references: Vec<String>,
 }
 
-/// The slice of `ARCHITECTURE.yaml` the interface check reads.
-///
-/// The document holds far more; only the interface declarations are typed
-/// here, and serde ignores the rest.
-#[derive(Debug, Clone, Deserialize)]
-pub struct Architecture {
-    pub interfaces: Vec<ArchInterface>,
-}
-
-/// One interface entry in `ARCHITECTURE.yaml`.
-#[derive(Debug, Clone, Deserialize)]
-pub struct ArchInterface {
-    pub name: String,
-    /// Required by `interface.yaml` I2; typed as optional so an entry that
-    /// omits it loads and the check can report the omission as a finding
-    /// rather than the loader failing the whole tree.
-    #[serde(default)]
-    pub spec_file: Option<String>,
-}
-
 /// Everything under `docs/` that a check reads, loaded once.
 #[derive(Debug)]
 pub struct DocsTree {
@@ -250,9 +222,11 @@ pub struct DocsTree {
     pub use_cases: Vec<Doc<UseCase>>,
     pub suites: Vec<Doc<TestSuite>>,
     pub interfaces: Vec<Doc<InterfaceSpec>>,
+    /// The ids of the SRDs still held as Markdown, which the index lists but
+    /// no check here reads; the program's corpus gate checks them.
+    pub markdown_srds: Vec<Doc<String>>,
     pub roadmap: Doc<Roadmap>,
     pub specifications: Doc<Specifications>,
-    pub architecture: Doc<Architecture>,
 }
 
 /// Returned when the specification tree cannot be read.
@@ -274,6 +248,9 @@ pub enum LoadError {
 
     #[error("expected a directory at {path}")]
     MissingDirectory { path: PathBuf },
+
+    #[error("{yaml} and {markdown} are two copies of one document; keep one")]
+    TwoCopies { yaml: PathBuf, markdown: PathBuf },
 }
 
 impl DocsTree {
@@ -293,11 +270,75 @@ impl DocsTree {
             use_cases: load_dir(&specs.join("use-cases"))?,
             suites: load_dir(&specs.join("test-suites"))?,
             interfaces: load_dir(&root.join("interfaces"))?,
-            roadmap: load_file(&root.join("road-map.yaml"))?,
-            specifications: load_file(&root.join("SPECIFICATIONS.yaml"))?,
-            architecture: load_file(&root.join("ARCHITECTURE.yaml"))?,
+            markdown_srds: markdown_ids(&specs.join("software-requirements"))?,
+            roadmap: load_foundation(root, "road-map")?,
+            specifications: load_foundation(root, "SPECIFICATIONS")?,
         })
     }
+}
+
+/// Reads a foundation document from the one copy the repository holds.
+///
+/// The road map and the specifications index are Markdown until the switch
+/// to YAML converts them, and YAML after (caramel-oxide#62). Either copy
+/// loads into the same model; a repository holding both is refused, because
+/// two copies of one document drift.
+fn load_foundation<T: for<'de> Deserialize<'de>>(
+    root: &Path,
+    stem: &str,
+) -> Result<Doc<T>, LoadError> {
+    let yaml = root.join(format!("{stem}.yaml"));
+    let markdown = root.join(format!("{stem}.md"));
+    match (yaml.exists(), markdown.exists()) {
+        (true, true) => Err(LoadError::TwoCopies { yaml, markdown }),
+        (false, true) => load_markdown(&markdown),
+        _ => load_file(&yaml),
+    }
+}
+
+/// Reads and deserializes one Markdown foundation document.
+fn load_markdown<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<Doc<T>, LoadError> {
+    let text = fs::read_to_string(path).map_err(|source| LoadError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let parse = |source| LoadError::Parse {
+        path: path.to_path_buf(),
+        source,
+    };
+    let doc =
+        serde_yaml::from_value(super::markdown::read(&text).map_err(parse)?).map_err(parse)?;
+    Ok(Doc {
+        path: path.to_path_buf(),
+        doc,
+    })
+}
+
+/// Lists the Markdown documents in a directory by the id each file names.
+///
+/// The format names a document's file for its id, so the stem is the id.
+fn markdown_ids(dir: &Path) -> Result<Vec<Doc<String>>, LoadError> {
+    let entries = fs::read_dir(dir).map_err(|_| LoadError::MissingDirectory {
+        path: dir.to_path_buf(),
+    })?;
+    let mut docs = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|source| LoadError::Io {
+                path: dir.to_path_buf(),
+                source,
+            })?
+            .path();
+        if path.extension().is_some_and(|e| e == "md")
+            && let Some(stem) = path.file_stem()
+            && stem != "README"
+        {
+            let doc = stem.to_string_lossy().into_owned();
+            docs.push(Doc { path, doc });
+        }
+    }
+    docs.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(docs)
 }
 
 /// Reads and deserializes every `.yaml` file in a directory, sorted by path.

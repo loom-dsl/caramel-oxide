@@ -22,9 +22,9 @@ pub struct TreeBuilder {
     use_cases: Vec<Doc<super::model::UseCase>>,
     suites: Vec<Doc<super::model::TestSuite>>,
     interfaces: Vec<Doc<super::model::InterfaceSpec>>,
+    markdown_srds: Vec<Doc<String>>,
     roadmap_ids: Vec<String>,
     spec_yaml: String,
-    arch_yaml: String,
 }
 
 impl TreeBuilder {
@@ -35,9 +35,9 @@ impl TreeBuilder {
             use_cases: Vec::new(),
             suites: Vec::new(),
             interfaces: Vec::new(),
+            markdown_srds: Vec::new(),
             roadmap_ids: Vec::new(),
             spec_yaml: spec_yaml(&SpecIndex::default()),
-            arch_yaml: arch_yaml(&[]),
         }
     }
 
@@ -68,9 +68,14 @@ impl TreeBuilder {
         self
     }
 
-    /// Declares the ARCHITECTURE interface entries. Absent, the list is empty.
-    pub fn architecture(mut self, yaml: &str) -> Self {
-        self.arch_yaml = yaml.to_string();
+    /// Adds an SRD still held as Markdown, named by its file.
+    pub fn markdown_srd(mut self, file: &str) -> Self {
+        let path = PathBuf::from(format!(
+            "fixtures/{}/specs/software-requirements/{file}",
+            self.name
+        ));
+        let doc = file.trim_end_matches(".md").to_string();
+        self.markdown_srds.push(Doc { path, doc });
         self
     }
 
@@ -96,12 +101,12 @@ impl TreeBuilder {
                 &roadmap_yaml(&self.roadmap_ids),
             ),
             specifications: parse(&self.name, "", "SPECIFICATIONS.yaml", &self.spec_yaml),
-            architecture: parse(&self.name, "", "ARCHITECTURE.yaml", &self.arch_yaml),
             root,
             srds: self.srds,
             use_cases: self.use_cases,
             suites: self.suites,
             interfaces: self.interfaces,
+            markdown_srds: self.markdown_srds,
         }
     }
 }
@@ -261,7 +266,7 @@ fn spec_yaml(index: &SpecIndex<'_>) -> String {
     }
     for (id, path, suite) in index.use_cases {
         let _ = writeln!(out, "  - id: {id}");
-        out.push_str("    title: Fixture\n    release: \"00.0\"\n    status: planned\n");
+        out.push_str("    title: Fixture\n    release: \"00.0\"\n    status: specified\n");
         let _ = writeln!(out, "    test_suite: {suite}");
         let _ = writeln!(out, "    path: {path}");
     }
@@ -275,7 +280,7 @@ fn spec_yaml(index: &SpecIndex<'_>) -> String {
         let _ = writeln!(out, "    test_case_count: {count}");
         let _ = writeln!(out, "    path: {path}");
     }
-    out.push_str("srd_to_use_case_mapping: []\ncoverage_gaps: none\n");
+    out.push_str("coverage_gaps: []\n");
     out
 }
 
@@ -288,13 +293,13 @@ fn roadmap_yaml(use_case_ids: &[String]) -> String {
         "id: fixture-roadmap\ntitle: Fixture\nreleases:\n  - version: \"00.0\"\n\
          ",
     );
-    out.push_str("    name: Fixture\n    status: planned\n    use_cases:\n");
+    out.push_str("    name: Fixture\n    status: specified\n    use_cases:\n");
     if use_case_ids.is_empty() {
         out.push_str("      []\n");
     } else {
         for id in use_case_ids {
             let _ = writeln!(out, "      - id: {id}");
-            out.push_str("        status: planned\n");
+            out.push_str("        status: specified\n");
         }
     }
     out
@@ -311,25 +316,6 @@ pub fn interface_yaml(id: &str, name: &str, references: &[&str]) -> String {
         for reference in references {
             let _ = writeln!(out, "  - {reference}");
         }
-    }
-    out
-}
-
-/// Builds an ARCHITECTURE document holding the given interface entries.
-///
-/// Each entry is a name and an optional `spec_file`, matching the two shapes
-/// the check distinguishes.
-pub fn arch_yaml(entries: &[(&str, Option<&str>)]) -> String {
-    let mut out = String::from("interfaces:\n");
-    if entries.is_empty() {
-        out = String::from("interfaces: []\n");
-    }
-    for (name, spec_file) in entries {
-        let _ = writeln!(out, "  - name: {name}");
-        if let Some(path) = spec_file {
-            let _ = writeln!(out, "    spec_file: {path}");
-        }
-        let _ = writeln!(out, "    summary: fixture");
     }
     out
 }

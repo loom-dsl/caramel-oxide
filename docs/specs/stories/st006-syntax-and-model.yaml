@@ -3,7 +3,7 @@
 
 id: st006-syntax-and-model
 title: "A declaration set parses into the typed model with its spans"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 context:
   owner: Product Owner, Loom engines

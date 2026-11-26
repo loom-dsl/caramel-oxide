@@ -3,7 +3,7 @@
 
 id: st005-the-fixture-sweep-spec
 title: "The fixture sweep is specified and the specification's gaps are filed"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 context:
   owner: Product Owner, Loom engines

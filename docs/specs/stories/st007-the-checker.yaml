@@ -50,8 +50,10 @@ issues:
   mesh-intelligence/caramel-oxide#106:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/106
     title: The check component and the fixture harness, with the INTRO and MODEL checks
+    who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#107:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/107
     title: The machine checks pass their fixtures

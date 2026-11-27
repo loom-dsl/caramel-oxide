@@ -54,8 +54,10 @@ issues:
   mesh-intelligence/caramel-oxide#102:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/102
     title: The sweep's specification gaps are filed in loom-specification
+    who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#117:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/117
     title: A test suite that traces SRD requirements may be named test-<name>.yaml

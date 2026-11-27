@@ -46,3 +46,24 @@ acceptance_criteria:
       - the fixture sweep against the test suite's expectations (R1.1, R1.2)
       - a unit test constructing the checked value from a clean set (R1.3)
     applicability: local
+issues:
+  mesh-intelligence/caramel-oxide#106:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/106
+    title: The check component and the fixture harness, with the INTRO and MODEL checks
+    opened: "2026-11-27"
+    state: open
+  mesh-intelligence/caramel-oxide#107:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/107
+    title: The machine checks pass their fixtures
+    opened: "2026-11-27"
+    state: open
+  mesh-intelligence/caramel-oxide#108:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/108
+    title: The tool, REST and profile checks pass their fixtures
+    opened: "2026-11-27"
+    state: open
+  mesh-intelligence/caramel-oxide#109:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/109
+    title: The application checks pass, and a clean set yields the checked value
+    opened: "2026-11-27"
+    state: open

@@ -9,7 +9,7 @@ overview: |-
 
   The rule the whole architecture hangs on: the core performs no I/O. The engine never calls a tool; it returns an effect, "dispatch this tool with this input", and goes quiet until the host resumes it with the signal. The host owns every socket, process, timer, and await; the core is a state machine between pokes. This is the pattern rustls and quinn-proto use for TLS and QUIC, applied to the agent loop. A scripted run is a host that reads tool results from a file; the differential runner against air-apparent's engine is a host that feeds both engines the same results; the loom-dsl site's live checker is the same core compiled to wasm32 with no host at all.
 
-  The second rule is the type gate: check consumes a parsed document set and returns `Checked<Machine>`, the only type `Engine::new` accepts, so running an unchecked machine does not compile. Findings are data before they are text: each one cites the statement id it enforces and the source span it points at, and rendering them is the CLI's job, which keeps the checker usable as the conformance harness and the site's checker without dragging a terminal along.
+  The second rule is the type gate: check consumes a parsed document set and returns `Checked<DocumentSet>` or its findings, never both; the engine accepts only a `Checked<Machine>`, which only a checked set yields, so running an unchecked machine does not compile. Findings are data before they are text: each one cites the statement id it enforces and the source span it points at, and rendering them is the CLI's job, which keeps the checker usable as the conformance harness and the site's checker without dragging a terminal along.
 
   The whole subsystem is one component of the program: caramel_oxide in [mesh-intelligence/tpm's architecture](https://github.com/mesh-intelligence/tpm/blob/corpus/v0.17.0/docs/ARCHITECTURE.md#caramel_oxide), owned by subsystem [srd070-loom-engine](https://github.com/mesh-intelligence/tpm/blob/corpus/v0.17.0/docs/specs/software-requirements/srd070-loom-engine.md), whose one implementation target is this repository at its root. The YAML corpus beside these documents, docs/ARCHITECTURE.yaml, the interface declarations under docs/interfaces/, and the YAML SRDs, use cases, and test suites, records the spindle-era design `cargo xtask audit` still checks; it stays as the record until the features rewrite the specifications one slice at a time, and this document is the architecture that rewrite targets.
 
@@ -18,7 +18,7 @@ overview: |-
       subgraph core["caramel-oxide (core crate: no I/O, builds for wasm32)"]
           SY[syntax] --> MO[model]
           MO --> CH[check]
-          CH -->|"Checked&lt;Machine&gt;"| EN[engine]
+          CH -->|"Checked&lt;DocumentSet&gt;"| EN[engine]
       end
       subgraph hostc["caramel-oxide-host (tokio)"]
           HO[exec, rest, model dialect, clock]
@@ -61,7 +61,7 @@ components:
       - crates/caramel-oxide/src/model/ (when the crate lands)
   - name: check
     responsibility: |-
-      The processor: every static Loom 2.0 statement as a pure function over the model, returning findings that cite the statement id. The graph questions, reachability of terminals, orphan states, cycles in the profile closure, are small searches written against the model's own names and spans; no graph crate until an analysis of strongly-connected-component grade earns one. check consumes a document set and returns `Checked<Machine>`, the engine's only accepted input. The fixture harness and the results file writer sit on this component.
+      The processor: every static Loom 2.0 statement as a pure function over the model, returning findings that cite the statement id. The graph questions, reachability of terminals, orphan states, cycles in the profile closure, are small searches written against the model's own names and spans; no graph crate until an analysis of strongly-connected-component grade earns one. check consumes a document set and returns `Checked<DocumentSet>` or its findings, never both; the `Checked<Machine>` the engine accepts is projected from a checked set. The fixture harness and the results file writer sit on this component.
     capabilities:
       - 'check: every static statement, as a pure function citing its statement id'
       - 'gate: produce the Checked types the engine''s constructors require'
@@ -119,7 +119,7 @@ design_decisions:
   - id: "3"
     title: The Checked type gate
     decision: |-
-      check consumes parsed documents and returns `Checked<Machine>`, the only type the engine's constructors accept, so "validate before run" is a compile error rather than a convention. This carries the spindle-era ValidatedMachine decision forward unchanged in intent.
+      check consumes parsed documents and returns `Checked<DocumentSet>`, and a `Checked<Machine>`, the only type the engine's constructors accept, is projected from a checked set and built nowhere else, so "validate before run" is a compile error rather than a convention. The set is the checked unit because a machine's verdict depends on its whole closure, its profile, tools, types, templates, and application (caramel-oxide#109). This carries the spindle-era ValidatedMachine decision forward unchanged in intent.
     benefits:
       - Dispatching an unchecked machine does not compile
       - The gate names the one place every load-time guarantee is established

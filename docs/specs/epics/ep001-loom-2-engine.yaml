@@ -96,3 +96,10 @@ issues:
     opened: "2026-11-27"
     closed: "2026-11-27"
     state: closed
+  mesh-intelligence/caramel-oxide#96:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/96
+    title: st007 and st008 are agreed for caramel-oxide's first sprint
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

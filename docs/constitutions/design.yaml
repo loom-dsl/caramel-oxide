@@ -206,14 +206,21 @@ document_types:
       Every use case must be covered by its release test suite.
 
   test_suite:
-    location: "docs/specs/test-suites/test-rel-[release-id].yaml"
+    location: "docs/specs/test-suites/test-rel-[release-id].yaml for a release suite, docs/specs/test-suites/test-[name].yaml for a suite that traces SRD requirements"
     format_rule: test-case-format
     required_fields:
-      - id (matching filename, e.g. test-rel-01.0)
+      - id (matching filename, e.g. test-rel-01.0 or test-fixture-sweep)
       - title
-      - release (release ID this suite covers)
-      - traces (list of use case IDs covered by this suite)
+      - release (release ID this suite covers; required of a release suite, optional for a named suite)
+      - traces (a release suite lists the use case IDs it covers; a named suite may list SRD requirement IDs, and its traces, at the suite or on its cases, name at least one SRD requirement)
       - test_cases (list organized by use case sub-sections, each with name, inputs, expected outputs)
+    forms: |
+      A release suite, test-rel-[release-id].yaml, groups the test cases of one
+      release's use cases. A suite named for what it tests, test-[name].yaml,
+      traces SRD requirements rather than a release's use cases, as a feature's
+      specification-level sweep does (st005, the fixture sweep). [name] is
+      lowercase words of letters and digits joined by single hyphens, starting
+      with a letter and not beginning with the word rel.
     traces_format: |
       The traces field in test_cases can reference three kinds of IDs:
         - SRD R-item IDs: srdNNN-name RN.N (e.g., srd001-orchestrator-core R1.1)
@@ -311,7 +318,7 @@ document_types:
 naming_conventions:
   srd: "srd[NNN]-[feature-name].yaml (e.g., srd001-machine-core.yaml)"
   use_case: "rel[NN].[N]-uc[NNN]-[short-name].yaml (e.g., rel00.0-uc001-load-and-validate-machine.yaml)"
-  test_suite: "test-rel-[release-id].yaml (e.g., test-rel-01.0.yaml)"
+  test_suite: "test-rel-[release-id].yaml (e.g., test-rel-01.0.yaml) for a release suite; test-[name].yaml (e.g., test-fixture-sweep.yaml) for a suite that traces SRD requirements"
   engineering_guideline: "eng[NN]-[short-name].yaml (e.g., eng01-loc-estimation-lifecycle.yaml)"
   interface_specification: "ifc-[kebab-case-name].yaml (e.g., ifc-dispatch-lifecycle.yaml)"
   semantic_model: "[domain]-[behavior].yaml (e.g., machine-outcome-classifier.yaml)"
@@ -385,7 +392,7 @@ completeness_checklists:
     - Each test case has name, inputs, expected outputs
     - Inputs use real commands and data
     - Expected outputs are specific and checkable
-    - File saved as test-[use-case-id].yaml
+    - File saved as test-rel-[release-id].yaml, or test-[name].yaml for a suite that traces SRD requirements
 
   interface_specification:
     - id matches filename without extension (ifc-[kebab-case-name])

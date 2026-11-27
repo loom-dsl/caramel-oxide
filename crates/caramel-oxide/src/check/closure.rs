@@ -31,6 +31,14 @@ const UNHELD: [&str; 4] = ["Seed", "CommandError", "BudgetExhausted", "ToolFaile
 
 /// One agent-profile's closure.
 pub(super) struct Closure<'s> {
+    /// The agent-profile the closure is of.
+    pub(super) profile: &'s Document,
+    /// The declaration units the closure reaches, each once, every unit
+    /// after the units it imports: a depth-first walk that a cycle of
+    /// imports ends rather than loops on.
+    pub(super) units: Vec<&'s Document>,
+    /// The tool selections the profile lists.
+    pub(super) selections: Vec<&'s Document>,
     /// The machine the profile names, when the set holds it.
     pub(super) machine: Option<(&'s Document, &'s Machine)>,
     /// The tools the closure's declaration units declare, by name.
@@ -73,6 +81,9 @@ pub(super) fn closures(set: &DocumentSet) -> Vec<Closure<'_>> {
                 _ => None,
             });
         let mut closure = Closure {
+            profile: document,
+            units: Vec::new(),
+            selections: Vec::new(),
             machine,
             tools: BTreeMap::new(),
             selected: BTreeSet::new(),
@@ -80,6 +91,7 @@ pub(super) fn closures(set: &DocumentSet) -> Vec<Closure<'_>> {
         };
         for path in &profile.tools {
             for selection in set.targets(&document.file, &path.node) {
+                closure.selections.push(selection);
                 if let Body::Selection(selection) = &selection.body {
                     closure
                         .selected
@@ -127,6 +139,7 @@ impl<'s> Closure<'s> {
                 self.declare(set, imported, seen);
             }
         }
+        self.units.push(unit);
         for tool in &declarations.tools {
             let replaces = tool.value.replaces.as_ref().is_some_and(|flag| flag.value);
             let name = tool.value.name.value.as_str();
@@ -159,6 +172,17 @@ impl<'s> Types<'s> {
                 continue;
             };
             declare(&mut declared, unit);
+        }
+        Self { declared }
+    }
+
+    /// Collects the types of the given declaration units alone.
+    pub(super) fn of(units: &[&'s Document]) -> Self {
+        let mut declared = BTreeMap::new();
+        for document in units {
+            if let Body::Declarations(unit) = &document.body {
+                declare(&mut declared, unit);
+            }
         }
         Self { declared }
     }
@@ -327,4 +351,26 @@ pub(super) fn read_message<'s>(
     });
     let first = messages.next()??;
     messages.all(|other| other == Some(first)).then_some(first)
+}
+
+/// Returns the declaration unit `unit` and every unit its imports reach,
+/// each once, in a depth-first walk that a cycle of imports ends.
+pub(super) fn reached_units<'s>(set: &'s DocumentSet, unit: &'s Document) -> Vec<&'s Document> {
+    let mut reached = Vec::new();
+    let mut stack = vec![unit];
+    while let Some(next) = stack.pop() {
+        if reached
+            .iter()
+            .any(|seen: &&Document| seen.file == next.file)
+        {
+            continue;
+        }
+        reached.push(next);
+        if let Body::Declarations(declarations) = &next.body {
+            for import in declarations.imports.iter().rev() {
+                stack.extend(set.target(&next.file, &import.node));
+            }
+        }
+    }
+    reached
 }

@@ -66,3 +66,10 @@ issues:
     title: The conformance run writes the results file in loom-specification's format
     opened: "2026-11-27"
     state: open
+  mesh-intelligence/caramel-oxide#134:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/134
+    title: ARCHITECTURE describes the verdict slice as built, with assert_cmd and wasmtime
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

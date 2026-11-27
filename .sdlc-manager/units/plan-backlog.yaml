@@ -39,7 +39,7 @@ tools:
         # The team's open Sprint Goal for the release: an objective issue has
         # no Sprint Backlog, so it is none (srd022).
         gh api --paginate "repos/$project/issues?state=open&labels=plane::management&per_page=100" \
-          --jq '.[] | select(.pull_request | not) | {number, body: (.body // "")} | tojson' > "$work/issues" 2> "$work/err" \
+          --jq '.[] | select(.pull_request | not) | {number, body: (.body // ""), labels: [(.labels // [])[] | .name]} | tojson' > "$work/issues" 2> "$work/err" \
           || refuse "the management issues of $project could not be read: $(cat "$work/err")"
         jq -c --slurpfile q "$work/request.json" '
           def rest($m): split($m) | .[1:] | join($m);
@@ -72,6 +72,9 @@ tools:
             elif $stray != null then {refused: "\($stray) is not an agreed story in this checkout"}
             elif $goal == null then {refused: "no open Sprint Goal for release \($q.release) in \($q.project); tasks files it first (srd022)"}
             elif ($goal.body | contains("## Sprint Backlog\n") | not) then {refused: "\($q.project)#\($goal.number): the Sprint Goal has no Sprint Backlog section"}
+            # A Sprint Goal admission refused is not planned onto (GH-164).
+            elif (($goal.labels // []) | index(["needs-triage"])) != null then
+              {refused: "\($q.project)#\($goal.number): the Sprint Goal is labelled needs-triage, so admission has not admitted it; fix its body (goals-push reruns it) and run the admit word on it, then plan the backlog"}
             else
               ([$chosen[] | "- \(.) \($stories[.].title | text) (\($stories[.].context.points | points) points)\n"] | join("")) as $lines
               # The Sprint Backlog section'"'"'s lines, between its heading and the

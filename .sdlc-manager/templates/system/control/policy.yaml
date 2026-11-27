@@ -24,6 +24,12 @@ releases:
   scheme: semver
   breaking: major-and-minor-before-1.0
   tag_format: '{artifact}/v{version}'
+  # An artifact whose consumers pin another form of tag takes its own, with
+  # {version}, and without {artifact} only when its repository releases no
+  # other artifact:
+  # artifacts:
+  #   <artifact>:
+  #     tag_format: 'v{version}'
 architecture_checks: warn
 area_checks: warn
 definition_of_done:

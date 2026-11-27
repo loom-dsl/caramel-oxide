@@ -469,21 +469,42 @@ tools:
         exec 2> "$work/log"
         cat > "$work/plan.json" || exit 1
         dry=$1
+        printf '%s' "$2" > "$work/skills.json"
+        tab=$(printf '\t')
         if [ "$dry" != true ]; then
           jq -r '.writes | keys[]' "$work/plan.json" > "$work/indices" || exit 1
           while IFS= read -r i; do
             path=$(jq -r --argjson i "$i" '.writes[$i].path' "$work/plan.json") || exit 1
             mkdir -p "$(dirname "$path")" && jq -j --argjson i "$i" '.writes[$i].content' "$work/plan.json" > "$path" || exit 1
           done < "$work/indices"
+          # The skills the plan finds differing are written as install's
+          # skills apply writes them, so a skill reported updated is one
+          # written (GH-158); the files are ignored, nothing is tracked.
+          if [ "$2" != - ] && jq -e 'type == "object" and (.writes | type) == "array"' "$work/skills.json" > /dev/null 2>&1; then
+            jq -r '.writes[] | .path + "\t" + .skill' "$work/skills.json" > "$work/skill-writes" || exit 1
+            while IFS="$tab" read -r path skill; do
+              mkdir -p "$(dirname "$path")" && jq -j --arg s "$skill" '.skills[$s]' "$work/skills.json" > "$path" || exit 1
+            done < "$work/skill-writes"
+            jq -r '(.removes // [])[] | .path + "\t" + (.legacy | tostring)' "$work/skills.json" > "$work/skill-removes" || exit 1
+            while IFS="$tab" read -r path legacy; do
+              rm -f "$path" || exit 1
+              [ "$legacy" = true ] || rmdir "$(dirname "$path")" 2>/dev/null || true
+            done < "$work/skill-removes"
+            if jq -e '.exclude != null' "$work/skills.json" > /dev/null; then
+              path=$(jq -r '.exclude.path' "$work/skills.json") || exit 1
+              mkdir -p "$(dirname "$path")" && jq -j '.exclude.content' "$work/skills.json" > "$path" || exit 1
+            fi
+          fi
         fi
         jq -c --arg dry "$dry" 'del(.writes) + {dry_run: ($dry == "true")}' "$work/plan.json"
       - doctor_apply
     stdin_source: $from(doctor_plan).$
     argv:
       - {field: dry_run, positional: true, position: 1, source: $from(install_request).dry_run, optional: true, default: "-"}
+      - {field: skills_plan, positional: true, position: 2, source: $from(skills_plan).$, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Repair the repository as planned (srd043 R4): write each file the plan changes, or, in a dry run, report the drift and write nothing."
+    description: "Repair the repository as planned (srd043 R4): write each file the plan changes and each skill it finds differing (GH-158), or, in a dry run, report the drift and write nothing."
     signature:
       input: builtin.Message<sdlc-manager-doctor-types.ApplyInput>
       emits:
@@ -497,7 +518,7 @@ tools:
     output:
       description: "doctor's report: the level, each file's action, the repair, the skills, the vendored release, and the drift."
     side_effects:
-      - {kind: filesystem_write, target: repository, description: "Writes the missing files, the refreshed blocks, the extended control files, and the repaired documents; nothing is committed."}
+      - {kind: filesystem_write, target: repository, description: "Writes the missing files, the refreshed blocks, the extended control files, the repaired documents, and the agents' differing skills, which git ignores; nothing is committed."}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: "The files are the checkout's, the person's to commit or discard; a rerun changes nothing."}
     errors:

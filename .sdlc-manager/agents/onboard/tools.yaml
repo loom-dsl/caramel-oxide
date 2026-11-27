@@ -26,4 +26,5 @@ tools:
   # install's writes (install-apply-machine.yaml).
   - install_vendor_apply
   - install_skills_apply
+  - release_milestone
   - onboard_report

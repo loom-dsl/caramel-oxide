@@ -50,7 +50,10 @@ lifecycle: |-
   6. Close → Record (ToolDone): backlog-record, a child, writes the close
      into the story's issues record and pushes it (srd045 R4.4); a record
      that fails never blocks the delivery
-  7. Record → Cleanup: clean-up, a child, removes the issue's worktree and its
+  7. Record → Skills: merge_skills_back copies the worktree's installed
+     skills into the main checkout when the merge changed .sdlc-manager
+     (GH-158), so the check there reads no drift
+  7a. Skills → Cleanup: clean-up, a child, removes the issue's worktree and its
      branch, here and on origin (GH-2796), unless clean_up is false
   8. Cleanup → Report → Done: merge_report writes the delivery's report
   9. Close → PartiallyDelivered (ToolFailed): merged but not closed; re-run
@@ -92,6 +95,11 @@ states:
     writes who worked on each issue and when into its issues record, on the
     default branch of the main checkout, and pushes it. A failure never
     blocks the delivery (srd045 R4.4).
+- name: Skills
+  meaning: |
+    merge_skills_back copies the worktree's installed skills into the main
+    checkout when the merge changed .sdlc-manager (GH-158). A failure never
+    blocks the delivery.
 - name: CleanUpAsked
   meaning: merge_clean_up_wanted asks whether the run removes what pop opened.
 - name: Cleanup
@@ -143,6 +151,7 @@ signals:
 - {name: CleanUp, trigger: The request leaves clean-up on.}
 - {name: KeepWorktree, trigger: The request turns clean-up off.}
 - {name: Kept, trigger: The worktree and the branch are kept.}
+- {name: SkillsRefreshed, trigger: 'The main checkout has the worktree''s skills, or the merge changed no .sdlc-manager.'}
 - {name: Reported, trigger: The report is written.}
 - {name: CommandError, trigger: Infrastructure-level error (not a tool failure).}
 transitions:
@@ -154,9 +163,11 @@ transitions:
 - {state: Close, signal: CommandError, next: Failed}
 - {state: Partial, signal: Explained, next: PartiallyDelivered}
 - {state: Partial, signal: CommandError, next: Failed}
-- {state: Record, signal: ToolDone, next: CleanUpAsked, action: merge_clean_up_wanted}
-- {state: Record, signal: ToolFailed, next: CleanUpAsked, action: merge_clean_up_wanted}
-- {state: Record, signal: CommandError, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Record, signal: ToolDone, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: Record, signal: ToolFailed, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: Record, signal: CommandError, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: Skills, signal: SkillsRefreshed, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Skills, signal: CommandError, next: CleanUpAsked, action: merge_clean_up_wanted}
 - {state: CleanUpAsked, signal: CleanUp, next: Cleanup, action: clean_up, label: cleaned}
 - {state: CleanUpAsked, signal: KeepWorktree, next: Kept, action: merge_kept, label: cleaned}
 - {state: CleanUpAsked, signal: CommandError, next: Failed}

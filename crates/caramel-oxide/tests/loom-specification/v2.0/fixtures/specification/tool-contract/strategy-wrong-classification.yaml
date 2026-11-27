@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Fixture for R-TOOL-007: a reversible writer declares a strategy that only a
+# compensatable tool runs.
+kind: tool-declaration
+schema_version: 1
+unit: contract-example
+tools:
+  - name: write_notes
+    type: builtin
+    init: write_resource
+    category: word
+    visibility: internal
+    description: Write a note.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects:
+      - {kind: filesystem_write, target: notes, description: Writes the note file.}
+    reversibility: {classification: reversible}
+    undo: {strategy: close_or_delete_created_issue, description: Not a reversal of a file write.}

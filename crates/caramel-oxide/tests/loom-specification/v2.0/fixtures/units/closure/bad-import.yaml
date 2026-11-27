@@ -1,0 +1,9 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Imports by an absolute path outside a library root.
+kind: tool-declaration
+schema_version: 1
+unit: closure-bad-import
+imports:
+  - /etc/closure/declarations.yaml
+tools: []

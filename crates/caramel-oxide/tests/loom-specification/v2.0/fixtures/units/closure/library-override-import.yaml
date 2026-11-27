@@ -1,0 +1,9 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Imports the library unit that overrides.
+kind: tool-declaration
+schema_version: 1
+unit: closure-library-override
+imports:
+  - /opt/demo-lib/lib-override.yaml
+tools: []

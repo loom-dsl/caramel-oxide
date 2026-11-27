@@ -1,0 +1,94 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/machine-transitions/valid.yaml: R-MACH-011, flow sequences and block sequences of flow mappings"
+---
+root: mapping of 9 5:1-23:57 @229..955
+  key: Plain "kind" 5:1-5:5 @229..233
+  value: Plain "machine" 5:7-5:14 @235..242
+  key: Plain "schema_version" 6:1-6:15 @243..257
+  value: Plain "1" 6:17-6:18 @259..260
+  key: Plain "name" 7:1-7:5 @261..265
+  value: Plain "worker" 7:7-7:13 @267..273
+  key: Plain "initial_state" 8:1-8:14 @274..287
+  value: Plain "Idle" 8:16-8:20 @289..293
+  key: Plain "budget" 9:1-9:7 @294..300
+  value: mapping of 2 9:9-9:50 @302..343
+    key: Plain "command_timeout" 9:10-9:25 @303..318
+    value: Plain "1m" 9:27-9:29 @320..322
+    key: Plain "max_iterations" 9:31-9:45 @324..338
+    value: Plain "10" 9:47-9:49 @340..342
+  key: Plain "terminal_states" 10:1-10:16 @344..359
+  value: sequence of 2 10:18-10:32 @361..375
+    [0]: Plain "Done" 10:19-10:23 @362..366
+    [1]: Plain "Failed" 10:25-10:31 @368..374
+  key: Plain "states" 11:1-11:7 @376..382
+  value: sequence of 4 12:3-15:62 @386..601
+    [0]: mapping of 2 12:5-12:45 @388..428
+      key: Plain "name" 12:6-12:10 @389..393
+      value: Plain "Idle" 12:12-12:16 @395..399
+      key: Plain "meaning" 12:18-12:25 @401..408
+      value: Plain "Waiting for work." 12:27-12:44 @410..427
+    [1]: mapping of 2 13:5-13:46 @433..474
+      key: Plain "name" 13:6-13:10 @434..438
+      value: Plain "Working" 13:12-13:19 @440..447
+      key: Plain "meaning" 13:21-13:28 @449..456
+      value: Plain "Doing the work." 13:30-13:45 @458..473
+    [2]: mapping of 3 14:5-14:65 @479..539
+      key: Plain "name" 14:6-14:10 @480..484
+      value: Plain "Done" 14:12-14:16 @486..490
+      key: Plain "meaning" 14:18-14:25 @492..499
+      value: Plain "Work finished." 14:27-14:41 @501..515
+      key: Plain "run_status" 14:43-14:53 @517..527
+      value: Plain "succeeded" 14:55-14:64 @529..538
+    [3]: mapping of 3 15:5-15:62 @544..601
+      key: Plain "name" 15:6-15:10 @545..549
+      value: Plain "Failed" 15:12-15:18 @551..557
+      key: Plain "meaning" 15:20-15:27 @559..566
+      value: Plain "Work failed." 15:29-15:41 @568..580
+      key: Plain "run_status" 15:43-15:53 @582..592
+      value: Plain "failed" 15:55-15:61 @594..600
+  key: Plain "signals" 16:1-16:8 @602..609
+  value: sequence of 3 17:3-19:50 @613..760
+    [0]: mapping of 2 17:5-17:53 @615..663
+      key: Plain "name" 17:6-17:10 @616..620
+      value: Plain "Seed" 17:12-17:16 @622..626
+      key: Plain "trigger" 17:18-17:25 @628..635
+      value: Plain "A caller hands work over." 17:27-17:52 @637..662
+    [1]: mapping of 2 18:5-18:47 @668..710
+      key: Plain "name" 18:6-18:10 @669..673
+      value: Plain "Worked" 18:12-18:18 @675..681
+      key: Plain "trigger" 18:20-18:27 @683..690
+      value: Plain "The work is done." 18:29-18:46 @692..709
+    [2]: mapping of 2 19:5-19:50 @715..760
+      key: Plain "name" 19:6-19:10 @716..720
+      value: Plain "CommandError" 19:12-19:24 @722..734
+      key: Plain "trigger" 19:26-19:33 @736..743
+      value: Plain "A word failed." 19:35-19:49 @745..759
+  key: Plain "transitions" 20:1-20:12 @761..772
+  value: sequence of 3 21:3-23:57 @776..955
+    [0]: mapping of 5 21:5-21:76 @778..849
+      key: Plain "state" 21:6-21:11 @779..784
+      value: Plain "Idle" 21:13-21:17 @786..790
+      key: Plain "signal" 21:19-21:25 @792..798
+      value: Plain "Seed" 21:27-21:31 @800..804
+      key: Plain "next" 21:33-21:37 @806..810
+      value: Plain "Working" 21:39-21:46 @812..819
+      key: Plain "action" 21:48-21:54 @821..827
+      value: Plain "work" 21:56-21:60 @829..833
+      key: Plain "label" 21:62-21:67 @835..840
+      value: Plain "result" 21:69-21:75 @842..848
+    [1]: mapping of 3 22:5-22:49 @854..898
+      key: Plain "state" 22:6-22:11 @855..860
+      value: Plain "Working" 22:13-22:20 @862..869
+      key: Plain "signal" 22:22-22:28 @871..877
+      value: Plain "Worked" 22:30-22:36 @879..885
+      key: Plain "next" 22:38-22:42 @887..891
+      value: Plain "Done" 22:44-22:48 @893..897
+    [2]: mapping of 3 23:5-23:57 @903..955
+      key: Plain "state" 23:6-23:11 @904..909
+      value: Plain "Working" 23:13-23:20 @911..918
+      key: Plain "signal" 23:22-23:28 @920..926
+      value: Plain "CommandError" 23:30-23:42 @928..940
+      key: Plain "next" 23:44-23:48 @942..946
+      value: Plain "Failed" 23:50-23:56 @948..954
+events: none

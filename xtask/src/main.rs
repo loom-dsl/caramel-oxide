@@ -13,8 +13,10 @@
 
 mod audit;
 mod tasks;
+mod vendor;
 
 use std::fmt;
+use std::path::PathBuf;
 use std::str::FromStr;
 
 use anyhow::Result;
@@ -44,11 +46,24 @@ enum Command {
         rel: ReleaseId,
     },
 
-    /// Run the full gate: fmt, clippy, tests, audit, then advisories.
+    /// Run the full gate: fmt, clippy, the spec pin, tests, the wasm32 build,
+    /// audit, then advisories.
     Ci,
 
     /// Check the dependency tree against the `RustSec` advisory database.
     Advisories,
+
+    /// Vendor the Loom specification's v2.0/ at its frozen tag and write its pin.
+    VendorSpec {
+        /// The loom-specification checkout to take it from, read with git at
+        /// the tag and never through its working tree [default: the
+        /// loom-specification checkout beside this repository].
+        #[arg(long)]
+        checkout: Option<PathBuf>,
+    },
+
+    /// Check the vendored Loom specification against its pin.
+    SpecPin,
 }
 
 impl Command {
@@ -58,6 +73,8 @@ impl Command {
             Self::TestRelease { rel } => tasks::test_release(rel),
             Self::Ci => tasks::ci(),
             Self::Advisories => tasks::advisories(),
+            Self::VendorSpec { checkout } => vendor::vendor_spec(checkout),
+            Self::SpecPin => vendor::check_pin(),
         }
     }
 }
@@ -168,7 +185,7 @@ mod tests {
 
     // Every subcommand is implemented, so no test asserts otherwise. Each is
     // covered where it lives: `audit` in the audit module, `test-release` and
-    // `ci` in `tasks`. A test here that called `Command::Ci.run()` would spawn
+    // `ci` in `tasks`, `vendor-spec` and `spec-pin` in `vendor`. A test here that called `Command::Ci.run()` would spawn
     // the whole pipeline, including a nested `cargo test`.
 
     #[test]
@@ -176,6 +193,9 @@ mod tests {
         assert!(Cli::try_parse_from(["xtask", "audit"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "ci"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "test-release", "--rel", "00.1"]).is_ok());
+        assert!(Cli::try_parse_from(["xtask", "spec-pin"]).is_ok());
+        assert!(Cli::try_parse_from(["xtask", "vendor-spec"]).is_ok());
+        assert!(Cli::try_parse_from(["xtask", "vendor-spec", "--checkout", "../spec"]).is_ok());
     }
 
     #[test]

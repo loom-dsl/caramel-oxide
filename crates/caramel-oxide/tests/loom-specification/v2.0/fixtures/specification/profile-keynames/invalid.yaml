@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Fixture for R-PROF-001: no machine reference.
+kind: agent-profile
+schema_version: 1
+name: worker
+tools: [tools.yaml]

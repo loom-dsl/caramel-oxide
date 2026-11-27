@@ -1,0 +1,10 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/root-mapping/valid.yaml: R-INTRO-001, a block mapping of plain scalars"
+---
+root: mapping of 2 4:1-5:38 @167..218
+  key: Plain "name" 4:1-4:5 @167..171
+  value: Plain "example" 4:7-4:14 @173..180
+  key: Plain "purpose" 5:1-5:8 @181..188
+  value: Plain "minimal well-formed document" 5:10-5:38 @190..218
+events: none

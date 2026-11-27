@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The selection the profile-closure fixtures use.
+kind: tool-selection
+schema_version: 1
+tools: [pass_through]

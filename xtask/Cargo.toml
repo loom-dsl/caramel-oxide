@@ -12,4 +12,6 @@ serde = { version = "1", features = ["derive"] }
 # Archived upstream; 0.9.34 is the final release, so this range cannot move.
 # ARCHITECTURE.yaml design decision 8 reviews the forks and says why none wins.
 serde_yaml = "0.9"
+# The vendored specification's pin records each file's SHA-256 (GH-103).
+sha2 = "=0.11.2"
 thiserror = "2"

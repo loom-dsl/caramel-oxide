@@ -9,6 +9,13 @@ use anyhow::{Context, Result, bail};
 
 use crate::ReleaseId;
 use crate::audit;
+use crate::vendor;
+
+/// The core crate, which performs no I/O and so builds for wasm32.
+const CORE_CRATE: &str = "caramel-oxide";
+
+/// The target the core must build for with no host at all (srd018 R5.2).
+const WASM_TARGET: &str = "wasm32-unknown-unknown";
 
 /// One named step of a composite gate.
 type Stage<'a> = (&'a str, Box<dyn FnOnce() -> Result<()> + 'a>);
@@ -32,7 +39,12 @@ pub fn test_release(rel: ReleaseId) -> Result<()> {
     cargo(&["test", "--test", &target])
 }
 
-/// Runs the full gate: formatting, lints, tests, then the specification audit.
+/// Runs the full gate: formatting, lints, the vendored specification against
+/// its pin, tests, the core's wasm32 build, the specification audit, then
+/// advisories.
+///
+/// The pin check runs before the tests, which read the vendored copy, so a
+/// drifted copy is reported as drift rather than as a failing snapshot.
 ///
 /// # Errors
 ///
@@ -45,7 +57,12 @@ pub fn ci() -> Result<()> {
             "clippy",
             Box::new(|| cargo(&["clippy", "--all-targets", "--", "-D", "warnings"])),
         ),
+        ("spec-pin", Box::new(vendor::check_pin)),
         ("test", Box::new(|| cargo(&["test"]))),
+        (
+            "wasm32",
+            Box::new(|| cargo(&["build", "--package", CORE_CRATE, "--target", WASM_TARGET])),
+        ),
         ("audit", Box::new(audit::run)),
         ("advisories", Box::new(advisories)),
     ])
@@ -267,7 +284,17 @@ mod tests {
         // The stage list is data; assert its names and order without running
         // the stages themselves, so the contract of GH-26 is pinned: the four
         // existing stages keep their order and semantics, advisories appends.
-        let expected = ["fmt", "clippy", "test", "audit", "advisories"];
+        // GH-103 adds the spec pin before the tests that read the vendored
+        // copy, and the core's wasm32 build after them.
+        let expected = [
+            "fmt",
+            "clippy",
+            "spec-pin",
+            "test",
+            "wasm32",
+            "audit",
+            "advisories",
+        ];
         let source = include_str!("tasks.rs");
         let body = source
             .split_once("pub fn ci()")

@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Fixture for R-TOOL-011: a validator emits an approval of the draft it
+# checked, and an applier takes that approval as its input.
+kind: tool-declaration
+schema_version: 1
+unit: approval-example
+imports:
+  - ../../units/typed-example-types.yaml
+tools:
+  - name: validate_config
+    type: builtin
+    init: normalize_vector
+    category: word
+    visibility: internal
+    description: Check a draft configuration.
+    signature:
+      input: builtin.Message<typed-example-types.Item>
+      emits:
+        - {signal: ConfigValid, message: builtin.Message<builtin.Approved<typed-example-types.Item>>}
+        - {signal: ConfigRejected, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+  - name: apply_config
+    type: builtin
+    init: normalize_vector
+    category: word
+    visibility: internal
+    description: Apply the configuration the validator approved.
+    signature:
+      input: builtin.Message<builtin.Approved<typed-example-types.Item>>
+      emits:
+        - {signal: ConfigApplied, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}

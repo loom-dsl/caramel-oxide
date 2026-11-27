@@ -1,3 +1,6 @@
 [toolchain]
 channel = "1.97.1"
 components = ["rustfmt", "clippy"]
+# The core crate builds for this target in `cargo xtask ci` (srd018-the-verdict
+# R5.2), so every machine that runs the gate has it installed.
+targets = ["wasm32-unknown-unknown"]

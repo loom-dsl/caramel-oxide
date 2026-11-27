@@ -1,0 +1,31 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/yaml-purity/anchors.yaml: R-INTRO-005, located events for the model to judge"
+---
+root: mapping of 3 5:1-13:16 @246..432
+  key: Plain "kind" 5:1-5:5 @246..250
+  value: Plain "rest-definition" 5:7-5:22 @252..267
+  key: Plain "schema_version" 6:1-6:15 @268..282
+  value: Plain "1" 6:17-6:18 @284..285
+  key: Plain "endpoints" 7:1-7:10 @286..295
+  value: mapping of 2 8:3-13:16 @299..432
+    key: Plain "first" 8:3-8:8 @299..304
+    value: mapping of 3 8:10-11:60 @306..406, anchor shared 8:10-8:17 @306..313
+      key: Plain "method" 9:5-9:11 @318..324
+      value: Plain "GET" 9:13-9:16 @326..329
+      key: Plain "timeout" 10:5-10:12 @334..341
+      value: Plain "30s" 10:14-10:17 @343..346
+      key: Plain "response" 11:5-11:13 @351..359
+      value: mapping of 2 11:15-11:60 @361..406
+        key: Plain "status" 11:16-11:22 @362..368
+        value: Plain "200" 11:24-11:27 @370..373
+        key: Plain "content_type" 11:29-11:41 @375..387
+        value: Plain "application/json" 11:43-11:59 @389..405
+    key: Plain "second" 12:3-12:9 @409..415
+    value: mapping of 1 13:5-13:16 @421..432
+      key: Plain "<<" 13:5-13:7 @421..423
+      value: alias shared 13:9-13:16 @425..432
+events:
+  anchor shared 8:10-8:17 @306..313
+  merge key 13:5-13:7 @421..423
+  alias shared, anchor 8:10-8:17 @306..313 13:9-13:16 @425..432

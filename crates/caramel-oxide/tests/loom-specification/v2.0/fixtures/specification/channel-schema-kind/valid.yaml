@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Fixture for R-APP-011: the schema a channel names, declaring channel-schema.
+# Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-coverage/agents/channels/candidate.yaml
+kind: channel-schema
+schema_version: 1
+type: object
+required: [workspace_id]
+properties:
+  workspace_id: {type: string}
+  task: {type: string}

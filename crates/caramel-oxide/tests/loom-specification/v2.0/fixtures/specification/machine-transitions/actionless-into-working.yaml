@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Fixture for R-MACH-011: a transition with no action moves to a working
+# state, where nothing runs that could deliver a signal to leave it.
+kind: machine
+schema_version: 1
+name: worker
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 10}
+terminal_states: [Done, Failed]
+states:
+  - {name: Idle, meaning: Waiting for work.}
+  - {name: Working, meaning: Doing the work.}
+  - {name: Done, meaning: Work finished., run_status: succeeded}
+  - {name: Failed, meaning: Work failed., run_status: failed}
+signals:
+  - {name: Seed, trigger: A caller hands work over.}
+  - {name: CommandError, trigger: A word failed.}
+  - {name: BudgetExhausted, trigger: The budget ran out.}
+transitions:
+  - {state: Idle, signal: Seed, next: Working}
+  - {state: Working, signal: CommandError, next: Failed}
+  - {state: Working, signal: BudgetExhausted, next: Failed}

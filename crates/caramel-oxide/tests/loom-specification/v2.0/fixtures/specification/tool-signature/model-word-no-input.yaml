@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Fixture for R-TOOL-001: a model word lists what it emits but names no input,
+# though the engine gives it builtin.Message<builtin.Text>.
+kind: tool-declaration
+schema_version: 1
+unit: typed-example
+tools:
+  - name: parse_reply
+    type: builtin
+    init: parse_response
+    category: word
+    visibility: internal
+    description: Parse the model's reply into a tool request.
+    signature:
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}

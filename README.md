@@ -88,7 +88,10 @@ docs/
     software-requirements/  numbered requirements per component
     use-cases/              one tracer bullet per release
     test-suites/            inputs and expected outputs per release
-xtask/                   build automation: audit, test-release, ci
+crates/
+  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax so far
+    tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
+xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin
 ```
 
 ## Technology choices
@@ -99,13 +102,13 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-The engine does not exist yet; what builds today is the build automation and the specification audit. One command runs everything:
+The engine does not exist yet; what builds today is the core crate's syntax component, the build automation, and the specification audit. One command runs everything:
 
 ```bash
 cargo xtask ci
 ```
 
-That chains formatting, lints, tests, the specification audit, and a dependency advisory check, stopping at the first failure. The advisory stage runs [cargo-audit](https://github.com/rustsec/rustsec) against the RustSec database when it is installed (`cargo install cargo-audit`) and skips with a printed notice when it is not, so the gate needs no tool beyond cargo to pass. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
+That chains formatting, lints, the vendored specification's pin check, tests, the core crate's build for wasm32-unknown-unknown, the specification audit, and a dependency advisory check, stopping at the first failure. The advisory stage runs [cargo-audit](https://github.com/rustsec/rustsec) against the RustSec database when it is installed (`cargo install cargo-audit`) and skips with a printed notice when it is not, so the gate needs no tool beyond cargo to pass. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
 
 ```bash
 cargo xtask audit
@@ -119,6 +122,8 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
+
+The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
 
 Integration tests are organized per release, one directory per release and one file per use case, so any scope runs on its own. Until a release is implemented there is nothing for these to run:
 

@@ -1,0 +1,84 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/exec-outcomes/valid.yaml: R-TOOL-009, double-quoted scalars, and block and flow collections nested both ways"
+---
+root: mapping of 4 4:1-26:30 @184..1040
+  key: Plain "kind" 4:1-4:5 @184..188
+  value: Plain "tool-declaration" 4:7-4:23 @190..206
+  key: Plain "schema_version" 5:1-5:15 @207..221
+  value: Plain "1" 5:17-5:18 @223..224
+  key: Plain "unit" 6:1-6:5 @225..229
+  value: Plain "exec-outcomes-example" 6:7-6:28 @231..252
+  key: Plain "tools" 7:1-7:6 @253..258
+  value: sequence of 1 8:3-26:30 @262..1040
+    [0]: mapping of 8 8:5-26:30 @264..1040
+      key: Plain "name" 8:5-8:9 @264..268
+      value: Plain "lint_repo" 8:11-8:20 @270..279
+      key: Plain "category" 9:5-9:13 @284..292
+      value: Plain "word" 9:15-9:19 @294..298
+      key: Plain "visibility" 10:5-10:15 @303..313
+      value: Plain "internal" 10:17-10:25 @315..323
+      key: Plain "description" 11:5-11:16 @328..339
+      value: Plain "Lint the repository and say whether there was anything to do." 11:18-11:79 @341..402
+      key: Plain "binary" 12:5-12:11 @407..413
+      value: Plain "sh" 12:13-12:15 @415..417
+      key: Plain "args" 13:5-13:9 @422..426
+      value: sequence of 2 13:11-13:27 @428..444
+        [0]: DoubleQuoted "-c" 13:12-13:16 @429..433
+        [1]: DoubleQuoted "exit 3" 13:18-13:26 @435..443
+      key: Plain "signature" 14:5-14:14 @449..458
+      value: mapping of 2 15:7-21:73 @466..862
+        key: Plain "input" 15:7-15:12 @466..471
+        value: Plain "builtin.Message" 15:14-15:29 @473..488
+        key: Plain "emits" 16:7-16:12 @495..500
+        value: sequence of 5 17:9-21:73 @510..862
+          [0]: mapping of 2 17:11-17:69 @512..570
+            key: Plain "signal" 17:12-17:18 @513..519
+            value: Plain "ToolDone" 17:20-17:28 @521..529
+            key: Plain "message" 17:30-17:37 @531..538
+            value: Plain "builtin.Message<builtin.Text>" 17:39-17:68 @540..569
+          [1]: mapping of 2 18:11-18:72 @581..642
+            key: Plain "signal" 18:12-18:18 @582..588
+            value: Plain "NothingToDo" 18:20-18:31 @590..601
+            key: Plain "message" 18:33-18:40 @603..610
+            value: Plain "builtin.Message<builtin.Text>" 18:42-18:71 @612..641
+          [2]: mapping of 2 19:11-19:76 @653..718
+            key: Plain "signal" 19:12-19:18 @654..660
+            value: Plain "InputRejected" 19:20-19:33 @662..675
+            key: Plain "message" 19:35-19:42 @677..684
+            value: Plain "builtin.Message<builtin.Object>" 19:44-19:75 @686..717
+          [3]: mapping of 2 20:11-20:71 @729..789
+            key: Plain "signal" 20:12-20:18 @730..736
+            value: Plain "ToolFailed" 20:20-20:30 @738..748
+            key: Plain "message" 20:32-20:39 @750..757
+            value: Plain "builtin.Message<builtin.Text>" 20:41-20:70 @759..788
+          [4]: mapping of 2 21:11-21:73 @800..862
+            key: Plain "signal" 21:12-21:18 @801..807
+            value: Plain "CommandError" 21:20-21:32 @809..821
+            key: Plain "message" 21:34-21:41 @823..830
+            value: Plain "builtin.Message<builtin.Text>" 21:43-21:72 @832..861
+      key: Plain "outcomes" 22:5-22:13 @867..875
+      value: sequence of 4 23:7-26:30 @883..1040
+        [0]: mapping of 2 23:9-23:36 @885..912
+          key: Plain "exit" 23:10-23:14 @886..890
+          value: Plain "0" 23:16-23:17 @892..893
+          key: Plain "signal" 23:19-23:25 @895..901
+          value: Plain "ToolDone" 23:27-23:35 @903..911
+        [1]: mapping of 2 24:9-24:39 @921..951
+          key: Plain "exit" 24:10-24:14 @922..926
+          value: Plain "3" 24:16-24:17 @928..929
+          key: Plain "signal" 24:19-24:25 @931..937
+          value: Plain "NothingToDo" 24:27-24:38 @939..950
+        [2]: mapping of 3 25:9-25:59 @960..1010
+          key: Plain "exit" 25:10-25:14 @961..965
+          value: sequence of 2 25:16-25:22 @967..973
+            [0]: Plain "4" 25:17-25:18 @968..969
+            [1]: Plain "5" 25:20-25:21 @971..972
+          key: Plain "signal" 25:24-25:30 @975..981
+          value: Plain "InputRejected" 25:32-25:45 @983..996
+          key: Plain "parse" 25:47-25:52 @998..1003
+          value: Plain "json" 25:54-25:58 @1005..1009
+        [3]: mapping of 1 26:9-26:30 @1019..1040
+          key: Plain "default" 26:10-26:17 @1020..1027
+          value: Plain "ToolFailed" 26:19-26:29 @1029..1039
+events: none

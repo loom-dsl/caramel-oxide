@@ -1,0 +1,21 @@
+[package]
+name = "caramel-oxide"
+version = "0.1.0"
+edition = "2024"
+description = "The Loom 2.0 engine's core: syntax, model, check, and engine, with no I/O"
+license = "MIT"
+publish = false
+
+# The core performs no I/O and builds for wasm32-unknown-unknown (ARCHITECTURE
+# decisions 1 and 4), so no dependency here may name an executor, a socket, or
+# the file system. Versions are pinned exactly (ARCHITECTURE project_structure).
+[dependencies]
+# The saphyr family's event parser, no_std and free of I/O. saphyr's own loader
+# expands aliases and keeps one value per key, which would erase the duplicate
+# keys and aliases the syntax component must surface (decision 2), so the
+# spanned tree is built from saphyr-parser's events instead.
+saphyr-parser = "=0.4.1"
+thiserror = "=2.0.20"
+
+[dev-dependencies]
+insta = "=1.49.0"

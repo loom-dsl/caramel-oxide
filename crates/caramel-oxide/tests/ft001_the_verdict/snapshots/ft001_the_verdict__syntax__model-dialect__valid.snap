@@ -1,0 +1,64 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/model-dialect/valid.yaml: R-MODEL-007, quoted templates and plain scalars carrying punctuation"
+---
+root: mapping of 9 5:1-25:64 @231..826
+  key: Plain "kind" 5:1-5:5 @231..235
+  value: Plain "llm-configuration" 5:7-5:24 @237..254
+  key: Plain "schema_version" 6:1-6:15 @255..269
+  value: Plain "1" 6:17-6:18 @271..272
+  key: Plain "unit" 7:1-7:5 @273..277
+  value: Plain "example-chat-dialect" 7:7-7:27 @279..299
+  key: Plain "provider_name" 8:1-8:14 @300..313
+  value: Plain "example" 8:16-8:23 @315..322
+  key: Plain "path" 9:1-9:5 @323..327
+  value: Plain "/v1/chat" 9:7-9:15 @329..337
+  key: Plain "auth" 10:1-10:5 @338..342
+  value: mapping of 2 11:3-12:29 @346..387
+    key: Plain "type" 11:3-11:7 @346..350
+    value: Plain "bearer" 11:9-11:15 @352..358
+    key: Plain "token_ref" 12:3-12:12 @361..370
+    value: Plain "EXAMPLE_API_KEY" 12:14-12:29 @372..387
+  key: Plain "body" 13:1-13:5 @388..392
+  value: mapping of 3 14:3-16:42 @396..501
+    key: Plain "model" 14:3-14:8 @396..401
+    value: DoubleQuoted "{{ params.model }}" 14:10-14:30 @403..423
+    key: Plain "messages" 15:3-15:11 @426..434
+    value: DoubleQuoted "{{ params.messages }}" 15:13-15:36 @436..459
+    key: Plain "temperature" 16:3-16:14 @462..473
+    value: DoubleQuoted "{{ params.temperature }}" 16:16-16:42 @475..501
+  key: Plain "response" 17:1-17:9 @502..510
+  value: mapping of 4 18:3-21:43 @514..650
+    key: Plain "text" 18:3-18:7 @514..518
+    value: Plain "$.choices.0.message.content" 18:9-18:36 @520..547
+    key: Plain "text_required" 19:3-19:16 @550..563
+    value: Plain "true" 19:18-19:22 @565..569
+    key: Plain "input_tokens" 20:3-20:15 @572..584
+    value: Plain "$.usage.prompt_tokens" 20:17-20:38 @586..607
+    key: Plain "output_tokens" 21:3-21:16 @610..623
+    value: Plain "$.usage.completion_tokens" 21:18-21:43 @625..650
+  key: Plain "failures" 22:1-22:9 @651..659
+  value: sequence of 3 23:3-25:64 @663..826
+    [0]: mapping of 2 23:5-23:55 @665..715
+      key: Plain "status" 23:6-23:12 @666..672
+      value: sequence of 2 23:14-23:24 @674..684
+        [0]: Plain "401" 23:15-23:18 @675..678
+        [1]: Plain "403" 23:20-23:23 @680..683
+      key: Plain "signal" 23:26-23:32 @686..692
+      value: Plain "ProviderUnauthorized" 23:34-23:54 @694..714
+    [1]: mapping of 2 24:5-24:47 @720..762
+      key: Plain "status" 24:6-24:12 @721..727
+      value: sequence of 1 24:14-24:19 @729..734
+        [0]: Plain "429" 24:15-24:18 @730..733
+      key: Plain "signal" 24:21-24:27 @736..742
+      value: Plain "ProviderThrottled" 24:29-24:46 @744..761
+    [2]: mapping of 2 25:5-25:64 @767..826
+      key: Plain "status" 25:6-25:12 @768..774
+      value: sequence of 4 25:14-25:34 @776..796
+        [0]: Plain "500" 25:15-25:18 @777..780
+        [1]: Plain "502" 25:20-25:23 @782..785
+        [2]: Plain "503" 25:25-25:28 @787..790
+        [3]: Plain "504" 25:30-25:33 @792..795
+      key: Plain "signal" 25:36-25:42 @798..804
+      value: Plain "ProviderUnavailable" 25:44-25:63 @806..825
+events: none

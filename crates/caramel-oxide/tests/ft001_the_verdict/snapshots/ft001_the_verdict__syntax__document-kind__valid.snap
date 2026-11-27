@@ -1,0 +1,16 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/document-kind/valid.yaml: R-INTRO-003, the kind and schema_version header"
+---
+root: mapping of 5 5:1-9:18 @172..262
+  key: Plain "kind" 5:1-5:5 @172..176
+  value: Plain "agent-profile" 5:7-5:20 @178..191
+  key: Plain "schema_version" 6:1-6:15 @192..206
+  value: Plain "1" 6:17-6:18 @208..209
+  key: Plain "name" 7:1-7:5 @210..214
+  value: Plain "worker" 7:7-7:13 @216..222
+  key: Plain "machine" 8:1-8:8 @223..230
+  value: Plain "machine.yaml" 8:10-8:22 @232..244
+  key: Plain "tools" 9:1-9:6 @245..250
+  value: Plain "tools.yaml" 9:8-9:18 @252..262
+events: none

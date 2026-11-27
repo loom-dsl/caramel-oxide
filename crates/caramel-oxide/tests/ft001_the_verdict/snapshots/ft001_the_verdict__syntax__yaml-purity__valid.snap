@@ -1,0 +1,36 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/syntax.rs
+description: "fixtures/specification/yaml-purity/valid.yaml: R-INTRO-005, nested block mappings holding flow mappings"
+---
+root: mapping of 3 4:1-14:60 @167..422
+  key: Plain "kind" 4:1-4:5 @167..171
+  value: Plain "rest-definition" 4:7-4:22 @173..188
+  key: Plain "schema_version" 5:1-5:15 @189..203
+  value: Plain "1" 5:17-5:18 @205..206
+  key: Plain "endpoints" 6:1-6:10 @207..216
+  value: mapping of 2 7:3-14:60 @220..422
+    key: Plain "first" 7:3-7:8 @220..225
+    value: mapping of 3 8:5-10:60 @231..319
+      key: Plain "method" 8:5-8:11 @231..237
+      value: Plain "GET" 8:13-8:16 @239..242
+      key: Plain "timeout" 9:5-9:12 @247..254
+      value: Plain "30s" 9:14-9:17 @256..259
+      key: Plain "response" 10:5-10:13 @264..272
+      value: mapping of 2 10:15-10:60 @274..319
+        key: Plain "status" 10:16-10:22 @275..281
+        value: Plain "200" 10:24-10:27 @283..286
+        key: Plain "content_type" 10:29-10:41 @288..300
+        value: Plain "application/json" 10:43-10:59 @302..318
+    key: Plain "second" 11:3-11:9 @322..328
+    value: mapping of 3 12:5-14:60 @334..422
+      key: Plain "method" 12:5-12:11 @334..340
+      value: Plain "GET" 12:13-12:16 @342..345
+      key: Plain "timeout" 13:5-13:12 @350..357
+      value: Plain "30s" 13:14-13:17 @359..362
+      key: Plain "response" 14:5-14:13 @367..375
+      value: mapping of 2 14:15-14:60 @377..422
+        key: Plain "status" 14:16-14:22 @378..384
+        value: Plain "200" 14:24-14:27 @386..389
+        key: Plain "content_type" 14:29-14:41 @391..403
+        value: Plain "application/json" 14:43-14:59 @405..421
+events: none

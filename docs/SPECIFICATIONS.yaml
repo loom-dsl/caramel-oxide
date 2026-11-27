@@ -357,6 +357,12 @@ test_suite_index:
     traces:
       - rel99.2-uc001-declared-rest-tool
     path: docs/specs/test-suites/test-rel-99.2.yaml
+  - id: test-fixture-sweep
+    title: The fixture sweep over Loom 2.0.0's static statements
+    release: "99.0"
+    test_case_count: 51
+    traces: []
+    path: docs/specs/test-suites/test-fixture-sweep.yaml
 coverage_gaps:
   - id: GAP1
     gap: The engine is not implemented. 17 YAML SRDs, 14 use cases, and 14 test suites holding 156 test cases are authored, the only Rust in the workspace is the xtask build tooling, and every engine acceptance criterion is uncovered by a passing test. This is the expected state of a specification seed; the gap closes one release at a time from 00.0.

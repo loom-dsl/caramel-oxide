@@ -1,0 +1,287 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/rest-server/valid.yaml: R-REST-001 and R-REST-002, a client's resource and operation, and a loopback server"
+---
+Document {
+    file: "fixtures/specification/rest-server/valid.yaml",
+    header: Header {
+        kind: RestDefinition @ 5:7-5:22 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Rest(
+        RestDefinition {
+            version: Some(
+                "v1" @ 8:12-8:14 /rest/version,
+            ),
+            auth: [],
+            limits: [
+                RestProfile {
+                    name: "tracker_api" @ 10:5-10:16 /rest/limits/tracker_api,
+                    value: Mapping(
+                        [
+                            (
+                                "timeout" @ 11:7-11:14 /rest/limits/tracker_api/timeout,
+                                Scalar(
+                                    "30s",
+                                ) @ 11:16-11:19 /rest/limits/tracker_api/timeout,
+                            ),
+                        ],
+                    ) @ 11:7-11:19 /rest/limits/tracker_api,
+                },
+            ],
+            retry: [],
+            clients: [
+                Client {
+                    name: "tracker" @ 13:5-13:12 /rest/clients/tracker,
+                    base_url: Some(
+                        "https://tracker.example.com" @ 14:17-14:44 /rest/clients/tracker/base_url,
+                    ),
+                    auth_ref: None,
+                    limits_ref: Some(
+                        "tracker_api" @ 15:19-15:30 /rest/clients/tracker/limits_ref,
+                    ),
+                    retry_ref: None,
+                    resources: [
+                        Resource {
+                            name: "issue" @ 17:9-17:14 /rest/clients/tracker/resources/issue,
+                            path: Some(
+                                "/issues/{number}" @ 18:17-18:33 /rest/clients/tracker/resources/issue/path,
+                            ),
+                            operations: [
+                                Operation {
+                                    name: "get" @ 20:13-20:16 /rest/clients/tracker/resources/issue/operations/get,
+                                    method: Some(
+                                        "GET" @ 21:23-21:26 /rest/clients/tracker/resources/issue/operations/get/method,
+                                    ),
+                                    path: None,
+                                    params: Some(
+                                        Mapping(
+                                            [
+                                                (
+                                                    "path" @ 23:17-23:21 /rest/clients/tracker/resources/issue/operations/get/params/path,
+                                                    Mapping(
+                                                        [
+                                                            (
+                                                                "number" @ 24:19-24:25 /rest/clients/tracker/resources/issue/operations/get/params/path/number,
+                                                                Mapping(
+                                                                    [
+                                                                        (
+                                                                            "type" @ 24:28-24:32 /rest/clients/tracker/resources/issue/operations/get/params/path/number/type,
+                                                                            Scalar(
+                                                                                "integer",
+                                                                            ) @ 24:34-24:41 /rest/clients/tracker/resources/issue/operations/get/params/path/number/type,
+                                                                        ),
+                                                                    ],
+                                                                ) @ 24:27-24:42 /rest/clients/tracker/resources/issue/operations/get/params/path/number,
+                                                            ),
+                                                        ],
+                                                    ) @ 24:19-24:42 /rest/clients/tracker/resources/issue/operations/get/params/path,
+                                                ),
+                                            ],
+                                        ) @ 23:17-24:42 /rest/clients/tracker/resources/issue/operations/get/params,
+                                    ),
+                                    success: Some(
+                                        Answer {
+                                            status: [
+                                                200 @ 25:34-25:37 /rest/clients/tracker/resources/issue/operations/get/success/status/0,
+                                            ],
+                                            stage: None,
+                                            signal: Some(
+                                                "IssueRead" @ 25:48-25:57 /rest/clients/tracker/resources/issue/operations/get/success/signal,
+                                            ),
+                                        } @ 25:24-25:58 /rest/clients/tracker/resources/issue/operations/get/success,
+                                    ),
+                                    failures: [
+                                        Answer {
+                                            status: [
+                                                404 @ 27:29-27:32 /rest/clients/tracker/resources/issue/operations/get/failures/0/status/0,
+                                            ],
+                                            stage: None,
+                                            signal: Some(
+                                                "IssueMissing" @ 27:43-27:55 /rest/clients/tracker/resources/issue/operations/get/failures/0/signal,
+                                            ),
+                                        } @ 27:19-27:56 /rest/clients/tracker/resources/issue/operations/get/failures/0,
+                                    ],
+                                    side_effects: [
+                                        SideEffect {
+                                            kind: Some(
+                                                "external_api" @ 29:26-29:38 /rest/clients/tracker/resources/issue/operations/get/side_effects/0/kind,
+                                            ),
+                                            target: Some(
+                                                "tracker.issue" @ 29:48-29:61 /rest/clients/tracker/resources/issue/operations/get/side_effects/0/target,
+                                            ),
+                                            state: Some(
+                                                "read_only" @ 29:70-29:79 /rest/clients/tracker/resources/issue/operations/get/side_effects/0/state,
+                                            ),
+                                            description: None,
+                                        } @ 29:19-29:80 /rest/clients/tracker/resources/issue/operations/get/side_effects/0,
+                                    ],
+                                    reversibility: Some(
+                                        RestReversibility {
+                                            classification: Some(
+                                                "reversible" @ 30:47-30:57 /rest/clients/tracker/resources/issue/operations/get/reversibility/classification,
+                                            ),
+                                            undo: Some(
+                                                "noop" @ 30:65-30:69 /rest/clients/tracker/resources/issue/operations/get/reversibility/undo,
+                                            ),
+                                            requires_confirmation: None,
+                                        } @ 30:30-30:70 /rest/clients/tracker/resources/issue/operations/get/reversibility,
+                                    ),
+                                } @ 21:15-30:70 /rest/clients/tracker/resources/issue/operations/get,
+                            ],
+                        } @ 18:11-30:70 /rest/clients/tracker/resources/issue,
+                    ],
+                    operations: [
+                        Operation {
+                            name: "close_issue" @ 32:9-32:20 /rest/clients/tracker/operations/close_issue,
+                            method: Some(
+                                "POST" @ 33:19-33:23 /rest/clients/tracker/operations/close_issue/method,
+                            ),
+                            path: Some(
+                                "/issues/{number}/close" @ 34:17-34:39 /rest/clients/tracker/operations/close_issue/path,
+                            ),
+                            params: Some(
+                                Mapping(
+                                    [
+                                        (
+                                            "path" @ 36:13-36:17 /rest/clients/tracker/operations/close_issue/params/path,
+                                            Mapping(
+                                                [
+                                                    (
+                                                        "number" @ 37:15-37:21 /rest/clients/tracker/operations/close_issue/params/path/number,
+                                                        Mapping(
+                                                            [
+                                                                (
+                                                                    "type" @ 37:24-37:28 /rest/clients/tracker/operations/close_issue/params/path/number/type,
+                                                                    Scalar(
+                                                                        "integer",
+                                                                    ) @ 37:30-37:37 /rest/clients/tracker/operations/close_issue/params/path/number/type,
+                                                                ),
+                                                            ],
+                                                        ) @ 37:23-37:38 /rest/clients/tracker/operations/close_issue/params/path/number,
+                                                    ),
+                                                ],
+                                            ) @ 37:15-37:38 /rest/clients/tracker/operations/close_issue/params/path,
+                                        ),
+                                    ],
+                                ) @ 36:13-37:38 /rest/clients/tracker/operations/close_issue/params,
+                            ),
+                            success: Some(
+                                Answer {
+                                    status: [
+                                        200 @ 38:30-38:33 /rest/clients/tracker/operations/close_issue/success/status/0,
+                                    ],
+                                    stage: None,
+                                    signal: Some(
+                                        "IssueClosed" @ 38:44-38:55 /rest/clients/tracker/operations/close_issue/success/signal,
+                                    ),
+                                } @ 38:20-38:56 /rest/clients/tracker/operations/close_issue/success,
+                            ),
+                            failures: [],
+                            side_effects: [
+                                SideEffect {
+                                    kind: Some(
+                                        "external_api" @ 40:22-40:34 /rest/clients/tracker/operations/close_issue/side_effects/0/kind,
+                                    ),
+                                    target: Some(
+                                        "tracker.issue" @ 40:44-40:57 /rest/clients/tracker/operations/close_issue/side_effects/0/target,
+                                    ),
+                                    state: Some(
+                                        "issue_closed" @ 40:66-40:78 /rest/clients/tracker/operations/close_issue/side_effects/0/state,
+                                    ),
+                                    description: None,
+                                } @ 40:15-40:79 /rest/clients/tracker/operations/close_issue/side_effects/0,
+                            ],
+                            reversibility: Some(
+                                RestReversibility {
+                                    classification: Some(
+                                        "irreversible" @ 41:43-41:55 /rest/clients/tracker/operations/close_issue/reversibility/classification,
+                                    ),
+                                    undo: Some(
+                                        "none" @ 41:63-41:67 /rest/clients/tracker/operations/close_issue/reversibility/undo,
+                                    ),
+                                    requires_confirmation: Some(
+                                        true @ 41:92-41:96 /rest/clients/tracker/operations/close_issue/reversibility/requires_confirmation,
+                                    ),
+                                } @ 41:26-41:97 /rest/clients/tracker/operations/close_issue/reversibility,
+                            ),
+                        } @ 33:11-41:97 /rest/clients/tracker/operations/close_issue,
+                    ],
+                } @ 14:7-41:97 /rest/clients/tracker,
+            ],
+            servers: [
+                Server {
+                    name: "control" @ 43:5-43:12 /rest/servers/control,
+                    address: Some(
+                        "127.0.0.1:0" @ 44:16-44:27 /rest/servers/control/address,
+                    ),
+                    allow_public_listener: None,
+                    endpoints: [
+                        Endpoint {
+                            name: "approve" @ 46:9-46:16 /rest/servers/control/endpoints/approve,
+                            method: Some(
+                                "POST" @ 47:19-47:23 /rest/servers/control/endpoints/approve/method,
+                            ),
+                            path: Some(
+                                "/approve/{id}" @ 48:17-48:30 /rest/servers/control/endpoints/approve/path,
+                            ),
+                            binding: Some(
+                                "emit_signal" @ 49:20-49:31 /rest/servers/control/endpoints/approve/binding,
+                            ),
+                            signal: Some(
+                                "Approved" @ 50:19-50:27 /rest/servers/control/endpoints/approve/signal,
+                            ),
+                            request: Some(
+                                Mapping(
+                                    [
+                                        (
+                                            "path" @ 52:13-52:17 /rest/servers/control/endpoints/approve/request/path,
+                                            Mapping(
+                                                [
+                                                    (
+                                                        "id" @ 53:15-53:17 /rest/servers/control/endpoints/approve/request/path/id,
+                                                        Mapping(
+                                                            [
+                                                                (
+                                                                    "type" @ 53:20-53:24 /rest/servers/control/endpoints/approve/request/path/id/type,
+                                                                    Scalar(
+                                                                        "string",
+                                                                    ) @ 53:26-53:32 /rest/servers/control/endpoints/approve/request/path/id/type,
+                                                                ),
+                                                            ],
+                                                        ) @ 53:19-53:33 /rest/servers/control/endpoints/approve/request/path/id,
+                                                    ),
+                                                ],
+                                            ) @ 53:15-53:33 /rest/servers/control/endpoints/approve/request/path,
+                                        ),
+                                    ],
+                                ) @ 52:13-53:33 /rest/servers/control/endpoints/approve/request,
+                            ),
+                            response: Some(
+                                Mapping(
+                                    [
+                                        (
+                                            "output" @ 55:13-55:19 /rest/servers/control/endpoints/approve/response/output,
+                                            Mapping(
+                                                [
+                                                    (
+                                                        "accepted" @ 56:15-56:23 /rest/servers/control/endpoints/approve/response/output/accepted,
+                                                        Scalar(
+                                                            "true",
+                                                        ) @ 56:25-56:31 /rest/servers/control/endpoints/approve/response/output/accepted,
+                                                    ),
+                                                ],
+                                            ) @ 56:15-56:31 /rest/servers/control/endpoints/approve/response/output,
+                                        ),
+                                    ],
+                                ) @ 55:13-56:31 /rest/servers/control/endpoints/approve/response,
+                            ),
+                        } @ 47:11-56:31 /rest/servers/control/endpoints/approve,
+                    ],
+                } @ 44:7-56:31 /rest/servers/control,
+            ],
+            imports: [],
+            expand: [],
+        },
+    ),
+}

@@ -10,33 +10,50 @@
 //! that refuses it, never with a panic or an error type (srd018-the-verdict
 //! R2.2). A form no statement refuses maps without a finding.
 //!
-//! This release maps the header of every document and the bodies of the
-//! machine and tool-declaration kinds. The model refuses shape: what a node's
-//! own form decides. Rules that relate one name to another, within a document
+//! Every document's header is mapped, and the body of every kind of the
+//! language: application-profile, agent-profile, machine, tool-selection,
+//! tool-declaration, rest-definition, llm-configuration, and channel-schema.
+//! The deprecated machine kinds keep only their header. The model refuses
+//! shape: what a node's own form decides. Rules that relate one name to another, within a document
 //! or across a set, are the check component's; each module names the
 //! statements it leaves there.
 
+mod application;
 mod contract;
+mod dialect;
 mod document;
 mod located;
 mod machine;
 mod parameter;
+mod profile;
 mod read;
+mod rest;
+mod schema;
 mod signature;
 mod tool;
 mod transition;
+mod transport;
 
 #[cfg(test)]
 mod tests_support;
 
+pub use application::{Application, Channel, Instances, Pattern, Reliability, Service};
 pub use contract::{Classification, Outcome, Outcomes, Parse, SideEffect, Undo};
+pub use dialect::{Dialect, Reply};
 pub use document::{Body, Document, Header, Kind, Mapped, map};
 pub use located::{Located, Value};
 pub use machine::{Budget, Compose, Enter, Exit, FailurePolicy, Form, Machine, Signal, State};
 pub use parameter::{Argument, Param};
+pub use profile::{ActionChannel, Assurance, Library, Profile, Selection};
+pub use rest::{
+    Answer, Client, Endpoint, Operation, Resource, RestDefinition, RestProfile, RestReversibility,
+    Server,
+};
+pub use schema::{ChannelSchema, JsonType, NamedSchema, Schema, Shape, TypeDecl, Union};
 pub use signature::{Emit, Signature, TypeRef};
 pub use tool::{Builtin, Declarations, Exec, Expansion, Import, Tool, ToolKind, Visibility};
 pub use transition::{
     Action, Condition, Dispatch, DispatchRow, Expect, Failure, ForEach, Join, Mode, Order,
     Otherwise, Precedence, Selector, Transition,
 };
+pub use transport::Transport;

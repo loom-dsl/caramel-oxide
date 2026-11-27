@@ -21,6 +21,7 @@ Document {
                 } @ 8:5-8:33 /imports/0,
             ],
             tools: [],
+            types: [],
             expand: [],
         },
     ),

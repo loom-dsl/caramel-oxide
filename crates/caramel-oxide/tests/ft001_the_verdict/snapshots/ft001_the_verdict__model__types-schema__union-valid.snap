@@ -1,0 +1,189 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/types-schema/union-valid.yaml: R-TOOL-002, a discriminated union as an array's items"
+---
+Document {
+    file: "fixtures/specification/types-schema/union-valid.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 4:7-4:23 /kind,
+        schema_version: 1 @ 5:17-5:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "union-example-types" @ 6:7-6:26 /unit,
+            ),
+            params: [],
+            imports: [],
+            tools: [],
+            types: [
+                TypeDecl {
+                    name: "Implement" @ 8:11-8:20 /types/0/name,
+                    params: [],
+                    schema: Some(
+                        Shape(
+                            Shape {
+                                json_type: Some(
+                                    Object @ 10:13-10:19 /types/0/schema/type,
+                                ),
+                                properties: [
+                                    NamedSchema {
+                                        name: "kind" @ 12:9-12:13 /types/0/schema/properties/kind,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    String @ 12:22-12:28 /types/0/schema/properties/kind/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [
+                                                    Scalar(
+                                                        "implement",
+                                                    ) @ 12:37-12:46 /types/0/schema/properties/kind/enum/0,
+                                                ],
+                                                description: None,
+                                            },
+                                        ) @ 12:15-12:48 /types/0/schema/properties/kind,
+                                    },
+                                    NamedSchema {
+                                        name: "path" @ 13:9-13:13 /types/0/schema/properties/path,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    String @ 13:22-13:28 /types/0/schema/properties/path/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 13:15-13:29 /types/0/schema/properties/path,
+                                    },
+                                ],
+                                required: [
+                                    "kind" @ 14:18-14:22 /types/0/schema/required/0,
+                                    "path" @ 14:24-14:28 /types/0/schema/required/1,
+                                ],
+                                items: None,
+                                values: [],
+                                description: None,
+                            },
+                        ) @ 10:7-14:29 /types/0/schema,
+                    ),
+                    description: None,
+                } @ 8:5-14:29 /types/0,
+                TypeDecl {
+                    name: "Review" @ 15:11-15:17 /types/1/name,
+                    params: [],
+                    schema: Some(
+                        Shape(
+                            Shape {
+                                json_type: Some(
+                                    Object @ 17:13-17:19 /types/1/schema/type,
+                                ),
+                                properties: [
+                                    NamedSchema {
+                                        name: "kind" @ 19:9-19:13 /types/1/schema/properties/kind,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    String @ 19:22-19:28 /types/1/schema/properties/kind/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [
+                                                    Scalar(
+                                                        "review",
+                                                    ) @ 19:37-19:43 /types/1/schema/properties/kind/enum/0,
+                                                ],
+                                                description: None,
+                                            },
+                                        ) @ 19:15-19:45 /types/1/schema/properties/kind,
+                                    },
+                                    NamedSchema {
+                                        name: "verdict" @ 20:9-20:16 /types/1/schema/properties/verdict,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    String @ 20:25-20:31 /types/1/schema/properties/verdict/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 20:18-20:32 /types/1/schema/properties/verdict,
+                                    },
+                                ],
+                                required: [
+                                    "kind" @ 21:18-21:22 /types/1/schema/required/0,
+                                    "verdict" @ 21:24-21:31 /types/1/schema/required/1,
+                                ],
+                                items: None,
+                                values: [],
+                                description: None,
+                            },
+                        ) @ 17:7-21:32 /types/1/schema,
+                    ),
+                    description: None,
+                } @ 15:5-21:32 /types/1,
+                TypeDecl {
+                    name: "Work" @ 22:11-22:15 /types/2/name,
+                    params: [],
+                    schema: Some(
+                        Shape(
+                            Shape {
+                                json_type: Some(
+                                    Object @ 24:13-24:19 /types/2/schema/type,
+                                ),
+                                properties: [
+                                    NamedSchema {
+                                        name: "steps" @ 26:9-26:14 /types/2/schema/properties/steps,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    Array @ 27:17-27:22 /types/2/schema/properties/steps/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: Some(
+                                                    Union(
+                                                        Union {
+                                                            variants: [
+                                                                Reference(
+                                                                    union-example-types.Implement,
+                                                                ) @ 29:21-29:59 /types/2/schema/properties/steps/items/oneOf/0,
+                                                                Reference(
+                                                                    union-example-types.Review,
+                                                                ) @ 29:61-29:96 /types/2/schema/properties/steps/items/oneOf/1,
+                                                            ],
+                                                            discriminator: Some(
+                                                                "kind" @ 30:28-30:32 /types/2/schema/properties/steps/items/discriminator,
+                                                            ),
+                                                        },
+                                                    ) @ 29:13-30:32 /types/2/schema/properties/steps/items,
+                                                ),
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 27:11-30:32 /types/2/schema/properties/steps,
+                                    },
+                                ],
+                                required: [],
+                                items: None,
+                                values: [],
+                                description: None,
+                            },
+                        ) @ 24:7-30:32 /types/2/schema,
+                    ),
+                    description: None,
+                } @ 22:5-30:32 /types/2,
+            ],
+            expand: [],
+        },
+    ),
+}

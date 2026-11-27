@@ -5,13 +5,13 @@
 //! (st006-syntax-and-model R1.2).
 
 use caramel_oxide::Finding;
-use caramel_oxide::model::{Kind, map};
+use caramel_oxide::model::{Body, map};
 
-use crate::helpers::{read_spec, spec_yaml_files};
+use crate::helpers::{read_spec, spec_yaml_files, valid_fixtures};
 
-/// The valid machine and tool fixtures whose mapped models the snapshots fix,
-/// each for a shape the kinds hold.
-const SNAPSHOT_FIXTURES: [(&str, &str); 12] = [
+/// The valid fixtures whose mapped models the snapshots fix, a representative
+/// set: each for a shape one of the kinds holds.
+const SNAPSHOT_FIXTURES: [(&str, &str); 24] = [
     (
         "fixtures/specification/machine-transitions/valid.yaml",
         "R-MACH-011, transitions with and without actions, a label, a budget",
@@ -60,12 +60,118 @@ const SNAPSHOT_FIXTURES: [(&str, &str); 12] = [
         "fixtures/units/closure/library-import.yaml",
         "R-TOOL-005, an import under a library root",
     ),
+    (
+        "fixtures/specification/application-keynames/governance.yaml",
+        "R-APP-001, the topology beside the governance a repository keeps",
+    ),
+    (
+        "fixtures/specification/application-channel-attributes/valid.yaml",
+        "R-APP-010, a channel's transport, reliability, and rate limit",
+    ),
+    (
+        "fixtures/specification/application-patterns/valid.yaml",
+        "R-APP-015, channels with patterns and the services on their sides",
+    ),
+    (
+        "fixtures/specification/profile-action-channels/valid.yaml",
+        "R-PROF-005, actions moved to a network channel and to local transports",
+    ),
+    (
+        "fixtures/specification/profile-closure/library.yaml",
+        "R-PROF-008, a profile declaring a library root",
+    ),
+    (
+        "fixtures/specification/document-kind/valid.yaml",
+        "R-INTRO-003, an agent-profile whose `tools` is one path",
+    ),
+    (
+        "fixtures/units/closure/tools.yaml",
+        "R-PROF-007, a tool selection",
+    ),
+    (
+        "fixtures/specification/rest-server/valid.yaml",
+        "R-REST-001 and R-REST-002, a client's resource and operation, and a loopback server",
+    ),
+    (
+        "fixtures/specification/types-schema/valid.yaml",
+        "R-TOOL-002, types in the closed subset, a generic, and a reference binding it",
+    ),
+    (
+        "fixtures/specification/types-schema/union-valid.yaml",
+        "R-TOOL-002, a discriminated union as an array's items",
+    ),
+    (
+        "fixtures/specification/channel-schema-body/valid.yaml",
+        "R-TOOL-004, a channel schema's object body",
+    ),
+    (
+        "fixtures/specification/model-dialect/valid.yaml",
+        "R-MODEL-007, a chat dialect",
+    ),
 ];
 
-/// Every vendored document the model refuses, under fixtures/, with each
-/// finding as its statement, span, and node path. Each is an invalid fixture
-/// of the statement its finding cites, or the unit such a fixture loads.
-const REFUSED: [(&str, &[&str]); 43] = [
+/// Every vendored document the model refuses, under fixtures/ but for the
+/// retired, with each finding as its statement, span, and node path. Each is an
+/// invalid fixture of the statement its finding cites, or the unit such a
+/// fixture loads, but for three the specification itself leaves refused:
+/// root-mapping/valid.yaml declares no `kind` (srd018-the-verdict R6.2 names
+/// it), yaml-purity/valid.yaml is a rest-definition without `rest.version`, and
+/// channel-schema-kind/wrong-kind.yaml is an agent-profile with neither `name`,
+/// `machine`, nor `tools`. Each is valid, or invalid, for another statement,
+/// whose verdict these findings do not touch.
+const REFUSED: [(&str, &[&str]); 79] = [
+    (
+        "specification/application-channel-attributes/bad-rate-limit.yaml",
+        &["R-APP-010 13:127-13:131 /channels/0/policy/rate_limit"],
+    ),
+    (
+        "specification/application-channel-attributes/unimplemented-transport.yaml",
+        &["R-APP-010 13:72-13:74 /channels/0/transport"],
+    ),
+    (
+        "specification/application-channel-attributes/unknown-reliability.yaml",
+        &["R-APP-010 13:91-13:103 /channels/0/reliability"],
+    ),
+    (
+        "specification/application-channel-attributes/unknown-transport.yaml",
+        &["R-APP-010 13:72-13:86 /channels/0/transport"],
+    ),
+    (
+        "specification/application-channels/negative-budget.yaml",
+        &["R-APP-002 45:13-45:15 /services/4/budget"],
+    ),
+    (
+        "specification/application-instance-ranges/max-below-min.yaml",
+        &["R-APP-007 52:30-52:31 /services/5/instances/max"],
+    ),
+    (
+        "specification/application-keynames/invalid.yaml",
+        &["R-APP-001 10:5-11:21 /services/0"],
+    ),
+    (
+        "specification/application-keynames/services-and-roots.yaml",
+        &["R-APP-001 13:1-13:6 /roots"],
+    ),
+    (
+        "specification/application-patterns/unknown-pattern.yaml",
+        &["R-APP-015 17:74-17:83 /channels/0/pattern"],
+    ),
+    (
+        "specification/channel-schema-body/array-type.yaml",
+        &["R-TOOL-004 6:7-6:12 /type"],
+    ),
+    (
+        "specification/channel-schema-body/outside-subset.yaml",
+        &["R-TOOL-004 9:32-9:39 /properties/workspace_id/pattern"],
+    ),
+    (
+        "specification/channel-schema-kind/wrong-kind.yaml",
+        &[
+            "R-PROF-001 5:1-7:13 /",
+            "R-PROF-001 5:1-7:13 /",
+            "R-PROF-007 5:1-7:13 /",
+        ],
+    ),
     (
         "specification/compose-entry/enter-without-on.yaml",
         &["R-MODEL-004 27:12-27:24 /compose/0/enter"],
@@ -155,8 +261,76 @@ const REFUSED: [(&str, &[&str]); 43] = [
         &["R-MACH-011 21:50-21:57 /transitions/1/summary"],
     ),
     (
+        "specification/model-dialect/bad-unit.yaml",
+        &["R-MODEL-007 6:7-6:19 /unit"],
+    ),
+    (
+        "specification/model-dialect/no-provider.yaml",
+        &["R-MODEL-007 4:1-23:64 /"],
+    ),
+    (
+        "specification/model-dialect/not-post.yaml",
+        &["R-MODEL-007 8:9-8:12 /method"],
+    ),
+    (
+        "specification/model-dialect/relative-path.yaml",
+        &["R-MODEL-007 8:7-8:14 /path"],
+    ),
+    (
+        "specification/model-dialect/unknown-field.yaml",
+        &["R-MODEL-007 8:1-8:10 /streaming"],
+    ),
+    (
+        "specification/profile-action-channels/local-with-channel.yaml",
+        &["R-PROF-005 11:48-11:55 /action_channels/0/channel"],
+    ),
+    (
+        "specification/profile-action-channels/network-without-channel.yaml",
+        &["R-PROF-005 10:5-10:43 /action_channels/0"],
+    ),
+    (
+        "specification/profile-action-channels/unknown-transport.yaml",
+        &["R-PROF-005 10:38-10:42 /action_channels/0/transport"],
+    ),
+    (
+        "specification/profile-closure/reserved-root.yaml",
+        &["R-PROF-008 10:13-10:23 /libraries/agent-core"],
+    ),
+    (
+        "specification/profile-keynames/invalid.yaml",
+        &["R-PROF-001 4:1-7:20 /"],
+    ),
+    (
+        "specification/rest-client/irreversible-without-confirmation.yaml",
+        &["R-REST-001 40:26-40:68 /rest/clients/tracker/operations/close_issue/reversibility"],
+    ),
+    (
+        "specification/rest-client/mutation-without-side-effects.yaml",
+        &["R-REST-001 32:11-38:97 /rest/clients/tracker/operations/close_issue"],
+    ),
+    (
+        "specification/rest-client/no-version.yaml",
+        &["R-REST-001 7:3-54:31 /rest"],
+    ),
+    (
+        "specification/rest-client/unknown-resource-verb.yaml",
+        &["R-REST-001 19:13-19:18 /rest/clients/tracker/resources/issue/operations/fetch"],
+    ),
+    (
+        "specification/rest-server/no-binding.yaml",
+        &["R-REST-002 46:11-54:31 /rest/servers/control/endpoints/approve"],
+    ),
+    (
+        "specification/rest-server/public-address.yaml",
+        &["R-REST-002 43:16-43:28 /rest/servers/control/address"],
+    ),
+    (
         "specification/root-mapping/invalid.yaml",
         &["R-INTRO-001 4:1-5:35 /"],
+    ),
+    (
+        "specification/root-mapping/valid.yaml",
+        &["R-INTRO-003 4:1-5:38 /", "R-INTRO-003 4:1-5:38 /"],
     ),
     (
         "specification/tool-contract/exec-builtin-strategy.yaml",
@@ -207,12 +381,41 @@ const REFUSED: [(&str, &[&str]); 43] = [
         &["R-TOOL-001 18:7-18:13 /tools/0/signature/output"],
     ),
     (
+        "specification/types-schema/mixed-reference.yaml",
+        &["R-TOOL-002 22:51-22:62 /types/1/schema/properties/entries/items/description"],
+    ),
+    (
+        "specification/types-schema/outside-subset.yaml",
+        &["R-TOOL-002 13:32-13:39 /types/0/schema/properties/count/minimum"],
+    ),
+    (
+        "specification/types-schema/union-no-discriminator.yaml",
+        &["R-TOOL-002 26:9-26:93 /types/2/schema/items"],
+    ),
+    (
+        "specification/types-schema/union-root.yaml",
+        &["R-TOOL-002 24:7-25:26 /types/2/schema"],
+    ),
+    (
+        "specification/types-schema/union-scalar-variant.yaml",
+        &["R-TOOL-002 26:57-26:71 /types/2/schema/items/oneOf/1"],
+    ),
+    (
+        "specification/types-schema/unknown-json-type.yaml",
+        &["R-TOOL-002 13:23-13:30 /types/0/schema/properties/count/type"],
+    ),
+    (
         "specification/yaml-purity/anchors.yaml",
         &[
+            "R-REST-001 5:1-13:16 /",
             "R-INTRO-005 8:10-8:17 /endpoints/first",
             "R-INTRO-005 13:5-13:7 /endpoints/second/<<",
             "R-INTRO-005 13:9-13:16 /endpoints/second/<<",
         ],
+    ),
+    (
+        "specification/yaml-purity/valid.yaml",
+        &["R-REST-001 4:1-14:60 /"],
     ),
     (
         "units/closure/bad-import.yaml",
@@ -268,7 +471,7 @@ fn snapshot_name(path: &str) -> String {
 }
 
 #[test]
-fn valid_machine_and_tool_fixtures_map_into_the_model() {
+fn valid_fixtures_map_into_the_model() {
     for (path, shape) in SNAPSHOT_FIXTURES {
         let mapped = map(path, &read_spec(path));
         assert!(
@@ -285,6 +488,37 @@ fn valid_machine_and_tool_fixtures_map_into_the_model() {
         }, {
             insta::assert_snapshot!(snapshot_name(path), format!("{document:#?}"));
         });
+    }
+}
+
+#[test]
+fn every_valid_fixture_maps_with_no_finding_of_its_statement() {
+    let fixtures = valid_fixtures();
+    assert_eq!(
+        fixtures.len(),
+        60,
+        "srd018-the-verdict R6.2 counts 60 valid fixtures"
+    );
+    for (statement, path) in fixtures {
+        let mapped = map(&path, &read_spec(&path));
+        // R6.2: root-mapping/valid.yaml declares no kind, so it holds no body.
+        if path != "fixtures/specification/root-mapping/valid.yaml" {
+            let document = mapped.document().map(|document| &document.body);
+            assert!(
+                !matches!(document, None | Some(Body::Deprecated)),
+                "{path} maps into a document of its kind"
+            );
+        }
+        let cited: Vec<String> = mapped
+            .findings()
+            .iter()
+            .filter(|finding| finding.statement().id() == statement)
+            .map(written)
+            .collect();
+        assert!(
+            cited.is_empty(),
+            "{path}, valid for {statement}, draws {cited:?}"
+        );
     }
 }
 
@@ -306,7 +540,7 @@ fn refused_documents_yield_their_statement_span_and_node_path() {
 }
 
 #[test]
-fn every_other_machine_and_tool_document_maps_with_no_finding() {
+fn every_other_document_maps_with_no_finding() {
     let mut mapped_clean = 0;
     for path in spec_yaml_files() {
         let Some(fixture) = path.strip_prefix("fixtures/") else {
@@ -317,15 +551,14 @@ fn every_other_machine_and_tool_document_maps_with_no_finding() {
             continue;
         }
         let mapped = map(&path, &read_spec(&path));
-        let kind = mapped.document().map(|document| document.header.kind.value);
-        if !matches!(kind, Some(Kind::Machine | Kind::ToolDeclaration)) {
-            continue;
-        }
         let got: Vec<String> = mapped.findings().iter().map(written).collect();
         assert!(got.is_empty(), "{path} maps with no finding: {got:?}");
+        assert!(mapped.document().is_some(), "{path} maps into a document");
         mapped_clean += 1;
     }
-    // Every machine and tool-declaration document under fixtures/ but the
-    // retired ones and those REFUSED lists: 111 at loom-specification/v2.0.0.
-    assert_eq!(mapped_clean, 111, "the sweep reaches every clean document");
+    // Every document under fixtures/ but the retired ones and those REFUSED
+    // lists, of every kind: 193 at loom-specification/v2.0.0. Of them only
+    // units/control-stage-fragment.yaml, a deprecated stage-fragment, keeps
+    // its header alone.
+    assert_eq!(mapped_clean, 193, "the sweep reaches every clean document");
 }

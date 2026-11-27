@@ -1,15 +1,15 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The tool-declaration kind: a declaration unit, its imports, its tools, and
-//! its fragment expansions (R-TOOL-005, R-TOOL-006, R-TOOL-009, R-TOOL-010,
-//! R-MODEL-002, and with [`super::signature`] and [`super::contract`] the
-//! shape of R-TOOL-001 and R-TOOL-007).
+//! The tool-declaration kind: a declaration unit, its imports, its tools, its
+//! types, and its fragment expansions (R-TOOL-005, R-TOOL-006, R-TOOL-009,
+//! R-TOOL-010, R-MODEL-002, and with [`super::signature`],
+//! [`super::contract`], and [`super::schema`] the shape of R-TOOL-001,
+//! R-TOOL-002, and R-TOOL-007).
 //!
-//! A unit's `types` (R-TOOL-002) are not mapped here, and neither is the
-//! closure a profile loads: a tool name unique in it, an override with a tool
-//! to replace (R-TOOL-005), and phases the machine declares (R-TOOL-010) are
-//! the check component's.
+//! The closure a profile loads is not mapped here: a tool name unique in it,
+//! an override with a tool to replace (R-TOOL-005), and phases the machine
+//! declares (R-TOOL-010) are the check component's.
 
 use crate::finding::{NodePath, Statement};
 use crate::syntax::Node;
@@ -20,6 +20,7 @@ use super::contract::{
 use super::located::{Located, Value};
 use super::parameter::{Argument, Param, arguments, params, refuse_key_references};
 use super::read::{Fields, Reader, prose_at, value};
+use super::schema::{TypeDecl, types};
 use super::signature::{self, Signature};
 
 /// The words a tool's `type` takes, absent meaning exec (R-TOOL-006).
@@ -46,6 +47,8 @@ pub struct Declarations {
     pub imports: Vec<Located<Import>>,
     /// The tools the unit declares.
     pub tools: Vec<Located<Tool>>,
+    /// The named types the unit declares, in place of tools.
+    pub types: Vec<Located<TypeDecl>>,
     /// The fragments the unit expands.
     pub expand: Vec<Located<Expansion>>,
 }
@@ -155,17 +158,23 @@ enum ToolType {
 /// Reads a tool-declaration document's body from its root mapping.
 pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Declarations {
     refuse_key_references(reader, fields.node, &fields.path);
+    if fields.has("tools") {
+        let why = "a unit carries `types` or `tools`, never both";
+        reader.forbid(fields, "types", Statement::Tool002, why);
+    }
     Declarations {
         unit: reader.required_text(fields, "unit", Statement::Tool005, "a declaration unit"),
         params: params(reader, fields),
         imports: imports(reader, fields),
         tools: tools(reader, fields),
+        types: types(reader, fields),
         expand: expansions(reader, fields),
     }
 }
 
-/// Reads `imports`, each relative or under a library root (R-TOOL-005).
-fn imports(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Import>> {
+/// Reads `imports`, each relative or under a library root (R-TOOL-005); a REST
+/// unit's imports take the same two forms.
+pub(super) fn imports(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Import>> {
     let mut imports = Vec::new();
     for path in reader.texts_at(fields, "imports", Statement::Tool005) {
         if let Some(import) = import(&path.value) {
@@ -193,8 +202,9 @@ fn import(path: &str) -> Option<Import> {
     (!path.starts_with('/')).then(|| Import::Relative(path.to_owned()))
 }
 
-/// Reads `expand`, each entry naming its fragment (R-MODEL-002).
-fn expansions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Expansion>> {
+/// Reads `expand`, each entry naming its fragment (R-MODEL-002), in a
+/// declaration unit or a REST unit.
+pub(super) fn expansions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Expansion>> {
     const STATEMENT: Statement = Statement::Model002;
     let Some(field) = fields.get("expand") else {
         return Vec::new();
@@ -253,7 +263,7 @@ fn tool(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Tool
         description: prose_at(&entry, "description"),
         signature: signature::read(reader, &entry),
         phases: reader.texts_at(&entry, "phases", Statement::Tool010),
-        side_effects: side_effects(reader, &entry),
+        side_effects: side_effects(reader, &entry, Statement::Tool007),
         undo: undo(reader, &entry, classification, exec),
         reversibility,
         kind,

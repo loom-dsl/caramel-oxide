@@ -1,0 +1,61 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/profile-action-channels/valid.yaml: R-PROF-005, actions moved to a network channel and to local transports"
+---
+Document {
+    file: "fixtures/specification/profile-action-channels/valid.yaml",
+    header: Header {
+        kind: AgentProfile @ 5:7-5:20 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Profile(
+        Profile {
+            name: Some(
+                "executor" @ 7:7-7:15 /name,
+            ),
+            machine: Some(
+                "machine.yaml" @ 8:10-8:22 /machine,
+            ),
+            tools: [
+                "tools.yaml" @ 9:9-9:19 /tools/0,
+            ],
+            tool_declarations: [],
+            tool_config_dirs: [],
+            rest_definitions: [],
+            rest_config_dirs: [],
+            directory: None,
+            libraries: [],
+            action_channels: [
+                ActionChannel {
+                    action: "review_item" @ 11:14-11:25 /action_channels/0/action,
+                    transport: Some(
+                        Rest @ 11:38-11:42 /action_channels/0/transport,
+                    ),
+                    channel: Some(
+                        "review" @ 11:53-11:59 /action_channels/0/channel,
+                    ),
+                    rate_limit: None,
+                } @ 11:5-11:60 /action_channels/0,
+                ActionChannel {
+                    action: "run_planner" @ 12:14-12:25 /action_channels/1/action,
+                    transport: Some(
+                        Function @ 12:38-12:46 /action_channels/1/transport,
+                    ),
+                    channel: None,
+                    rate_limit: None,
+                } @ 12:5-12:47 /action_channels/1,
+                ActionChannel {
+                    action: "invoke_llm" @ 13:14-13:24 /action_channels/2/action,
+                    transport: Some(
+                        Function @ 13:37-13:45 /action_channels/2/transport,
+                    ),
+                    channel: None,
+                    rate_limit: Some(
+                        5 @ 13:68-13:71 /action_channels/2/policy/rate_limit,
+                    ),
+                } @ 13:5-13:73 /action_channels/2,
+            ],
+            assurance: None,
+        },
+    ),
+}

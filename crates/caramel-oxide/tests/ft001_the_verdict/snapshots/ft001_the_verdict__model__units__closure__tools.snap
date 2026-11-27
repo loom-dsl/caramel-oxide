@@ -1,0 +1,18 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/units/closure/tools.yaml: R-PROF-007, a tool selection"
+---
+Document {
+    file: "fixtures/units/closure/tools.yaml",
+    header: Header {
+        kind: ToolSelection @ 4:7-4:21 /kind,
+        schema_version: 1 @ 5:17-5:18 /schema_version,
+    },
+    body: Selection(
+        Selection {
+            tools: [
+                "pass_through" @ 6:9-6:21 /tools/0,
+            ],
+        },
+    ),
+}

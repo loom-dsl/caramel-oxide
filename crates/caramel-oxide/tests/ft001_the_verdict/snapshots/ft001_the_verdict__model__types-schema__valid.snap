@@ -1,0 +1,193 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/types-schema/valid.yaml: R-TOOL-002, types in the closed subset, a generic, and a reference binding it"
+---
+Document {
+    file: "fixtures/specification/types-schema/valid.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 5:7-5:23 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "typed-example-types" @ 7:7-7:26 /unit,
+            ),
+            params: [],
+            imports: [],
+            tools: [],
+            types: [
+                TypeDecl {
+                    name: "Item" @ 9:11-9:15 /types/0/name,
+                    params: [],
+                    schema: Some(
+                        Shape(
+                            Shape {
+                                json_type: Some(
+                                    Object @ 11:13-11:19 /types/0/schema/type,
+                                ),
+                                properties: [
+                                    NamedSchema {
+                                        name: "id" @ 13:9-13:11 /types/0/schema/properties/id,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    String @ 13:20-13:26 /types/0/schema/properties/id/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 13:13-13:27 /types/0/schema/properties/id,
+                                    },
+                                    NamedSchema {
+                                        name: "count" @ 14:9-14:14 /types/0/schema/properties/count,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    Integer @ 14:23-14:30 /types/0/schema/properties/count/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 14:16-14:31 /types/0/schema/properties/count,
+                                    },
+                                    NamedSchema {
+                                        name: "tags" @ 15:9-15:13 /types/0/schema/properties/tags,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    Array @ 15:22-15:27 /types/0/schema/properties/tags/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: Some(
+                                                    Shape(
+                                                        Shape {
+                                                            json_type: Some(
+                                                                String @ 15:43-15:49 /types/0/schema/properties/tags/items/type,
+                                                            ),
+                                                            properties: [],
+                                                            required: [],
+                                                            items: None,
+                                                            values: [],
+                                                            description: None,
+                                                        },
+                                                    ) @ 15:36-15:50 /types/0/schema/properties/tags/items,
+                                                ),
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 15:15-15:51 /types/0/schema/properties/tags,
+                                    },
+                                    NamedSchema {
+                                        name: "state" @ 16:9-16:14 /types/0/schema/properties/state,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    String @ 16:23-16:29 /types/0/schema/properties/state/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: None,
+                                                values: [
+                                                    Scalar(
+                                                        "open",
+                                                    ) @ 16:38-16:42 /types/0/schema/properties/state/enum/0,
+                                                    Scalar(
+                                                        "closed",
+                                                    ) @ 16:44-16:50 /types/0/schema/properties/state/enum/1,
+                                                ],
+                                                description: None,
+                                            },
+                                        ) @ 16:16-16:52 /types/0/schema/properties/state,
+                                    },
+                                ],
+                                required: [
+                                    "id" @ 17:18-17:20 /types/0/schema/required/0,
+                                ],
+                                items: None,
+                                values: [],
+                                description: None,
+                            },
+                        ) @ 11:7-17:21 /types/0/schema,
+                    ),
+                    description: None,
+                } @ 9:5-17:21 /types/0,
+                TypeDecl {
+                    name: "Batch" @ 18:11-18:16 /types/1/name,
+                    params: [
+                        "T" @ 19:14-19:15 /types/1/params/0,
+                    ],
+                    schema: Some(
+                        Shape(
+                            Shape {
+                                json_type: Some(
+                                    Object @ 21:13-21:19 /types/1/schema/type,
+                                ),
+                                properties: [
+                                    NamedSchema {
+                                        name: "entries" @ 23:9-23:16 /types/1/schema/properties/entries,
+                                        schema: Shape(
+                                            Shape {
+                                                json_type: Some(
+                                                    Array @ 23:25-23:30 /types/1/schema/properties/entries/type,
+                                                ),
+                                                properties: [],
+                                                required: [],
+                                                items: Some(
+                                                    Reference(
+                                                        $T,
+                                                    ) @ 23:39-23:50 /types/1/schema/properties/entries/items,
+                                                ),
+                                                values: [],
+                                                description: None,
+                                            },
+                                        ) @ 23:18-23:51 /types/1/schema/properties/entries,
+                                    },
+                                ],
+                                required: [],
+                                items: None,
+                                values: [],
+                                description: None,
+                            },
+                        ) @ 21:7-23:51 /types/1/schema,
+                    ),
+                    description: None,
+                } @ 18:5-23:51 /types/1,
+                TypeDecl {
+                    name: "Order" @ 24:11-24:16 /types/2/name,
+                    params: [],
+                    schema: Some(
+                        Shape(
+                            Shape {
+                                json_type: Some(
+                                    Object @ 26:13-26:19 /types/2/schema/type,
+                                ),
+                                properties: [
+                                    NamedSchema {
+                                        name: "lines" @ 28:9-28:14 /types/2/schema/properties/lines,
+                                        schema: Reference(
+                                            typed-example-types.Batch<typed-example-types.Item>,
+                                        ) @ 28:16-28:76 /types/2/schema/properties/lines,
+                                    },
+                                ],
+                                required: [],
+                                items: None,
+                                values: [],
+                                description: None,
+                            },
+                        ) @ 26:7-28:76 /types/2/schema,
+                    ),
+                    description: None,
+                } @ 24:5-28:76 /types/2,
+            ],
+            expand: [],
+        },
+    ),
+}

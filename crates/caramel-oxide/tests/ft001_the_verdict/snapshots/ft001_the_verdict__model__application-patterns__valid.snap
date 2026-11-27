@@ -1,0 +1,269 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/application-patterns/valid.yaml: R-APP-015, channels with patterns and the services on their sides"
+---
+Document {
+    file: "fixtures/specification/application-patterns/valid.yaml",
+    header: Header {
+        kind: ApplicationProfile @ 5:7-5:26 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Application(
+        Application {
+            name: Some(
+                "channel-patterns" @ 7:14-7:30 /application,
+            ),
+            channels: [
+                Channel {
+                    id: "tracker-ops" @ 17:10-17:21 /channels/0/id,
+                    schema: Some(
+                        "agents/channels/tracker-ops.yaml" @ 17:31-17:63 /channels/0/schema,
+                    ),
+                    pattern: Some(
+                        RequestReply @ 17:74-17:87 /channels/0/pattern,
+                    ),
+                    transport: None,
+                    reliability: None,
+                    rate_limit: None,
+                } @ 17:5-17:88 /channels/0,
+                Channel {
+                    id: "tracker-changes" @ 18:10-18:25 /channels/1/id,
+                    schema: Some(
+                        "agents/channels/tracker-changes.yaml" @ 18:35-18:71 /channels/1/schema,
+                    ),
+                    pattern: Some(
+                        PublishSubscribe @ 18:82-18:99 /channels/1/pattern,
+                    ),
+                    transport: None,
+                    reliability: None,
+                    rate_limit: None,
+                } @ 18:5-18:100 /channels/1,
+                Channel {
+                    id: "launch-requests" @ 19:10-19:25 /channels/2/id,
+                    schema: Some(
+                        "agents/channels/launch-requests.yaml" @ 19:35-19:71 /channels/2/schema,
+                    ),
+                    pattern: Some(
+                        PushPull @ 19:82-19:91 /channels/2/pattern,
+                    ),
+                    transport: None,
+                    reliability: None,
+                    rate_limit: None,
+                } @ 19:5-19:92 /channels/2,
+                Channel {
+                    id: "claim-leases" @ 20:10-20:22 /channels/3/id,
+                    schema: Some(
+                        "agents/channels/claim-leases.yaml" @ 20:32-20:65 /channels/3/schema,
+                    ),
+                    pattern: Some(
+                        Survey @ 20:76-20:82 /channels/3/pattern,
+                    ),
+                    transport: None,
+                    reliability: None,
+                    rate_limit: None,
+                } @ 20:5-20:83 /channels/3,
+            ],
+            services: [
+                Service {
+                    id: "tracker" @ 25:10-25:17 /services/0/id,
+                    ownership: Some(
+                        "local" @ 25:30-25:35 /services/0/ownership,
+                    ),
+                    source: Some(
+                        "agents/tracker/profile.yaml" @ 25:45-25:72 /services/0/source,
+                    ),
+                    consumes: [
+                        "tracker-ops" @ 25:206-25:217 /services/0/consumes/0,
+                    ],
+                    emits: [
+                        "tracker-changes" @ 25:228-25:243 /services/0/emits/0,
+                        "claim-leases" @ 25:245-25:257 /services/0/emits/1,
+                    ],
+                    listens: [
+                        "tracker-ops" @ 25:150-25:161 /services/0/listens/0,
+                        "tracker-changes" @ 25:163-25:178 /services/0/listens/1,
+                        "claim-leases" @ 25:180-25:192 /services/0/listens/2,
+                    ],
+                    budget: Some(
+                        4 @ 25:268-25:269 /services/0/budget,
+                    ),
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/tracker/profile.yaml" @ 25:88-25:138 /services/0/runtime_path,
+                    ),
+                } @ 25:5-25:270 /services/0,
+                Service {
+                    id: "launcher" @ 26:10-26:18 /services/1/id,
+                    ownership: Some(
+                        "local" @ 26:31-26:36 /services/1/ownership,
+                    ),
+                    source: Some(
+                        "agents/launcher/profile.yaml" @ 26:46-26:74 /services/1/source,
+                    ),
+                    consumes: [
+                        "launch-requests" @ 26:182-26:197 /services/1/consumes/0,
+                    ],
+                    emits: [],
+                    listens: [
+                        "launch-requests" @ 26:153-26:168 /services/1/listens/0,
+                    ],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/launcher/profile.yaml" @ 26:90-26:141 /services/1/runtime_path,
+                    ),
+                } @ 26:5-26:199 /services/1,
+                Service {
+                    id: "dispatcher" @ 27:10-27:20 /services/2/id,
+                    ownership: Some(
+                        "local" @ 27:33-27:38 /services/2/ownership,
+                    ),
+                    source: Some(
+                        "agents/dispatcher/profile.yaml" @ 27:48-27:78 /services/2/source,
+                    ),
+                    consumes: [
+                        "tracker-changes" @ 27:160-27:175 /services/2/consumes/0,
+                    ],
+                    emits: [
+                        "launch-requests" @ 27:186-27:201 /services/2/emits/0,
+                    ],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/dispatcher/profile.yaml" @ 27:94-27:147 /services/2/runtime_path,
+                    ),
+                } @ 27:5-27:203 /services/2,
+                Service {
+                    id: "executor" @ 28:10-28:18 /services/3/id,
+                    ownership: Some(
+                        "local" @ 28:31-28:36 /services/3/ownership,
+                    ),
+                    source: Some(
+                        "agents/executor/profile.yaml" @ 28:46-28:74 /services/3/source,
+                    ),
+                    consumes: [
+                        "claim-leases" @ 28:154-28:166 /services/3/consumes/0,
+                    ],
+                    emits: [
+                        "tracker-ops" @ 28:177-28:188 /services/3/emits/0,
+                    ],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/executor/profile.yaml" @ 28:90-28:141 /services/3/runtime_path,
+                    ),
+                } @ 28:5-28:190 /services/3,
+                Service {
+                    id: "critic" @ 29:10-29:16 /services/4/id,
+                    ownership: Some(
+                        "local" @ 29:29-29:34 /services/4/ownership,
+                    ),
+                    source: Some(
+                        "agents/critic/profile.yaml" @ 29:44-29:70 /services/4/source,
+                    ),
+                    consumes: [],
+                    emits: [
+                        "tracker-ops" @ 29:145-29:156 /services/4/emits/0,
+                    ],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/critic/profile.yaml" @ 29:86-29:135 /services/4/runtime_path,
+                    ),
+                } @ 29:5-29:158 /services/4,
+                Service {
+                    id: "chatbot" @ 30:10-30:17 /services/5/id,
+                    ownership: Some(
+                        "local" @ 30:30-30:35 /services/5/ownership,
+                    ),
+                    source: Some(
+                        "agents/chatbot/profile.yaml" @ 30:45-30:72 /services/5/source,
+                    ),
+                    consumes: [],
+                    emits: [
+                        "tracker-ops" @ 30:148-30:159 /services/5/emits/0,
+                    ],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/chatbot/profile.yaml" @ 30:88-30:138 /services/5/runtime_path,
+                    ),
+                } @ 30:5-30:161 /services/5,
+                Service {
+                    id: "ux" @ 31:10-31:12 /services/6/id,
+                    ownership: Some(
+                        "local" @ 31:25-31:30 /services/6/ownership,
+                    ),
+                    source: Some(
+                        "agents/ux/profile.yaml" @ 31:40-31:62 /services/6/source,
+                    ),
+                    consumes: [
+                        "tracker-changes" @ 31:136-31:151 /services/6/consumes/0,
+                    ],
+                    emits: [],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/channel-patterns/ux/profile.yaml" @ 31:78-31:123 /services/6/runtime_path,
+                    ),
+                } @ 31:5-31:153 /services/6,
+            ],
+            ownership: Some(
+                Scalar(
+                    "agent-owning",
+                ) @ 8:12-8:24 /ownership,
+            ),
+            module_status: Some(
+                Scalar(
+                    "implemented",
+                ) @ 9:16-9:27 /module_status,
+            ),
+            capabilities: Some(
+                Mapping(
+                    [
+                        (
+                            "runnable_module" @ 11:3-11:18 /capabilities/runnable_module,
+                            Mapping(
+                                [
+                                    (
+                                        "status" @ 12:5-12:11 /capabilities/runnable_module/status,
+                                        Scalar(
+                                            "implemented",
+                                        ) @ 12:13-12:24 /capabilities/runnable_module/status,
+                                    ),
+                                    (
+                                        "evidence" @ 13:5-13:13 /capabilities/runnable_module/evidence,
+                                        Sequence(
+                                            [
+                                                Scalar(
+                                                    "mage test",
+                                                ) @ 13:16-13:25 /capabilities/runnable_module/evidence/0,
+                                            ],
+                                        ) @ 13:15-13:26 /capabilities/runnable_module/evidence,
+                                    ),
+                                ],
+                            ) @ 12:5-13:26 /capabilities/runnable_module,
+                        ),
+                    ],
+                ) @ 11:3-13:26 /capabilities,
+            ),
+            runtime: Some(
+                Mapping(
+                    [
+                        (
+                            "mount_path" @ 15:3-15:13 /runtime/mount_path,
+                            Scalar(
+                                "/profiles",
+                            ) @ 15:15-15:24 /runtime/mount_path,
+                        ),
+                    ],
+                ) @ 15:3-15:24 /runtime,
+            ),
+        },
+    ),
+}

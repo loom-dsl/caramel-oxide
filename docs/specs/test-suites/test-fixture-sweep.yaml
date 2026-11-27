@@ -302,17 +302,20 @@ checks:
 gaps:
   - id: gap-fixtureless
     title: The 18 static statements that carry no fixture
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/32
     settled_by: srd018-the-verdict R6.3
     gap: |-
       These 18 active static statements, 1 binding the specification and 17 the processor, carry no `assertion: fixture` entry at the tag. Their evidence is Go tests, `rig` and `go_test` entries the clean room forbids reading, and R-MACH-007 also carries a `pending` entry. The sweep claims no verdict for them, and the results file reports each as pending in the specification. Each needs a valid and an invalid fixture, or a statement of why it can have none. One issue may file each member, addressed as gap-fixtureless/<statement id>.
     statements: [R-INTRO-002, R-INTRO-004, R-APP-012, R-APP-018, R-APP-019, R-PROF-004, R-PROF-006, R-MACH-003, R-MACH-005, R-MACH-006, R-MACH-007, R-MACH-009, R-MACH-010, R-TOOL-003, R-PROF-009, R-TOOL-010, R-CONF-001, R-MODEL-006]
   - id: gap-declaration-set
     title: What one declaration set holds, and discovery
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/33
     settled_by: srd018-the-verdict R1.1, R1.2
     gap: |-
       No statement defines what a processor loads together as one declaration set. R-INTRO-004 holds an application-profile found by discovery to its kind, and no statement says what discovery is. R-PROF-007 and R-REST-001 name tool_config_dirs and rest_config_dirs directories without saying which of their files a processor reads. srd018 settles both for caramel-oxide: a set is the named files, the YAML files beneath named directories, and every document their references reach, and a directory a profile names contributes its files as a named directory does.
   - id: gap-missing-references
     title: Fixtures that name files the fixture tree lacks
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/34
     settled_by: srd018-the-verdict R1.5, R4.3
     gap: |-
       No statement requires a file a reference names to exist, and 48 of the 203 fixtures, 17 of them valid, name files the fixture tree at the tag does not hold: the service sources and channel schemas of the application-profile fixtures, document-kind/valid.yaml's machine.yaml and tools.yaml, and others listed below. srd018 makes each an unresolved reference, reported and not a finding, with the rest of the set still checked, and `caramel check` exits 2 on it. The list is every scalar ending in .yaml or .yml in a fixture that resolves, against the fixture's directory, to no file at the tag, library paths under /opt/ aside.
@@ -367,49 +370,59 @@ gaps:
       - fixtures/specification/profile-keynames/valid.yaml
   - id: gap-node-path
     title: The form of a node path
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/35
     settled_by: srd018-the-verdict R2.4
     gap: |-
       loom-specification's st010-fixtures-name-their-findings, to_be_agreed at the tag, asks each invalid fixture to name the path within the document to the node it refuses, and no document at the tag gives that path a form. srd018 states caramel-oxide's form: the keynames and 0-based indices from the document's root, the root's path empty.
   - id: gap-span-convention
     title: How a finding's span is counted
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/36
     settled_by: srd018-the-verdict R2.3
     gap: |-
       No statement fixes how a finding's location is counted. srd018 counts lines and columns from 1, columns in Unicode scalar values, with the end just after the node's last character. Another engine may count otherwise, and the differential suite's adapter maps between the two.
   - id: gap-syntax-error-statement
     title: The statement a YAML syntax error breaks
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/37
     settled_by: srd018-the-verdict R1.6
     gap: |-
       No statement says which statement text that does not parse as YAML, or a stream of several documents, breaches. srd018 assigns both to R-INTRO-001, its span where the parser stopped or the second document begins. No fixture at the tag exercises either: all 203 parse, and none holds a second document.
   - id: gap-results-format
     title: The results format
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/38
     settled_by: srd018-the-verdict R6.4
     gap: |-
       loom-specification's st005-the-results-format is to_be_agreed at the tag and ships no schema or validator, so caramel-oxide's results file follows that story's R1.1 fields until it does: the specification release, the engine and its release, and per active statement a verdict, pass, fail, not implemented, or pending in the specification, with the fixtures behind it.
   - id: gap-agent-core-root
     title: The agent-core library root
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/39
     settled_by: srd018-the-verdict R1.3
     gap: |-
       R-PROF-008 makes agent-core the implicit root of the standard library, and nothing at the tag holds that library's contents or says whether --library agent-core=<path> may override an implicit root. caramel-oxide ships no standard library, and a path under /opt/agent-core/ resolves only when --library names a directory for it. No active fixture imports from that root.
   - id: gap-verdict-scope
     title: What a fixture's verdict covers
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/40
     settled_by: srd018-the-verdict R6.2
     gap: |-
       R-CONF-001 asks a processor to accept every valid fixture file and reject every invalid one, and the fixtures at the tag cannot all hold under that whole-file reading: root-mapping/valid.yaml, valid for R-INTRO-001, declares no kind, which R-INTRO-003's document-kind/missing-kind.yaml holds invalid. srd018 reads each verdict against the owning statement's findings, the reading this suite applies.
   - id: gap-check-names
     title: Check names the specification does not define
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/41
     settled_by: srd018-the-verdict R6.2
     gap: |-
       Each fixture entry names a check, 47 names in all, and language.yaml defines none of them; their meaning lives in agent-core's Go, which the clean room forbids reading. This suite reads each name's meaning from the statement text instead, in the checks list. Each fixture also names only a verdict, not the finding it expects. loom-specification's st010-fixtures-name-their-findings R1.1 and R1.2, to_be_agreed at the tag, would close both.
   - id: gap-builtin-vocabulary
     title: Builtin words and types no statement lists
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/42
     gap: |-
       The fixtures name builtin words and types that no statement lists. Valid fixtures build builtin tools from the inits normalize_vector, parse_response, read_resource, and write_resource, and units they reach add parse_calls and start_service. R-TOOL-006 refuses a builtin whose init the processor does not provide before the run without saying which inits a processor provides, and R-TOOL-007 lets a builtin's undo strategy name its own undo implementation without listing them. units/parse-calls/declarations.yaml types a message builtin.Rejection, which no statement names, while R-TOOL-001 admits builtin.<Name> types without listing them. The sweep reads R-TOOL-006's provided-init clause as binding the start of a run, not the static check, so a valid fixture's builtin draws no R-TOOL-006 finding for an init caramel-oxide does not yet provide.
   - id: gap-check-application_channel_attributes
     title: A verdict that rests on the reference implementation's transports
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/43
     gap: |-
       R-APP-010 refuses a channel whose transport the processor does not run, and says the reference implementation runs rest alone. unimplemented-transport.yaml declares a ws channel and is invalid, so its verdict is a property of the reference implementation, not of the language: a processor that runs ws would accept it. The sweep holds caramel-oxide to the same transport set, rest alone, so the fixture reads invalid.
   - id: gap-check-tool_contract
     title: Which undo consumes a receipt
+    issue: https://github.com/mesh-intelligence/loom-specification/issues/44
     gap: |-
       R-TOOL-008 requires a reversible tool whose effects mutate state to declare an undo that consumes its receipt, and says neither which side_effects kinds mutate state nor which undo strategies consume a receipt. The fixture pair differs only in its undo strategy, file_snapshot_restore in receipt-backed.yaml and noop in reversible-without-receipt-undo.yaml, so the sweep can read noop as consuming no receipt and filesystem_write as a mutation, and nothing beyond that pair.
 

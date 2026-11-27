@@ -50,6 +50,7 @@ issues:
   mesh-intelligence/caramel-oxide#110:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/110
     title: caramel check prints the verdict and writes machine-readable findings
+    who: petar-djukic
     opened: "2026-11-27"
     state: open
   mesh-intelligence/caramel-oxide#111:

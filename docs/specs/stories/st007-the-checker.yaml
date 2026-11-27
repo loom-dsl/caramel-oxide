@@ -75,3 +75,10 @@ issues:
     opened: "2026-11-27"
     closed: "2026-11-27"
     state: closed
+  mesh-intelligence/caramel-oxide#131:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/131
+    title: ARCHITECTURE says check returns Checked<DocumentSet>, and the engine's Checked<Machine> is projected from it
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

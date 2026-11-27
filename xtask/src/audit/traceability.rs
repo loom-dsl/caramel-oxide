@@ -246,7 +246,7 @@ pub fn use_case_test_suite(tree: &DocsTree) -> Vec<Finding> {
             .suites
             .iter()
             .find(|s| s.doc.id == named)
-            .is_some_and(|s| s.doc.traces.iter().any(|t| t == &uc.doc.id));
+            .is_some_and(|s| s.doc.traces.iter().flatten().any(|t| t == &uc.doc.id));
         if !traced_back {
             findings.push(Finding::at(
                 &uc.path,
@@ -257,8 +257,13 @@ pub fn use_case_test_suite(tree: &DocsTree) -> Vec<Finding> {
         }
     }
 
-    for suite in &tree.suites {
-        for traced in &suite.doc.traces {
+    // A named suite traces SRD requirements, which naming::suite_fields checks.
+    for suite in tree
+        .suites
+        .iter()
+        .filter(|s| super::naming::is_release_suite(&s.path))
+    {
+        for traced in suite.doc.traces.iter().flatten() {
             if !use_case_ids.contains(traced.as_str()) {
                 findings.push(Finding::at(
                     &suite.path,

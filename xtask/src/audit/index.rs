@@ -260,7 +260,7 @@ pub fn test_case_traces(tree: &DocsTree) -> Vec<Finding> {
 }
 
 /// Maps each SRD id to every requirement item and acceptance criterion id.
-fn srd_item_index(tree: &DocsTree) -> BTreeMap<&str, BTreeSet<&str>> {
+pub(super) fn srd_item_index(tree: &DocsTree) -> BTreeMap<&str, BTreeSet<&str>> {
     tree.srds
         .iter()
         .map(|srd| {

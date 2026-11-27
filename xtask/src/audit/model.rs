@@ -116,13 +116,23 @@ pub struct SuccessCriterion {
     pub traces: Vec<String>,
 }
 
-/// A release test suite.
+/// A test suite, in one of the two forms its filename names.
+///
+/// A release suite, `test-rel-[release-id]`, names its release and lists the
+/// use cases it covers. A suite named for what it tests, `test-[name]`,
+/// traces SRD requirements and may leave both out. `naming::suite_fields`
+/// holds each form to its fields.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TestSuite {
     pub id: String,
     pub title: String,
-    pub release: String,
-    pub traces: Vec<String>,
+    /// Required of a release suite; optional for a named suite.
+    #[serde(default)]
+    pub release: Option<String>,
+    /// Use case ids for a release suite, which must carry the field; SRD
+    /// requirement ids for a named suite, which may leave it out.
+    #[serde(default)]
+    pub traces: Option<Vec<String>>,
     /// Absent from a suite that declares no cases.
     #[serde(default)]
     pub test_cases: Vec<TestCase>,

@@ -17,7 +17,7 @@ sections:
   - id: parsing-and-findings
     title: Parsing and findings
     content: |-
-      saphyr parses YAML text into a tree in which every node carries its span; the model layer walks the tree by hand into the typed kinds, recording each field's source. serde never parses a Loom document: a derived deserializer erases positions, words its own errors, and coerces where the processor statements prescribe rejection, and the invalid fixtures need stable, located findings that cite the statement refused. A finding is (statement id, span, message), in that order of authority; the CLI renders it, the fixture harness counts it against expected verdicts, and the results file aggregates the same data per release, so the checker is one implementation serving all three.
+      saphyr parses YAML text into a tree in which every node carries its span; the model layer walks the tree by hand into the typed kinds, recording each field's source. serde never parses a Loom document: a derived deserializer erases positions, words its own errors, and coerces where the processor statements prescribe rejection, and the invalid fixtures need stable, located findings that cite the statement refused. A finding is (statement id, span, node path, message), in that order of authority (decision 6, as amended by caramel-oxide#100); the CLI renders it, the fixture harness counts it against expected verdicts, the results file aggregates the same data per release, and the differential suite's adapter compares it with air-apparent's by node path, so the checker is one implementation serving all four.
   - id: graphs
     title: Graphs
     content: |-

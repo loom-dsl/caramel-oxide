@@ -60,7 +60,8 @@ issues:
     title: The model maps the header, machines and tools into typed kinds
     who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#105:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/105
     title: The model maps profiles, REST tools, types and applications

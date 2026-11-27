@@ -52,7 +52,8 @@ issues:
     title: caramel check prints the verdict and writes machine-readable findings
     who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#111:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/111
     title: The checker is callable from the core's wasm32 build

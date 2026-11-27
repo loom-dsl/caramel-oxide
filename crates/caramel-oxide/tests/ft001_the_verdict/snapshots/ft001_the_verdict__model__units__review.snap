@@ -138,6 +138,9 @@ Document {
             budget: None,
             on_failure: None,
             compose: [],
+            references: [
+                "reviewer" @ 24:70-24:86 /transitions/0/action,
+            ],
         },
     ),
 }

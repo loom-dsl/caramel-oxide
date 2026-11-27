@@ -250,6 +250,7 @@ Document {
             ],
             types: [],
             expand: [],
+            references: [],
         },
     ),
 }

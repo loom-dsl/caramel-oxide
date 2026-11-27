@@ -188,6 +188,7 @@ Document {
                 } @ 24:5-28:76 /types/2,
             ],
             expand: [],
+            references: [],
         },
     ),
 }

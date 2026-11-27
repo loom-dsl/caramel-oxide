@@ -91,9 +91,26 @@ pub(super) fn arguments(
         .collect()
 }
 
-/// Refuses every `$param` reference written as a mapping name, where
-/// substitution never reaches and an argument could add a key (R-MACH-008).
-pub(super) fn refuse_key_references(reader: &mut Reader, node: &Node, path: &NodePath) {
+/// Returns every `$param` reference written inside a scalar value, each the
+/// parameter's name at the scalar that holds it, and refuses every reference
+/// written as a mapping name, where substitution never reaches and an
+/// argument could add a key (R-MACH-008).
+pub(super) fn references(
+    reader: &mut Reader,
+    node: &Node,
+    path: &NodePath,
+) -> Vec<Located<String>> {
+    let mut found = Vec::new();
+    collect_references(reader, node, path, &mut found);
+    found
+}
+
+fn collect_references(
+    reader: &mut Reader,
+    node: &Node,
+    path: &NodePath,
+    found: &mut Vec<Located<String>>,
+) {
     match node.content() {
         Content::Mapping(entries) => {
             for entry in entries {
@@ -106,14 +123,26 @@ pub(super) fn refuse_key_references(reader: &mut Reader, node: &Node, path: &Nod
                     );
                     reader.refuse(Statement::Mach008, entry.key().span(), &child, message);
                 }
-                refuse_key_references(reader, entry.value(), &child);
+                collect_references(reader, entry.value(), &child, found);
             }
         }
         Content::Sequence(items) => {
             for (index, item) in items.iter().enumerate() {
-                refuse_key_references(reader, item, &path.index(index));
+                collect_references(reader, item, &path.index(index), found);
             }
         }
-        Content::Scalar(_) | Content::Alias(_) => {}
+        Content::Scalar(scalar) => {
+            for name in referenced_names(scalar.text()) {
+                found.push(Located::new(name.to_owned(), node.span(), path.clone()));
+            }
+        }
+        Content::Alias(_) => {}
     }
+}
+
+/// Returns the name of each `$param(name)` in `text`, in order.
+fn referenced_names(text: &str) -> impl Iterator<Item = &str> {
+    text.split(REFERENCE)
+        .skip(1)
+        .filter_map(|rest| rest.split_once(')').map(|(name, _)| name))
 }

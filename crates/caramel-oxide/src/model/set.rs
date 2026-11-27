@@ -152,6 +152,22 @@ impl DocumentSet {
             })
     }
 
+    /// Returns every document the reference written at `node` of `from`
+    /// reaches: one for a file, each file the listing gave for a directory.
+    pub fn targets<'s>(
+        &'s self,
+        from: &'s str,
+        node: &'s NodePath,
+    ) -> impl Iterator<Item = &'s Document> + 's {
+        self.references
+            .iter()
+            .filter(move |reference| reference.from == from && reference.node == *node)
+            .filter_map(|reference| match &reference.target {
+                Target::Path(path) => self.documents.get(path),
+                Target::UndeclaredRoot(_) => None,
+            })
+    }
+
     /// Returns each reference whose file could not be read: unresolved, and
     /// not a finding (R1.5).
     #[must_use]

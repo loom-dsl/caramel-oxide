@@ -17,7 +17,7 @@ use crate::finding::Statement;
 use crate::syntax::{Content, Node};
 
 use super::located::Located;
-use super::parameter::{Argument, Param, arguments, params, refuse_key_references};
+use super::parameter::{Argument, Param, arguments, params, references};
 use super::read::{Fields, Reader, prose_at};
 use super::transition::{Action, Transition, action_at, label_at, transitions};
 
@@ -67,6 +67,8 @@ pub struct Machine {
     pub on_failure: Option<Located<FailurePolicy>>,
     /// The templates the machine composes, in order.
     pub compose: Vec<Located<Compose>>,
+    /// Every `$param(name)` written inside a scalar, by the parameter's name.
+    pub references: Vec<Located<String>>,
 }
 
 /// R-MODEL-001's two forms of a machine.
@@ -161,7 +163,7 @@ pub struct Exit {
 
 /// Reads a machine document's body from its root mapping.
 pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Machine {
-    refuse_key_references(reader, fields.node, &fields.path);
+    let references = references(reader, fields.node, &fields.path);
     for key in ["imports", "expand"] {
         let why = "a machine reuses other machines only by composing them";
         reader.forbid(fields, key, Statement::Mach004, why);
@@ -183,6 +185,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Machine {
         budget: budget(reader, fields),
         on_failure: failure_policy(reader, fields),
         compose: compose(reader, fields),
+        references,
     }
 }
 

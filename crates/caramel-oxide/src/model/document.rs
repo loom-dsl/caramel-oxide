@@ -13,9 +13,14 @@
 use crate::finding::{Finding, NodePath, Statement};
 use crate::syntax::{self, Content, EventKind, Node, Position, Span, Tree};
 
+use super::application::{self, Application};
+use super::dialect::{self, Dialect};
 use super::located::Located;
 use super::machine::{self, Machine};
+use super::profile::{self, Profile, Selection};
 use super::read::{Fields, Reader, describe, key_text, plain, plain_integer};
+use super::rest::{self, RestDefinition};
+use super::schema::{self, ChannelSchema};
 use super::tool::{self, Declarations};
 
 /// The kinds of the language and the deprecated machine kinds (R-INTRO-003).
@@ -95,14 +100,25 @@ pub enum Kind {
 /// of an unmapped kind carries none of their size.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Body {
+    /// An application-profile.
+    Application(Box<Application>),
+    /// An agent-profile.
+    Profile(Box<Profile>),
     /// A machine.
     Machine(Box<Machine>),
-    /// A declaration unit.
+    /// A tool-selection.
+    Selection(Box<Selection>),
+    /// A tool-declaration: a declaration unit.
     Declarations(Box<Declarations>),
-    /// A kind this release does not map yet: the profiles, tool selections,
-    /// REST definitions, model dialects, channel schemas, and the deprecated
-    /// machine kinds.
-    Unmapped,
+    /// A rest-definition.
+    Rest(Box<RestDefinition>),
+    /// An llm-configuration: a model dialect.
+    Dialect(Box<Dialect>),
+    /// A channel-schema.
+    ChannelSchema(Box<ChannelSchema>),
+    /// A deprecated predecessor of `machine`, whose grammar the retired
+    /// statements held and no active statement reads (R-INTRO-003).
+    Deprecated,
 }
 
 impl Mapped {
@@ -197,16 +213,29 @@ fn read_tree(reader: &mut Reader, tree: &Tree) -> Option<Document> {
         "the root node",
     )?;
     let header = header(reader, &fields)?;
-    let body = match header.kind.value {
-        Kind::Machine => Body::Machine(Box::new(machine::read(reader, &fields))),
-        Kind::ToolDeclaration => Body::Declarations(Box::new(tool::read(reader, &fields))),
-        _ => Body::Unmapped,
-    };
+    let body = body(reader, &fields, header.kind.value);
     Some(Document {
         file: reader.file().to_owned(),
         header,
         body,
     })
+}
+
+/// Maps a document's body by the kind its header declares.
+fn body(reader: &mut Reader, fields: &Fields<'_>, kind: Kind) -> Body {
+    match kind {
+        Kind::ApplicationProfile => Body::Application(Box::new(application::read(reader, fields))),
+        Kind::AgentProfile => Body::Profile(Box::new(profile::read(reader, fields))),
+        Kind::Machine => Body::Machine(Box::new(machine::read(reader, fields))),
+        Kind::ToolSelection => Body::Selection(Box::new(profile::selection(reader, fields))),
+        Kind::ToolDeclaration => Body::Declarations(Box::new(tool::read(reader, fields))),
+        Kind::RestDefinition => Body::Rest(Box::new(rest::read(reader, fields))),
+        Kind::LlmConfiguration => Body::Dialect(Box::new(dialect::read(reader, fields))),
+        Kind::ChannelSchema => {
+            Body::ChannelSchema(Box::new(schema::channel_schema(reader, fields)))
+        }
+        Kind::MachineProfile | Kind::StageFragment | Kind::MachineTemplate => Body::Deprecated,
+    }
 }
 
 /// Reads `kind` and `schema_version`, both of which every document carries.
@@ -340,8 +369,8 @@ mod tests {
             ("a scalar root", "just text\n", &["R-INTRO-001 1:1-1:10 /"]),
             (
                 "a second document",
-                "kind: tool-selection\nschema_version: 1\n---\nb: 1\n",
-                &["R-INTRO-001 3:1-3:1 /"],
+                "kind: tool-selection\nschema_version: 1\ntools: [a]\n---\nb: 1\n",
+                &["R-INTRO-001 4:1-4:1 /"],
             ),
             (
                 "a repeated key",
@@ -374,7 +403,7 @@ mod tests {
             ),
             (
                 "a tag draws no finding",
-                "kind: !!str tool-selection\nschema_version: 1\n",
+                "kind: !!str tool-selection\nschema_version: 1\ntools: [a]\n",
                 &[],
             ),
             (

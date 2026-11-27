@@ -1,0 +1,89 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/application-keynames/governance.yaml: R-APP-001, the topology beside the governance a repository keeps"
+---
+Document {
+    file: "fixtures/specification/application-keynames/governance.yaml",
+    header: Header {
+        kind: ApplicationProfile @ 5:7-5:26 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Application(
+        Application {
+            name: Some(
+                "example" @ 7:14-7:21 /application,
+            ),
+            channels: [],
+            services: [
+                Service {
+                    id: "worker" @ 18:9-18:15 /services/0/id,
+                    ownership: Some(
+                        "local" @ 19:16-19:21 /services/0/ownership,
+                    ),
+                    source: Some(
+                        "agents/worker/profile.yaml" @ 20:13-20:39 /services/0/source,
+                    ),
+                    consumes: [],
+                    emits: [],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: Some(
+                        "applications/example/worker/profile.yaml" @ 21:19-21:59 /services/0/runtime_path,
+                    ),
+                } @ 18:5-21:59 /services/0,
+            ],
+            ownership: Some(
+                Scalar(
+                    "agent-owning",
+                ) @ 8:12-8:24 /ownership,
+            ),
+            module_status: Some(
+                Scalar(
+                    "implemented",
+                ) @ 14:16-14:27 /module_status,
+            ),
+            capabilities: Some(
+                Mapping(
+                    [
+                        (
+                            "runnable_module" @ 10:3-10:18 /capabilities/runnable_module,
+                            Mapping(
+                                [
+                                    (
+                                        "status" @ 11:5-11:11 /capabilities/runnable_module/status,
+                                        Scalar(
+                                            "implemented",
+                                        ) @ 11:13-11:24 /capabilities/runnable_module/status,
+                                    ),
+                                    (
+                                        "evidence" @ 12:5-12:13 /capabilities/runnable_module/evidence,
+                                        Sequence(
+                                            [
+                                                Scalar(
+                                                    "go test ./...",
+                                                ) @ 13:9-13:22 /capabilities/runnable_module/evidence/0,
+                                            ],
+                                        ) @ 13:7-13:22 /capabilities/runnable_module/evidence,
+                                    ),
+                                ],
+                            ) @ 11:5-13:22 /capabilities/runnable_module,
+                        ),
+                    ],
+                ) @ 10:3-13:22 /capabilities,
+            ),
+            runtime: Some(
+                Mapping(
+                    [
+                        (
+                            "mount_path" @ 16:3-16:13 /runtime/mount_path,
+                            Scalar(
+                                "/profiles",
+                            ) @ 16:15-16:24 /runtime/mount_path,
+                        ),
+                    ],
+                ) @ 16:3-16:24 /runtime,
+            ),
+        },
+    ),
+}

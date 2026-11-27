@@ -83,13 +83,15 @@ const PARSES: [(&str, Parse); 1] = [("json", Parse::Json)];
 /// The largest exit code a process returns.
 const MAX_EXIT: u64 = 255;
 
-/// One entry of a tool's `side_effects`.
+/// One entry of a tool's or a REST operation's `side_effects`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SideEffect {
     /// The kind of effect, such as `filesystem_write`.
     pub kind: Option<Located<String>>,
     /// What the effect reaches.
     pub target: Option<Located<String>>,
+    /// The state the effect leaves its target in, as a REST operation writes it.
+    pub state: Option<Located<String>>,
     /// Prose about the effect.
     pub description: Option<Located<String>>,
 }
@@ -145,25 +147,30 @@ pub enum Parse {
     Json,
 }
 
-/// Reads a tool's `side_effects`.
-pub(super) fn side_effects(reader: &mut Reader, tool: &Fields<'_>) -> Vec<Located<SideEffect>> {
-    const STATEMENT: Statement = Statement::Tool007;
+/// Reads a tool's or a REST operation's `side_effects`, under the statement
+/// that gives the entry its effects.
+pub(super) fn side_effects(
+    reader: &mut Reader,
+    tool: &Fields<'_>,
+    statement: Statement,
+) -> Vec<Located<SideEffect>> {
     let Some(field) = tool.get("side_effects") else {
         return Vec::new();
     };
     let what = "`side_effects`";
-    let Some(items) = reader.items(field.value, &field.path, STATEMENT, what) else {
+    let Some(items) = reader.items(field.value, &field.path, statement, what) else {
         return Vec::new();
     };
     let mut effects = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let path = field.path.index(index);
-        let Some(entry) = reader.fields(item, &path, STATEMENT, "a side effect") else {
+        let Some(entry) = reader.fields(item, &path, statement, "a side effect") else {
             continue;
         };
         let effect = SideEffect {
-            kind: reader.text_at(&entry, "kind", STATEMENT),
-            target: reader.text_at(&entry, "target", STATEMENT),
+            kind: reader.text_at(&entry, "kind", statement),
+            target: reader.text_at(&entry, "target", statement),
+            state: reader.text_at(&entry, "state", statement),
             description: prose_at(&entry, "description"),
         };
         effects.push(Located::new(effect, item.span(), path));

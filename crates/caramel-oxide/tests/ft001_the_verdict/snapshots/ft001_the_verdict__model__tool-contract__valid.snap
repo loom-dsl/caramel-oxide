@@ -68,6 +68,7 @@ Document {
                             target: Some(
                                 "notes" @ 21:41-21:46 /tools/0/side_effects/0/target,
                             ),
+                            state: None,
                             description: Some(
                                 "Reads the note file." @ 21:61-21:81 /tools/0/side_effects/0/description,
                             ),
@@ -141,6 +142,7 @@ Document {
                             target: Some(
                                 "notes" @ 36:42-36:47 /tools/1/side_effects/0/target,
                             ),
+                            state: None,
                             description: Some(
                                 "Writes the note file." @ 36:62-36:83 /tools/1/side_effects/0/description,
                             ),
@@ -223,6 +225,7 @@ Document {
                             target: Some(
                                 "tracker" @ 52:38-52:45 /tools/2/side_effects/0/target,
                             ),
+                            state: None,
                             description: Some(
                                 "Creates a ticket." @ 52:60-52:77 /tools/2/side_effects/0/description,
                             ),
@@ -245,6 +248,7 @@ Document {
                     ),
                 } @ 39:5-54:84 /tools/2,
             ],
+            types: [],
             expand: [],
         },
     ),

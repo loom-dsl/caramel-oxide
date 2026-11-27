@@ -16,6 +16,7 @@ Document {
             params: [],
             imports: [],
             tools: [],
+            types: [],
             expand: [
                 Expansion {
                     fragment: "../../units/start-service-fragment.yaml" @ 10:15-10:54 /expand/0/fragment,

@@ -121,6 +121,7 @@ Document {
                     undo: None,
                 } @ 8:5-26:30 /tools/0,
             ],
+            types: [],
             expand: [],
         },
     ),

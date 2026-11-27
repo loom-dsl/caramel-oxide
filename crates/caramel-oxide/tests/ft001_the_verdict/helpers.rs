@@ -35,6 +35,37 @@ pub fn spec_yaml_files() -> Vec<String> {
     files
 }
 
+/// Returns every fixture language.yaml holds valid for an active statement,
+/// as the statement's id and the fixture's path under v2.0/.
+pub fn valid_fixtures() -> Vec<(String, String)> {
+    let text = read_spec("language.yaml");
+    let tree = caramel_oxide::syntax::parse(&text).expect("language.yaml is YAML");
+    let root = tree.root().expect("language.yaml holds a document");
+    let statements = entry(root, "statements").expect("language.yaml lists statements");
+    let mut valid = Vec::new();
+    for statement in items(statements) {
+        if entry(statement, "status").is_some() {
+            continue;
+        }
+        let id = entry(statement, "id")
+            .and_then(scalar)
+            .expect("a statement has an id");
+        for evidence in entry(statement, "acceptance")
+            .map(items)
+            .unwrap_or_default()
+        {
+            let fixture = entry(evidence, "assertion").and_then(scalar) == Some("fixture");
+            let holds = entry(evidence, "verdict").and_then(scalar) == Some("valid");
+            if let (true, true, Some(path)) =
+                (fixture, holds, entry(evidence, "path").and_then(scalar))
+            {
+                valid.push((id.to_owned(), path.to_owned()));
+            }
+        }
+    }
+    valid
+}
+
 /// Renders a tree as an outline, one node per line, then its events.
 pub fn render(tree: &Tree) -> String {
     let mut out = String::new();
@@ -79,6 +110,30 @@ pub fn at(span: Span) -> String {
         start.offset(),
         end.offset()
     )
+}
+
+fn entry<'n>(node: &'n Node, key: &str) -> Option<&'n Node> {
+    let Content::Mapping(entries) = node.content() else {
+        return None;
+    };
+    entries
+        .iter()
+        .find(|entry| scalar(entry.key()) == Some(key))
+        .map(|entry| entry.value())
+}
+
+fn items(node: &Node) -> &[Node] {
+    match node.content() {
+        Content::Sequence(items) => items,
+        _ => &[],
+    }
+}
+
+fn scalar(node: &Node) -> Option<&str> {
+    match node.content() {
+        Content::Scalar(scalar) => Some(scalar.text()),
+        _ => None,
+    }
 }
 
 fn collect_yaml(dir: &Path, prefix: &str, files: &mut Vec<String>) {

@@ -1,0 +1,32 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/document-kind/valid.yaml: R-INTRO-003, an agent-profile whose `tools` is one path"
+---
+Document {
+    file: "fixtures/specification/document-kind/valid.yaml",
+    header: Header {
+        kind: AgentProfile @ 5:7-5:20 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Profile(
+        Profile {
+            name: Some(
+                "worker" @ 7:7-7:13 /name,
+            ),
+            machine: Some(
+                "machine.yaml" @ 8:10-8:22 /machine,
+            ),
+            tools: [
+                "tools.yaml" @ 9:8-9:18 /tools,
+            ],
+            tool_declarations: [],
+            tool_config_dirs: [],
+            rest_definitions: [],
+            rest_config_dirs: [],
+            directory: None,
+            libraries: [],
+            action_channels: [],
+            assurance: None,
+        },
+    ),
+}

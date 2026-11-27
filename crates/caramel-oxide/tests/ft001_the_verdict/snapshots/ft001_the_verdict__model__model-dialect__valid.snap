@@ -1,0 +1,116 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/model-dialect/valid.yaml: R-MODEL-007, a chat dialect"
+---
+Document {
+    file: "fixtures/specification/model-dialect/valid.yaml",
+    header: Header {
+        kind: LlmConfiguration @ 5:7-5:24 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Dialect(
+        Dialect {
+            unit: Some(
+                "example-chat-dialect" @ 7:7-7:27 /unit,
+            ),
+            provider_name: Some(
+                "example" @ 8:16-8:23 /provider_name,
+            ),
+            method: None,
+            path: Some(
+                "/v1/chat" @ 9:7-9:15 /path,
+            ),
+            auth: Some(
+                Mapping(
+                    [
+                        (
+                            "type" @ 11:3-11:7 /auth/type,
+                            Scalar(
+                                "bearer",
+                            ) @ 11:9-11:15 /auth/type,
+                        ),
+                        (
+                            "token_ref" @ 12:3-12:12 /auth/token_ref,
+                            Scalar(
+                                "EXAMPLE_API_KEY",
+                            ) @ 12:14-12:29 /auth/token_ref,
+                        ),
+                    ],
+                ) @ 11:3-12:29 /auth,
+            ),
+            body: Some(
+                Mapping(
+                    [
+                        (
+                            "model" @ 14:3-14:8 /body/model,
+                            Scalar(
+                                "{{ params.model }}",
+                            ) @ 14:10-14:30 /body/model,
+                        ),
+                        (
+                            "messages" @ 15:3-15:11 /body/messages,
+                            Scalar(
+                                "{{ params.messages }}",
+                            ) @ 15:13-15:36 /body/messages,
+                        ),
+                        (
+                            "temperature" @ 16:3-16:14 /body/temperature,
+                            Scalar(
+                                "{{ params.temperature }}",
+                            ) @ 16:16-16:42 /body/temperature,
+                        ),
+                    ],
+                ) @ 14:3-16:42 /body,
+            ),
+            response: Some(
+                Reply {
+                    text: Some(
+                        "$.choices.0.message.content" @ 18:9-18:36 /response/text,
+                    ),
+                    text_required: Some(
+                        true @ 19:18-19:22 /response/text_required,
+                    ),
+                    input_tokens: Some(
+                        "$.usage.prompt_tokens" @ 20:17-20:38 /response/input_tokens,
+                    ),
+                    output_tokens: Some(
+                        "$.usage.completion_tokens" @ 21:18-21:43 /response/output_tokens,
+                    ),
+                } @ 18:3-21:43 /response,
+            ),
+            failures: [
+                Answer {
+                    status: [
+                        401 @ 23:15-23:18 /failures/0/status/0,
+                        403 @ 23:20-23:23 /failures/0/status/1,
+                    ],
+                    stage: None,
+                    signal: Some(
+                        "ProviderUnauthorized" @ 23:34-23:54 /failures/0/signal,
+                    ),
+                } @ 23:5-23:55 /failures/0,
+                Answer {
+                    status: [
+                        429 @ 24:15-24:18 /failures/1/status/0,
+                    ],
+                    stage: None,
+                    signal: Some(
+                        "ProviderThrottled" @ 24:29-24:46 /failures/1/signal,
+                    ),
+                } @ 24:5-24:47 /failures/1,
+                Answer {
+                    status: [
+                        500 @ 25:15-25:18 /failures/2/status/0,
+                        502 @ 25:20-25:23 /failures/2/status/1,
+                        503 @ 25:25-25:28 /failures/2/status/2,
+                        504 @ 25:30-25:33 /failures/2/status/3,
+                    ],
+                    stage: None,
+                    signal: Some(
+                        "ProviderUnavailable" @ 25:44-25:63 /failures/2/signal,
+                    ),
+                } @ 25:5-25:64 /failures/2,
+            ],
+        },
+    ),
+}

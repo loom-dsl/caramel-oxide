@@ -297,6 +297,67 @@ impl Reader {
     }
 }
 
+impl Reader {
+    /// Reads the positive integer at `key` when the mapping has one.
+    pub(super) fn positive_at(
+        &mut self,
+        fields: &Fields<'_>,
+        key: &str,
+        statement: Statement,
+    ) -> Option<Located<u64>> {
+        let number = self.integer_at(fields, key, statement)?;
+        if number.value == 0 {
+            let message = format!("`{key}` is 0, and it is a positive integer");
+            self.refuse(statement, number.span, &number.node, message);
+            return None;
+        }
+        Some(number)
+    }
+
+    /// Reads the sequence of non-negative integers at `key`, empty when the
+    /// mapping has none.
+    pub(super) fn integers_at(
+        &mut self,
+        fields: &Fields<'_>,
+        key: &str,
+        statement: Statement,
+    ) -> Vec<Located<u64>> {
+        let Some(field) = fields.get(key) else {
+            return Vec::new();
+        };
+        let what = format!("`{key}`");
+        let Some(items) = self.items(field.value, &field.path, statement, &what) else {
+            return Vec::new();
+        };
+        let mut numbers = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            let path = field.path.index(index);
+            if let Some(number) = plain(item).and_then(plain_integer) {
+                numbers.push(Located::new(number, item.span(), path));
+            } else {
+                let message = format!("an entry of {what} is not a non-negative integer");
+                self.refuse(statement, item.span(), &path, message);
+            }
+        }
+        numbers
+    }
+
+    /// Reads the text at `key` as a lowercase-kebab name, refusing any other.
+    pub(super) fn kebab_at(
+        &mut self,
+        fields: &Fields<'_>,
+        key: &str,
+        statement: Statement,
+    ) -> Option<Located<String>> {
+        let name = self.text_at(fields, key, statement)?;
+        if !is_kebab(&name.value) {
+            let message = format!("`{key}` is `{}`, not a lowercase-kebab name", name.value);
+            self.refuse(statement, name.span, &name.node, message);
+        }
+        Some(name)
+    }
+}
+
 impl<'n> Fields<'n> {
     /// Returns the first entry whose keyname is `key`.
     pub(super) fn get(&self, key: &str) -> Option<Field<'n>> {
@@ -404,6 +465,18 @@ pub(super) fn plain_integer(text: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+/// Reports whether `text` is lowercase-kebab: lowercase letters and digits
+/// in words joined by single hyphens.
+pub(super) fn is_kebab(text: &str) -> bool {
+    !text.is_empty()
+        && text.split('-').all(|word| {
+            !word.is_empty()
+                && word
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        })
+}
+
 /// Names a node's form for a message.
 pub(super) fn describe(content: &Content) -> &'static str {
     match content {
@@ -425,6 +498,16 @@ fn is_null(text: &str, style: ScalarStyle) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kebab_names_are_lowercase_words_joined_by_hyphens() {
+        for good in ["issue", "ready-issue", "audit2-report"] {
+            assert!(is_kebab(good), "accepts {good}");
+        }
+        for bad in ["", "Ready", "ready_issue", "-x", "x-", "a--b"] {
+            assert!(!is_kebab(bad), "refuses {bad:?}");
+        }
+    }
 
     #[test]
     fn plain_integers_follow_the_core_schema() {

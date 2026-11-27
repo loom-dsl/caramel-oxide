@@ -1,0 +1,142 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/application-channel-attributes/valid.yaml: R-APP-010, a channel's transport, reliability, and rate limit"
+---
+Document {
+    file: "fixtures/specification/application-channel-attributes/valid.yaml",
+    header: Header {
+        kind: ApplicationProfile @ 5:7-5:26 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Application(
+        Application {
+            name: Some(
+                "coding-agent-demo" @ 7:14-7:31 /application,
+            ),
+            channels: [
+                Channel {
+                    id: "candidate" @ 13:10-13:19 /channels/0/id,
+                    schema: Some(
+                        "agents/channels/candidate.yaml" @ 13:29-13:59 /channels/0/schema,
+                    ),
+                    pattern: None,
+                    transport: Some(
+                        Rest @ 13:72-13:76 /channels/0/transport,
+                    ),
+                    reliability: Some(
+                        AtLeastOnce @ 13:91-13:104 /channels/0/reliability,
+                    ),
+                    rate_limit: Some(
+                        10 @ 13:127-13:131 /channels/0/policy/rate_limit,
+                    ),
+                } @ 13:5-13:133 /channels/0,
+                Channel {
+                    id: "review" @ 14:10-14:16 /channels/1/id,
+                    schema: Some(
+                        "agents/channels/review.yaml" @ 14:26-14:53 /channels/1/schema,
+                    ),
+                    pattern: None,
+                    transport: None,
+                    reliability: None,
+                    rate_limit: None,
+                } @ 14:5-14:54 /channels/1,
+                Channel {
+                    id: "closure" @ 15:10-15:17 /channels/2/id,
+                    schema: Some(
+                        "agents/channels/closure.yaml" @ 15:27-15:55 /channels/2/schema,
+                    ),
+                    pattern: None,
+                    transport: None,
+                    reliability: None,
+                    rate_limit: None,
+                } @ 15:5-15:56 /channels/2,
+            ],
+            services: [
+                Service {
+                    id: "executor" @ 17:10-17:18 /services/0/id,
+                    ownership: Some(
+                        "catalog" @ 17:31-17:38 /services/0/ownership,
+                    ),
+                    source: Some(
+                        "agents/executor/profile.yaml" @ 17:48-17:76 /services/0/source,
+                    ),
+                    consumes: [
+                        "review" @ 17:89-17:95 /services/0/consumes/0,
+                    ],
+                    emits: [
+                        "candidate" @ 17:106-17:115 /services/0/emits/0,
+                    ],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: None,
+                } @ 17:5-17:117 /services/0,
+                Service {
+                    id: "critic" @ 18:10-18:16 /services/1/id,
+                    ownership: Some(
+                        "catalog" @ 18:29-18:36 /services/1/ownership,
+                    ),
+                    source: Some(
+                        "agents/critic/profile.yaml" @ 18:46-18:72 /services/1/source,
+                    ),
+                    consumes: [
+                        "candidate" @ 18:85-18:94 /services/1/consumes/0,
+                    ],
+                    emits: [
+                        "review" @ 18:105-18:111 /services/1/emits/0,
+                        "closure" @ 18:113-18:120 /services/1/emits/1,
+                    ],
+                    listens: [],
+                    budget: Some(
+                        5 @ 18:131-18:132 /services/1/budget,
+                    ),
+                    instances: None,
+                    runtime_path: None,
+                } @ 18:5-18:133 /services/1,
+                Service {
+                    id: "planner" @ 19:10-19:17 /services/2/id,
+                    ownership: Some(
+                        "local" @ 19:30-19:35 /services/2/ownership,
+                    ),
+                    source: Some(
+                        "agents/planner/profile.yaml" @ 19:45-19:72 /services/2/source,
+                    ),
+                    consumes: [
+                        "closure" @ 19:85-19:92 /services/2/consumes/0,
+                    ],
+                    emits: [],
+                    listens: [],
+                    budget: None,
+                    instances: None,
+                    runtime_path: None,
+                } @ 19:5-19:94 /services/2,
+            ],
+            ownership: Some(
+                Scalar(
+                    "composition-only",
+                ) @ 8:12-8:28 /ownership,
+            ),
+            module_status: None,
+            capabilities: Some(
+                Mapping(
+                    [
+                        (
+                            "runnable_module" @ 10:3-10:18 /capabilities/runnable_module,
+                            Mapping(
+                                [
+                                    (
+                                        "status" @ 11:5-11:11 /capabilities/runnable_module/status,
+                                        Scalar(
+                                            "planned",
+                                        ) @ 11:13-11:20 /capabilities/runnable_module/status,
+                                    ),
+                                ],
+                            ) @ 11:5-11:20 /capabilities/runnable_module,
+                        ),
+                    ],
+                ) @ 10:3-11:20 /capabilities,
+            ),
+            runtime: None,
+        },
+    ),
+}

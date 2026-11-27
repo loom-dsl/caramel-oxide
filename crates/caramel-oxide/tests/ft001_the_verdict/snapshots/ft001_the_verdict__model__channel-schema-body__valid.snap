@@ -1,0 +1,60 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/channel-schema-body/valid.yaml: R-TOOL-004, a channel schema's object body"
+---
+Document {
+    file: "fixtures/specification/channel-schema-body/valid.yaml",
+    header: Header {
+        kind: ChannelSchema @ 5:7-5:21 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: ChannelSchema(
+        ChannelSchema {
+            schema: Shape(
+                Shape {
+                    json_type: Some(
+                        Object @ 7:7-7:13 /type,
+                    ),
+                    properties: [
+                        NamedSchema {
+                            name: "workspace_id" @ 9:3-9:15 /properties/workspace_id,
+                            schema: Shape(
+                                Shape {
+                                    json_type: Some(
+                                        String @ 9:24-9:30 /properties/workspace_id/type,
+                                    ),
+                                    properties: [],
+                                    required: [],
+                                    items: None,
+                                    values: [],
+                                    description: None,
+                                },
+                            ) @ 9:17-9:31 /properties/workspace_id,
+                        },
+                        NamedSchema {
+                            name: "attempt" @ 10:3-10:10 /properties/attempt,
+                            schema: Shape(
+                                Shape {
+                                    json_type: Some(
+                                        Integer @ 10:19-10:26 /properties/attempt/type,
+                                    ),
+                                    properties: [],
+                                    required: [],
+                                    items: None,
+                                    values: [],
+                                    description: None,
+                                },
+                            ) @ 10:12-10:27 /properties/attempt,
+                        },
+                    ],
+                    required: [
+                        "workspace_id" @ 11:12-11:24 /required/0,
+                    ],
+                    items: None,
+                    values: [],
+                    description: None,
+                },
+            ) @ 5:1-11:25 /,
+        },
+    ),
+}

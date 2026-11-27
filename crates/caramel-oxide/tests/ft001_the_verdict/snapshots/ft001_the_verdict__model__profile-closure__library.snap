@@ -1,0 +1,39 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/profile-closure/library.yaml: R-PROF-008, a profile declaring a library root"
+---
+Document {
+    file: "fixtures/specification/profile-closure/library.yaml",
+    header: Header {
+        kind: AgentProfile @ 4:7-4:20 /kind,
+        schema_version: 1 @ 5:17-5:18 /schema_version,
+    },
+    body: Profile(
+        Profile {
+            name: Some(
+                "closure-example" @ 6:7-6:22 /name,
+            ),
+            machine: Some(
+                "../../units/closure/machine.yaml" @ 7:10-7:42 /machine,
+            ),
+            tools: [
+                "../../units/closure/tools.yaml" @ 8:9-8:39 /tools/0,
+            ],
+            tool_declarations: [
+                "../../units/closure/library-import.yaml" @ 9:21-9:60 /tool_declarations/0,
+            ],
+            tool_config_dirs: [],
+            rest_definitions: [],
+            rest_config_dirs: [],
+            directory: None,
+            libraries: [
+                Library {
+                    name: "demo-lib" @ 10:13-10:21 /libraries/demo-lib,
+                    path: "../../units/closure/lib" @ 10:23-10:46 /libraries/demo-lib,
+                },
+            ],
+            action_channels: [],
+            assurance: None,
+        },
+    ),
+}

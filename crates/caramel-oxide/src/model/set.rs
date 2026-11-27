@@ -91,6 +91,7 @@ pub struct DocumentSet {
     references: Vec<Reference>,
     unreadable: BTreeSet<String>,
     roots: BTreeMap<String, String>,
+    positions: BTreeMap<String, &'static [Kind]>,
 }
 
 /// The exchange that gathers a declaration set.
@@ -140,6 +141,14 @@ impl DocumentSet {
     #[must_use]
     pub fn library_roots(&self) -> &BTreeMap<String, String> {
         &self.roots
+    }
+
+    /// Returns every named entry that stands at a position, with the kinds
+    /// that position accepts (R-INTRO-004).
+    pub fn entry_positions(&self) -> impl Iterator<Item = (&str, &'static [Kind])> {
+        self.positions
+            .iter()
+            .map(|(path, kinds)| (path.as_str(), *kinds))
     }
 
     /// Returns every reference between the set's documents.
@@ -220,6 +229,16 @@ impl Loading {
         let path = normalize(path);
         self.named.insert(path.clone());
         self.need(Need::Read(path));
+    }
+
+    /// Names a file as an entry document standing at a position that
+    /// accepts `kinds`, as a document a reference reaches is held to its
+    /// position's kinds (srd018-the-verdict R1.2). A host that checks one
+    /// document in the place another would name it, such as a channel's
+    /// schema, names it so.
+    pub fn name_file_at(&mut self, path: &str, kinds: &'static [Kind]) {
+        self.set.positions.insert(normalize(path), kinds);
+        self.name_file(path);
     }
 
     /// Names a directory, every YAML file beneath which is an entry (R1.1).

@@ -3,7 +3,7 @@
 
 id: st007-the-checker
 title: "Every fixtured static statement passes the sweep"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 context:
   owner: Product Owner, Loom engines

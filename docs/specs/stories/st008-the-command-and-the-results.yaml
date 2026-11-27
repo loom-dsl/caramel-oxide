@@ -3,7 +3,7 @@
 
 id: st008-the-command-and-the-results
 title: "caramel check says the verdict and writes the results file"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 context:
   owner: Product Owner, Loom engines

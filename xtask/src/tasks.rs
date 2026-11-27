@@ -17,6 +17,18 @@ const CORE_CRATE: &str = "caramel-oxide";
 /// The target the core must build for with no host at all (srd018 R5.2).
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
 
+/// The crate whose tests call the core's checker from a wasm32 build
+/// (st008 R1.3).
+const SMOKE_CRATE: &str = "caramel-oxide-wasm-smoke";
+
+/// The wasm32 target the smoke test builds for: the core's code is the same
+/// as on wasm32-unknown-unknown, and WASI gives the test harness a way to
+/// report.
+const SMOKE_TARGET: &str = "wasm32-wasip1";
+
+/// The runtime .cargo/config.toml names as the smoke target's runner.
+const SMOKE_RUNNER: &str = "wasmtime";
+
 /// One named step of a composite gate.
 type Stage<'a> = (&'a str, Box<dyn FnOnce() -> Result<()> + 'a>);
 
@@ -40,8 +52,8 @@ pub fn test_release(rel: ReleaseId) -> Result<()> {
 }
 
 /// Runs the full gate: formatting, lints, the vendored specification against
-/// its pin, tests, the core's wasm32 build, the specification audit, then
-/// advisories.
+/// its pin, tests, the core's wasm32 build, the wasm32 smoke test, the
+/// specification audit, then advisories.
 ///
 /// The pin check runs before the tests, which read the vendored copy, so a
 /// drifted copy is reported as drift rather than as a failing snapshot.
@@ -63,9 +75,38 @@ pub fn ci() -> Result<()> {
             "wasm32",
             Box::new(|| cargo(&["build", "--package", CORE_CRATE, "--target", WASM_TARGET])),
         ),
+        ("wasm32-smoke", Box::new(wasm32_smoke)),
         ("audit", Box::new(audit::run)),
         ("advisories", Box::new(advisories)),
     ])
+}
+
+/// Runs the wasm32 smoke test: the smoke crate's tests built for
+/// wasm32-wasip1 and run under wasmtime (st008 R1.3).
+///
+/// # Errors
+///
+/// Returns an error when wasmtime is not installed, naming how to install it:
+/// the stage fails rather than skips, since a gate that passes without
+/// running the test would claim what it never checked. Returns cargo's error
+/// when a test fails.
+pub fn wasm32_smoke() -> Result<()> {
+    wasm32_smoke_with(SMOKE_RUNNER)
+}
+
+/// As [`wasm32_smoke`], with the runner injected so tests substitute a
+/// missing one.
+fn wasm32_smoke_with(runner: &str) -> Result<()> {
+    match Command::new(runner).arg("--version").output() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
+            "{runner} is not installed, and the wasm32 smoke test runs on it: install it \
+             (curl https://wasmtime.dev/install.sh -sSf | bash, or brew install wasmtime) \
+             and put it on PATH"
+        ),
+        Err(source) => Err(source).with_context(|| format!("running {runner} --version")),
+        Ok(output) if !output.status.success() => bail!("{runner} --version failed"),
+        Ok(_) => cargo(&["test", "--package", SMOKE_CRATE, "--target", SMOKE_TARGET]),
+    }
 }
 
 /// Checks the dependency tree against the `RustSec` advisory database.
@@ -280,18 +321,41 @@ mod tests {
     }
 
     #[test]
+    fn the_wasm32_smoke_stage_fails_when_its_runner_is_absent() {
+        let err = wasm32_smoke_with("definitely-not-wasmtime-xyz")
+            .expect_err("a missing runner fails the stage rather than skipping it");
+        let message = err.to_string();
+        assert!(message.contains("is not installed"), "{message}");
+        assert!(
+            message.contains("wasmtime.dev"),
+            "names how to install it: {message}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_wasm32_smoke_stage_fails_when_its_runner_does_not_run() {
+        let tool = fake_tool("fake-wasmtime-broken", 1);
+        let err = wasm32_smoke_with(tool.to_str().expect("utf-8 path"))
+            .expect_err("a runner that cannot report its version fails the stage");
+        assert!(err.to_string().contains("--version failed"), "{err}");
+    }
+
+    #[test]
     fn ci_keeps_the_existing_stage_order_with_advisories_last() {
         // The stage list is data; assert its names and order without running
         // the stages themselves, so the contract of GH-26 is pinned: the four
         // existing stages keep their order and semantics, advisories appends.
         // GH-103 adds the spec pin before the tests that read the vendored
-        // copy, and the core's wasm32 build after them.
+        // copy, and the core's wasm32 build after them; GH-111 the wasm32
+        // smoke test after the build.
         let expected = [
             "fmt",
             "clippy",
             "spec-pin",
             "test",
             "wasm32",
+            "wasm32-smoke",
             "audit",
             "advisories",
         ];

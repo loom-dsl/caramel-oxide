@@ -202,6 +202,8 @@ impl SourceCode for Source<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write;
+
     use caramel_oxide::check;
     use caramel_oxide::model::{Loading, Need};
 
@@ -240,6 +242,27 @@ mod tests {
             "{line}"
         );
         assert!(!line.contains('\n'));
+    }
+
+    #[test]
+    fn the_json_record_is_the_core_s_record_byte_for_byte() {
+        // A state named with every control character, a quotation mark, a
+        // reverse solidus, a solidus, DEL, and a letter beyond ASCII.
+        let controls = (0..0x20_u8).fold(String::new(), |mut controls, byte| {
+            // Writing to a String cannot fail.
+            let _ = write!(controls, "\\x{byte:02x}");
+            controls
+        });
+        let name = format!("{controls}\\\"\\\\/\\x7fé");
+        let text = MACHINE.replace("next: Gone", &format!("next: \"{name}\""));
+        let refusal = check::check_texts(&[("m.yaml", &text)]).expect_err("refused");
+        let escaped = |finding: &Finding| finding.message().contains("\u{1f}\"\\/\u{7f}é");
+        let reached = refusal.findings().iter().any(escaped);
+        assert!(reached, "the name reaches a message");
+        for finding in refusal.findings() {
+            let line = json(finding).expect("a record serializes");
+            assert_eq!(line, check::json_line(finding));
+        }
     }
 
     #[test]

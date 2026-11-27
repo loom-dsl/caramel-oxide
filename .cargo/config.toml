@@ -1,2 +1,7 @@
 [alias]
 xtask = "run --package xtask --"
+
+# The wasm32 smoke test's tests build for wasm32-wasip1 and run under
+# wasmtime, which `cargo xtask ci` requires on PATH (st008 R1.3).
+[target.wasm32-wasip1]
+runner = "wasmtime"

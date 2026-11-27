@@ -1,6 +1,8 @@
 [toolchain]
 channel = "1.97.1"
 components = ["rustfmt", "clippy"]
-# The core crate builds for this target in `cargo xtask ci` (srd018-the-verdict
-# R5.2), so every machine that runs the gate has it installed.
-targets = ["wasm32-unknown-unknown"]
+# The core crate builds for wasm32-unknown-unknown in `cargo xtask ci`
+# (srd018-the-verdict R5.2), and the wasm32 smoke test builds for wasm32-wasip1
+# and runs under wasmtime (st008 R1.3), so every machine that runs the gate has
+# both installed.
+targets = ["wasm32-unknown-unknown", "wasm32-wasip1"]

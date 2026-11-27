@@ -1,3 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/caramel-oxide", "crates/caramel-oxide-cli", "xtask"]
+members = [
+    "crates/caramel-oxide",
+    "crates/caramel-oxide-cli",
+    "crates/caramel-oxide-wasm-smoke",
+    "xtask",
+]

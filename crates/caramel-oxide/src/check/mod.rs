@@ -13,6 +13,9 @@
 //!
 //! [`check`] consumes a set and returns it as a [`Checked`] value, or its
 //! [`Refusal`], never both (decision 3, srd018-the-verdict R5.3).
+//! [`check_texts`] does the same over texts a host already holds, and
+//! [`json_lines`] writes findings as srd018-the-verdict R3.2's records, so
+//! the wasm32 build's caller gets what `caramel check --format json` writes.
 
 mod app;
 mod closure;
@@ -26,6 +29,7 @@ mod graph;
 mod names;
 mod params;
 mod profiles;
+mod record;
 mod rest;
 mod tools;
 
@@ -35,7 +39,8 @@ mod tests_support;
 use crate::finding::{Finding, Statement};
 use crate::model::DocumentSet;
 
-pub use gate::{Checked, Refusal, check};
+pub use gate::{Checked, Refusal, check, check_texts};
+pub use record::{json_line, json_lines};
 
 /// A check: a pure function from a loaded set to the findings citing its
 /// statement.

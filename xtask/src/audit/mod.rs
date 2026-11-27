@@ -52,6 +52,7 @@ const CHECKS: &[Check] = &[
     index::index_resolution,
     index::test_case_traces,
     naming::filename_conventions,
+    naming::suite_fields,
     naming::test_fn_names,
     interfaces::interface_resolution,
     interfaces::srd_interface_references,

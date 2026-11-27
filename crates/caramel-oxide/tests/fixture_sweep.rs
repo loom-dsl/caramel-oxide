@@ -11,10 +11,15 @@
 //! the findings that cite its owning statement (srd018-the-verdict R6.2): a
 //! valid fixture passes with none, an invalid one with at least one.
 //!
+//! R-APP-011's fixtures are each the schema a channel names, not an
+//! application naming it, so each is named as an entry standing where a
+//! channel's schema goes, and its kind is held to that position.
+//!
 //! A statement the check component decides passes when every fixture it names
-//! passes. A statement with no check yet is pending; its invalid fixtures the
-//! model's refusals already decide pass through the model, and any fixture
-//! the model decides against its verdict fails the sweep.
+//! passes. A statement with no check would be pending, its invalid fixtures
+//! the model's refusals decide passing through the model; every statement the
+//! set names is decided, so a fixture left pending fails the sweep, as does
+//! any fixture decided against its verdict.
 //!
 //! One test function per statement, named as the suite's `test_fn`, sweeps
 //! that statement's fixtures; `fixture_sweep_summary` sweeps them all and
@@ -26,7 +31,7 @@ use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check;
-use caramel_oxide::model::{DocumentSet, Listed, Loading, Need};
+use caramel_oxide::model::{DocumentSet, Kind, Listed, Loading, Need};
 use caramel_oxide::syntax::{self, Content, Node};
 use caramel_oxide::{Finding, Statement};
 
@@ -37,6 +42,11 @@ const SPEC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/loom-specificatio
 const STATEMENTS: usize = 51;
 const FIXTURES: usize = 203;
 const VALID: usize = 60;
+
+/// The statements whose fixtures stand where a document of a kind goes,
+/// rather than as entries any kind may fill: R-APP-011's are the schemas
+/// channels name.
+const POSITIONS: &[(&str, &[Kind])] = &[("R-APP-011", &[Kind::ChannelSchema])];
 
 /// One fixture of the set.
 struct Fixture {
@@ -139,22 +149,7 @@ sweeps! {
 #[test]
 fn fixture_sweep_summary() {
     let fixtures = fixtures();
-    assert_eq!(fixtures.len(), FIXTURES, "the suite's 203 fixtures");
-    assert_eq!(
-        fixtures.iter().filter(|fixture| fixture.valid).count(),
-        VALID
-    );
-    let statements: Vec<&str> = ordered_statements(&fixtures);
-    assert_eq!(statements.len(), STATEMENTS, "the suite's 51 statements");
-    let mut swept_order: Vec<&str> = SWEPT.to_vec();
-    let mut statement_order = statements.clone();
-    swept_order.sort_unstable();
-    statement_order.sort_unstable();
-    assert_eq!(
-        swept_order, statement_order,
-        "a test function per statement"
-    );
-
+    assert_suite_counts(&fixtures);
     let swept: Vec<Swept> = fixtures.into_iter().map(sweep).collect();
     let mut groups: BTreeMap<&str, [usize; 3]> = BTreeMap::new();
     for fixture in &swept {
@@ -179,9 +174,31 @@ fn fixture_sweep_summary() {
         decided.join(" ")
     );
     assert_eq!(totals[1], 0, "no fixture fails the sweep");
+    assert_eq!(totals[2], 0, "no fixture is pending");
 }
 
-/// Sweeps one statement's fixtures, printing each, and fails when any fails.
+/// Holds the fixture set to the suite's counts, with a test function per
+/// statement.
+fn assert_suite_counts(fixtures: &[Fixture]) {
+    assert_eq!(fixtures.len(), FIXTURES, "the suite's 203 fixtures");
+    assert_eq!(
+        fixtures.iter().filter(|fixture| fixture.valid).count(),
+        VALID
+    );
+    let statements: Vec<&str> = ordered_statements(fixtures);
+    assert_eq!(statements.len(), STATEMENTS, "the suite's 51 statements");
+    let mut swept_order: Vec<&str> = SWEPT.to_vec();
+    let mut statement_order = statements.clone();
+    swept_order.sort_unstable();
+    statement_order.sort_unstable();
+    assert_eq!(
+        swept_order, statement_order,
+        "a test function per statement"
+    );
+}
+
+/// Sweeps one statement's fixtures, printing each, and fails when any fails
+/// or is pending.
 fn assert_statement_sweeps(statement: &str) {
     let fixtures: Vec<Fixture> = fixtures()
         .into_iter()
@@ -197,7 +214,7 @@ fn assert_statement_sweeps(statement: &str) {
     }
     let failed: Vec<String> = swept
         .iter()
-        .filter(|fixture| fixture.outcome == Outcome::Failed)
+        .filter(|fixture| fixture.outcome != Outcome::Passed)
         .map(report)
         .collect();
     assert!(
@@ -211,7 +228,11 @@ fn assert_statement_sweeps(statement: &str) {
 
 /// Gathers a fixture's set and reads its verdict against its statement.
 fn sweep(fixture: Fixture) -> Swept {
-    let set = gather(&fixture.path);
+    let position = POSITIONS
+        .iter()
+        .find(|(statement, _)| *statement == fixture.statement)
+        .map(|(_, kinds)| *kinds);
+    let set = gather(&fixture.path, position);
     let findings = check::findings(&set);
     let cites = |finding: &&Finding| finding.statement().id() == fixture.statement;
     let cited = findings.iter().filter(cites).count();
@@ -237,11 +258,15 @@ fn sweep(fixture: Fixture) -> Swept {
     }
 }
 
-/// Runs the loading exchange for one entry file, answering every need from
+/// Runs the loading exchange for one entry file, named where a document of
+/// one of `position`'s kinds goes when it is given, answering every need from
 /// the vendored tree and nothing outside it.
-fn gather(entry: &str) -> DocumentSet {
+fn gather(entry: &str, position: Option<&'static [Kind]>) -> DocumentSet {
     let mut loading = Loading::new();
-    loading.name_file(entry);
+    match position {
+        Some(kinds) => loading.name_file_at(entry, kinds),
+        None => loading.name_file(entry),
+    }
     while let Some(need) = loading.next_need() {
         match need {
             Need::Read(path) => {

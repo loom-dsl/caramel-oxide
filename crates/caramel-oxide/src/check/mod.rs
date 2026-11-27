@@ -10,13 +10,18 @@
 //! decided by the model, and the registry says so; a statement the registry
 //! does not hold has no check yet. The graph questions are searches over the
 //! model's own names and spans, with no graph crate (decision 5).
+//!
+//! [`check`] consumes a set and returns it as a [`Checked`] value, or its
+//! [`Refusal`], never both (decision 3, srd018-the-verdict R5.3).
 
+mod app;
 mod closure;
 mod compose;
 mod exhaustive;
 mod expect;
 mod facts;
 mod fanout;
+mod gate;
 mod graph;
 mod names;
 mod params;
@@ -29,6 +34,8 @@ mod tests_support;
 
 use crate::finding::{Finding, Statement};
 use crate::model::DocumentSet;
+
+pub use gate::{Checked, Refusal, check};
 
 /// A check: a pure function from a loaded set to the findings citing its
 /// statement.
@@ -95,6 +102,24 @@ const REGISTRY: &[(Statement, Implementation)] = &[
     (
         Statement::Mach025,
         Implementation::Check(graph::failure_policy),
+    ),
+    (Statement::App001, Implementation::Model),
+    (Statement::App002, Implementation::Check(app::channel_shape)),
+    (Statement::App003, Implementation::Check(app::channel_names)),
+    (
+        Statement::App004,
+        Implementation::Check(app::channel_closure),
+    ),
+    (Statement::App005, Implementation::Check(app::budgets)),
+    (Statement::App007, Implementation::Model),
+    (Statement::App008, Implementation::Check(app::topic_scaling)),
+    (Statement::App010, Implementation::Model),
+    (Statement::App011, Implementation::Check(app::schema_kinds)),
+    (Statement::App015, Implementation::Model),
+    (Statement::App016, Implementation::Check(app::listeners)),
+    (
+        Statement::App017,
+        Implementation::Check(app::scaled_listeners),
     ),
     (Statement::Prof001, Implementation::Model),
     (
@@ -176,6 +201,6 @@ mod tests {
             "no statement is registered twice"
         );
         assert!(implementation(Statement::Model005).is_some());
-        assert!(implementation(Statement::App001).is_none(), "no check yet");
+        assert!(implementation(Statement::App019).is_none(), "no check yet");
     }
 }

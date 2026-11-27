@@ -1,0 +1,10 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json review-desk: exits 1"
+---
+{"statement":"R-MACH-015","file":"review-desk/machine.yaml","start":{"line":24,"column":59},"end":{"line":24,"column":69},"node":["transitions",0,"action"],"message":"the action emits `Returned` into `Reading`, which does not route it and is not final"}
+{"statement":"R-MACH-011","file":"review-desk/machine.yaml","start":{"line":25,"column":58},"end":{"line":25,"column":66},"node":["transitions",1,"next"],"message":"`Reviewed` names no state the machine declares"}
+{"statement":"R-MACH-015","file":"review-desk/machine.yaml","start":{"line":27,"column":29},"end":{"line":27,"column":35},"node":["transitions",3,"signal"],"message":"`Stored` cannot arrive in `Filing`: no action entering it emits it, and the loop does not raise it there"}
+{"statement":"R-TOOL-006","file":"review-desk/tools/declarations.yaml","start":{"line":27,"column":17},"end":{"line":27,"column":23},"node":["tools",1,"visibility"],"message":"`visibility` is `secret`, not one of external, internal"}
+{"statement":"R-INTRO-005","file":"review-desk/tools/types.yaml","start":{"line":13,"column":18},"end":{"line":13,"column":27},"node":["types",0,"schema","properties","verdict"],"message":"the anchor `&verdicts` reuses structure the language does not declare"}
+{"statement":"R-INTRO-005","file":"review-desk/tools/types.yaml","start":{"line":14,"column":17},"end":{"line":14,"column":26},"node":["types",0,"schema","properties","second"],"message":"the alias `*verdicts` reuses structure the language does not declare"}

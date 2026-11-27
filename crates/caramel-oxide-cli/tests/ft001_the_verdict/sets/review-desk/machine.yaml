@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The desk's machine: Reading routes Read to a state it never declares, on a
+# line whose label counts its accented letters as one column each, and nothing
+# routes the Returned signal read_draft's signature emits.
+kind: machine
+schema_version: 1
+name: review-desk
+initial_state: Waiting
+budget: {command_timeout: 2m, max_iterations: 12}
+terminal_states: [Filed, Abandoned]
+states:
+  - {name: Waiting, meaning: No draft has arrived.}
+  - {name: Reading, meaning: A reader has the draft.}
+  - {name: Filing, meaning: The reading is being filed.}
+  - {name: Filed, meaning: The reading is filed., run_status: succeeded}
+  - {name: Abandoned, meaning: The draft could not be read., run_status: failed}
+signals:
+  - {name: Seed, trigger: A draft arrives.}
+  - {name: Read, trigger: The reader finished.}
+  - {name: Stored, trigger: The reading is filed.}
+  - {name: CommandError, trigger: A word failed.}
+transitions:
+  - {state: Waiting, signal: Seed, next: Reading, action: read_draft, label: reading}
+  - {state: Reading, signal: Read, label: révisée, next: Reviewed, action: file_reading}
+  - {state: Reading, signal: CommandError, next: Abandoned}
+  - {state: Filing, signal: Stored, next: Filed}
+  - {state: Filing, signal: CommandError, next: Abandoned}

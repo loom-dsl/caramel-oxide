@@ -1,0 +1,5 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/types-schema/union-root.yaml: exits 1"
+---
+{"statement":"R-TOOL-002","file":"fixtures/specification/types-schema/union-root.yaml","start":{"line":24,"column":7},"end":{"line":25,"column":26},"node":["types",2,"schema"],"message":"a union stands as an array's items or a property's value, never as a schema's root"}

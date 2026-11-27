@@ -1,0 +1,7 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/profile-closure/reserved-root.yaml: exits 1"
+---
+{"statement":"R-PROF-008","file":"fixtures/specification/profile-closure/reserved-root.yaml","start":{"line":10,"column":13},"end":{"line":10,"column":23},"node":["libraries","agent-core"],"message":"`agent-core` is the standard library's implicit root, never declared"}
+{"statement":"R-PROF-008","file":"fixtures/units/closure/library-import.yaml","start":{"line":8,"column":5},"end":{"line":8,"column":33},"node":["imports",0],"message":"the import names the library root `demo-lib`, which the profile does not declare"}
+{"statement":"R-PROF-007","file":"fixtures/units/closure/tools.yaml","start":{"line":6,"column":9},"end":{"line":6,"column":21},"node":["tools",0],"message":"`pass_through` is selected, and no declaration of the closure provides it"}

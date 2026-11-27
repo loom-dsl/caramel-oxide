@@ -1,0 +1,6 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/compose-binding/unbound.yaml: exits 1"
+---
+{"statement":"R-MACH-011","file":"fixtures/specification/compose-binding/unbound.yaml","start":{"line":21,"column":5},"end":{"line":21,"column":47},"node":["transitions",0],"message":"the transition runs nothing, so nothing could leave `Working`, which is not final"}
+{"statement":"R-MODEL-005","file":"fixtures/specification/compose-binding/unbound.yaml","start":{"line":25,"column":5},"end":{"line":28,"column":29},"node":["compose",0],"message":"the template fixtures/units/review.yaml leaves its parameter `reviewer` open: this entry binds it under no `args`, it has no default, and a value bound higher up never reaches it by name"}

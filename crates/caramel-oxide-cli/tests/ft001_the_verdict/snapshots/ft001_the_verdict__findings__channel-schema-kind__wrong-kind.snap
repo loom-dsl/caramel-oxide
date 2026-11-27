@@ -1,0 +1,7 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/channel-schema-kind/wrong-kind.yaml: exits 1"
+---
+{"statement":"R-PROF-001","file":"fixtures/specification/channel-schema-kind/wrong-kind.yaml","start":{"line":5,"column":1},"end":{"line":7,"column":13},"node":[],"message":"an agent-profile lacks `machine`"}
+{"statement":"R-PROF-001","file":"fixtures/specification/channel-schema-kind/wrong-kind.yaml","start":{"line":5,"column":1},"end":{"line":7,"column":13},"node":[],"message":"an agent-profile lacks `name`"}
+{"statement":"R-PROF-007","file":"fixtures/specification/channel-schema-kind/wrong-kind.yaml","start":{"line":5,"column":1},"end":{"line":7,"column":13},"node":[],"message":"an agent-profile lacks `tools`"}

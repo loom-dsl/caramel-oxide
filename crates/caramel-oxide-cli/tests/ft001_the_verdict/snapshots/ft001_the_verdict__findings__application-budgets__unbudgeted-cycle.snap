@@ -1,0 +1,7 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/application-budgets/unbudgeted-cycle.yaml: exits 2"
+---
+{"statement":"R-APP-005","file":"fixtures/specification/application-budgets/unbudgeted-cycle.yaml","start":{"line":25,"column":9},"end":{"line":25,"column":16},"node":["services",1,"id"],"message":"the cycle tracker -> dispatcher -> executor -> critic -> tracker passes through no service that declares a budget"}
+{"statement":"R-APP-005","file":"fixtures/specification/application-budgets/unbudgeted-cycle.yaml","start":{"line":35,"column":9},"end":{"line":35,"column":17},"node":["services",3,"id"],"message":"the cycle executor -> critic -> executor passes through no service that declares a budget"}
+{"statement":"R-APP-005","file":"fixtures/specification/application-budgets/unbudgeted-cycle.yaml","start":{"line":40,"column":9},"end":{"line":40,"column":15},"node":["services",4,"id"],"message":"the cycle critic -> auditor -> critic passes through no service that declares a budget"}

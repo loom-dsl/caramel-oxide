@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The words the desk selects.
+kind: tool-selection
+schema_version: 1
+tools: [read_draft, file_reading]

@@ -1,0 +1,91 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The processor: each static Loom 2.0 statement checked over a loaded
+//! declaration set (ARCHITECTURE component check).
+//!
+//! A check is a pure function from a [`DocumentSet`] to findings that cite
+//! its statement (decision 6), registered by that statement's id. The model's
+//! refusals are findings too, so a statement whose whole text is shape is
+//! decided by the model, and the registry says so; a statement the registry
+//! does not hold has no check yet. The graph questions are searches over the
+//! model's own names and spans, with no graph crate (decision 5).
+
+mod compose;
+
+use crate::finding::{Finding, Statement};
+use crate::model::DocumentSet;
+
+/// A check: a pure function from a loaded set to the findings citing its
+/// statement.
+pub type Check = fn(&DocumentSet) -> Vec<Finding>;
+
+/// How the check component decides a statement.
+#[derive(Debug, Clone, Copy)]
+pub enum Implementation {
+    /// The model's refusals decide the statement whole: its text is shape.
+    Model,
+    /// A check decides it over the set, beside whatever the model refuses.
+    Check(Check),
+}
+
+/// Every statement the check component decides, by its id.
+const REGISTRY: &[(Statement, Implementation)] = &[
+    (Statement::Intro001, Implementation::Model),
+    (Statement::Intro003, Implementation::Model),
+    (Statement::Intro005, Implementation::Model),
+    (Statement::Model001, Implementation::Model),
+    (Statement::Model002, Implementation::Model),
+    (Statement::Model004, Implementation::Model),
+    (Statement::Model005, Implementation::Check(compose::binding)),
+    (Statement::Model007, Implementation::Model),
+];
+
+/// Returns how `statement` is decided, or `None` when it has no check yet.
+#[must_use]
+pub fn implementation(statement: Statement) -> Option<Implementation> {
+    REGISTRY
+        .iter()
+        .find(|(registered, _)| *registered == statement)
+        .map(|(_, implementation)| *implementation)
+}
+
+/// Returns every statement the check component decides.
+pub fn implemented() -> impl Iterator<Item = Statement> {
+    REGISTRY.iter().map(|(statement, _)| *statement)
+}
+
+/// Returns every finding of the set: the model's refusals and each
+/// registered check's, in srd018-the-verdict R3.3's order, each once (R2.6).
+#[must_use]
+pub fn findings(set: &DocumentSet) -> Vec<Finding> {
+    let mut findings = set.findings().to_vec();
+    for (_, implementation) in REGISTRY {
+        if let Implementation::Check(check) = implementation {
+            findings.extend(check(set));
+        }
+    }
+    findings.sort();
+    findings.dedup();
+    findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_registry_holds_each_statement_once() {
+        let mut statements: Vec<Statement> = implemented().collect();
+        let registered = statements.len();
+        statements.sort();
+        statements.dedup();
+        assert_eq!(
+            statements.len(),
+            registered,
+            "no statement is registered twice"
+        );
+        assert!(implementation(Statement::Model005).is_some());
+        assert!(implementation(Statement::Mach011).is_none(), "no check yet");
+    }
+}

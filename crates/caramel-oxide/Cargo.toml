@@ -19,3 +19,5 @@ thiserror = "=2.0.20"
 
 [dev-dependencies]
 insta = "=1.49.0"
+# The checker's invariants over generated sets (ARCHITECTURE technology_choices).
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }

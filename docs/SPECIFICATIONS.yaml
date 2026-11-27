@@ -360,7 +360,7 @@ test_suite_index:
   - id: test-fixture-sweep
     title: The fixture sweep over Loom 2.0.0's static statements
     release: "99.0"
-    test_case_count: 51
+    test_case_count: 52
     traces: []
     path: docs/specs/test-suites/test-fixture-sweep.yaml
 coverage_gaps:

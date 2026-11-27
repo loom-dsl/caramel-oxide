@@ -12,21 +12,20 @@ use super::read::{Fields, Reader, value};
 use super::rest::{Answer, failures};
 
 /// The keys a dialect carries, beside its header, and no other (R-MODEL-007).
-const KEYS: [&str; 10] = [
+///
+/// The request is a POST by the statement's own words, so a dialect names no
+/// method: `method` is another key, whatever its value.
+const KEYS: [&str; 9] = [
     "kind",
     "schema_version",
     "unit",
     "provider_name",
-    "method",
     "path",
     "auth",
     "body",
     "response",
     "failures",
 ];
-
-/// The one method a dialect's request uses.
-const POST: &str = "POST";
 
 /// An llm-configuration document's body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,8 +34,6 @@ pub struct Dialect {
     pub unit: Option<Located<String>>,
     /// The provider it reaches.
     pub provider_name: Option<Located<String>>,
-    /// The request's method, which is POST.
-    pub method: Option<Located<String>>,
     /// The request's rooted path.
     pub path: Option<Located<String>>,
     /// The auth profile, as written.
@@ -67,13 +64,6 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Dialect {
     const STATEMENT: Statement = Statement::Model007;
     reader.only(fields, &KEYS, STATEMENT, "a model dialect");
     reader.require(fields, "unit", STATEMENT, "a model dialect");
-    let method = reader.text_at(fields, "method", STATEMENT);
-    if let Some(method) = &method
-        && method.value != POST
-    {
-        let message = format!("the dialect's request is a POST, not `{}`", method.value);
-        reader.refuse(STATEMENT, method.span, &method.node, message);
-    }
     let path = reader.required_text(fields, "path", STATEMENT, "a model dialect");
     if let Some(path) = &path
         && !path.value.starts_with('/')
@@ -92,7 +82,6 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Dialect {
             .map(|field| value(field.value, &field.path)),
         response: reply(reader, fields),
         failures: failures(reader, fields, STATEMENT),
-        method,
         path,
     }
 }
@@ -108,4 +97,30 @@ fn reply(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Reply>> {
         output_tokens: reader.text_at(&entry, "output_tokens", STATEMENT),
     };
     Some(Located::new(reply, field.value.span(), field.path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests_support::findings;
+
+    /// A dialect's keys but `method`; a case's line 8 adds one.
+    const DIALECT: &str = "kind: llm-configuration\nschema_version: 1\nunit: chat\n\
+                           provider_name: example\npath: /v1/chat\nauth: {type: bearer}\n\
+                           body: {model: m}\n";
+
+    #[test]
+    fn a_method_is_another_key_whatever_its_value() {
+        for method in ["POST", "GET"] {
+            let text = format!("{DIALECT}method: {method}\n");
+            assert_eq!(
+                findings(&text),
+                ["R-MODEL-007 8:1-8:7 /method"],
+                "case: method {method}"
+            );
+        }
+        assert!(
+            findings(DIALECT).is_empty(),
+            "a dialect without a method maps clean"
+        );
+    }
 }

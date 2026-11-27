@@ -270,7 +270,7 @@ const REFUSED: [(&str, &[&str]); 79] = [
     ),
     (
         "specification/model-dialect/not-post.yaml",
-        &["R-MODEL-007 8:9-8:12 /method"],
+        &["R-MODEL-007 8:1-8:7 /method"],
     ),
     (
         "specification/model-dialect/relative-path.yaml",

@@ -49,7 +49,8 @@ issues:
     title: The fixture sweep's test suite
     who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#102:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/102
     title: The sweep's specification gaps are filed in loom-specification

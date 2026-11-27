@@ -51,6 +51,7 @@ issues:
   mesh-intelligence/caramel-oxide#103:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/103
     title: The core crate parses YAML into a spanned tree
+    who: petar-djukic
     opened: "2026-11-27"
     state: open
   mesh-intelligence/caramel-oxide#104:

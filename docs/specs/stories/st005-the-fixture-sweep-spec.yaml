@@ -47,6 +47,7 @@ issues:
   mesh-intelligence/caramel-oxide#101:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/101
     title: The fixture sweep's test suite
+    who: petar-djukic
     opened: "2026-11-27"
     state: open
   mesh-intelligence/caramel-oxide#102:
@@ -54,3 +55,10 @@ issues:
     title: The sweep's specification gaps are filed in loom-specification
     opened: "2026-11-27"
     state: open
+  mesh-intelligence/caramel-oxide#117:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/117
+    title: A test suite that traces SRD requirements may be named test-<name>.yaml
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

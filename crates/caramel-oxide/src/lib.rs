@@ -6,16 +6,18 @@
 //! The core performs no I/O (ARCHITECTURE decision 1): it opens no file, lists
 //! no directory, and names no async runtime, so it builds for
 //! wasm32-unknown-unknown unmodified. Its components follow the pipeline in
-//! build order. This release carries the first two: [`syntax`], which turns
-//! YAML text into a tree whose every node keeps its source span, and
-//! [`model`], which maps that tree into the typed Loom kinds and refuses what
-//! they cannot represent with a [`Finding`], the data every component's
-//! verdict is made of.
+//! build order: [`syntax`] turns YAML text into a tree whose every node keeps
+//! its source span; [`model`] maps that tree into the typed Loom kinds,
+//! refuses what they cannot represent with a [`Finding`], the data every
+//! component's verdict is made of, and gathers a declaration set through the
+//! loading exchange; and [`check`] decides each static statement over the
+//! set.
 
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
 #![deny(unsafe_code)]
 
+pub mod check;
 pub mod finding;
 pub mod model;
 pub mod syntax;

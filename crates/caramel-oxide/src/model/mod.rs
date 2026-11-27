@@ -29,6 +29,7 @@ mod profile;
 mod read;
 mod rest;
 mod schema;
+mod set;
 mod signature;
 mod tool;
 mod transition;
@@ -50,6 +51,9 @@ pub use rest::{
     Server,
 };
 pub use schema::{ChannelSchema, JsonType, NamedSchema, Schema, Shape, TypeDecl, Union};
+#[cfg(test)]
+pub(crate) use set::gather;
+pub use set::{DocumentSet, Listed, Loading, Need, Reference, Target};
 pub use signature::{Emit, Signature, TypeRef};
 pub use tool::{Builtin, Declarations, Exec, Expansion, Import, Tool, ToolKind, Visibility};
 pub use transition::{

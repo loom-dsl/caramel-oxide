@@ -29,7 +29,7 @@ harness:
   case_command: cargo test -p caramel-oxide --test fixture_sweep <test_fn>
   fixtures: the vendored copy of v2.0/ that caramel-oxide#103 lands, pinned to loom-specification/v2.0.0 (00d15d1)
   note: |-
-    The harness lands with caramel-oxide#106 and reads every fixture from the vendored copy of v2.0/, never from a loom-specification checkout or the network. Every path below is relative to that v2.0/ directory, as language.yaml writes it. Each case's test_fn names the Rust function that sweeps one statement's fixtures (docs/constitutions/testing.yaml T3). The sweep proves srd018-the-verdict's coverage rather than a release's use case, so its function names carry the suite's prefix, fixture_sweep_, in place of T1's rel{NN}_{N}_uc{NNN}, and the suite traces requirement items of srd018-the-verdict instead of a use case. Its release is 99.0, the release srd018-the-verdict's index row names, because no numbered release in docs/road-map.yaml holds ft001-the-verdict yet. One case per statement, with that statement's fixtures listed in it, is the unit srd018-the-verdict R6.2 judges; one case per fixture would repeat the same reading 203 times.
+    The harness lands with caramel-oxide#106 and reads every fixture from the vendored copy of v2.0/, never from a loom-specification checkout or the network. Every path below is relative to that v2.0/ directory, as language.yaml writes it. Each case's test_fn names the Rust function that sweeps one statement's fixtures (docs/constitutions/testing.yaml T3). The sweep proves srd018-the-verdict's coverage rather than a release's use case, so its function names carry the suite's prefix, fixture_sweep_, in place of T1's rel{NN}_{N}_uc{NNN}, and the suite traces requirement items of srd018-the-verdict instead of a use case. Its release is 99.0, the release srd018-the-verdict's index row names, because no numbered release in docs/road-map.yaml holds ft001-the-verdict yet. One case per statement, with that statement's fixtures listed in it, is the unit srd018-the-verdict R6.2 judges; one case per fixture would repeat the same reading 203 times. One more case, fixture-sweep-summary, sweeps the whole set and holds it to the counts below.
 
 fixture_set: |-
   The fixture set is every acceptance entry with `assertion: fixture` of an active static statement of v2.0/language.yaml at loom-specification/v2.0.0, that is, a statement whose target is specification or processor and that carries no `status: retired` (srd018-the-verdict R6.1). 51 statements carry such entries, 45 binding the specification and 6 the processor, and their entries name 203 fixture files, 60 with verdict valid and 143 with verdict invalid. Every one of the 203 lies under fixtures/specification/, and no file is named by two entries. The 8 retired statements and the 11 fixture files under fixtures/retired/ are outside the set, and so are the 69 files under fixtures/units/, which fixtures reach by reference and no entry names.
@@ -1392,5 +1392,21 @@ test_cases:
       - a finding cites R-MODEL-005 in the set of each of its 2 invalid fixtures
       - R-MODEL-005 passes, and the results file records it as pass
     traces:
+      - srd018-the-verdict R6.2
+      - srd018-the-verdict AC6
+
+  - name: fixture-sweep-summary
+    test_fn: fixture_sweep_summary
+    inputs:
+      fixture_set: every fixture of the statement cases above, read from the vendored v2.0/language.yaml
+      statements: 51
+      fixtures: 203
+      valid_fixtures: 60
+    expected:
+      - the fixture set holds 203 fixtures, 60 of them valid
+      - the fixtures name 51 statements, and each is swept by its own case's test function
+      - no fixture fails the sweep, and the harness prints the passed, failed, and pending counts by statement group
+    traces:
+      - srd018-the-verdict R6.1
       - srd018-the-verdict R6.2
       - srd018-the-verdict AC6

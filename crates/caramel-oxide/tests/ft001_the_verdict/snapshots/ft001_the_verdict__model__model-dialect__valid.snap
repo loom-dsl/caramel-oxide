@@ -16,7 +16,6 @@ Document {
             provider_name: Some(
                 "example" @ 8:16-8:23 /provider_name,
             ),
-            method: None,
             path: Some(
                 "/v1/chat" @ 9:7-9:15 /path,
             ),

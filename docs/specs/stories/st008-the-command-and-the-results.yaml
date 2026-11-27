@@ -57,8 +57,10 @@ issues:
   mesh-intelligence/caramel-oxide#111:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/111
     title: The checker is callable from the core's wasm32 build
+    who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#112:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/112
     title: The conformance run writes the results file in loom-specification's format

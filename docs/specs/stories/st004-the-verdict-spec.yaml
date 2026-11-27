@@ -51,8 +51,10 @@ issues:
   mesh-intelligence/caramel-oxide#100:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/100
     title: ARCHITECTURE's interfaces carry the verdict's contract
+    who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#99:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/99
     title: srd018 states caramel check's contract

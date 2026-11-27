@@ -58,6 +58,7 @@ issues:
   mesh-intelligence/caramel-oxide#104:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/104
     title: The model maps the header, machines and tools into typed kinds
+    who: petar-djukic
     opened: "2026-11-27"
     state: open
   mesh-intelligence/caramel-oxide#105:
@@ -65,3 +66,10 @@ issues:
     title: The model maps profiles, REST tools, types and applications
     opened: "2026-11-27"
     state: open
+  mesh-intelligence/caramel-oxide#121:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/121
+    title: ARCHITECTURE names saphyr-parser and sha2, as the core and xtask build on them
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

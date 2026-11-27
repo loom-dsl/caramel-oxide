@@ -134,7 +134,7 @@ tools:
       - issue-lint
     visibility: external
     category: word
-    description: Check an issue against the label schema and admission policy after its body was fixed (srd035, srd013).
+    description: Put the fixed body_file on the issue, then check it against the label schema and admission policy (srd035, srd013, #149).
     signature:
       input: builtin.Message<sdlc-manager-specify-declarations-types.IssueLintInput>
       emits:
@@ -152,6 +152,7 @@ tools:
     errors:
       - {signal: CommandError, condition: sh or jq cannot run, message_shape: 'issue_lint: <error>', state_after_failure: nothing was filed}
     argv:
+      - {field: body_file, flag: --body-file}
       - {field: control, flag: --control}
       - {field: issue, flag: --issue}
       - {field: project, flag: --project}

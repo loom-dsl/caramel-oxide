@@ -179,6 +179,20 @@ tools:
         while IFS= read -r repo; do
           if gh api --paginate "repos/$repo/issues?state=open&labels=plane::management&per_page=100" \
               --jq '.[] | select(.pull_request | not) | {number, body: (.body // ""), html_url} | tojson' > "$work/issues" 2> /dev/null; then
+            # GitHub's label-filtered listing can still name an issue closed
+            # seconds before (#142), so a listed Sprint Goal or objective
+            # issue carries a requirement only while its own read says open.
+            : > "$work/open"
+            while IFS= read -r issue; do
+              if printf '%s\n' "$issue" | jq -e '.body | contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective=")' > /dev/null; then
+                n=$(printf '%s\n' "$issue" | jq -r '.number')
+                state=$(gh api "repos/$repo/issues/$n" --jq '.state' 2> "$work/err") \
+                  || refuse "the state of $repo#$n could not be read: $(cat "$work/err")"
+                [ "$state" = open ] || continue
+              fi
+              printf '%s\n' "$issue" >> "$work/open"
+            done < "$work/issues"
+            mv "$work/open" "$work/issues"
             jq -c -s --arg repo "$repo" '{key: $repo, value: {found: true, issues: .}}' "$work/issues" >> "$work/repos.ndjson"
             # The comments of this release's Sprint Goals, so its event is posted once.
             jq -r --arg r "$release" 'select(.body | contains("<!-- sdlc-manager goals sprint-goal release=" + $r + " ")) | .number' "$work/issues" > "$work/goals"
@@ -207,7 +221,7 @@ tools:
       - {field: plan, positional: true, position: 1, source: $from(request).plan, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: Read from GitHub with gh each team repository's open management issues, the comments of the release's Sprint Goals, and the release milestone's due date, and the confirmed plan the request names.
+    description: Read from GitHub with gh each team repository's open management issues, each listed Sprint Goal's own state, the comments of the release's Sprint Goals, and the release milestone's due date, and the confirmed plan the request names.
     signature:
       input: builtin.Message<sdlc-manager-plan-types.GoalsForgeInput>
       emits:
@@ -491,10 +505,13 @@ tools:
               error("plan is for \($p.release) at \($p.tag), the road-map has \($s.release.version) at \($s.release.tag); run goals plan again")
             else . end
           | $forge.milestone_due as $due
+          # The Sprint Goals still open now, as goals_forge read each one'"'"'s own
+          # state: a plan'"'"'s carrier that has closed since carries nothing (#142).
+          | [$forge.repos | to_entries[] | .key as $r | .value.issues[]? | "\($r)#\(.number)"] as $open
           # Each entry is refused with its reasons, or joins its team'"'"'s one Sprint Goal (srd022 R4.1, R4.3, R5.1).
           | (reduce ($p.objectives | to_entries[]) as $x ({results: [], order: [], members: {}};
               $x.value as $o | $x.key as $i
-              | if ($o.carried // "") != "" then
+              | if ($o.carried // "") != "" and any($open[]; . == $o.carried) then
                   .results[$i] = ({key: $o.key, action: "unchanged"} + (if $o.repository != "" then {project: $o.repository} else {} end)
                     + {reasons: ["carried by the open Sprint Goal \($o.carried)"], planned_event_posted: false})
                 elif $s.documents[$o.document] == null then error("plan objective \($o.key) names a document the release does not")

@@ -67,8 +67,9 @@ tools:
           when no path is under docs/ or control/, and the test of a criterion
           that names none; ask nothing else and no confirmation
         - File with issue_file; the word sets the plane, kind, and component
-        - When admission did not admit it, fix the body from the reasons and
-          run issue_lint
+        - When admission did not admit it, fix issue.md from the reasons and
+          run issue_lint with body_file issue.md: it puts the fixed body on the
+          issue, then lints it
         - Before a body, issue, or document names an ARCHITECTURE component,
           check it with backlog_components; when it is not there, stop and
           answer "this needs a design decision: <component>", naming the design

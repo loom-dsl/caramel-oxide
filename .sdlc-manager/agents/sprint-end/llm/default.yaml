@@ -59,22 +59,21 @@ tools:
         Sprint Goals, or the release, which Sprint Goals are complete, and which
         stories each Sprint Goal lists are done; apply the answers. Write the
         summary at docs/sprint-ends/<release>.yaml (summary, then stories_done),
-        run sprint_end_stories with the done stories, commit (stage_all, commit),
-        and run issue_merge with
-        one closes entry per complete Sprint Goal. Ask the owner to confirm the
-        release and its version (facts recommends one); with no confirmation, or
-        nothing to release, skip the release. Once the summary merges, on main run
-        release_gate then release_tag with the artifact, version, and
-        issue, and show the tag. Last, run clean_up, which removes the issue's
-        worktree and branch, and call done.
+        run sprint_end_stories with the done stories, and commit (stage_all,
+        commit). Ask the owner to confirm the release and its version (facts
+        recommends one); with no confirmation, or nothing to release, there is
+        no release.
 
         Constraints:
         - Every fact comes from sprint_end_facts; invent nothing
         - A refusal comes back as the command's output: show its reason and fix
           only what it names
+        - You merge, release, and clean up nothing yourself: after you call
+          done, the run pushes the summary's branch, and the merge, the release
+          gate and tag, and the clean-up each run on their own, after this run
 
-        Call done with the merge, the closed Sprint Goals, and the tag when one
-        was confirmed.
+        Call done with the Sprint Goals the owner reports complete, as
+        project#iid, and the version the owner confirmed, or none.
   - name: parse_response
     type: builtin
     contract: legacy

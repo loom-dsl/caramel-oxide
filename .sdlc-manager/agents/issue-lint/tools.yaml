@@ -5,6 +5,8 @@ kind: tool-selection
 schema_version: 1
 tools:
   - read_request
+  - lint_body
+  - github_update_issue_body
   - read_control
   - github_get_issue
   - lint_subject

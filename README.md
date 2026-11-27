@@ -149,6 +149,8 @@ gh api repos/mesh-intelligence/sdlc-manager/contents/install.sh -H "Accept: appl
 agent-kernel --profile .sdlc-manager/agents/setup/profile.yaml --core-root .sdlc-manager/agent-core --directory .
 ```
 
+In a CI job, or in a run whose HOME is not your own, gh has no login: skip `gh auth login` and set `GH_TOKEN` to a token that reads both repositories. Without it, gh reports a private release as "release not found".
+
 agent-kernel installs in `~/.local/bin` unless `--prefix` names another directory, and that directory must be on your `PATH`; it never replaces an `agent` already there. sdlc-manager's declarations install in `~/.local/share/sdlc-manager`. Either installer takes a release's tag after `sh -s --` to install that release rather than the latest.
 
 Then ask your coding agent to run the pop skill. With no issue named it lists what you can take; once you choose, it opens a worktree for the issue, and work continues there from the same session, on a remote host as on a local one.

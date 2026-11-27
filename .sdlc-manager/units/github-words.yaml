@@ -329,6 +329,61 @@ tools:
     config:
       rest_ref: github
       operation: close_issue
+  - name: github_close_issue_not_planned
+    type: builtin
+    init: rest_client_invoke
+    visibility: internal
+    category: boundary
+    description: Close an issue as not planned, as one superseded or withdrawn.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: GitHubWritten, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: GitHubMissing, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: GitHubUnauthorized, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: GitHubForbidden, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: GitHubRejected, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: GitHubUnavailable, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: GitHubRefused, message: builtin.Message<sdlc-manager-github-words-types.GitHubResponse>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: GitHub's response as the rest words publish it, the operation's fields under mapped.
+    side_effects:
+      - kind: external_api
+        target: github.issue
+        state: issue_closed
+    reversibility:
+      classification: irreversible
+      requires_confirmation: true
+    undo:
+      strategy: noop
+      description: A person reverses the write on GitHub.
+    errors:
+      - signal: GitHubMissing
+        condition: no such repository, issue, label, milestone, or assignee (404 or 410)
+        state_after_failure: GitHub is unchanged
+      - signal: GitHubUnauthorized
+        condition: GitHub does not accept the token (401)
+        state_after_failure: GitHub is unchanged
+      - signal: GitHubForbidden
+        condition: the token may not do this, or the rate limit is spent (403)
+        state_after_failure: GitHub is unchanged
+      - signal: GitHubRejected
+        condition: GitHub refused the request's content (422)
+        state_after_failure: GitHub is unchanged
+      - signal: GitHubUnavailable
+        condition: GitHub failed (500, 502, 503, or 504)
+        state_after_failure: GitHub may hold the write; read it back before running the word again
+      - signal: GitHubRefused
+        condition: the target is outside the client's allowlist; refused before any request leaves
+        state_after_failure: GitHub is unchanged
+      - signal: CommandError
+        condition: no GH_TOKEN credential, or the call fails on network, timeout, an unmapped status, or mapping
+        message_shape: '{"failure_stage": <stage>, "message": <reason>, "operation": "close_issue_not_planned"}'
+        state_after_failure: GitHub is unchanged unless the request reached it before the failure
+    config:
+      rest_ref: github
+      operation: close_issue_not_planned
   - name: github_reopen_issue
     type: builtin
     init: rest_client_invoke

@@ -46,7 +46,7 @@ interfaces:
 components:
   - name: syntax
     responsibility: |-
-      YAML text in, a spanned document tree out, built on saphyr. This is the only component that reads YAML syntax, and it adds nothing of Loom: its job is to preserve every position so later components can point at sources. Duplicate keys, anchors, and whatever else the Loom statements constrain at the document level surface here as located events the model layer judges.
+      YAML text in, a spanned document tree out, built from the events of saphyr-parser, the saphyr family's event parser. This is the only component that reads YAML syntax, and it adds nothing of Loom: its job is to preserve every position so later components can point at sources. Duplicate keys, anchors, and whatever else the Loom statements constrain at the document level surface here as located events the model layer judges.
     capabilities:
       - 'parse: YAML text into a tree in which every node carries its source span'
     ownership:
@@ -108,7 +108,7 @@ design_decisions:
   - id: "2"
     title: Library-parsed YAML, hand-written mapping
     decision: |-
-      saphyr parses YAML text into a spanned tree; the mapping from tree to typed model is written by hand. Nobody should hand-write a YAML lexer, and nobody who owes located, statement-citing rejections should derive their deserializer.
+      saphyr-parser, the saphyr family's event parser, reads YAML text, and the syntax component builds a spanned tree from its events, keeping every duplicate key and alias; the mapping from tree to typed model is written by hand. Nobody should hand-write a YAML lexer, and nobody who owes located, statement-citing rejections should derive their deserializer.
     benefits:
       - Every finding points at a line and column because every model field kept its span
       - Rejection behaviour matches the processor statements, not a deserializer's coercions
@@ -161,8 +161,14 @@ technology_choices:
     technology: Rust (edition 2024, toolchain pinned by rust-toolchain.toml)
     purpose: exhaustive sum types for signals and verdicts, ownership against aliasing bugs, no runtime imposed on consumers
   - component: YAML parsing
-    technology: saphyr
-    purpose: the maintained pure-Rust YAML family with source spans; serde_yaml is archived and its forks are worse
+    technology: saphyr-parser, the saphyr family's event parser, in the core
+    purpose: the maintained pure-Rust YAML family with source spans; the syntax component builds its tree from the parser's events because the saphyr loader expands aliases and keeps one value per key, which would erase the duplicate keys and aliases the component must surface (decision 2); serde_yaml is archived and its forks are worse
+  - component: the vendored specification
+    technology: loom-specification's v2.0/ at loom-specification/v2.0.0, vendored by `cargo xtask vendor-spec` under crates/caramel-oxide/tests/loom-specification/, with each file's SHA-256 in its pin.yaml, computed with sha2 in xtask
+    purpose: the frozen specification the tests read, byte for byte, with no checkout beside the repository, so CI and the merge gate's trial worktree see the same bytes; ci's spec-pin stage holds the copy to its pin, and a later release is taken by re-vendoring in its own issue
+  - component: the docs audit
+    technology: serde_yaml with indexmap, in xtask only
+    purpose: the audit, cargo xtask audit, reads the YAML corpus under docs/ into typed records; serde_yaml is archived, so it stays confined to xtask and never parses a Loom document
   - component: emitted artifacts
     technology: serde with serde_json
     purpose: the transition record and the results file; serde never parses Loom documents

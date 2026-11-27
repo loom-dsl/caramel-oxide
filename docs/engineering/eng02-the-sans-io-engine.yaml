@@ -13,11 +13,11 @@ sections:
   - id: the-crates
     title: The crates
     content: |-
-      caramel-oxide is the core: syntax, model, check, and engine, depending on saphyr, serde with serde_json, and thiserror, and nothing that touches an executor, a socket, or a filesystem, so the crate builds for wasm32 unmodified. caramel-oxide-host holds the adapters, exec, REST, the model dialect, the clock, and the scripted host, on tokio and reqwest. caramel-oxide-cli is `caramel`, clap argument parsing and finding rendering with miette. The boundary is enforced by Cargo: a dependency that would break the wasm32 build has no manifest to enter through, and the gate builds the core for wasm32 to hold the line.
+      caramel-oxide is the core: syntax, model, check, and engine, depending on saphyr-parser, serde with serde_json, and thiserror, and nothing that touches an executor, a socket, or a filesystem, so the crate builds for wasm32 unmodified. caramel-oxide-host holds the adapters, exec, REST, the model dialect, the clock, and the scripted host, on tokio and reqwest. caramel-oxide-cli is `caramel`, clap argument parsing and finding rendering with miette. The boundary is enforced by Cargo: a dependency that would break the wasm32 build has no manifest to enter through, and the gate builds the core for wasm32 to hold the line.
   - id: parsing-and-findings
     title: Parsing and findings
     content: |-
-      saphyr parses YAML text into a tree in which every node carries its span; the model layer walks the tree by hand into the typed kinds, recording each field's source. serde never parses a Loom document: a derived deserializer erases positions, words its own errors, and coerces where the processor statements prescribe rejection, and the invalid fixtures need stable, located findings that cite the statement refused. A finding is (statement id, span, node path, message), in that order of authority (decision 6, as amended by caramel-oxide#100); the CLI renders it, the fixture harness counts it against expected verdicts, the results file aggregates the same data per release, and the differential suite's adapter compares it with air-apparent's by node path, so the checker is one implementation serving all four.
+      saphyr-parser, the saphyr family's event parser, reads YAML text, and the syntax component builds from its events a tree in which every node carries its span, keeping the duplicate keys and aliases the saphyr loader would resolve away; the model layer walks the tree by hand into the typed kinds, recording each field's source. serde never parses a Loom document: a derived deserializer erases positions, words its own errors, and coerces where the processor statements prescribe rejection, and the invalid fixtures need stable, located findings that cite the statement refused. A finding is (statement id, span, node path, message), in that order of authority (decision 6, as amended by caramel-oxide#100); the CLI renders it, the fixture harness counts it against expected verdicts, the results file aggregates the same data per release, and the differential suite's adapter compares it with air-apparent's by node path, so the checker is one implementation serving all four.
   - id: graphs
     title: Graphs
     content: |-
@@ -27,4 +27,4 @@ references:
   - docs/specs/features/ft001-the-verdict.md to ft006-the-served-endpoint.md (the tracer use cases that build this)
   - mesh-intelligence/loom-specification v2.0 (the statements and fixtures the checker answers to)
   - rustls and quinn-proto (the sans-io precedent in Rust)
-  - saphyr, tokio, reqwest, clap, miette, insta, proptest (the off-the-shelf picks, pinned in Cargo.toml as each crate lands)
+  - saphyr-parser, tokio, reqwest, clap, miette, insta, proptest (the off-the-shelf picks, pinned in Cargo.toml as each crate lands)

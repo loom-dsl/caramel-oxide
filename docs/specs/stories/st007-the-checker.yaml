@@ -71,5 +71,7 @@ issues:
   mesh-intelligence/caramel-oxide#109:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/109
     title: The application checks pass, and a clean set yields the checked value
+    who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed

@@ -43,7 +43,10 @@ lifecycle: |-
   6. Write → Needed: registration_needed; File: registration_file files the
      issue, or Skip: registration_skipped reports why none is needed
   7. → Apply: install's writes (install-apply-machine.yaml)
-  8. Apply → Report (Installed): onboard_report; Report → Done
+  8. Apply → Milestone (Installed): release-milestone, a child, gives the
+     repository the active release's milestone the system repository holds
+     (GH-156); whatever it ends in, onboard goes on
+  9. Milestone → Report: onboard_report; Report → Done
 external_labels:
 - seed
 initial_state: Idle
@@ -58,8 +61,8 @@ compose:
   exit: {Planned: Request, Refused: Refused, NotPlanned: NotVendored, Failed: Failed}
 - template: ../../units/install-apply-machine.yaml
   as: Apply
-  args: {next_action: onboard_report, next_label: report}
-  exit: {Installed: Report, NotVendored: NotVendored, SkillsNotInstalled: SkillsNotInstalled, Failed: Failed}
+  args: {next_action: release_milestone, next_label: milestone}
+  exit: {Installed: Milestone, NotVendored: NotVendored, SkillsNotInstalled: SkillsNotInstalled, Failed: Failed}
 states:
 - name: Idle
   meaning: Initial state before the release is found.
@@ -88,6 +91,8 @@ states:
   meaning: registration_file files the registration in the system repository.
 - name: Skip
   meaning: registration_skipped reports why no registration is filed.
+- name: Milestone
+  meaning: release-milestone, a child, gives the repository the active release's milestone, or says why it gave none.
 - name: Report
   meaning: onboard_report gathers what each word did.
 - name: Done
@@ -130,6 +135,8 @@ terminal_states:
 - Failed
 signals:
 - {name: Seed, trigger: Loop initialization.}
+- {name: ToolDone, trigger: release-milestone ended in Done.}
+- {name: ToolFailed, trigger: 'release-milestone was refused or failed, as when no release is active.'}
 - {name: ScaffoldRequested, trigger: The request is read.}
 - {name: ScaffoldPlanned, trigger: The files are planned.}
 - {name: ScaffoldUnplanned, trigger: They could not be.}
@@ -174,5 +181,8 @@ transitions:
 - {state: File, signal: CommandError, next: Failed}
 - {state: Skip, signal: RegistrationFiled, next: ApplyVendor, action: install_vendor_apply, label: vendored}
 - {state: Skip, signal: CommandError, next: Failed}
+- {state: Milestone, signal: ToolDone, next: Report, action: onboard_report, label: report}
+- {state: Milestone, signal: ToolFailed, next: Report, action: onboard_report, label: report}
+- {state: Milestone, signal: CommandError, next: Report, action: onboard_report, label: report}
 - {state: Report, signal: Reported, next: Done}
 - {state: Report, signal: CommandError, next: Failed}

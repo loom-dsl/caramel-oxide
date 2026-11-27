@@ -5,6 +5,13 @@ kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-merge-declarations-types
 types:
+  - name: SkillsBackInput
+    schema:
+      type: object
+      properties:
+        branch:
+          description: merge_branch_facts' output, as JSON, its main checkout and changed paths among it.
+          type: string
   - name: PartialInput
     schema:
       type: object

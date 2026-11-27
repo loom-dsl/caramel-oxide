@@ -253,12 +253,18 @@ tools:
             # An upgrade moves the format pin and no document, so it is not held
             # to problems it did not cause (GH-2889).
             grep -qx 'docs/external-pins.yaml' "$work/paths" && reason="only the format pin changed in docs/"
-            if grep -vx 'docs/external-pins.yaml' "$work/paths" | grep -qE '^docs(/|$)'; then
+            # Every docs/ directory is a corpus, the top-level one and each one
+            # below the root, such as applications/docs/ (GH-153): each path
+            # names the corpus its first docs/ segment roots.
+            grep -vx 'docs/external-pins.yaml' "$work/paths" \
+              | awk -F/ '{ for (i = 1; i < NF; i++) if ($i == "docs") { s = $1; for (j = 2; j <= i; j++) s = s "/" $j; print s "/"; break } }' \
+              | sort -u > "$work/corpora"
+            if [ -s "$work/corpora" ]; then
               docs=true
-              reason="docs/ changed"
+              reason="$(awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { print " changed" }' "$work/corpora")"
             fi
-            # Anything outside docs/ is code the policy's merge checks test.
-            grep -qvE '^docs(/|$)' "$work/paths" && code=true
+            # Anything outside every corpus is code the policy's merge checks test.
+            grep -qvE '(^|/)docs/' "$work/paths" && code=true
           fi
         fi
         jq -nc --arg main "$main" --arg base "$base" --arg upstream "$upstream" --arg branch "$branch" --arg ref "$ref" \
@@ -271,7 +277,7 @@ tools:
     stdin_source: $from(request).$
     visibility: internal
     category: word
-    description: 'What git says of the branch before anything merges: the main checkout, the default branch at origin, the branch and its tip, whether the base already holds it and by which merge, whether it changes anything, and whether it changes docs/ beyond the format pin (srd013 R5.3).'
+    description: 'What git says of the branch before anything merges: the main checkout, the default branch at origin, the branch and its tip, whether the base already holds it and by which merge, whether it changes anything, and whether it changes a corpus, the top-level docs/ or one below the root, beyond the format pin (srd013 R5.3, GH-153).'
     signature:
       input: builtin.Message
       emits:
@@ -538,7 +544,7 @@ tools:
       - {field: caller_json, positional: true, position: 6, source: $from(caller).$}
     visibility: internal
     category: word
-    description: 'What the gates compare: the branch is not the default, the issue is open, the branch has work or the merge that delivered it, docs/ changed, and every sign-off and approval the policy requires is given at the tip, with why the first gate that refuses does.'
+    description: 'What the gates compare: the branch is not the default, the issue is open, the branch has work or the merge that delivered it, a corpus changed, and every sign-off and approval the policy requires is given at the tip, with why the first gate that refuses does.'
     signature:
       input: builtin.Message<sdlc-manager-merge-gate-types.FactsInput>
       emits:
@@ -617,7 +623,7 @@ tools:
     init: value_predicate
     visibility: internal
     category: word
-    description: Whether the branch changes docs/ beyond the format pin, which the backlog check then gates (srd013 R5.3).
+    description: Whether the branch changes a corpus, the top-level docs/ or one below the root, beyond the format pin, which the backlog check then gates (srd013 R5.3, GH-153).
     signature:
       input: builtin.Message
       emits:
@@ -631,7 +637,7 @@ tools:
     init: self_invoke
     visibility: internal
     category: boundary
-    description: 'The schema and hierarchy check on a docs/ change: the ported backlog check run as a child in the branch''s worktree, which holds every planning document and sprint-end summary to its schema and the documents to the hierarchy''s rules (srd045 R6.1).'
+    description: 'The schema and hierarchy check on a corpus change: the ported backlog check run as a child in the branch''s worktree, which holds every planning document and sprint-end summary to its schema and the documents to the hierarchy''s rules (srd045 R6.1).'
     signature:
       input: builtin.Message
       emits:
@@ -688,7 +694,7 @@ tools:
       - {field: command, positional: true, source: $from(policy).audit_extra}
     visibility: internal
     category: boundary
-    description: The policy's audit command, run with sh in the branch's worktree on a docs/ change, after the backlog check (srd013 R5.3).
+    description: The policy's audit command, run with sh in the branch's worktree on a corpus change, the top-level docs/ or one below the root, after the backlog check (srd013 R5.3, GH-153).
     signature:
       input: builtin.Message<sdlc-manager-merge-gate-types.AuditInput>
       emits:

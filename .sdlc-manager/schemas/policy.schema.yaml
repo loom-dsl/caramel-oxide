@@ -120,6 +120,24 @@ properties:
         description: The tag's pattern, with {artifact} and {version}.
         type: string
         pattern: '\{version\}'
+      artifacts:
+        description: >-
+          For an artifact whose consumers pin another form of tag, by the
+          name definition_of_done gives it, its own tag_format in place of the
+          program's (GH-163). A format without {artifact} tells one artifact's
+          tags apart only in a repository that releases no other, so the
+          release words refuse it for an artifact whose repository another
+          implementation target names.
+        type: object
+        additionalProperties:
+          type: object
+          required: [tag_format]
+          properties:
+            tag_format:
+              description: The artifact's tag pattern, with {version}.
+              type: string
+              pattern: '\{version\}'
+          additionalProperties: false
     additionalProperties: false
   architecture_checks:
     description: How the corpus gate treats an uncited ARCHITECTURE component (srd045 R6.3).

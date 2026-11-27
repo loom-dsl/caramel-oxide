@@ -363,9 +363,10 @@ tools:
           done
         done < "$work/sibling-dirs"
         # The program's corpus tags, oldest first, from the oldest the road
-        # map names on (ProgramTags).
+        # map names on (ProgramTags), in the corpus's own tag_format when the
+        # policy gives it one, else in the program's (GH-163).
         format=
-        if [ -f "$top/control/policy.yaml" ]; then format=$(yq -r '.releases.tag_format // ""' "$top/control/policy.yaml" || true); fi
+        if [ -f "$top/control/policy.yaml" ]; then format=$(yq -r '.releases.artifacts.corpus.tag_format // .releases.tag_format // ""' "$top/control/policy.yaml" || true); fi
         [ -n "$format" ] || format='{artifact}/v{version}'
         match=$(printf '%s' "$format" | sed -e 's/{artifact}/corpus/' -e 's/{version}/[0-9]*/')
         git -C "$top" tag --list --sort=creatordate "$match" > "$work/tags"

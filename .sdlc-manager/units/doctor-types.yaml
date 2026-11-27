@@ -58,6 +58,7 @@ types:
       type: object
       properties:
         dry_run: {description: '"true" writes nothing; read from the request.'}
+        skills_plan: {description: "install_skills_plan's plan, whose writes are the skills that differ from the release (GH-158).", type: string}
   - name: Report
     schema:
       type: object

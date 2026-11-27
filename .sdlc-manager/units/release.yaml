@@ -7,7 +7,9 @@
 # candidate release next recommends or the request chooses, HEAD, and the
 # release issue's comments and peer read. They replace internal/release's
 # Recommendation, Next, Choose, LoadPolicy's releases and definition_of_done,
-# and peerRead; no tool is an sdlc-manager binary.
+# and peerRead; no tool is an sdlc-manager binary. An artifact's tags are in
+# its own tag_format when the policy's releases.artifacts gives it one, else
+# in the program's releases.tag_format (GH-163).
 #
 # The labels they read and publish: request (read_request), release
 # (release_request), control (read_control), policy (release_policy), local
@@ -85,6 +87,11 @@ tools:
         control=$(arg "$1")
         ref=$(arg "$2")
         artifact=$3
+        # read_control's output, whose subsystems' implementation targets
+        # name each artifact's repository; a run of the tool on its own may
+        # leave it out.
+        program=
+        if [ $# -ge 4 ]; then program=$(arg "$4"); fi
         policy=null
         if [ -n "$control" ]; then
           if [ -n "$ref" ]; then
@@ -95,7 +102,7 @@ tools:
             policy=$(yq -o=json -I=0 '.' "$control/control/policy.yaml") || refuse "control/policy.yaml in $control does not parse as YAML"
           fi
         fi
-        printf '%s\n' "$policy" | jq --exit-status --compact-output --arg artifact "$artifact" '
+        printf '%s\n' "$policy" | jq --exit-status --compact-output --arg artifact "$artifact" --arg program "$program" '
           def refuse($why): ($why + "\n") | halt_error(1);
           def given($default): if . == null or . == "" then $default else . end;
           def text: if . == null then "" else tostring end;
@@ -103,16 +110,35 @@ tools:
             ((.suite | text) as $s | if $s != "" then $s else (.command | text) end) as $detail
             | if $detail == "" then .kind
               else .kind + ":" + ($detail | gsub("[^A-Za-z0-9._/-]+"; "-") | sub("^-+"; "") | sub("-+$"; "")) end;
+          # A repository as an implementation target names it, without its
+          # scheme, user, .git, or case, so the https and ssh URLs of one
+          # repository are the same.
+          def repository:
+            text | ascii_downcase | gsub("^\\s+|\\s+$"; "") | sub("/+$"; "") | sub("\\.git$"; "")
+            | sub("^[a-z][a-z0-9+.-]*://"; "") | sub("^[^@/]*@"; "") | sub("^(?<host>[^/:]+):"; "\(.host)/");
           (. // {}) as $p
           | ($p.releases // {}) as $r
           | ($p.definition_of_done // {}) as $declared
+          # The artifact tags in its own format when the policy gives it one
+          # (GH-163), else in the program format.
+          | ($r.artifacts // {}) as $artifacts
+          | (if ($artifacts | type) == "object" then $artifacts[$artifact] else null end) as $own
+          | ($r.tag_format | given("{artifact}/v{version}")) as $program_format
+          | (if $own == null then {format: $program_format, field: "releases.tag_format"}
+             else {format: ($own | if type == "object" then .tag_format else null end), field: "releases.artifacts.\($artifact).tag_format"} end) as $tag
+          # The other implementation targets in the repository of the
+          # artifact, whose tags a format without {artifact} would not tell
+          # apart from its own.
+          | (($program | fromjson? // {}) | [(.subsystems // [])[]? | (.components // [])[]? | {name: (.name | text), repository: (.repository | text)}]) as $targets
+          | [$targets[] | select(.name == $artifact) | . + {at: (.repository | repository)} | select(.at != "")] as $homes
+          | [$targets[] | select(.name != $artifact) | . + {at: (.repository | repository)} | . as $t | select(.at != "" and any($homes[]; .at == $t.at))] as $sharing
           | (if ($declared | length) > 0 then $declared
              else {default: [{kind: "tests", environment: "local", suite: "unit", command: "go test ./..."}]} end) as $gates
           | (if $gates[$artifact] != null then $artifact elif $gates.default != null then "default" else "" end) as $gate
           | {
               scheme: ($r.scheme | given("semver")),
               breaking: ($r.breaking | given("major-and-minor-before-1.0")),
-              tag_format: ($r.tag_format | given("{artifact}/v{version}")),
+              tag_format: $tag.format,
               gate: $gate,
               checks: [(if $gate == "" then [] else $gates[$gate] end)[] | {
                 kind: (.kind | text),
@@ -128,8 +154,16 @@ tools:
           | if .scheme != "semver" then refuse("control/policy.yaml: releases.scheme must be semver, not \(.scheme | @json)")
             elif (.breaking | IN("major", "major-and-minor-before-1.0") | not) then
               refuse("control/policy.yaml: releases.breaking must be major or major-and-minor-before-1.0, not \(.breaking | @json)")
+            elif ($program_format | (type != "string") or (contains("{version}") | not)) then
+              refuse("control/policy.yaml: releases.tag_format must hold {version}, not \($program_format | @json)")
+            elif ($artifacts | type) != "object" then
+              refuse("control/policy.yaml: releases.artifacts must map each artifact to its own tag_format, not \($artifacts | @json)")
+            elif (.tag_format | type) != "string" then
+              refuse("control/policy.yaml: releases.artifacts.\($artifact) must hold its tag_format, a string, not \($own | @json)")
             elif (.tag_format | contains("{version}") | not) then
-              refuse("control/policy.yaml: releases.tag_format must hold {version}, not \(.tag_format | @json)")
+              refuse("control/policy.yaml: \($tag.field) must hold {version}, not \(.tag_format | @json)")
+            elif (.tag_format | contains("{artifact}") | not) and ($sharing | length) > 0 then
+              refuse("control/policy.yaml: \($tag.field) \(.tag_format | @json) has no {artifact}, but \($artifact) shares its repository \([$homes[] | select(.at == $sharing[0].at) | .repository][0]) with \([$sharing[].name] | unique | join(", ")) among the implementation targets of the subsystem SRDs, so a tag of that form would not say which of them it releases; put {artifact} in the format")
             elif any(.checks[]; .kind | IN("tests", "contract-tests", "scorecard", "peer-read", "custom") | not) then
               refuse("control/policy.yaml: definition_of_done.\(.gate) declares a check of kind \([.checks[].kind | select(IN("tests", "contract-tests", "scorecard", "peer-read", "custom") | not)][0] | @json), which policy.schema.yaml does not admit")
             else . end'
@@ -138,9 +172,10 @@ tools:
       - {field: control, positional: true, position: 1, source: $from(control).control, optional: true, default: "-"}
       - {field: ref, positional: true, position: 2, source: $from(control).ref, optional: true, default: "-"}
       - {field: artifact, positional: true, position: 3, source: $from(release).artifact}
+      - {field: program, positional: true, position: 4, source: $from(control).$, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: Read the policy's releases and the artifact's gate, its own definition_of_done entry or default's, from control/policy.yaml in the control checkout read_control found, srd001's defaults where the file or a field is absent, refusing a value policy.schema.yaml does not admit.
+    description: "Read the policy's releases and the artifact's gate, its own definition_of_done entry or default's, from control/policy.yaml in the control checkout read_control found, srd001's defaults where the file or a field is absent, refusing a value policy.schema.yaml does not admit. The artifact's tag_format is its own under releases.artifacts, else the program's (GH-163); one without {artifact} is refused, naming both, for an artifact whose repository another implementation target of the subsystem SRDs names."
     signature:
       input: builtin.Message<sdlc-manager-release-types.PolicyInput>
       emits:
@@ -152,13 +187,13 @@ tools:
       - {exit: 1, signal: PolicyRefused}
       - {default: CommandError}
     output:
-      description: scheme, breaking, tag_format, which gate applies, and its checks, each with its evidence name.
+      description: scheme, breaking, the artifact's tag_format, which gate applies, and its checks, each with its evidence name.
     side_effects:
       - {kind: none, target: control files, description: Reads control/policy.yaml; nothing is written.}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: PolicyRefused, condition: 'control/policy.yaml does not parse, or holds a releases value or check kind its schema does not admit', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: PolicyRefused, condition: 'control/policy.yaml does not parse, holds a releases value or check kind its schema does not admit, or gives the artifact a tag_format without {artifact} although another implementation target names its repository', message_shape: <the reason>, state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: 'sh, git, yq, or jq cannot run', message_shape: 'release_policy: <error>', state_after_failure: nothing was read or written}
 
   - name: local_tags
@@ -232,7 +267,7 @@ tools:
       - {field: remote, positional: true, position: 3, source: $from(remote).$}
     visibility: internal
     category: word
-    description: The artifact's latest version among the checkout's and origin's tags, read through the policy's tag_format, and the next patch, minor, and major versions with their class under its breaking rule (srd015 R3.1); an artifact with no tag starts from 0.0.0.
+    description: The artifact's latest version among the checkout's and origin's tags of the form its tag_format gives, its own in the policy or the program's (GH-163), and the next patch, minor, and major versions with their class under its breaking rule (srd015 R3.1); an artifact with no tag starts from 0.0.0.
     signature:
       input: builtin.Message<sdlc-manager-release-types.LatestInput>
       emits:
@@ -428,7 +463,7 @@ tools:
       - {field: tag_format, positional: true, position: 1, source: $from(policy).tag_format}
     visibility: internal
     category: word
-    description: The candidate the request names by its version, for a gate or a tag run on its own, with its tag in the policy's tag_format; a request with no version is refused.
+    description: The candidate the request names by its version, for a gate or a tag run on its own, with its tag in the artifact's tag_format, its own in the policy or the program's (GH-163); a request with no version is refused.
     signature:
       input: builtin.Message<sdlc-manager-release-types.ChosenInput>
       emits:

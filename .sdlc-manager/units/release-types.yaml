@@ -47,6 +47,9 @@ types:
         artifact:
           description: The artifact whose gate is read.
           type: string
+        program:
+          description: read_control's output, whose subsystems' implementation targets name each artifact's repository, or - for none.
+          type: string
   - name: ReleaseCheck
     schema:
       description: One check of the artifact's gate, policy.schema.yaml's $defs/check with every argument a string, and the name its evidence event carries.
@@ -82,7 +85,7 @@ types:
         breaking:
           enum: [major, major-and-minor-before-1.0]
         tag_format:
-          description: The tag's pattern, with {artifact} and {version}.
+          description: "The artifact's tag pattern, its own under the policy's releases.artifacts or the program's releases.tag_format (GH-163), with {version}, and with {artifact} unless no other implementation target shares its repository."
           type: string
         gate:
           description: Which definition_of_done entry the checks come from, the artifact's or default; empty when the policy declares neither.

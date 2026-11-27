@@ -76,3 +76,10 @@ issues:
     opened: "2026-11-27"
     closed: "2026-11-27"
     state: closed
+  mesh-intelligence/caramel-oxide#136:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/136
+    title: xtask's serde_yaml comment cites ARCHITECTURE's technology choices, not a decision 8 it no longer has
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

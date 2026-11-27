@@ -1,0 +1,14 @@
+[package]
+name = "caramel-oxide-wasm-smoke"
+version = "0.1.0"
+edition = "2024"
+description = "The smoke test that calls the core's checker from a wasm32 build (st008 R1.3)"
+license = "MIT"
+publish = false
+
+# A crate of its own so the core gains no dependency for the test: its tests
+# build for wasm32-wasip1 and run under wasmtime, the runner .cargo/config.toml
+# names, in the wasm32-smoke stage of `cargo xtask ci`. They read no file:
+# every declaration text is compiled in, as a wasm32 host holds its texts.
+[dev-dependencies]
+caramel-oxide = { path = "../caramel-oxide" }

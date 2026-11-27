@@ -31,6 +31,7 @@ mod rest;
 mod schema;
 mod set;
 mod signature;
+mod texts;
 mod tool;
 mod transition;
 mod transport;
@@ -55,6 +56,7 @@ pub use schema::{ChannelSchema, JsonType, NamedSchema, Schema, Shape, TypeDecl, 
 pub(crate) use set::gather;
 pub use set::{DocumentSet, Listed, Loading, Need, Reference, Target};
 pub use signature::{Emit, Signature, TypeRef};
+pub use texts::gather_texts;
 pub use tool::{Builtin, Declarations, Exec, Expansion, Import, Tool, ToolKind, Visibility};
 pub use transition::{
     Action, Condition, Dispatch, DispatchRow, Expect, Failure, ForEach, Join, Mode, Order,

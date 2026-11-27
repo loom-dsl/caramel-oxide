@@ -47,7 +47,7 @@ enum Command {
     },
 
     /// Run the full gate: fmt, clippy, the spec pin, tests, the wasm32 build,
-    /// audit, then advisories.
+    /// the wasm32 smoke test, audit, then advisories.
     Ci,
 
     /// Check the dependency tree against the `RustSec` advisory database.

@@ -6,7 +6,7 @@
 //! never both.
 
 use crate::finding::Finding;
-use crate::model::{DocumentSet, Reference};
+use crate::model::{DocumentSet, Reference, gather_texts};
 
 /// A value the check component found clean: a set that loaded completely
 /// and drew no finding.
@@ -103,6 +103,22 @@ pub fn check(set: DocumentSet) -> Result<Checked<DocumentSet>, Refusal> {
     } else {
         Err(refusal)
     }
+}
+
+/// Checks the declaration set `files` make, each a path and its text, as
+/// [`check`] does: every file is an entry, every reference is answered from
+/// `files`, and one to a path `files` lacks is unresolved (st008 R1.3,
+/// srd018-the-verdict R5.2). It reads nothing, so a wasm32 host calls it with
+/// the texts it holds; a host that reads files as it goes drives
+/// [`Loading`](crate::model::Loading) instead and passes the set to
+/// [`check`].
+///
+/// # Errors
+///
+/// Returns the refusal when the set draws any finding or references a path
+/// `files` lacks.
+pub fn check_texts(files: &[(&str, &str)]) -> Result<Checked<DocumentSet>, Refusal> {
+    check(gather_texts(files))
 }
 
 #[cfg(test)]

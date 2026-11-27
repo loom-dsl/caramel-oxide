@@ -18,7 +18,7 @@ use super::contract::{
     Classification, Outcomes, SideEffect, Undo, outcomes, reversibility, side_effects, undo,
 };
 use super::located::{Located, Value};
-use super::parameter::{Argument, Param, arguments, params, refuse_key_references};
+use super::parameter::{Argument, Param, arguments, params, references};
 use super::read::{Fields, Reader, prose_at, value};
 use super::schema::{TypeDecl, types};
 use super::signature::{self, Signature};
@@ -51,6 +51,8 @@ pub struct Declarations {
     pub types: Vec<Located<TypeDecl>>,
     /// The fragments the unit expands.
     pub expand: Vec<Located<Expansion>>,
+    /// Every `$param(name)` written inside a scalar, by the parameter's name.
+    pub references: Vec<Located<String>>,
 }
 
 /// An import's path, in one of the two forms R-TOOL-005 admits.
@@ -157,7 +159,7 @@ enum ToolType {
 
 /// Reads a tool-declaration document's body from its root mapping.
 pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Declarations {
-    refuse_key_references(reader, fields.node, &fields.path);
+    let references = references(reader, fields.node, &fields.path);
     if fields.has("tools") {
         let why = "a unit carries `types` or `tools`, never both";
         reader.forbid(fields, "types", Statement::Tool002, why);
@@ -169,6 +171,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Declarations {
         tools: tools(reader, fields),
         types: types(reader, fields),
         expand: expansions(reader, fields),
+        references,
     }
 }
 

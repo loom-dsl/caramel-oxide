@@ -52,6 +52,7 @@ Document {
                     exit: [],
                 } @ 10:5-11:54 /compose/0,
             ],
+            references: [],
         },
     ),
 }

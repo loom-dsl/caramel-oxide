@@ -123,6 +123,7 @@ Document {
             ],
             types: [],
             expand: [],
+            references: [],
         },
     ),
 }

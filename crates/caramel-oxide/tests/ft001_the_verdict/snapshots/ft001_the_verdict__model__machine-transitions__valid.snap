@@ -138,6 +138,7 @@ Document {
             ),
             on_failure: None,
             compose: [],
+            references: [],
         },
     ),
 }

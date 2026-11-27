@@ -173,6 +173,7 @@ Document {
                     ],
                 } @ 25:5-29:29 /compose/0,
             ],
+            references: [],
         },
     ),
 }

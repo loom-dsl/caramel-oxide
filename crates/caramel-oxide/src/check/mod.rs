@@ -11,7 +11,18 @@
 //! does not hold has no check yet. The graph questions are searches over the
 //! model's own names and spans, with no graph crate (decision 5).
 
+mod closure;
 mod compose;
+mod exhaustive;
+mod expect;
+mod facts;
+mod fanout;
+mod graph;
+mod names;
+mod params;
+
+#[cfg(test)]
+mod tests_support;
 
 use crate::finding::{Finding, Statement};
 use crate::model::DocumentSet;
@@ -39,6 +50,49 @@ const REGISTRY: &[(Statement, Implementation)] = &[
     (Statement::Model004, Implementation::Model),
     (Statement::Model005, Implementation::Check(compose::binding)),
     (Statement::Model007, Implementation::Model),
+    (Statement::Mach001, Implementation::Model),
+    (Statement::Mach004, Implementation::Model),
+    (
+        Statement::Mach008,
+        Implementation::Check(params::references),
+    ),
+    (
+        Statement::Mach011,
+        Implementation::Check(names::transitions),
+    ),
+    (Statement::Mach012, Implementation::Check(names::states)),
+    (
+        Statement::Mach013,
+        Implementation::Check(graph::exhaustion_cycles),
+    ),
+    (
+        Statement::Mach014,
+        Implementation::Check(names::run_signals),
+    ),
+    (
+        Statement::Mach015,
+        Implementation::Check(exhaustive::exhaustiveness),
+    ),
+    (Statement::Mach016, Implementation::Check(fanout::joins)),
+    (
+        Statement::Mach018,
+        Implementation::Check(fanout::dispatches),
+    ),
+    (
+        Statement::Mach019,
+        Implementation::Check(fanout::call_dispatches),
+    ),
+    (Statement::Mach020, Implementation::Check(fanout::orders)),
+    (Statement::Mach021, Implementation::Check(expect::paths)),
+    (Statement::Mach022, Implementation::Check(expect::routing)),
+    (
+        Statement::Mach024,
+        Implementation::Check(expect::fan_out_expectations),
+    ),
+    (
+        Statement::Mach025,
+        Implementation::Check(graph::failure_policy),
+    ),
 ];
 
 /// Returns how `statement` is decided, or `None` when it has no check yet.
@@ -86,6 +140,6 @@ mod tests {
             "no statement is registered twice"
         );
         assert!(implementation(Statement::Model005).is_some());
-        assert!(implementation(Statement::Mach011).is_none(), "no check yet");
+        assert!(implementation(Statement::Tool001).is_none(), "no check yet");
     }
 }

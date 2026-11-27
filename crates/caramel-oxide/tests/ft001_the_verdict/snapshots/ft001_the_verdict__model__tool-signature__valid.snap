@@ -167,6 +167,7 @@ Document {
             ],
             types: [],
             expand: [],
+            references: [],
         },
     ),
 }

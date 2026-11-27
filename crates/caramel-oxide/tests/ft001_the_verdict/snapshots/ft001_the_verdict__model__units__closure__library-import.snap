@@ -23,6 +23,7 @@ Document {
             tools: [],
             types: [],
             expand: [],
+            references: [],
         },
     ),
 }

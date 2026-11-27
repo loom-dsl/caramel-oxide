@@ -1,0 +1,296 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/units/for-each-order/machine-valid.yaml: R-MACH-018 and R-MACH-020, a dispatching fan-out with a sequence contract"
+---
+Document {
+    file: "fixtures/units/for-each-order/machine-valid.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Body,
+            ),
+            unit: None,
+            name: Some(
+                "step-runner" @ 7:7-7:18 /name,
+            ),
+            purpose: None,
+            params: [],
+            initial_state: Some(
+                "Idle" @ 8:16-8:20 /initial_state,
+            ),
+            terminal_states: [
+                "Done" @ 10:19-10:23 /terminal_states/0,
+                "Failed" @ 10:25-10:31 /terminal_states/1,
+            ],
+            states: [
+                State {
+                    name: "Idle" @ 12:12-12:16 /states/0/name,
+                    meaning: Some(
+                        "Waiting for a plan request." @ 12:27-12:54 /states/0/meaning,
+                    ),
+                    run_status: None,
+                } @ 12:5-12:55 /states/0,
+                State {
+                    name: "Stepping" @ 13:12-13:20 /states/1/name,
+                    meaning: Some(
+                        "Running each planned step with its kind's tool." @ 13:31-13:78 /states/1/meaning,
+                    ),
+                    run_status: None,
+                } @ 13:5-13:79 /states/1,
+                State {
+                    name: "Reporting" @ 14:12-14:21 /states/2/name,
+                    meaning: Some(
+                        "Routing the joined outcome." @ 14:32-14:59 /states/2/meaning,
+                    ),
+                    run_status: None,
+                } @ 14:5-14:60 /states/2,
+                State {
+                    name: "Done" @ 15:12-15:16 /states/3/name,
+                    meaning: Some(
+                        "Every step ran." @ 15:27-15:42 /states/3/meaning,
+                    ),
+                    run_status: Some(
+                        "succeeded" @ 15:56-15:65 /states/3/run_status,
+                    ),
+                } @ 15:5-15:66 /states/3,
+                State {
+                    name: "Failed" @ 16:12-16:18 /states/4/name,
+                    meaning: Some(
+                        "Planning or a step failed." @ 16:29-16:55 /states/4/meaning,
+                    ),
+                    run_status: Some(
+                        "failed" @ 16:69-16:75 /states/4/run_status,
+                    ),
+                } @ 16:5-16:76 /states/4,
+            ],
+            signals: [
+                Signal {
+                    name: "Seed" @ 18:12-18:16 /signals/0/name,
+                    trigger: Some(
+                        "A caller hands a plan request over." @ 18:27-18:62 /signals/0/trigger,
+                    ),
+                } @ 18:5-18:63 /signals/0,
+                Signal {
+                    name: "Planned" @ 19:12-19:19 /signals/1/name,
+                    trigger: Some(
+                        "The steps are listed." @ 19:30-19:51 /signals/1/trigger,
+                    ),
+                } @ 19:5-19:52 /signals/1,
+                Signal {
+                    name: "StepDone" @ 20:12-20:20 /signals/2/name,
+                    trigger: Some(
+                        "One step ran." @ 20:31-20:44 /signals/2/trigger,
+                    ),
+                } @ 20:5-20:45 /signals/2,
+                Signal {
+                    name: "PlanDone" @ 21:12-21:20 /signals/3/name,
+                    trigger: Some(
+                        "Every step ran or none was listed." @ 21:31-21:65 /signals/3/trigger,
+                    ),
+                } @ 21:5-21:66 /signals/3,
+                Signal {
+                    name: "PlanFailed" @ 22:12-22:22 /signals/4/name,
+                    trigger: Some(
+                        "A step failed." @ 22:33-22:47 /signals/4/trigger,
+                    ),
+                } @ 22:5-22:48 /signals/4,
+                Signal {
+                    name: "PlanRejected" @ 23:12-23:24 /signals/5/name,
+                    trigger: Some(
+                        "The steps break the declared order." @ 23:35-23:70 /signals/5/trigger,
+                    ),
+                } @ 23:5-23:71 /signals/5,
+                Signal {
+                    name: "CommandError" @ 24:12-24:24 /signals/6/name,
+                    trigger: Some(
+                        "A word failed." @ 24:35-24:49 /signals/6/trigger,
+                    ),
+                } @ 24:5-24:50 /signals/6,
+            ],
+            transitions: [
+                Transition {
+                    state: "Idle" @ 26:13-26:17 /transitions/0/state,
+                    signal: "Seed" @ 26:27-26:31 /transitions/0/signal,
+                    next: "Stepping" @ 26:39-26:47 /transitions/0/next,
+                    action: Some(
+                        Tool(
+                            "plan_steps",
+                        ) @ 26:57-26:67 /transitions/0/action,
+                    ),
+                    label: Some(
+                        "plan" @ 26:76-26:80 /transitions/0/label,
+                    ),
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 26:5-26:81 /transitions/0,
+                Transition {
+                    state: "Stepping" @ 27:12-27:20 /transitions/1/state,
+                    signal: "Planned" @ 28:13-28:20 /transitions/1/signal,
+                    next: "Reporting" @ 29:11-29:20 /transitions/1/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: Some(
+                        ForEach {
+                            items: Some(
+                                Selector {
+                                    label: "plan",
+                                    signal: None,
+                                    path: [
+                                        "body",
+                                        "steps",
+                                    ],
+                                } @ 31:14-31:36 /transitions/1/for_each/items,
+                            ),
+                            binding: Some(
+                                "step" @ 32:11-32:15 /transitions/1/for_each/as,
+                            ),
+                            body: None,
+                            mode: None,
+                            max_concurrency: None,
+                            failure: None,
+                            continue_on: [
+                                "StepDone" @ 39:21-39:29 /transitions/1/for_each/continue_on/0,
+                            ],
+                            abort_on: [
+                                "CommandError" @ 40:18-40:30 /transitions/1/for_each/abort_on/0,
+                            ],
+                            fail_on: [],
+                            join: Some(
+                                Join {
+                                    next: Some(
+                                        "Reporting" @ 41:20-41:29 /transitions/1/for_each/join/next,
+                                    ),
+                                    label: None,
+                                    all_success: Some(
+                                        "PlanDone" @ 41:54-41:62 /transitions/1/for_each/join/signals/all_success,
+                                    ),
+                                    failed: Some(
+                                        "PlanFailed" @ 41:72-41:82 /transitions/1/for_each/join/signals/failed,
+                                    ),
+                                    empty: Some(
+                                        "PlanDone" @ 41:91-41:99 /transitions/1/for_each/join/signals/empty,
+                                    ),
+                                    partial: None,
+                                } @ 41:13-41:101 /transitions/1/for_each/join,
+                            ),
+                            dispatch: Some(
+                                Dispatch {
+                                    field: Some(
+                                        "kind" @ 34:16-34:20 /transitions/1/for_each/dispatch/field,
+                                    ),
+                                    actions: [
+                                        DispatchRow {
+                                            kind: "edit" @ 35:19-35:23 /transitions/1/for_each/dispatch/actions/edit,
+                                            tool: "apply_edit" @ 35:25-35:35 /transitions/1/for_each/dispatch/actions/edit,
+                                        },
+                                        DispatchRow {
+                                            kind: "test" @ 35:37-35:41 /transitions/1/for_each/dispatch/actions/test,
+                                            tool: "run_tests" @ 35:43-35:52 /transitions/1/for_each/dispatch/actions/test,
+                                        },
+                                        DispatchRow {
+                                            kind: "review" @ 35:54-35:60 /transitions/1/for_each/dispatch/actions/review,
+                                            tool: "request_review" @ 35:62-35:76 /transitions/1/for_each/dispatch/actions/review,
+                                        },
+                                    ],
+                                } @ 34:9-35:77 /transitions/1/for_each/dispatch,
+                            ),
+                            order: Some(
+                                Order {
+                                    precedes: [
+                                        Precedence {
+                                            before: "edit" @ 37:29-37:33 /transitions/1/for_each/order/precedes/0/before,
+                                            after: "test" @ 37:42-37:46 /transitions/1/for_each/order/precedes/0/after,
+                                        } @ 37:20-37:47 /transitions/1/for_each/order/precedes/0,
+                                        Precedence {
+                                            before: "test" @ 37:58-37:62 /transitions/1/for_each/order/precedes/1/before,
+                                            after: "review" @ 37:71-37:77 /transitions/1/for_each/order/precedes/1/after,
+                                        } @ 37:49-37:78 /transitions/1/for_each/order/precedes/1,
+                                    ],
+                                    refused: Some(
+                                        "PlanRejected" @ 38:18-38:30 /transitions/1/for_each/order/refused,
+                                    ),
+                                } @ 37:9-38:30 /transitions/1/for_each/order,
+                            ),
+                        } @ 31:7-41:101 /transitions/1/for_each,
+                    ),
+                    expect: None,
+                } @ 27:5-41:101 /transitions/1,
+                Transition {
+                    state: "Stepping" @ 42:13-42:21 /transitions/2/state,
+                    signal: "CommandError" @ 42:31-42:43 /transitions/2/signal,
+                    next: "Failed" @ 42:51-42:57 /transitions/2/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 42:5-42:58 /transitions/2,
+                Transition {
+                    state: "Reporting" @ 43:13-43:22 /transitions/3/state,
+                    signal: "PlanDone" @ 43:32-43:40 /transitions/3/signal,
+                    next: "Done" @ 43:48-43:52 /transitions/3/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 43:5-43:53 /transitions/3,
+                Transition {
+                    state: "Reporting" @ 44:13-44:22 /transitions/4/state,
+                    signal: "PlanFailed" @ 44:32-44:42 /transitions/4/signal,
+                    next: "Failed" @ 44:50-44:56 /transitions/4/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 44:5-44:57 /transitions/4,
+                Transition {
+                    state: "Reporting" @ 45:13-45:22 /transitions/5/state,
+                    signal: "PlanRejected" @ 45:32-45:44 /transitions/5/signal,
+                    next: "Stepping" @ 45:52-45:60 /transitions/5/next,
+                    action: Some(
+                        Tool(
+                            "plan_steps",
+                        ) @ 45:70-45:80 /transitions/5/action,
+                    ),
+                    label: Some(
+                        "plan" @ 45:89-45:93 /transitions/5/label,
+                    ),
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 45:5-45:94 /transitions/5,
+            ],
+            summary_signal: None,
+            resume_signal: None,
+            budget: Some(
+                Budget {
+                    max_iterations: Some(
+                        20 @ 9:47-9:49 /budget/max_iterations,
+                    ),
+                    command_timeout: Some(
+                        "1m" @ 9:27-9:29 /budget/command_timeout,
+                    ),
+                    max_tokens: None,
+                    max_duration: None,
+                    max_consecutive_parse_errors: None,
+                } @ 9:9-9:50 /budget,
+            ),
+            on_failure: None,
+            compose: [],
+        },
+    ),
+}

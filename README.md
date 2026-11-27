@@ -89,7 +89,7 @@ docs/
     use-cases/              one tracer bullet per release
     test-suites/            inputs and expected outputs per release
 crates/
-  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax so far
+  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax and model so far
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin
 ```
@@ -102,7 +102,7 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-The engine does not exist yet; what builds today is the core crate's syntax component, the build automation, and the specification audit. One command runs everything:
+The engine does not exist yet; what builds today is the core crate's syntax and model components, the build automation, and the specification audit. One command runs everything:
 
 ```bash
 cargo xtask ci

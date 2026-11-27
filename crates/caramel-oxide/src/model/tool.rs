@@ -1,0 +1,393 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The tool-declaration kind: a declaration unit, its imports, its tools, and
+//! its fragment expansions (R-TOOL-005, R-TOOL-006, R-TOOL-009, R-TOOL-010,
+//! R-MODEL-002, and with [`super::signature`] and [`super::contract`] the
+//! shape of R-TOOL-001 and R-TOOL-007).
+//!
+//! A unit's `types` (R-TOOL-002) are not mapped here, and neither is the
+//! closure a profile loads: a tool name unique in it, an override with a tool
+//! to replace (R-TOOL-005), and phases the machine declares (R-TOOL-010) are
+//! the check component's.
+
+use crate::finding::{NodePath, Statement};
+use crate::syntax::Node;
+
+use super::contract::{
+    Classification, Outcomes, SideEffect, Undo, outcomes, reversibility, side_effects, undo,
+};
+use super::located::{Located, Value};
+use super::parameter::{Argument, Param, arguments, params, refuse_key_references};
+use super::read::{Fields, Reader, prose_at, value};
+use super::signature::{self, Signature};
+
+/// The words a tool's `type` takes, absent meaning exec (R-TOOL-006).
+const TOOL_TYPES: [(&str, ToolType); 2] =
+    [("builtin", ToolType::Builtin), ("exec", ToolType::Exec)];
+
+/// The words a tool's `visibility` takes (R-TOOL-006).
+const VISIBILITIES: [(&str, Visibility); 2] = [
+    ("external", Visibility::External),
+    ("internal", Visibility::Internal),
+];
+
+/// The directory library roots stand under, `/opt/<root>/...` (R-PROF-008).
+const LIBRARY_PREFIX: &str = "/opt/";
+
+/// A tool-declaration document's body: one declaration unit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declarations {
+    /// The name the unit gives itself.
+    pub unit: Option<Located<String>>,
+    /// The parameters a declaration fragment declares.
+    pub params: Vec<Located<Param>>,
+    /// The units whose tools and types this one reaches.
+    pub imports: Vec<Located<Import>>,
+    /// The tools the unit declares.
+    pub tools: Vec<Located<Tool>>,
+    /// The fragments the unit expands.
+    pub expand: Vec<Located<Expansion>>,
+}
+
+/// An import's path, in one of the two forms R-TOOL-005 admits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Import {
+    /// A path relative to the importing file.
+    Relative(String),
+    /// A path under a library root, `/opt/<root>/<path>`.
+    Library {
+        /// The library root's name.
+        root: String,
+        /// The path below the root.
+        path: String,
+    },
+}
+
+/// One `expand` entry (R-MODEL-002).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expansion {
+    /// The fragment the entry expands.
+    pub fragment: Located<String>,
+    /// The values it binds the fragment's parameters to.
+    pub args: Vec<Argument>,
+    /// The prefix the expanded names take, written under `as`.
+    pub prefix: Option<Located<String>>,
+}
+
+/// One tool (R-TOOL-006).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tool {
+    /// The tool's name.
+    pub name: Located<String>,
+    /// What the tool is and what runs it, or `None` when its `type` is refused.
+    pub kind: Option<ToolKind>,
+    /// Whether the tool replaces the tool of its name an import brought in.
+    pub replaces: Option<Located<bool>>,
+    /// Who may choose the tool; external when absent.
+    pub visibility: Option<Located<Visibility>>,
+    /// The tool's class for contract validation, as written.
+    pub category: Option<Located<String>>,
+    /// Prose about the tool.
+    pub description: Option<Located<String>>,
+    /// The tool's typed messages.
+    pub signature: Option<Located<Signature>>,
+    /// The states in which a model may choose the tool.
+    pub phases: Vec<Located<String>>,
+    /// The effects the tool has.
+    pub side_effects: Vec<Located<SideEffect>>,
+    /// How the tool's effects can be reversed.
+    pub reversibility: Option<Located<Classification>>,
+    /// How the engine reverses the tool.
+    pub undo: Option<Located<Undo>>,
+}
+
+/// What a tool is, by its `type`. An exec tool is boxed: its fields make it
+/// far the larger.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToolKind {
+    /// A tool the engine builds from one of its factories.
+    Builtin(Builtin),
+    /// A tool that runs a program.
+    Exec(Box<Exec>),
+}
+
+/// A builtin tool's fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Builtin {
+    /// The engine factory that builds the tool.
+    pub init: Option<Located<String>>,
+    /// The configuration the factory decodes, as written.
+    pub config: Option<Located<Value>>,
+}
+
+/// An exec tool's fields (R-TOOL-009).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exec {
+    /// The program the tool runs.
+    pub binary: Option<Located<String>>,
+    /// The program's fixed arguments.
+    pub args: Vec<Located<String>>,
+    /// How input fields map to the command line, as written.
+    pub argv: Option<Located<Value>>,
+    /// The gate checked before the program runs.
+    pub precondition: Option<Located<String>>,
+    /// The table that maps exit codes to signals.
+    pub outcomes: Option<Located<Outcomes>>,
+}
+
+/// Who may choose a tool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    /// A model may choose it under `$tool`.
+    External,
+    /// Only a transition runs it.
+    Internal,
+}
+
+/// A tool's `type`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ToolType {
+    Builtin,
+    Exec,
+}
+
+/// Reads a tool-declaration document's body from its root mapping.
+pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Declarations {
+    refuse_key_references(reader, fields.node, &fields.path);
+    Declarations {
+        unit: reader.required_text(fields, "unit", Statement::Tool005, "a declaration unit"),
+        params: params(reader, fields),
+        imports: imports(reader, fields),
+        tools: tools(reader, fields),
+        expand: expansions(reader, fields),
+    }
+}
+
+/// Reads `imports`, each relative or under a library root (R-TOOL-005).
+fn imports(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Import>> {
+    let mut imports = Vec::new();
+    for path in reader.texts_at(fields, "imports", Statement::Tool005) {
+        if let Some(import) = import(&path.value) {
+            imports.push(Located::new(import, path.span, path.node));
+        } else {
+            let message = format!(
+                "the import `{}` is an absolute path outside a library root; an import is \
+                 relative to its file or under `/opt/<root>/`",
+                path.value
+            );
+            reader.refuse(Statement::Tool005, path.span, &path.node, message);
+        }
+    }
+    imports
+}
+
+fn import(path: &str) -> Option<Import> {
+    if let Some(rest) = path.strip_prefix(LIBRARY_PREFIX) {
+        let (root, below) = rest.split_once('/')?;
+        return (!root.is_empty() && !below.is_empty()).then(|| Import::Library {
+            root: root.to_owned(),
+            path: below.to_owned(),
+        });
+    }
+    (!path.starts_with('/')).then(|| Import::Relative(path.to_owned()))
+}
+
+/// Reads `expand`, each entry naming its fragment (R-MODEL-002).
+fn expansions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Expansion>> {
+    const STATEMENT: Statement = Statement::Model002;
+    let Some(field) = fields.get("expand") else {
+        return Vec::new();
+    };
+    let Some(items) = reader.items(field.value, &field.path, STATEMENT, "`expand`") else {
+        return Vec::new();
+    };
+    let mut expansions = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let path = field.path.index(index);
+        let Some(entry) = reader.fields(item, &path, STATEMENT, "an expand entry") else {
+            continue;
+        };
+        let fragment = reader.required_text(&entry, "fragment", STATEMENT, "an expand entry");
+        let args = arguments(reader, &entry, "args", STATEMENT);
+        let prefix = reader.text_at(&entry, "as", STATEMENT);
+        if let Some(fragment) = fragment {
+            let expansion = Expansion {
+                fragment,
+                args,
+                prefix,
+            };
+            expansions.push(Located::new(expansion, item.span(), path));
+        }
+    }
+    expansions
+}
+
+fn tools(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Tool>> {
+    let Some(field) = fields.get("tools") else {
+        return Vec::new();
+    };
+    let what = "`tools`";
+    let Some(items) = reader.items(field.value, &field.path, Statement::Tool006, what) else {
+        return Vec::new();
+    };
+    let mut tools = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        tools.extend(tool(reader, item, field.path.index(index)));
+    }
+    tools
+}
+
+fn tool(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Tool>> {
+    const STATEMENT: Statement = Statement::Tool006;
+    let entry = reader.fields(node, &path, STATEMENT, "a tool")?;
+    let name = reader.required_text(&entry, "name", STATEMENT, "a tool");
+    let kind = kind(reader, &entry);
+    let reversibility = reversibility(reader, &entry);
+    let exec = matches!(kind, Some(ToolKind::Exec(_)));
+    let classification = reversibility.as_ref().map(|class| class.value);
+    let tool = Tool {
+        replaces: reader.boolean_at(&entry, "override", Statement::Tool005),
+        visibility: reader.pick_at(&entry, "visibility", STATEMENT, &VISIBILITIES),
+        category: reader.text_at(&entry, "category", STATEMENT),
+        description: prose_at(&entry, "description"),
+        signature: signature::read(reader, &entry),
+        phases: reader.texts_at(&entry, "phases", Statement::Tool010),
+        side_effects: side_effects(reader, &entry),
+        undo: undo(reader, &entry, classification, exec),
+        reversibility,
+        kind,
+        name: name?,
+    };
+    Some(Located::new(tool, node.span(), path))
+}
+
+/// Reads what the tool is: a builtin naming its `init`, or an exec tool
+/// naming its `binary`.
+fn kind(reader: &mut Reader, tool: &Fields<'_>) -> Option<ToolKind> {
+    let declared = if tool.has("type") {
+        reader
+            .pick_at(tool, "type", Statement::Tool006, &TOOL_TYPES)?
+            .value
+    } else {
+        ToolType::Exec
+    };
+    Some(match declared {
+        ToolType::Builtin => ToolKind::Builtin(builtin(reader, tool)),
+        ToolType::Exec => ToolKind::Exec(Box::new(exec(reader, tool))),
+    })
+}
+
+fn builtin(reader: &mut Reader, tool: &Fields<'_>) -> Builtin {
+    let why = "an outcome table is for an exec tool, which names a binary, and a builtin has none";
+    reader.forbid(tool, "outcomes", Statement::Tool009, why);
+    Builtin {
+        init: reader.required_text(tool, "init", Statement::Tool006, "a builtin tool"),
+        config: tool
+            .get("config")
+            .map(|field| value(field.value, &field.path)),
+    }
+}
+
+fn exec(reader: &mut Reader, tool: &Fields<'_>) -> Exec {
+    const STATEMENT: Statement = Statement::Tool009;
+    Exec {
+        binary: reader.required_text(tool, "binary", STATEMENT, "an exec tool"),
+        args: reader.texts_at(tool, "args", STATEMENT),
+        argv: tool
+            .get("argv")
+            .map(|field| value(field.value, &field.path)),
+        precondition: reader.text_at(tool, "precondition", STATEMENT),
+        outcomes: outcomes(reader, tool),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests_support::{SIGNATURE, TOOLS_HEAD, declarations, findings};
+    use super::*;
+
+    #[test]
+    fn a_unit_maps_its_imports_and_tools() {
+        let text = format!(
+            "kind: tool-declaration\nschema_version: 1\nunit: u\nimports: [/opt/demo-lib/lib-tools.yaml, x.yaml]\n\
+             tools:\n  - {{name: t, type: builtin, init: f, {SIGNATURE}}}\n"
+        );
+        let unit = declarations(&text);
+        let imports: Vec<&Import> = unit.imports.iter().map(|import| &import.value).collect();
+        let library = Import::Library {
+            root: "demo-lib".into(),
+            path: "lib-tools.yaml".into(),
+        };
+        assert_eq!(imports, [&library, &Import::Relative("x.yaml".into())]);
+        let tool = &unit.tools[0].value;
+        let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
+            panic!("expected a builtin, found {:?}", tool.kind);
+        };
+        assert_eq!(
+            builtin.init.as_ref().map(|init| init.value.as_str()),
+            Some("f")
+        );
+        let input = tool
+            .signature
+            .as_ref()
+            .and_then(|signature| signature.value.input.as_ref());
+        assert_eq!(
+            input.map(|input| input.value.to_string()).as_deref(),
+            Some("builtin.Message")
+        );
+    }
+
+    #[test]
+    fn tool_shapes_are_refused_where_they_are_written() {
+        let outcomes = |rows: &str| {
+            format!(
+                "{TOOLS_HEAD}  - name: t\n    binary: sh\n    {SIGNATURE}\n    outcomes: [{rows}]\n"
+            )
+        };
+        let cases: [(&str, String, &[&str]); 7] = [
+            (
+                "an exec tool lacks its binary",
+                format!("{TOOLS_HEAD}  - {{name: t, {SIGNATURE}}}\n"),
+                &["R-TOOL-009 5:5-5:106 /tools/0"],
+            ),
+            (
+                "an exit code past 255",
+                outcomes("{exit: 256, signal: ToolDone}, {default: ToolDone}"),
+                &["R-TOOL-009 8:23-8:26 /tools/0/outcomes/0/exit"],
+            ),
+            (
+                "a second default row",
+                outcomes("{default: ToolDone}, {default: ToolFailed}"),
+                &["R-TOOL-009 8:37-8:58 /tools/0/outcomes/1"],
+            ),
+            (
+                "an import naming only a library root",
+                "kind: tool-declaration\nschema_version: 1\nunit: u\nimports: [/opt/lib]\ntools: []\n"
+                    .to_owned(),
+                &["R-TOOL-005 4:11-4:19 /imports/0"],
+            ),
+            (
+                "an approval of a parameter",
+                format!(
+                    "{TOOLS_HEAD}  - {{name: t, type: builtin, init: f, signature: \
+                     {{input: builtin.Message<builtin.Approved<$T>>, emits: []}}}}\n"
+                ),
+                &["R-TOOL-001 5:58-5:95 /tools/0/signature/input"],
+            ),
+            (
+                "a tool with no signature",
+                format!("{TOOLS_HEAD}  - {{name: t, type: builtin, init: f}}\n"),
+                &["R-TOOL-001 5:5-5:38 /tools/0"],
+            ),
+            (
+                "a tool's parameters",
+                format!("{TOOLS_HEAD}  - {{name: t, type: builtin, init: f, parameters: {{}}, {SIGNATURE}}}\n"),
+                &["R-TOOL-001 5:39-5:49 /tools/0/parameters"],
+            ),
+        ];
+        for (name, text, want) in cases {
+            assert_eq!(findings(&text), want, "case: {name}");
+        }
+    }
+}

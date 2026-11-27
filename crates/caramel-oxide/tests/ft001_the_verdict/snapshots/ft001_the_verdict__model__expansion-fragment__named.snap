@@ -1,0 +1,41 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/expansion-fragment/named.yaml: R-MODEL-002, an expansion naming its fragment"
+---
+Document {
+    file: "fixtures/specification/expansion-fragment/named.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 5:7-5:23 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "work-executor-starter" @ 7:7-7:28 /unit,
+            ),
+            params: [],
+            imports: [],
+            tools: [],
+            expand: [
+                Expansion {
+                    fragment: "../../units/start-service-fragment.yaml" @ 10:15-10:54 /expand/0/fragment,
+                    args: [
+                        Argument {
+                            name: "root" @ 11:12-11:16 /expand/0/args/root,
+                            value: Scalar(
+                                "work-executor",
+                            ) @ 11:18-11:31 /expand/0/args/root,
+                        },
+                        Argument {
+                            name: "profile" @ 11:33-11:40 /expand/0/args/profile,
+                            value: Scalar(
+                                "../work-executor/profile.yaml",
+                            ) @ 11:42-11:71 /expand/0/args/profile,
+                        },
+                    ],
+                    prefix: None,
+                } @ 10:5-11:72 /expand/0,
+            ],
+        },
+    ),
+}

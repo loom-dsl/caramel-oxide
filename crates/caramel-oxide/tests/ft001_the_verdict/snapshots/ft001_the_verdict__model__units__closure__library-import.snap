@@ -1,0 +1,27 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/units/closure/library-import.yaml: R-TOOL-005, an import under a library root"
+---
+Document {
+    file: "fixtures/units/closure/library-import.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 4:7-4:23 /kind,
+        schema_version: 1 @ 5:17-5:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "closure-library-import" @ 6:7-6:29 /unit,
+            ),
+            params: [],
+            imports: [
+                Library {
+                    root: "demo-lib",
+                    path: "lib-tools.yaml",
+                } @ 8:5-8:33 /imports/0,
+            ],
+            tools: [],
+            expand: [],
+        },
+    ),
+}

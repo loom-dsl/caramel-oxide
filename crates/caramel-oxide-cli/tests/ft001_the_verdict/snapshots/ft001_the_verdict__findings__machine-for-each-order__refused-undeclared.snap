@@ -1,0 +1,7 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/machine-for-each-order/refused-undeclared.yaml: exits 1"
+---
+{"statement":"R-MACH-020","file":"fixtures/units/for-each-order/machine-refused-undeclared.yaml","start":{"line":37,"column":18},"end":{"line":37,"column":26},"node":["transitions",1,"for_each","order","refused"],"message":"`Rejected` names no signal the machine declares"}
+{"statement":"R-MACH-020","file":"fixtures/units/for-each-order/machine-refused-undeclared.yaml","start":{"line":37,"column":18},"end":{"line":37,"column":26},"node":["transitions",1,"for_each","order","refused"],"message":"`Reporting` does not route `Rejected`, and it is not final"}
+{"statement":"R-MACH-015","file":"fixtures/units/for-each-order/machine-refused-undeclared.yaml","start":{"line":44,"column":32},"end":{"line":44,"column":44},"node":["transitions",5,"signal"],"message":"`PlanRejected` cannot arrive in `Reporting`: no action entering it emits it, and the loop does not raise it there"}

@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The desk's two words; file_reading's visibility is no word the statements
+# allow.
+kind: tool-declaration
+schema_version: 1
+unit: review-desk-tools
+imports: [types.yaml]
+tools:
+  - name: read_draft
+    type: builtin
+    init: normalize_vector
+    category: word
+    visibility: internal
+    description: Hand the draft to a reader and collect the reading.
+    config: {path: vector, signal: Read}
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Read, message: builtin.Message<review-desk-types.Reading>}
+        - {signal: Returned, message: builtin.Message<review-desk-types.Reading>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+  - name: file_reading
+    type: builtin
+    init: normalize_vector
+    category: word
+    visibility: secret
+    description: File a reading with the desk's records.
+    config: {path: vector, signal: Stored}
+    signature:
+      input: builtin.Message<review-desk-types.Reading>
+      emits:
+        - {signal: Stored, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}

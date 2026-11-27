@@ -18,12 +18,13 @@
 //! parameter, a tool it does not declare, or an action moved onto a network
 //! channel, may receive anything. A machine that composes templates is left
 //! unchecked, since its composed result is not built yet
-//! (loom-specification#47).
+//! (loom-specification#47). A transition into a state the machine does not
+//! declare is R-MACH-011's finding alone: no routes are checked in it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::finding::{Finding, Statement};
-use crate::model::DocumentSet;
+use crate::model::{DocumentSet, Transition};
 
 use super::closure::{Closure, closures, emits};
 use super::facts::{AWAIT_APPROVAL, Facts, LOOP_SIGNALS, SEED};
@@ -63,26 +64,34 @@ pub(super) fn exhaustiveness(set: &DocumentSet) -> Vec<Finding> {
                     message,
                 ));
             }
-            if step.for_each.is_some() || facts.is_final(&step.next.value) {
-                continue;
-            }
-            let (Some(tool), Some(action)) = (closure.tool(step.action.as_ref()), &step.action)
-            else {
-                continue;
-            };
-            for signal in emits(tool)
-                .into_iter()
-                .filter(|signal| !facts.routes(&step.next.value, signal))
-            {
-                let message = format!(
-                    "the action emits `{signal}` into `{}`, which does not route it and is not final",
-                    step.next.value
-                );
-                findings.push(facts.finding(STATEMENT, action.span, &action.node, message));
-            }
+            findings.extend(unrouted(&closure, &facts, step));
         }
     }
     findings
+}
+
+/// Each signal the transition's action emits into its `next` that `next`
+/// does not route, when `next` is a declared state that is not final.
+fn unrouted(closure: &Closure<'_>, facts: &Facts<'_>, step: &Transition) -> Vec<Finding> {
+    // A `next` the machine does not declare is R-MACH-011's finding, and
+    // names no state whose routes could be checked.
+    let next = &step.next.value;
+    if step.for_each.is_some() || facts.is_final(next) || !facts.declares_state(next) {
+        return Vec::new();
+    }
+    let (Some(tool), Some(action)) = (closure.tool(step.action.as_ref()), &step.action) else {
+        return Vec::new();
+    };
+    emits(tool)
+        .into_iter()
+        .filter(|signal| !facts.routes(next, signal))
+        .map(|signal| {
+            let message = format!(
+                "the action emits `{signal}` into `{next}`, which does not route it and is not final"
+            );
+            facts.finding(Statement::Mach015, action.span, &action.node, message)
+        })
+        .collect()
 }
 
 /// Gathers what can arrive in each state from the transitions entering it.
@@ -157,4 +166,53 @@ fn arrives(
         || arrivals
             .get(state)
             .is_some_and(|arrivals| arrivals.open || arrivals.signals.contains(signal))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests_support::found;
+    use crate::finding::Statement;
+
+    /// A profile whose one tool, `go`, emits `Went`.
+    const FILES: [(&str, &str); 3] = [
+        (
+            "p.yaml",
+            "kind: agent-profile\nschema_version: 1\nname: p\nmachine: m.yaml\ntools: [s.yaml]\n\
+             tool_declarations: [d.yaml]\n",
+        ),
+        (
+            "s.yaml",
+            "kind: tool-selection\nschema_version: 1\ntools: [go]\n",
+        ),
+        (
+            "d.yaml",
+            "kind: tool-declaration\nschema_version: 1\nunit: u\ntools:\n  - {name: go, type: builtin, \
+             init: normalize_vector, category: word, visibility: internal, description: Go., \
+             config: {path: vector, signal: Went}, signature: {input: builtin.Message, \
+             emits: [{signal: Went, message: builtin.Message<builtin.Text>}]}}\n",
+        ),
+    ];
+
+    /// Returns R-MACH-015's findings when `go` leads from `Idle` to `next`.
+    fn into(next: &str) -> Vec<String> {
+        let machine = format!(
+            "kind: machine\nschema_version: 1\nname: m\ninitial_state: Idle\nterminal_states: [Done]\n\
+             states: [Idle, {{name: Done, run_status: succeeded}}]\nsignals: [Seed, Went]\n\
+             transitions:\n  - {{state: Idle, signal: Seed, next: {next}, action: go}}\n"
+        );
+        let mut files = FILES.to_vec();
+        files.push(("m.yaml", &machine));
+        found(Statement::Mach015, "p.yaml", &files)
+    }
+
+    #[test]
+    fn an_emit_into_a_declared_state_that_does_not_route_it_is_found() {
+        assert_eq!(into("Idle"), ["m.yaml 9:53 /transitions/0/action"]);
+        assert_eq!(into("Done"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_emit_into_an_undeclared_state_is_left_to_r_mach_011() {
+        assert_eq!(into("Gone"), Vec::<String>::new());
+    }
 }

@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# A review desk no fixture of loom-specification covers: an agent that takes a
+# draft, has it read, and files the reading. Its faults span four files.
+kind: agent-profile
+schema_version: 1
+name: review-desk
+machine: machine.yaml
+tools: [tools/selection.yaml]
+tool_declarations: [tools/declarations.yaml]
+directory: .

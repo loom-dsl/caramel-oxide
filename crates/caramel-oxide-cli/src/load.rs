@@ -1,0 +1,145 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The file I/O behind the core's loading exchange (srd018-the-verdict R1.1,
+//! R1.4, R1.5).
+//!
+//! The core names what it needs, a file to read or a directory to list, by
+//! its lexically resolved path, and decides what joins the set; this module
+//! only reads and lists, relative to the working directory, and keeps each
+//! text it read for rendering and each error for the message that names it.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+
+use caramel_oxide::model::{DocumentSet, Listed, Loading, Need};
+
+use crate::args::Library;
+
+/// The path the core writes for the working directory, which it resolves
+/// `.` to.
+const WORKING_DIRECTORY: &str = "";
+
+/// What the file system says the working directory is.
+const CURRENT: &str = ".";
+
+/// A declaration set read from the file system.
+pub(crate) struct Loaded {
+    /// The set the core gathered.
+    pub(crate) set: DocumentSet,
+    /// Each file's text, by the path the core read it as.
+    pub(crate) texts: BTreeMap<String, String>,
+    /// Each path that could not be read or listed, with why.
+    pub(crate) failures: BTreeMap<String, Failure>,
+}
+
+/// Why a path could not be read or listed.
+pub(crate) struct Failure {
+    /// What was attempted.
+    pub(crate) operation: Operation,
+    /// The error the file system gave.
+    pub(crate) error: io::Error,
+}
+
+/// The two things the exchange asks of the file system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Operation {
+    /// Reading a file's text.
+    Read,
+    /// Listing a directory's entries.
+    List,
+}
+
+/// Loads the set `paths` name, with `libraries` as root overrides, answering
+/// every need the core raises until none is outstanding.
+pub(crate) fn load(paths: &[String], libraries: &[Library]) -> Loaded {
+    let mut loading = Loading::new();
+    for library in libraries {
+        loading.library(&library.name, &library.path);
+    }
+    for path in paths {
+        if fs::metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
+            loading.name_directory(path);
+        } else {
+            loading.name_file(path);
+        }
+    }
+    let mut loaded = Loaded {
+        set: DocumentSet::default(),
+        texts: BTreeMap::new(),
+        failures: BTreeMap::new(),
+    };
+    while let Some(need) = loading.next_need() {
+        answer(&mut loading, need, &mut loaded);
+    }
+    loaded.set = loading.finish();
+    loaded
+}
+
+/// Answers one need from the file system, keeping the text read or the
+/// error met.
+fn answer(loading: &mut Loading, need: Need, loaded: &mut Loaded) {
+    match need {
+        Need::Read(path) => match fs::read_to_string(on_disk(&path)) {
+            Ok(text) => {
+                loading.read(&path, Some(&text));
+                loaded.texts.insert(path, text);
+            }
+            Err(error) => {
+                loading.read(&path, None);
+                let operation = Operation::Read;
+                loaded.failures.insert(path, Failure { operation, error });
+            }
+        },
+        Need::List(path) => match listing(&path) {
+            Ok(entries) => loading.list(&path, Some(&entries)),
+            Err(error) => {
+                loading.list(&path, None);
+                let operation = Operation::List;
+                loaded.failures.insert(path, Failure { operation, error });
+            }
+        },
+    }
+}
+
+/// Returns the path the file system knows a core path by.
+fn on_disk(path: &str) -> &str {
+    if path == WORKING_DIRECTORY {
+        CURRENT
+    } else {
+        path
+    }
+}
+
+/// Lists `directory` for the core, in byte order of the names, so the set
+/// is gathered in the same order on every host.
+///
+/// Reading: R1.1 counts regular files beneath a named directory. A link to a
+/// file counts as the file. A link to a directory is passed over, so a link
+/// back up the tree cannot make the listing endless, and so is anything that
+/// is neither a file nor a directory, and a name that is not UTF-8, which no
+/// resolved path can write.
+fn listing(directory: &str) -> io::Result<Vec<Listed>> {
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(on_disk(directory))? {
+        let entry = entry?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        let kind = entry.file_type()?;
+        let directory = if kind.is_symlink() {
+            match fs::metadata(entry.path()) {
+                Ok(target) if target.is_file() => false,
+                _ => continue,
+            }
+        } else if kind.is_dir() || kind.is_file() {
+            kind.is_dir()
+        } else {
+            continue;
+        };
+        entries.push(Listed { name, directory });
+    }
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(entries)
+}

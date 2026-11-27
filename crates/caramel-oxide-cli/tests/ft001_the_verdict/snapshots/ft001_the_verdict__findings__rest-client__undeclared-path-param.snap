@@ -1,0 +1,5 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/rest-client/undeclared-path-param.yaml: exits 1"
+---
+{"statement":"R-REST-001","file":"fixtures/specification/rest-client/undeclared-path-param.yaml","start":{"line":33,"column":17},"end":{"line":33,"column":48},"node":["rest","clients","tracker","operations","close_issue","path"],"message":"the path uses `{reason}`, which `params.path` does not declare"}

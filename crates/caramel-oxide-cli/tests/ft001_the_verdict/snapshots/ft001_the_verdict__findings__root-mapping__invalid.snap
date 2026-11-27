@@ -1,0 +1,5 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/root-mapping/invalid.yaml: exits 1"
+---
+{"statement":"R-INTRO-001","file":"fixtures/specification/root-mapping/invalid.yaml","start":{"line":4,"column":1},"end":{"line":5,"column":35},"node":[],"message":"the root node is a sequence, not a mapping"}

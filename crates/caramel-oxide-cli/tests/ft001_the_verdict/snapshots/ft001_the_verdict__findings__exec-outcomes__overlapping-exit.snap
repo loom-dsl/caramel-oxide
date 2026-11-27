@@ -1,0 +1,6 @@
+---
+source: crates/caramel-oxide-cli/tests/ft001_the_verdict/findings.rs
+description: "caramel check --format json fixtures/specification/exec-outcomes/overlapping-exit.yaml: exits 1"
+---
+{"statement":"R-TOOL-009","file":"fixtures/specification/exec-outcomes/overlapping-exit.yaml","start":{"line":24,"column":16},"end":{"line":24,"column":17},"node":["tools",0,"outcomes",1,"exit"],"message":"exit 4 is named by two rows, for `NothingToDo` and for `InputRejected`"}
+{"statement":"R-TOOL-009","file":"fixtures/specification/exec-outcomes/overlapping-exit.yaml","start":{"line":24,"column":27},"end":{"line":24,"column":40},"node":["tools",0,"outcomes",1,"signal"],"message":"the row for `InputRejected` passes the output on as text, and its signal's message is not text"}

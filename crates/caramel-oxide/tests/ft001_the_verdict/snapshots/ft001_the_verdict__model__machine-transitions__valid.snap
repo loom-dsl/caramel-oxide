@@ -1,0 +1,143 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/machine-transitions/valid.yaml: R-MACH-011, transitions with and without actions, a label, a budget"
+---
+Document {
+    file: "fixtures/specification/machine-transitions/valid.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Body,
+            ),
+            unit: None,
+            name: Some(
+                "worker" @ 7:7-7:13 /name,
+            ),
+            purpose: None,
+            params: [],
+            initial_state: Some(
+                "Idle" @ 8:16-8:20 /initial_state,
+            ),
+            terminal_states: [
+                "Done" @ 10:19-10:23 /terminal_states/0,
+                "Failed" @ 10:25-10:31 /terminal_states/1,
+            ],
+            states: [
+                State {
+                    name: "Idle" @ 12:12-12:16 /states/0/name,
+                    meaning: Some(
+                        "Waiting for work." @ 12:27-12:44 /states/0/meaning,
+                    ),
+                    run_status: None,
+                } @ 12:5-12:45 /states/0,
+                State {
+                    name: "Working" @ 13:12-13:19 /states/1/name,
+                    meaning: Some(
+                        "Doing the work." @ 13:30-13:45 /states/1/meaning,
+                    ),
+                    run_status: None,
+                } @ 13:5-13:46 /states/1,
+                State {
+                    name: "Done" @ 14:12-14:16 /states/2/name,
+                    meaning: Some(
+                        "Work finished." @ 14:27-14:41 /states/2/meaning,
+                    ),
+                    run_status: Some(
+                        "succeeded" @ 14:55-14:64 /states/2/run_status,
+                    ),
+                } @ 14:5-14:65 /states/2,
+                State {
+                    name: "Failed" @ 15:12-15:18 /states/3/name,
+                    meaning: Some(
+                        "Work failed." @ 15:29-15:41 /states/3/meaning,
+                    ),
+                    run_status: Some(
+                        "failed" @ 15:55-15:61 /states/3/run_status,
+                    ),
+                } @ 15:5-15:62 /states/3,
+            ],
+            signals: [
+                Signal {
+                    name: "Seed" @ 17:12-17:16 /signals/0/name,
+                    trigger: Some(
+                        "A caller hands work over." @ 17:27-17:52 /signals/0/trigger,
+                    ),
+                } @ 17:5-17:53 /signals/0,
+                Signal {
+                    name: "Worked" @ 18:12-18:18 /signals/1/name,
+                    trigger: Some(
+                        "The work is done." @ 18:29-18:46 /signals/1/trigger,
+                    ),
+                } @ 18:5-18:47 /signals/1,
+                Signal {
+                    name: "CommandError" @ 19:12-19:24 /signals/2/name,
+                    trigger: Some(
+                        "A word failed." @ 19:35-19:49 /signals/2/trigger,
+                    ),
+                } @ 19:5-19:50 /signals/2,
+            ],
+            transitions: [
+                Transition {
+                    state: "Idle" @ 21:13-21:17 /transitions/0/state,
+                    signal: "Seed" @ 21:27-21:31 /transitions/0/signal,
+                    next: "Working" @ 21:39-21:46 /transitions/0/next,
+                    action: Some(
+                        Tool(
+                            "work",
+                        ) @ 21:56-21:60 /transitions/0/action,
+                    ),
+                    label: Some(
+                        "result" @ 21:69-21:75 /transitions/0/label,
+                    ),
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 21:5-21:76 /transitions/0,
+                Transition {
+                    state: "Working" @ 22:13-22:20 /transitions/1/state,
+                    signal: "Worked" @ 22:30-22:36 /transitions/1/signal,
+                    next: "Done" @ 22:44-22:48 /transitions/1/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 22:5-22:49 /transitions/1,
+                Transition {
+                    state: "Working" @ 23:13-23:20 /transitions/2/state,
+                    signal: "CommandError" @ 23:30-23:42 /transitions/2/signal,
+                    next: "Failed" @ 23:50-23:56 /transitions/2/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 23:5-23:57 /transitions/2,
+            ],
+            summary_signal: None,
+            resume_signal: None,
+            budget: Some(
+                Budget {
+                    max_iterations: Some(
+                        10 @ 9:47-9:49 /budget/max_iterations,
+                    ),
+                    command_timeout: Some(
+                        "1m" @ 9:27-9:29 /budget/command_timeout,
+                    ),
+                    max_tokens: None,
+                    max_duration: None,
+                    max_consecutive_parse_errors: None,
+                } @ 9:9-9:50 /budget,
+            ),
+            on_failure: None,
+            compose: [],
+        },
+    ),
+}

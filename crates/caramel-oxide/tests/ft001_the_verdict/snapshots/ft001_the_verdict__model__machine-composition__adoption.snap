@@ -1,0 +1,57 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/machine-composition/adoption.yaml: R-MODEL-001, a machine adopting its one compose entry whole"
+---
+Document {
+    file: "fixtures/specification/machine-composition/adoption.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Adoption,
+            ),
+            unit: None,
+            name: Some(
+                "control" @ 7:7-7:14 /name,
+            ),
+            purpose: Some(
+                "Serve a control endpoint until an exit request arrives." @ 8:10-8:65 /purpose,
+            ),
+            params: [],
+            initial_state: None,
+            terminal_states: [],
+            states: [],
+            signals: [],
+            transitions: [],
+            summary_signal: None,
+            resume_signal: None,
+            budget: None,
+            on_failure: None,
+            compose: [
+                Compose {
+                    template: "../../units/control.yaml" @ 10:15-10:39 /compose/0/template,
+                    prefix: None,
+                    args: [
+                        Argument {
+                            name: "server" @ 11:12-11:18 /compose/0/args/server,
+                            value: Scalar(
+                                "agent",
+                            ) @ 11:20-11:25 /compose/0/args/server,
+                        },
+                        Argument {
+                            name: "exit_signal" @ 11:27-11:38 /compose/0/args/exit_signal,
+                            value: Scalar(
+                                "ExitRequested",
+                            ) @ 11:40-11:53 /compose/0/args/exit_signal,
+                        },
+                    ],
+                    enter: None,
+                    exit: [],
+                } @ 10:5-11:54 /compose/0,
+            ],
+        },
+    ),
+}

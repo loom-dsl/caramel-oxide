@@ -1,0 +1,143 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/units/review.yaml: R-MACH-008, a template declaring a parameter its action references"
+---
+Document {
+    file: "fixtures/units/review.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Body,
+            ),
+            unit: Some(
+                "review" @ 7:7-7:13 /unit,
+            ),
+            name: Some(
+                "review" @ 8:7-8:13 /name,
+            ),
+            purpose: Some(
+                "Review a candidate and end approved or rejected." @ 9:10-9:58 /purpose,
+            ),
+            params: [
+                Param {
+                    name: "reviewer" @ 11:12-11:20 /params/0/name,
+                    value_type: Some(
+                        "string" @ 11:28-11:34 /params/0/type,
+                    ),
+                    default: None,
+                    description: Some(
+                        "The tool that performs the review." @ 11:49-11:83 /params/0/description,
+                    ),
+                } @ 11:5-11:84 /params/0,
+            ],
+            initial_state: Some(
+                "Reviewing" @ 12:16-12:25 /initial_state,
+            ),
+            terminal_states: [
+                "Approved" @ 17:19-17:27 /terminal_states/0,
+                "Rejected" @ 17:29-17:37 /terminal_states/1,
+            ],
+            states: [
+                State {
+                    name: "Reviewing" @ 14:12-14:21 /states/0/name,
+                    meaning: Some(
+                        "The reviewer is judging the candidate." @ 14:32-14:70 /states/0/meaning,
+                    ),
+                    run_status: None,
+                } @ 14:5-14:71 /states/0,
+                State {
+                    name: "Approved" @ 15:12-15:20 /states/1/name,
+                    meaning: Some(
+                        "The candidate passed review." @ 15:32-15:60 /states/1/meaning,
+                    ),
+                    run_status: Some(
+                        "succeeded" @ 15:74-15:83 /states/1/run_status,
+                    ),
+                } @ 15:5-15:84 /states/1,
+                State {
+                    name: "Rejected" @ 16:12-16:20 /states/2/name,
+                    meaning: Some(
+                        "The candidate failed review." @ 16:32-16:60 /states/2/meaning,
+                    ),
+                    run_status: Some(
+                        "failed" @ 16:74-16:80 /states/2/run_status,
+                    ),
+                } @ 16:5-16:81 /states/2,
+            ],
+            signals: [
+                Signal {
+                    name: "Worked" @ 19:12-19:18 /signals/0/name,
+                    trigger: Some(
+                        "The host hands the candidate over." @ 19:35-19:69 /signals/0/trigger,
+                    ),
+                } @ 19:5-19:70 /signals/0,
+                Signal {
+                    name: "ReviewPassed" @ 20:12-20:24 /signals/1/name,
+                    trigger: Some(
+                        "The reviewer approved." @ 20:35-20:57 /signals/1/trigger,
+                    ),
+                } @ 20:5-20:58 /signals/1,
+                Signal {
+                    name: "ReviewFailed" @ 21:12-21:24 /signals/2/name,
+                    trigger: Some(
+                        "The reviewer rejected." @ 21:35-21:57 /signals/2/trigger,
+                    ),
+                } @ 21:5-21:58 /signals/2,
+                Signal {
+                    name: "CommandError" @ 22:12-22:24 /signals/3/name,
+                    trigger: Some(
+                        "A word failed." @ 22:35-22:49 /signals/3/trigger,
+                    ),
+                } @ 22:5-22:50 /signals/3,
+            ],
+            transitions: [
+                Transition {
+                    state: "Reviewing" @ 24:13-24:22 /transitions/0/state,
+                    signal: "ReviewPassed" @ 24:32-24:44 /transitions/0/signal,
+                    next: "Approved" @ 24:52-24:60 /transitions/0/next,
+                    action: Some(
+                        Tool(
+                            "$param(reviewer)",
+                        ) @ 24:70-24:86 /transitions/0/action,
+                    ),
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 24:5-24:87 /transitions/0,
+                Transition {
+                    state: "Reviewing" @ 25:13-25:22 /transitions/1/state,
+                    signal: "ReviewFailed" @ 25:32-25:44 /transitions/1/signal,
+                    next: "Rejected" @ 25:52-25:60 /transitions/1/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 25:5-25:61 /transitions/1,
+                Transition {
+                    state: "Reviewing" @ 26:13-26:22 /transitions/2/state,
+                    signal: "CommandError" @ 26:32-26:44 /transitions/2/signal,
+                    next: "Rejected" @ 26:52-26:60 /transitions/2/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 26:5-26:61 /transitions/2,
+            ],
+            summary_signal: None,
+            resume_signal: None,
+            budget: None,
+            on_failure: None,
+            compose: [],
+        },
+    ),
+}

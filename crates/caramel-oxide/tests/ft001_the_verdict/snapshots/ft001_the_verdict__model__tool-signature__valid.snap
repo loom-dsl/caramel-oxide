@@ -1,0 +1,171 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/tool-signature/valid.yaml: R-TOOL-001, a typed tool, a generic tool, and a model word"
+---
+Document {
+    file: "fixtures/specification/tool-signature/valid.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 5:7-5:23 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "typed-example" @ 7:7-7:20 /unit,
+            ),
+            params: [],
+            imports: [
+                Relative(
+                    "../../units/typed-example-types.yaml",
+                ) @ 9:5-9:41 /imports/0,
+            ],
+            tools: [
+                Tool {
+                    name: "count_item" @ 11:11-11:21 /tools/0/name,
+                    kind: Some(
+                        Builtin(
+                            Builtin {
+                                init: Some(
+                                    "normalize_vector" @ 13:11-13:27 /tools/0/init,
+                                ),
+                                config: None,
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 15:17-15:25 /tools/0/visibility,
+                    ),
+                    category: Some(
+                        "word" @ 14:15-14:19 /tools/0/category,
+                    ),
+                    description: Some(
+                        "Count one item." @ 16:18-16:33 /tools/0/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message<typed-example-types.Item> @ 18:14-18:55 /tools/0/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "Counted" @ 20:20-20:27 /tools/0/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<typed-example-types.Order> @ 20:38-20:80 /tools/0/signature/emits/0/message,
+                                    ),
+                                } @ 20:11-20:81 /tools/0/signature/emits/0,
+                                Emit {
+                                    signal: "CommandError" @ 21:20-21:32 /tools/0/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 21:43-21:72 /tools/0/signature/emits/1/message,
+                                    ),
+                                } @ 21:11-21:73 /tools/0/signature/emits/1,
+                            ],
+                        } @ 18:7-21:73 /tools/0/signature,
+                    ),
+                    phases: [],
+                    side_effects: [],
+                    reversibility: None,
+                    undo: None,
+                } @ 11:5-21:73 /tools/0,
+                Tool {
+                    name: "pass_through" @ 22:11-22:23 /tools/1/name,
+                    kind: Some(
+                        Builtin(
+                            Builtin {
+                                init: Some(
+                                    "normalize_vector" @ 24:11-24:27 /tools/1/init,
+                                ),
+                                config: None,
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 26:17-26:25 /tools/1/visibility,
+                    ),
+                    category: Some(
+                        "word" @ 25:15-25:19 /tools/1/category,
+                    ),
+                    description: Some(
+                        "Pass the message on unchanged." @ 27:18-27:48 /tools/1/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message<$T> @ 29:14-29:33 /tools/1/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "Passed" @ 31:20-31:26 /tools/1/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<$T> @ 31:37-31:56 /tools/1/signature/emits/0/message,
+                                    ),
+                                } @ 31:11-31:57 /tools/1/signature/emits/0,
+                                Emit {
+                                    signal: "CommandError" @ 32:20-32:32 /tools/1/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 32:43-32:72 /tools/1/signature/emits/1/message,
+                                    ),
+                                } @ 32:11-32:73 /tools/1/signature/emits/1,
+                            ],
+                        } @ 29:7-32:73 /tools/1/signature,
+                    ),
+                    phases: [],
+                    side_effects: [],
+                    reversibility: None,
+                    undo: None,
+                } @ 22:5-32:73 /tools/1,
+                Tool {
+                    name: "parse_reply" @ 33:11-33:22 /tools/2/name,
+                    kind: Some(
+                        Builtin(
+                            Builtin {
+                                init: Some(
+                                    "parse_response" @ 35:11-35:25 /tools/2/init,
+                                ),
+                                config: None,
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 37:17-37:25 /tools/2/visibility,
+                    ),
+                    category: Some(
+                        "word" @ 36:15-36:19 /tools/2/category,
+                    ),
+                    description: Some(
+                        "Parse the model's reply into a tool request." @ 38:18-38:62 /tools/2/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message<builtin.Text> @ 40:14-40:43 /tools/2/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "ToolDone" @ 42:20-42:28 /tools/2/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 42:39-42:68 /tools/2/signature/emits/0/message,
+                                    ),
+                                } @ 42:11-42:69 /tools/2/signature/emits/0,
+                                Emit {
+                                    signal: "CommandError" @ 43:20-43:32 /tools/2/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 43:43-43:72 /tools/2/signature/emits/1/message,
+                                    ),
+                                } @ 43:11-43:73 /tools/2/signature/emits/1,
+                            ],
+                        } @ 40:7-43:73 /tools/2/signature,
+                    ),
+                    phases: [],
+                    side_effects: [],
+                    reversibility: None,
+                    undo: None,
+                } @ 33:5-43:73 /tools/2,
+            ],
+            expand: [],
+        },
+    ),
+}

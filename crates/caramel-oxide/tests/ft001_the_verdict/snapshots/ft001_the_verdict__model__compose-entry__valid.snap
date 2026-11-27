@@ -1,0 +1,178 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/compose-entry/valid.yaml: R-MODEL-004, a compose entry with a prefix, arguments, an enter, and an exit"
+---
+Document {
+    file: "fixtures/specification/compose-entry/valid.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Body,
+            ),
+            unit: None,
+            name: Some(
+                "review-host" @ 7:7-7:18 /name,
+            ),
+            purpose: None,
+            params: [],
+            initial_state: Some(
+                "Idle" @ 8:16-8:20 /initial_state,
+            ),
+            terminal_states: [
+                "Done" @ 10:19-10:23 /terminal_states/0,
+                "Failed" @ 10:25-10:31 /terminal_states/1,
+            ],
+            states: [
+                State {
+                    name: "Idle" @ 12:12-12:16 /states/0/name,
+                    meaning: Some(
+                        "Waiting for work." @ 12:27-12:44 /states/0/meaning,
+                    ),
+                    run_status: None,
+                } @ 12:5-12:45 /states/0,
+                State {
+                    name: "Working" @ 13:12-13:19 /states/1/name,
+                    meaning: Some(
+                        "Doing the work." @ 13:30-13:45 /states/1/meaning,
+                    ),
+                    run_status: None,
+                } @ 13:5-13:46 /states/1,
+                State {
+                    name: "Done" @ 14:12-14:16 /states/2/name,
+                    meaning: Some(
+                        "Work finished." @ 14:27-14:41 /states/2/meaning,
+                    ),
+                    run_status: Some(
+                        "succeeded" @ 14:55-14:64 /states/2/run_status,
+                    ),
+                } @ 14:5-14:65 /states/2,
+                State {
+                    name: "Failed" @ 15:12-15:18 /states/3/name,
+                    meaning: Some(
+                        "Work rejected." @ 15:29-15:43 /states/3/meaning,
+                    ),
+                    run_status: Some(
+                        "failed" @ 15:57-15:63 /states/3/run_status,
+                    ),
+                } @ 15:5-15:64 /states/3,
+            ],
+            signals: [
+                Signal {
+                    name: "Seed" @ 17:12-17:16 /signals/0/name,
+                    trigger: Some(
+                        "A caller hands work over." @ 17:27-17:52 /signals/0/trigger,
+                    ),
+                } @ 17:5-17:53 /signals/0,
+                Signal {
+                    name: "Worked" @ 18:12-18:18 /signals/1/name,
+                    trigger: Some(
+                        "The work is ready for review." @ 18:29-18:58 /signals/1/trigger,
+                    ),
+                } @ 18:5-18:59 /signals/1,
+                Signal {
+                    name: "CommandError" @ 19:12-19:24 /signals/2/name,
+                    trigger: Some(
+                        "A word failed." @ 19:35-19:49 /signals/2/trigger,
+                    ),
+                } @ 19:5-19:50 /signals/2,
+            ],
+            transitions: [
+                Transition {
+                    state: "Idle" @ 21:13-21:17 /transitions/0/state,
+                    signal: "Seed" @ 21:27-21:31 /transitions/0/signal,
+                    next: "Working" @ 21:39-21:46 /transitions/0/next,
+                    action: Some(
+                        Tool(
+                            "work",
+                        ) @ 21:56-21:60 /transitions/0/action,
+                    ),
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 21:5-21:61 /transitions/0,
+                Transition {
+                    state: "Working" @ 22:13-22:20 /transitions/1/state,
+                    signal: "Worked" @ 22:30-22:36 /transitions/1/signal,
+                    next: "Done" @ 22:44-22:48 /transitions/1/next,
+                    action: Some(
+                        Tool(
+                            "submit",
+                        ) @ 22:58-22:64 /transitions/1/action,
+                    ),
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 22:5-22:65 /transitions/1,
+                Transition {
+                    state: "Working" @ 23:13-23:20 /transitions/2/state,
+                    signal: "CommandError" @ 23:30-23:42 /transitions/2/signal,
+                    next: "Failed" @ 23:50-23:56 /transitions/2/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 23:5-23:57 /transitions/2,
+            ],
+            summary_signal: None,
+            resume_signal: None,
+            budget: Some(
+                Budget {
+                    max_iterations: Some(
+                        20 @ 9:47-9:49 /budget/max_iterations,
+                    ),
+                    command_timeout: Some(
+                        "1m" @ 9:27-9:29 /budget/command_timeout,
+                    ),
+                    max_tokens: None,
+                    max_duration: None,
+                    max_consecutive_parse_errors: None,
+                } @ 9:9-9:50 /budget,
+            ),
+            on_failure: None,
+            compose: [
+                Compose {
+                    template: "../../units/review.yaml" @ 25:15-25:38 /compose/0/template,
+                    prefix: Some(
+                        "Final" @ 26:9-26:14 /compose/0/as,
+                    ),
+                    args: [
+                        Argument {
+                            name: "reviewer" @ 27:12-27:20 /compose/0/args/reviewer,
+                            value: Scalar(
+                                "critic",
+                            ) @ 27:22-27:28 /compose/0/args/reviewer,
+                        },
+                    ],
+                    enter: Some(
+                        Enter {
+                            from: "Done" @ 28:19-28:23 /compose/0/enter/from,
+                            on: "Worked" @ 28:29-28:35 /compose/0/enter/on,
+                            action: Some(
+                                Tool(
+                                    "start_review",
+                                ) @ 28:45-28:57 /compose/0/enter/action,
+                            ),
+                            label: None,
+                        } @ 28:12-28:58 /compose/0/enter,
+                    ),
+                    exit: [
+                        Exit {
+                            from: "Rejected" @ 29:12-29:20 /compose/0/exit/Rejected,
+                            to: "Failed" @ 29:22-29:28 /compose/0/exit/Rejected,
+                        },
+                    ],
+                } @ 25:5-29:29 /compose/0,
+            ],
+        },
+    ),
+}

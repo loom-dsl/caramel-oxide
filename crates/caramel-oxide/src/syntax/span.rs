@@ -52,6 +52,13 @@ pub(super) struct Locator {
 }
 
 impl Position {
+    /// The position of a text's first character.
+    pub(crate) const ORIGIN: Self = Self {
+        offset: 0,
+        line: 1,
+        column: 1,
+    };
+
     /// Returns the offset in bytes from the start of the text.
     #[must_use]
     pub fn offset(self) -> usize {
@@ -78,7 +85,7 @@ impl Span {
     }
 
     /// Builds the span that starts and ends at `at`, covering no character.
-    pub(super) fn point(at: Position) -> Self {
+    pub(crate) fn point(at: Position) -> Self {
         Self { start: at, end: at }
     }
 

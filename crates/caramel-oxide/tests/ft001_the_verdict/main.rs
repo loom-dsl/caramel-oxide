@@ -5,4 +5,5 @@
 //! and cli, over the specification vendored at loom-specification/v2.0.0.
 
 mod helpers;
+mod model;
 mod syntax;

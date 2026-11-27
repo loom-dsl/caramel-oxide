@@ -1,0 +1,251 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/tool-contract/valid.yaml: R-TOOL-007, side effects, classifications, and undo strategies"
+---
+Document {
+    file: "fixtures/specification/tool-contract/valid.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 5:7-5:23 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "contract-example" @ 7:7-7:23 /unit,
+            ),
+            params: [],
+            imports: [],
+            tools: [
+                Tool {
+                    name: "read_notes" @ 9:11-9:21 /tools/0/name,
+                    kind: Some(
+                        Builtin(
+                            Builtin {
+                                init: Some(
+                                    "read_resource" @ 11:11-11:24 /tools/0/init,
+                                ),
+                                config: None,
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 13:17-13:25 /tools/0/visibility,
+                    ),
+                    category: Some(
+                        "word" @ 12:15-12:19 /tools/0/category,
+                    ),
+                    description: Some(
+                        "Read a note without changing it." @ 14:18-14:50 /tools/0/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message @ 16:14-16:29 /tools/0/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "ToolDone" @ 18:20-18:28 /tools/0/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 18:39-18:68 /tools/0/signature/emits/0/message,
+                                    ),
+                                } @ 18:11-18:69 /tools/0/signature/emits/0,
+                                Emit {
+                                    signal: "CommandError" @ 19:20-19:32 /tools/0/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 19:43-19:72 /tools/0/signature/emits/1/message,
+                                    ),
+                                } @ 19:11-19:73 /tools/0/signature/emits/1,
+                            ],
+                        } @ 16:7-19:73 /tools/0/signature,
+                    ),
+                    phases: [],
+                    side_effects: [
+                        SideEffect {
+                            kind: Some(
+                                "filesystem_read" @ 21:16-21:31 /tools/0/side_effects/0/kind,
+                            ),
+                            target: Some(
+                                "notes" @ 21:41-21:46 /tools/0/side_effects/0/target,
+                            ),
+                            description: Some(
+                                "Reads the note file." @ 21:61-21:81 /tools/0/side_effects/0/description,
+                            ),
+                        } @ 21:9-21:82 /tools/0/side_effects/0,
+                    ],
+                    reversibility: Some(
+                        Reversible @ 22:37-22:47 /tools/0/reversibility/classification,
+                    ),
+                    undo: Some(
+                        Undo {
+                            strategy: Some(
+                                "noop" @ 23:22-23:26 /tools/0/undo/strategy,
+                            ),
+                            captures: None,
+                            requires: None,
+                            description: Some(
+                                "A read changes nothing." @ 23:41-23:64 /tools/0/undo/description,
+                            ),
+                        } @ 23:11-23:65 /tools/0/undo,
+                    ),
+                } @ 9:5-23:65 /tools/0,
+                Tool {
+                    name: "write_notes" @ 24:11-24:22 /tools/1/name,
+                    kind: Some(
+                        Builtin(
+                            Builtin {
+                                init: Some(
+                                    "write_resource" @ 26:11-26:25 /tools/1/init,
+                                ),
+                                config: None,
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 28:17-28:25 /tools/1/visibility,
+                    ),
+                    category: Some(
+                        "word" @ 27:15-27:19 /tools/1/category,
+                    ),
+                    description: Some(
+                        "Write a note, restorable from the snapshot its receipt carries." @ 29:18-29:81 /tools/1/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message @ 31:14-31:29 /tools/1/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "ToolDone" @ 33:20-33:28 /tools/1/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 33:39-33:68 /tools/1/signature/emits/0/message,
+                                    ),
+                                } @ 33:11-33:69 /tools/1/signature/emits/0,
+                                Emit {
+                                    signal: "CommandError" @ 34:20-34:32 /tools/1/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 34:43-34:72 /tools/1/signature/emits/1/message,
+                                    ),
+                                } @ 34:11-34:73 /tools/1/signature/emits/1,
+                            ],
+                        } @ 31:7-34:73 /tools/1/signature,
+                    ),
+                    phases: [],
+                    side_effects: [
+                        SideEffect {
+                            kind: Some(
+                                "filesystem_write" @ 36:16-36:32 /tools/1/side_effects/0/kind,
+                            ),
+                            target: Some(
+                                "notes" @ 36:42-36:47 /tools/1/side_effects/0/target,
+                            ),
+                            description: Some(
+                                "Writes the note file." @ 36:62-36:83 /tools/1/side_effects/0/description,
+                            ),
+                        } @ 36:9-36:84 /tools/1/side_effects/0,
+                    ],
+                    reversibility: Some(
+                        Reversible @ 37:37-37:47 /tools/1/reversibility/classification,
+                    ),
+                    undo: Some(
+                        Undo {
+                            strategy: Some(
+                                "file_snapshot_restore" @ 38:22-38:43 /tools/1/undo/strategy,
+                            ),
+                            captures: None,
+                            requires: None,
+                            description: Some(
+                                "Restore the file from the receipt's snapshot." @ 38:58-38:103 /tools/1/undo/description,
+                            ),
+                        } @ 38:11-38:104 /tools/1/undo,
+                    ),
+                } @ 24:5-38:104 /tools/1,
+                Tool {
+                    name: "open_ticket" @ 39:11-39:22 /tools/2/name,
+                    kind: Some(
+                        Exec(
+                            Exec {
+                                binary: Some(
+                                    "tracker" @ 41:13-41:20 /tools/2/binary,
+                                ),
+                                args: [],
+                                argv: None,
+                                precondition: None,
+                                outcomes: None,
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 43:17-43:25 /tools/2/visibility,
+                    ),
+                    category: Some(
+                        "boundary" @ 42:15-42:23 /tools/2/category,
+                    ),
+                    description: Some(
+                        "Open a ticket in an external tracker, which cannot be recalled." @ 44:18-44:81 /tools/2/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message @ 46:14-46:29 /tools/2/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "ToolDone" @ 48:20-48:28 /tools/2/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 48:39-48:68 /tools/2/signature/emits/0/message,
+                                    ),
+                                } @ 48:11-48:69 /tools/2/signature/emits/0,
+                                Emit {
+                                    signal: "ToolFailed" @ 49:20-49:30 /tools/2/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 49:41-49:70 /tools/2/signature/emits/1/message,
+                                    ),
+                                } @ 49:11-49:71 /tools/2/signature/emits/1,
+                                Emit {
+                                    signal: "CommandError" @ 50:20-50:32 /tools/2/signature/emits/2/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 50:43-50:72 /tools/2/signature/emits/2/message,
+                                    ),
+                                } @ 50:11-50:73 /tools/2/signature/emits/2,
+                            ],
+                        } @ 46:7-50:73 /tools/2/signature,
+                    ),
+                    phases: [],
+                    side_effects: [
+                        SideEffect {
+                            kind: Some(
+                                "external_api" @ 52:16-52:28 /tools/2/side_effects/0/kind,
+                            ),
+                            target: Some(
+                                "tracker" @ 52:38-52:45 /tools/2/side_effects/0/target,
+                            ),
+                            description: Some(
+                                "Creates a ticket." @ 52:60-52:77 /tools/2/side_effects/0/description,
+                            ),
+                        } @ 52:9-52:78 /tools/2/side_effects/0,
+                    ],
+                    reversibility: Some(
+                        Irreversible @ 53:37-53:49 /tools/2/reversibility/classification,
+                    ),
+                    undo: Some(
+                        Undo {
+                            strategy: Some(
+                                "irreversible" @ 54:22-54:34 /tools/2/undo/strategy,
+                            ),
+                            captures: None,
+                            requires: None,
+                            description: Some(
+                                "A created ticket is the tracker's." @ 54:49-54:83 /tools/2/undo/description,
+                            ),
+                        } @ 54:11-54:84 /tools/2/undo,
+                    ),
+                } @ 39:5-54:84 /tools/2,
+            ],
+            expand: [],
+        },
+    ),
+}

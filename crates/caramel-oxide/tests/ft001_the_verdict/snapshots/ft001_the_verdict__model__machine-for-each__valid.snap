@@ -1,0 +1,290 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/machine-for-each/valid.yaml: R-MACH-016, a bounded parallel fan-out collecting every outcome"
+---
+Document {
+    file: "fixtures/specification/machine-for-each/valid.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Body,
+            ),
+            unit: None,
+            name: Some(
+                "fanner" @ 7:7-7:13 /name,
+            ),
+            purpose: None,
+            params: [],
+            initial_state: Some(
+                "Idle" @ 8:16-8:20 /initial_state,
+            ),
+            terminal_states: [
+                "Done" @ 10:19-10:23 /terminal_states/0,
+                "Failed" @ 10:25-10:31 /terminal_states/1,
+            ],
+            states: [
+                State {
+                    name: "Idle" @ 12:12-12:16 /states/0/name,
+                    meaning: Some(
+                        "Waiting for work." @ 12:27-12:44 /states/0/meaning,
+                    ),
+                    run_status: None,
+                } @ 12:5-12:45 /states/0,
+                State {
+                    name: "Fanning" @ 13:12-13:19 /states/1/name,
+                    meaning: Some(
+                        "Handling each listed item." @ 13:30-13:56 /states/1/meaning,
+                    ),
+                    run_status: None,
+                } @ 13:5-13:57 /states/1,
+                State {
+                    name: "Reporting" @ 14:12-14:21 /states/2/name,
+                    meaning: Some(
+                        "Reporting the joined outcome." @ 14:32-14:61 /states/2/meaning,
+                    ),
+                    run_status: None,
+                } @ 14:5-14:62 /states/2,
+                State {
+                    name: "Done" @ 15:12-15:16 /states/3/name,
+                    meaning: Some(
+                        "Every item was handled." @ 15:27-15:50 /states/3/meaning,
+                    ),
+                    run_status: Some(
+                        "succeeded" @ 15:64-15:73 /states/3/run_status,
+                    ),
+                } @ 15:5-15:74 /states/3,
+                State {
+                    name: "Failed" @ 16:12-16:18 /states/4/name,
+                    meaning: Some(
+                        "The fan-out failed." @ 16:29-16:48 /states/4/meaning,
+                    ),
+                    run_status: Some(
+                        "failed" @ 16:62-16:68 /states/4/run_status,
+                    ),
+                } @ 16:5-16:69 /states/4,
+            ],
+            signals: [
+                Signal {
+                    name: "Seed" @ 18:12-18:16 /signals/0/name,
+                    trigger: Some(
+                        "A caller hands work over." @ 18:27-18:52 /signals/0/trigger,
+                    ),
+                } @ 18:5-18:53 /signals/0,
+                Signal {
+                    name: "Listed" @ 19:12-19:18 /signals/1/name,
+                    trigger: Some(
+                        "The items are listed." @ 19:29-19:50 /signals/1/trigger,
+                    ),
+                } @ 19:5-19:51 /signals/1,
+                Signal {
+                    name: "ItemDone" @ 20:12-20:20 /signals/2/name,
+                    trigger: Some(
+                        "One item was handled." @ 20:31-20:52 /signals/2/trigger,
+                    ),
+                } @ 20:5-20:53 /signals/2,
+                Signal {
+                    name: "AllDone" @ 21:12-21:19 /signals/3/name,
+                    trigger: Some(
+                        "Every item succeeded or none was listed." @ 21:30-21:70 /signals/3/trigger,
+                    ),
+                } @ 21:5-21:71 /signals/3,
+                Signal {
+                    name: "Partial" @ 22:12-22:19 /signals/4/name,
+                    trigger: Some(
+                        "Some items succeeded." @ 22:30-22:51 /signals/4/trigger,
+                    ),
+                } @ 22:5-22:52 /signals/4,
+                Signal {
+                    name: "SomeFailed" @ 23:12-23:22 /signals/5/name,
+                    trigger: Some(
+                        "No item succeeded." @ 23:33-23:51 /signals/5/trigger,
+                    ),
+                } @ 23:5-23:52 /signals/5,
+                Signal {
+                    name: "Reported" @ 24:12-24:20 /signals/6/name,
+                    trigger: Some(
+                        "The outcome is reported." @ 24:31-24:55 /signals/6/trigger,
+                    ),
+                } @ 24:5-24:56 /signals/6,
+                Signal {
+                    name: "CommandError" @ 25:12-25:24 /signals/7/name,
+                    trigger: Some(
+                        "A word failed." @ 25:35-25:49 /signals/7/trigger,
+                    ),
+                } @ 25:5-25:50 /signals/7,
+            ],
+            transitions: [
+                Transition {
+                    state: "Idle" @ 27:13-27:17 /transitions/0/state,
+                    signal: "Seed" @ 27:27-27:31 /transitions/0/signal,
+                    next: "Fanning" @ 27:39-27:46 /transitions/0/next,
+                    action: Some(
+                        Tool(
+                            "list_items",
+                        ) @ 27:56-27:66 /transitions/0/action,
+                    ),
+                    label: Some(
+                        "listed" @ 27:75-27:81 /transitions/0/label,
+                    ),
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 27:5-27:82 /transitions/0,
+                Transition {
+                    state: "Fanning" @ 28:12-28:19 /transitions/1/state,
+                    signal: "Listed" @ 29:13-29:19 /transitions/1/signal,
+                    next: "Reporting" @ 30:11-30:20 /transitions/1/next,
+                    action: Some(
+                        Tool(
+                            "handle_item",
+                        ) @ 31:13-31:24 /transitions/1/action,
+                    ),
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: Some(
+                        ForEach {
+                            items: Some(
+                                Selector {
+                                    label: "listed",
+                                    signal: None,
+                                    path: [
+                                        "items",
+                                    ],
+                                } @ 33:14-33:33 /transitions/1/for_each/items,
+                            ),
+                            binding: Some(
+                                "item" @ 34:11-34:15 /transitions/1/for_each/as,
+                            ),
+                            body: None,
+                            mode: Some(
+                                Parallel @ 35:13-35:21 /transitions/1/for_each/mode,
+                            ),
+                            max_concurrency: Some(
+                                4 @ 36:24-36:25 /transitions/1/for_each/max_concurrency,
+                            ),
+                            failure: Some(
+                                CollectAll @ 37:16-37:27 /transitions/1/for_each/failure,
+                            ),
+                            continue_on: [
+                                "ItemDone" @ 38:21-38:29 /transitions/1/for_each/continue_on/0,
+                            ],
+                            abort_on: [],
+                            fail_on: [],
+                            join: Some(
+                                Join {
+                                    next: Some(
+                                        "Reporting" @ 40:15-40:24 /transitions/1/for_each/join/next,
+                                    ),
+                                    label: Some(
+                                        "handled" @ 41:16-41:23 /transitions/1/for_each/join/label,
+                                    ),
+                                    all_success: Some(
+                                        "AllDone" @ 42:32-42:39 /transitions/1/for_each/join/signals/all_success,
+                                    ),
+                                    failed: Some(
+                                        "SomeFailed" @ 42:67-42:77 /transitions/1/for_each/join/signals/failed,
+                                    ),
+                                    empty: Some(
+                                        "AllDone" @ 42:86-42:93 /transitions/1/for_each/join/signals/empty,
+                                    ),
+                                    partial: Some(
+                                        "Partial" @ 42:50-42:57 /transitions/1/for_each/join/signals/partial,
+                                    ),
+                                } @ 40:9-42:94 /transitions/1/for_each/join,
+                            ),
+                            dispatch: None,
+                            order: None,
+                        } @ 33:7-42:94 /transitions/1/for_each,
+                    ),
+                    expect: None,
+                } @ 28:5-42:94 /transitions/1,
+                Transition {
+                    state: "Fanning" @ 43:13-43:20 /transitions/2/state,
+                    signal: "CommandError" @ 43:30-43:42 /transitions/2/signal,
+                    next: "Failed" @ 43:50-43:56 /transitions/2/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 43:5-43:57 /transitions/2,
+                Transition {
+                    state: "Reporting" @ 44:13-44:22 /transitions/3/state,
+                    signal: "AllDone" @ 44:32-44:39 /transitions/3/signal,
+                    next: "Done" @ 44:47-44:51 /transitions/3/next,
+                    action: Some(
+                        Tool(
+                            "report",
+                        ) @ 44:61-44:67 /transitions/3/action,
+                    ),
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 44:5-44:68 /transitions/3,
+                Transition {
+                    state: "Reporting" @ 45:13-45:22 /transitions/4/state,
+                    signal: "Partial" @ 45:32-45:39 /transitions/4/signal,
+                    next: "Done" @ 45:47-45:51 /transitions/4/next,
+                    action: Some(
+                        Tool(
+                            "report",
+                        ) @ 45:61-45:67 /transitions/4/action,
+                    ),
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 45:5-45:68 /transitions/4,
+                Transition {
+                    state: "Reporting" @ 46:13-46:22 /transitions/5/state,
+                    signal: "SomeFailed" @ 46:32-46:42 /transitions/5/signal,
+                    next: "Failed" @ 46:50-46:56 /transitions/5/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 46:5-46:57 /transitions/5,
+                Transition {
+                    state: "Reporting" @ 47:13-47:22 /transitions/6/state,
+                    signal: "Reported" @ 47:32-47:40 /transitions/6/signal,
+                    next: "Done" @ 47:48-47:52 /transitions/6/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 47:5-47:53 /transitions/6,
+            ],
+            summary_signal: None,
+            resume_signal: None,
+            budget: Some(
+                Budget {
+                    max_iterations: Some(
+                        20 @ 9:47-9:49 /budget/max_iterations,
+                    ),
+                    command_timeout: Some(
+                        "1m" @ 9:27-9:29 /budget/command_timeout,
+                    ),
+                    max_tokens: None,
+                    max_duration: None,
+                    max_consecutive_parse_errors: None,
+                } @ 9:9-9:50 /budget,
+            ),
+            on_failure: None,
+            compose: [],
+        },
+    ),
+}

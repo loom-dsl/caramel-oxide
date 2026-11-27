@@ -1,0 +1,220 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/units/expect/machine-valid-quarantine.yaml: R-MACH-021, an expectation with refinements and a quarantine"
+---
+Document {
+    file: "fixtures/units/expect/machine-valid-quarantine.yaml",
+    header: Header {
+        kind: Machine @ 5:7-5:14 /kind,
+        schema_version: 1 @ 6:17-6:18 /schema_version,
+    },
+    body: Machine(
+        Machine {
+            form: Some(
+                Body,
+            ),
+            unit: None,
+            name: Some(
+                "planner" @ 7:7-7:14 /name,
+            ),
+            purpose: None,
+            params: [],
+            initial_state: Some(
+                "Idle" @ 8:16-8:20 /initial_state,
+            ),
+            terminal_states: [
+                "Done" @ 10:19-10:23 /terminal_states/0,
+                "Failed" @ 10:25-10:31 /terminal_states/1,
+            ],
+            states: [
+                State {
+                    name: "Idle" @ 12:12-12:16 /states/0/name,
+                    meaning: Some(
+                        "Waiting for a plan request." @ 12:27-12:54 /states/0/meaning,
+                    ),
+                    run_status: None,
+                } @ 12:5-12:55 /states/0,
+                State {
+                    name: "Reviewing" @ 13:12-13:21 /states/1/name,
+                    meaning: Some(
+                        "Routing the plan or the report of what was wrong with it." @ 13:32-13:89 /states/1/meaning,
+                    ),
+                    run_status: None,
+                } @ 13:5-13:90 /states/1,
+                State {
+                    name: "Done" @ 14:12-14:16 /states/2/name,
+                    meaning: Some(
+                        "A plan inside the expectation is ready." @ 14:27-14:66 /states/2/meaning,
+                    ),
+                    run_status: Some(
+                        "succeeded" @ 14:80-14:89 /states/2/run_status,
+                    ),
+                } @ 14:5-14:90 /states/2,
+                State {
+                    name: "Failed" @ 15:12-15:18 /states/3/name,
+                    meaning: Some(
+                        "Planning failed." @ 15:29-15:45 /states/3/meaning,
+                    ),
+                    run_status: Some(
+                        "failed" @ 15:59-15:65 /states/3/run_status,
+                    ),
+                } @ 15:5-15:66 /states/3,
+            ],
+            signals: [
+                Signal {
+                    name: "Seed" @ 17:12-17:16 /signals/0/name,
+                    trigger: Some(
+                        "A caller asks for a plan." @ 17:27-17:52 /signals/0/trigger,
+                    ),
+                } @ 17:5-17:53 /signals/0,
+                Signal {
+                    name: "PlanReady" @ 18:12-18:21 /signals/1/name,
+                    trigger: Some(
+                        "A plan is listed." @ 18:32-18:49 /signals/1/trigger,
+                    ),
+                } @ 18:5-18:50 /signals/1,
+                Signal {
+                    name: "PlanSuspect" @ 19:12-19:23 /signals/2/name,
+                    trigger: Some(
+                        "The plan falls outside its expectation." @ 19:34-19:73 /signals/2/trigger,
+                    ),
+                } @ 19:5-19:74 /signals/2,
+                Signal {
+                    name: "CommandError" @ 20:12-20:24 /signals/3/name,
+                    trigger: Some(
+                        "A word failed." @ 20:35-20:49 /signals/3/trigger,
+                    ),
+                } @ 20:5-20:50 /signals/3,
+            ],
+            transitions: [
+                Transition {
+                    state: "Idle" @ 22:12-22:16 /transitions/0/state,
+                    signal: "Seed" @ 23:13-23:17 /transitions/0/signal,
+                    next: "Reviewing" @ 24:11-24:20 /transitions/0/next,
+                    action: Some(
+                        Tool(
+                            "plan_steps",
+                        ) @ 25:13-25:23 /transitions/0/action,
+                    ),
+                    label: Some(
+                        "plan" @ 26:12-26:16 /transitions/0/label,
+                    ),
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: Some(
+                        Expect {
+                            conditions: [
+                                Condition {
+                                    field: "steps" @ 28:15-28:20 /transitions/0/expect/where/steps,
+                                    refinement: Mapping(
+                                        [
+                                            (
+                                                "min_items" @ 28:23-28:32 /transitions/0/expect/where/steps/min_items,
+                                                Scalar(
+                                                    "1",
+                                                ) @ 28:34-28:35 /transitions/0/expect/where/steps/min_items,
+                                            ),
+                                            (
+                                                "max_items" @ 28:37-28:46 /transitions/0/expect/where/steps/max_items,
+                                                Scalar(
+                                                    "20",
+                                                ) @ 28:48-28:50 /transitions/0/expect/where/steps/max_items,
+                                            ),
+                                        ],
+                                    ) @ 28:22-28:51 /transitions/0/expect/where/steps,
+                                },
+                                Condition {
+                                    field: "target" @ 28:53-28:59 /transitions/0/expect/where/target,
+                                    refinement: Mapping(
+                                        [
+                                            (
+                                                "enum" @ 28:62-28:66 /transitions/0/expect/where/target/enum,
+                                                Sequence(
+                                                    [
+                                                        Scalar(
+                                                            "staging",
+                                                        ) @ 28:69-28:76 /transitions/0/expect/where/target/enum/0,
+                                                        Scalar(
+                                                            "dev",
+                                                        ) @ 28:78-28:81 /transitions/0/expect/where/target/enum/1,
+                                                    ],
+                                                ) @ 28:68-28:82 /transitions/0/expect/where/target/enum,
+                                            ),
+                                        ],
+                                    ) @ 28:61-28:83 /transitions/0/expect/where/target,
+                                },
+                            ],
+                            otherwise: Some(
+                                Otherwise {
+                                    signal: Some(
+                                        "PlanSuspect" @ 29:27-29:38 /transitions/0/expect/otherwise/signal,
+                                    ),
+                                    quarantine: Some(
+                                        true @ 29:52-29:56 /transitions/0/expect/otherwise/quarantine,
+                                    ),
+                                } @ 29:18-29:57 /transitions/0/expect/otherwise,
+                            ),
+                        } @ 28:7-29:57 /transitions/0/expect,
+                    ),
+                } @ 22:5-29:57 /transitions/0,
+                Transition {
+                    state: "Reviewing" @ 30:13-30:22 /transitions/1/state,
+                    signal: "PlanReady" @ 30:32-30:41 /transitions/1/signal,
+                    next: "Done" @ 30:49-30:53 /transitions/1/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 30:5-30:54 /transitions/1,
+                Transition {
+                    state: "Reviewing" @ 31:13-31:22 /transitions/2/state,
+                    signal: "PlanSuspect" @ 31:32-31:43 /transitions/2/signal,
+                    next: "Reviewing" @ 31:51-31:60 /transitions/2/next,
+                    action: Some(
+                        Tool(
+                            "replan_steps",
+                        ) @ 31:70-31:82 /transitions/2/action,
+                    ),
+                    label: Some(
+                        "plan" @ 31:91-31:95 /transitions/2/label,
+                    ),
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 31:5-31:96 /transitions/2,
+                Transition {
+                    state: "Reviewing" @ 32:13-32:22 /transitions/3/state,
+                    signal: "CommandError" @ 32:32-32:44 /transitions/3/signal,
+                    next: "Failed" @ 32:52-32:58 /transitions/3/next,
+                    action: None,
+                    label: None,
+                    summary: None,
+                    report_output: None,
+                    for_each: None,
+                    expect: None,
+                } @ 32:5-32:59 /transitions/3,
+            ],
+            summary_signal: None,
+            resume_signal: None,
+            budget: Some(
+                Budget {
+                    max_iterations: Some(
+                        20 @ 9:47-9:49 /budget/max_iterations,
+                    ),
+                    command_timeout: Some(
+                        "1m" @ 9:27-9:29 /budget/command_timeout,
+                    ),
+                    max_tokens: None,
+                    max_duration: None,
+                    max_consecutive_parse_errors: None,
+                } @ 9:9-9:50 /budget,
+            ),
+            on_failure: None,
+            compose: [],
+        },
+    ),
+}

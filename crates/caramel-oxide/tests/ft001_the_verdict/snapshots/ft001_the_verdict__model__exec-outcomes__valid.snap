@@ -1,0 +1,127 @@
+---
+source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+description: "fixtures/specification/exec-outcomes/valid.yaml: R-TOOL-009, an exec tool's outcome table"
+---
+Document {
+    file: "fixtures/specification/exec-outcomes/valid.yaml",
+    header: Header {
+        kind: ToolDeclaration @ 4:7-4:23 /kind,
+        schema_version: 1 @ 5:17-5:18 /schema_version,
+    },
+    body: Declarations(
+        Declarations {
+            unit: Some(
+                "exec-outcomes-example" @ 6:7-6:28 /unit,
+            ),
+            params: [],
+            imports: [],
+            tools: [
+                Tool {
+                    name: "lint_repo" @ 8:11-8:20 /tools/0/name,
+                    kind: Some(
+                        Exec(
+                            Exec {
+                                binary: Some(
+                                    "sh" @ 12:13-12:15 /tools/0/binary,
+                                ),
+                                args: [
+                                    "-c" @ 13:12-13:16 /tools/0/args/0,
+                                    "exit 3" @ 13:18-13:26 /tools/0/args/1,
+                                ],
+                                argv: None,
+                                precondition: None,
+                                outcomes: Some(
+                                    Outcomes {
+                                        rows: [
+                                            Outcome {
+                                                exit: [
+                                                    0,
+                                                ] @ 23:16-23:17 /tools/0/outcomes/0/exit,
+                                                signal: "ToolDone" @ 23:27-23:35 /tools/0/outcomes/0/signal,
+                                                parse: None,
+                                            } @ 23:9-23:36 /tools/0/outcomes/0,
+                                            Outcome {
+                                                exit: [
+                                                    3,
+                                                ] @ 24:16-24:17 /tools/0/outcomes/1/exit,
+                                                signal: "NothingToDo" @ 24:27-24:38 /tools/0/outcomes/1/signal,
+                                                parse: None,
+                                            } @ 24:9-24:39 /tools/0/outcomes/1,
+                                            Outcome {
+                                                exit: [
+                                                    4,
+                                                    5,
+                                                ] @ 25:16-25:22 /tools/0/outcomes/2/exit,
+                                                signal: "InputRejected" @ 25:32-25:45 /tools/0/outcomes/2/signal,
+                                                parse: Some(
+                                                    Json @ 25:54-25:58 /tools/0/outcomes/2/parse,
+                                                ),
+                                            } @ 25:9-25:59 /tools/0/outcomes/2,
+                                        ],
+                                        default: Some(
+                                            "ToolFailed" @ 26:19-26:29 /tools/0/outcomes/3/default,
+                                        ),
+                                    } @ 23:7-26:30 /tools/0/outcomes,
+                                ),
+                            },
+                        ),
+                    ),
+                    replaces: None,
+                    visibility: Some(
+                        Internal @ 10:17-10:25 /tools/0/visibility,
+                    ),
+                    category: Some(
+                        "word" @ 9:15-9:19 /tools/0/category,
+                    ),
+                    description: Some(
+                        "Lint the repository and say whether there was anything to do." @ 11:18-11:79 /tools/0/description,
+                    ),
+                    signature: Some(
+                        Signature {
+                            input: Some(
+                                builtin.Message @ 15:14-15:29 /tools/0/signature/input,
+                            ),
+                            emits: [
+                                Emit {
+                                    signal: "ToolDone" @ 17:20-17:28 /tools/0/signature/emits/0/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 17:39-17:68 /tools/0/signature/emits/0/message,
+                                    ),
+                                } @ 17:11-17:69 /tools/0/signature/emits/0,
+                                Emit {
+                                    signal: "NothingToDo" @ 18:20-18:31 /tools/0/signature/emits/1/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 18:42-18:71 /tools/0/signature/emits/1/message,
+                                    ),
+                                } @ 18:11-18:72 /tools/0/signature/emits/1,
+                                Emit {
+                                    signal: "InputRejected" @ 19:20-19:33 /tools/0/signature/emits/2/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Object> @ 19:44-19:75 /tools/0/signature/emits/2/message,
+                                    ),
+                                } @ 19:11-19:76 /tools/0/signature/emits/2,
+                                Emit {
+                                    signal: "ToolFailed" @ 20:20-20:30 /tools/0/signature/emits/3/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 20:41-20:70 /tools/0/signature/emits/3/message,
+                                    ),
+                                } @ 20:11-20:71 /tools/0/signature/emits/3,
+                                Emit {
+                                    signal: "CommandError" @ 21:20-21:32 /tools/0/signature/emits/4/signal,
+                                    message: Some(
+                                        builtin.Message<builtin.Text> @ 21:43-21:72 /tools/0/signature/emits/4/message,
+                                    ),
+                                } @ 21:11-21:73 /tools/0/signature/emits/4,
+                            ],
+                        } @ 15:7-21:73 /tools/0/signature,
+                    ),
+                    phases: [],
+                    side_effects: [],
+                    reversibility: None,
+                    undo: None,
+                } @ 8:5-26:30 /tools/0,
+            ],
+            expand: [],
+        },
+    ),
+}

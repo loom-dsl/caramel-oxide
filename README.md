@@ -89,8 +89,10 @@ docs/
     use-cases/              one tracer bullet per release
     test-suites/            inputs and expected outputs per release
 crates/
-  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax and model so far
+  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, and check
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
+  caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines
+  caramel-oxide-wasm-smoke/  calls the core's checker from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin
 ```
 
@@ -102,13 +104,20 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-The engine does not exist yet; what builds today is the core crate's syntax and model components, the build automation, and the specification audit. One command runs everything:
+The engine does not exist yet; what builds today is the core crate's syntax, model, and check components, the `caramel check` command, the build automation, and the specification audit.
+
+Before the first build, install:
+- rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
+- [wasmtime](https://wasmtime.dev), on PATH. The wasm32 smoke stage runs the core's checker under it: `brew install wasmtime`, or `curl https://wasmtime.dev/install.sh -sSf | bash`. `cargo xtask ci` fails at that stage, naming the install, when it is missing.
+- [cargo-audit](https://github.com/rustsec/rustsec) is optional (`cargo install cargo-audit`). Without it the advisory stage skips with a printed notice.
+
+One command runs everything:
 
 ```bash
 cargo xtask ci
 ```
 
-That chains formatting, lints, the vendored specification's pin check, tests, the core crate's build for wasm32-unknown-unknown, the specification audit, and a dependency advisory check, stopping at the first failure. The advisory stage runs [cargo-audit](https://github.com/rustsec/rustsec) against the RustSec database when it is installed (`cargo install cargo-audit`) and skips with a printed notice when it is not, so the gate needs no tool beyond cargo to pass. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
+That chains formatting, lints, the vendored specification's pin check, tests (the fixture sweep over all 203 of Loom 2.0.0's fixtures among them), the core crate's build for wasm32-unknown-unknown, the wasm32 smoke test under wasmtime, the specification audit, and a dependency advisory check, stopping at the first failure. The advisory stage runs cargo-audit against the RustSec database when it is installed, and skips with a printed notice when it is not. The audit runs on its own too, and reports every problem it finds in one pass rather than the first:
 
 ```bash
 cargo xtask audit

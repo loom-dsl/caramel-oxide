@@ -20,6 +20,9 @@ mod fanout;
 mod graph;
 mod names;
 mod params;
+mod profiles;
+mod rest;
+mod tools;
 
 #[cfg(test)]
 mod tests_support;
@@ -93,6 +96,39 @@ const REGISTRY: &[(Statement, Implementation)] = &[
         Statement::Mach025,
         Implementation::Check(graph::failure_policy),
     ),
+    (Statement::Prof001, Implementation::Model),
+    (
+        Statement::Prof005,
+        Implementation::Check(profiles::action_channels),
+    ),
+    (
+        Statement::Prof007,
+        Implementation::Check(profiles::selections),
+    ),
+    (
+        Statement::Prof008,
+        Implementation::Check(profiles::libraries),
+    ),
+    (Statement::Rest001, Implementation::Check(rest::clients)),
+    (Statement::Rest002, Implementation::Check(rest::endpoints)),
+    (
+        Statement::Tool001,
+        Implementation::Check(tools::named_types),
+    ),
+    (
+        Statement::Tool002,
+        Implementation::Check(tools::schema_relations),
+    ),
+    (Statement::Tool004, Implementation::Model),
+    (
+        Statement::Tool005,
+        Implementation::Check(profiles::tool_names),
+    ),
+    (Statement::Tool006, Implementation::Model),
+    (Statement::Tool007, Implementation::Model),
+    (Statement::Tool008, Implementation::Check(tools::receipts)),
+    (Statement::Tool009, Implementation::Check(tools::outcomes)),
+    (Statement::Tool011, Implementation::Check(tools::approvals)),
 ];
 
 /// Returns how `statement` is decided, or `None` when it has no check yet.
@@ -140,6 +176,6 @@ mod tests {
             "no statement is registered twice"
         );
         assert!(implementation(Statement::Model005).is_some());
-        assert!(implementation(Statement::Tool001).is_none(), "no check yet");
+        assert!(implementation(Statement::App001).is_none(), "no check yet");
     }
 }

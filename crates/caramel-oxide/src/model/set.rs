@@ -90,6 +90,7 @@ pub struct DocumentSet {
     findings: Vec<Finding>,
     references: Vec<Reference>,
     unreadable: BTreeSet<String>,
+    roots: BTreeMap<String, String>,
 }
 
 /// The exchange that gathers a declaration set.
@@ -131,6 +132,14 @@ impl DocumentSet {
     #[must_use]
     pub fn findings(&self) -> &[Finding] {
         &self.findings
+    }
+
+    /// Returns each library root the set resolved, by name, to its
+    /// directory: a `--library` override, or else the first profile's
+    /// declaration.
+    #[must_use]
+    pub fn library_roots(&self) -> &BTreeMap<String, String> {
+        &self.roots
     }
 
     /// Returns every reference between the set's documents.
@@ -293,6 +302,9 @@ impl Loading {
             let (Need::Read(path) | Need::List(path)) = need;
             self.set.unreadable.insert(path);
         }
+        let mut roots = self.declared;
+        roots.extend(self.overrides);
+        self.set.roots = roots;
         self.set
     }
 

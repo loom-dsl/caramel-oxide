@@ -12,8 +12,9 @@
 #
 # agent-core's previous_tag and next_release_tag name the v0.YYYYMMDD.N tags
 # of the date scheme, the newest v0.* ancestor of HEAD and the next N today;
-# a release's tags are the policy's tag_format, {artifact}/v{version} by
-# default, chosen by semantic version among the checkout's and origin's, so
+# a release's tags are the artifact's tag_format, its own in the policy or
+# the program's, {artifact}/v{version} by default (GH-163), chosen by semantic
+# version among the checkout's and origin's tags of that form, so
 # release_latest reads them in their place.
 kind: machine
 schema_version: 1

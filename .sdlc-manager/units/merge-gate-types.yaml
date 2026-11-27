@@ -126,7 +126,7 @@ types:
           description: Whether the branch has commits of its own that change something, or a merge that delivered them, true or false.
           type: string
         docs:
-          description: Whether the branch changes docs/ beyond the format pin, true or false.
+          description: Whether the branch changes a corpus, the top-level docs/ or one below the root, beyond the format pin, true or false.
           type: string
         code:
           description: Whether the branch changes anything outside docs/, which the policy's merge checks test, true or false.

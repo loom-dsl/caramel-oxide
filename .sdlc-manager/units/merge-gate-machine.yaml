@@ -16,8 +16,9 @@ purpose: |-
   The merge gates, writing nothing (srd013 R5.3, R5.5, R11.2): the issue and
   each closes open, the branch not the default and with commits of its own
   over the base, the backlog check — every document and sprint-end summary
-  against its schema and the hierarchy's rules — when docs/ changed beyond
-  the format pin, and the sign-offs and approval control/policy.yaml
+  against its schema and the hierarchy's rules — when a corpus changed
+  beyond the format pin, the top-level docs/ or one below the root
+  (GH-153), and the sign-offs and approval control/policy.yaml
   requires at the tip, then, on a branch that changes code, the merge
   checks the policy names, run on the branch merged with origin's default
   branch in a temporary worktree (sdlc-manager#87). On a branch already
@@ -48,7 +49,7 @@ states:
 - {name: Open, meaning: merge_issue_open refuses a closed or delivered issue.}
 - {name: Work, meaning: merge_has_work refuses a branch with nothing over the base.}
 - {name: Merged, meaning: merge_unmerged asks whether the base already holds the branch.}
-- {name: Docs, meaning: merge_docs_changed asks whether docs/ changed.}
+- {name: Docs, meaning: merge_docs_changed asks whether a corpus changed.}
 - {name: Check, meaning: merge_check runs the backlog check.}
 - {name: AuditNamed, meaning: merge_audit_named asks whether the policy names another audit.}
 - {name: Audit, meaning: merge_audit runs it.}
@@ -108,7 +109,7 @@ signals:
 - {name: NothingToMerge, trigger: The branch has nothing over the base.}
 - {name: NotMerged, trigger: The base does not hold the branch yet.}
 - {name: AlreadyMerged, trigger: The base holds the branch.}
-- {name: DocsChanged, trigger: The branch changes docs/.}
+- {name: DocsChanged, trigger: 'The branch changes a corpus, the top-level docs/ or one below the root.'}
 - {name: NoDocsChanged, trigger: It does not.}
 - {name: ToolDone, trigger: The backlog check passed.}
 - {name: ToolFailed, trigger: 'The backlog check found something to fix, or could not run.'}

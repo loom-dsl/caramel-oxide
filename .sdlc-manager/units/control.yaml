@@ -7,10 +7,16 @@
 # words' LoadPolicy and LoadSubsystems, which read the Markdown files through
 # the tracker.
 #
-# The control checkout is the request's control, else the run's checkout when
-# it holds control/trackers, else the one sibling checkout that does, as the Go
-# words find the system repository beside a checkout; with none, the defaults
-# srd001 fixes apply and no component is read. A ref reads every file at that
+# The control checkout is the request's control, else the control (and
+# control_ref) .sdlc-manager.yaml names, else the run's checkout when it holds
+# control/trackers, else the one sibling checkout that does, as the Go words
+# find the system repository beside a checkout, else the system repository's
+# checkout at its group path, ../../<owner>/<name>, or, for a checkout laid
+# out by group (its folder's parent named for its origin's owner), the one
+# checkout under ../../*/* that holds control/trackers (GH-159). A run whose
+# .sdlc-manager.yaml names the system repository and finds none is refused;
+# otherwise, with none found, the defaults srd001 fixes apply and no
+# component is read. A ref reads every file at that
 # ref with git show; none reads the working tree. A control file or subsystem
 # SRD still in Markdown is refused, since reading it as absent would apply the
 # defaults in its place.
@@ -38,28 +44,78 @@ tools:
         system=$(arg "$3")
         work=$(mktemp -d)
         trap 'rm -rf "$work"' EXIT
+        top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+        # The run's .sdlc-manager.yaml may name the control checkout and its
+        # ref, as a member taking sdlc-manager names the program's YAML
+        # control during the roll, and names the program's system repository
+        # as owner/name (GH-159). The request's control and ref win.
+        want=$system
+        declared=
+        settings=$top/.sdlc-manager.yaml
+        if [ -f "$settings" ]; then
+          if [ -z "$control" ]; then
+            control=$(yq -r '.control // ""' "$settings") || refuse "$settings does not parse as YAML"
+            if [ -n "$control" ] && [ -z "$ref" ]; then
+              ref=$(yq -r '.control_ref // ""' "$settings") || refuse "$settings does not parse as YAML"
+            fi
+            case "$control" in
+              "") ;;
+              "~/"*) control=$HOME/$(printf '%s' "$control" | sed 's#^~/##') ;;
+              /*) ;;
+              *) control=$top/$control ;;
+            esac
+          fi
+          declared=$(yq -r '.system // ""' "$settings") || refuse "$settings does not parse as YAML"
+          [ -n "$want" ] || want=$declared
+        fi
+        if [ -n "$want" ] && ! printf '%s' "$want" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+          refuse "the program's system repository $want is not owner/name"
+        fi
+        # One per repository: a worktree of the system repository is the same
+        # repository as its main checkout, which wins.
+        collect() {
+          [ -f "$1" ] || return 0
+          d=$(cd "$(dirname "$1")/.." && pwd -P)
+          common=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$d")
+          main=1
+          [ -d "$d/.git" ] || main=2
+          printf '%s\t%s\t%s\n' "$common" "$main" "$d" >> "$work/found"
+        }
+        pick() {
+          sort -u "$work/found" | sort -t "$(printf '\t')" -k1,1 -k2,2n | awk -F '\t' '!seen[$1]++ {print $3}' > "$work/repos"
+          n=$(wc -l < "$work/repos" | tr -d ' ')
+          if [ "$n" -gt 1 ]; then
+            refuse "several $1 checkouts hold control/trackers ($(tr '\n' ' ' < "$work/repos" | sed 's/ $//')); name the program's system checkout as control, or its repository as system in .sdlc-manager.yaml"
+          fi
+          control=$(cat "$work/repos")
+        }
         if [ -z "$control" ]; then
-          top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
           if [ -f "$top/control/trackers.yaml" ] || [ -f "$top/control/trackers.md" ]; then
             control=$top
           else
-            # One per repository: a worktree of the system repository is the
-            # same repository as its main checkout, which wins.
             : > "$work/found"
-            for t in "$top"/../*/control/trackers.yaml "$top"/../*/control/trackers.md; do
-              [ -f "$t" ] || continue
-              d=$(cd "$(dirname "$t")/.." && pwd -P)
-              common=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$d")
-              main=1
-              [ -d "$d/.git" ] || main=2
-              printf '%s\t%s\t%s\n' "$common" "$main" "$d" >> "$work/found"
-            done
-            sort -u "$work/found" | sort -t "$(printf '\t')" -k1,1 -k2,2n | awk -F '\t' '!seen[$1]++ {print $3}' > "$work/repos"
-            n=$(wc -l < "$work/repos" | tr -d ' ')
-            if [ "$n" -gt 1 ]; then
-              refuse "several sibling checkouts hold control/trackers ($(tr '\n' ' ' < "$work/repos" | sed 's/ $//')); name the program's system checkout as control"
+            for t in "$top"/../*/control/trackers.yaml "$top"/../*/control/trackers.md; do collect "$t"; done
+            pick sibling
+            # The checkouts skill lays each repository at its group path, so
+            # the system checkout of a member in another group is at
+            # ../../<owner>/<name> (GH-159).
+            if [ -z "$control" ] && [ -n "$want" ]; then
+              d=$top/../../$want
+              if [ -f "$d/control/trackers.yaml" ] || [ -f "$d/control/trackers.md" ]; then control=$(cd "$d" && pwd -P); fi
             fi
-            control=$(cat "$work/repos")
+            # Only a checkout laid out by group, whose folder's parent is
+            # named for its origin's owner, looks across the groups.
+            self=$(git -C "$top" config --get remote.origin.url 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##' || true)
+            if [ -z "$control" ] && [ -n "$self" ] && [ "$(printf '%s' "$self" | cut -d/ -f1)" = "$(basename "$(dirname "$top")")" ]; then
+              : > "$work/found"
+              for t in "$top"/../../*/*/control/trackers.yaml "$top"/../../*/*/control/trackers.md; do collect "$t"; done
+              pick group
+            fi
+            # A member whose .sdlc-manager.yaml names its program does not run
+            # on the defaults; a request naming one still finds none.
+            if [ -z "$control" ] && [ -n "$declared" ]; then
+              refuse "no checkout of the program's system repository $declared holds control/trackers beside $top or at its group path ../../$declared; lay it down with the checkouts skill, or name its checkout as control in the request or .sdlc-manager.yaml"
+            fi
           fi
         fi
         origin=

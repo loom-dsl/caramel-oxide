@@ -44,5 +44,6 @@ tools:
   - backlog_record
   - merge_clean_up_wanted
   - clean_up
+  - merge_skills_back
   - merge_kept
   - merge_report

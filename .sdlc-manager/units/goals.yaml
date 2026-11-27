@@ -178,7 +178,7 @@ tools:
         : > "$work/comments.ndjson"
         while IFS= read -r repo; do
           if gh api --paginate "repos/$repo/issues?state=open&labels=plane::management&per_page=100" \
-              --jq '.[] | select(.pull_request | not) | {number, body: (.body // ""), html_url} | tojson' > "$work/issues" 2> /dev/null; then
+              --jq '.[] | select(.pull_request | not) | {number, body: (.body // ""), html_url, labels: [(.labels // [])[] | .name]} | tojson' > "$work/issues" 2> /dev/null; then
             # GitHub's label-filtered listing can still name an issue closed
             # seconds before (#142), so a listed Sprint Goal or objective
             # issue carries a requirement only while its own read says open.
@@ -288,7 +288,7 @@ tools:
           # A criterion'"'"'s tests, each entry name (R1.1, R1.2) naming the items it proves (GH-20).
           def criteria: [(.acceptance_criteria // [])[] | {id: (.id | text), criterion: (.criterion | text | trim), traces: (.traces | list),
             environment: (.applicability | text | trim),
-            entries: [(.tests | list)[] | (capture("^\\s*(?<n>\\S+)\\s*\\(\\s*(?<i>R[0-9]+(\\.[0-9]+)?(\\s*,\\s*R[0-9]+(\\.[0-9]+)?)*)\\s*\\)\\s*$")
+            entries: [(.tests | list)[] | (capture("^\\s*(?<n>.*\\S)\\s*\\(\\s*(?<i>R[0-9]+(\\.[0-9]+)?(\\s*,\\s*R[0-9]+(\\.[0-9]+)?)*)\\s*\\)\\s*$")
               | {name: .n, items: (.i | split(",") | map(trim))}) // {name: trim, items: null}]}
             | .tests = [.entries[].name] | .attributed = [.entries[] | select(.items != null) | .name]];
           def criteria_for($g): [criteria[] | select(any(.traces[]; startswith($g + ".")))];
@@ -441,7 +441,7 @@ tools:
           # A criterion'"'"'s tests, each entry name (R1.1, R1.2) naming the items it proves (GH-20).
           def criteria: [(.acceptance_criteria // [])[] | {id: (.id | text), criterion: (.criterion | text | trim), traces: (.traces | list),
             environment: (.applicability | text | trim),
-            entries: [(.tests | list)[] | (capture("^\\s*(?<n>\\S+)\\s*\\(\\s*(?<i>R[0-9]+(\\.[0-9]+)?(\\s*,\\s*R[0-9]+(\\.[0-9]+)?)*)\\s*\\)\\s*$")
+            entries: [(.tests | list)[] | (capture("^\\s*(?<n>.*\\S)\\s*\\(\\s*(?<i>R[0-9]+(\\.[0-9]+)?(\\s*,\\s*R[0-9]+(\\.[0-9]+)?)*)\\s*\\)\\s*$")
               | {name: .n, items: (.i | split(",") | map(trim))}) // {name: trim, items: null}]}
             | .tests = [.entries[].name] | .attributed = [.entries[] | select(.items != null) | .name]];
           def criteria_for($g): [criteria[] | select(any(.traces[]; startswith($g + ".")))];
@@ -548,7 +548,7 @@ tools:
                   | ((component_in($subs; $repo) // {component: {name: ""}}).component.name) as $comp
                   | (if $goal == null then "created" elif $goal.body == $body and ($goal.body | due_line) == $issue_due then "unchanged" else "updated" end) as $action
                   | .teams += [{repo: $repo, members: $acc.members[$repo], cites: $r.cites, environment: $team[0].environment, warnings: shared_warnings($team),
-                                action: $action, goal: (if $goal != null then {number: $goal.number, web_url: $goal.html_url} else null end),
+                                action: $action, goal: (if $goal != null then {number: $goal.number, web_url: $goal.html_url, labels: ($goal.labels // [])} else null end),
                                 op: (if $action == "unchanged" then null else (.ops | length) end)}]
                   | if $action == "created" then
                       .ops += [{op: "file", project: $repo, title: $r.title, text: $body,
@@ -627,7 +627,15 @@ tools:
               | ("<!-- sdlc-manager program " + ((["event=" + $e.name] + [$e.keys[] | .k + "=" + .v]) | join(" ")) + " -->") as $marker
               | (if $t.goal != null then any(($forge.comments["\($t.repo)#\($n)"] // [])[]; event as $got | $got != null and ($got | same($e; ["release", "requirement", "environment"]))) else false end) as $had
               | ($t.repo | split("/")) as $or
-              | .teams += [$t + {iid: $n, web_url: $url, posted: (($had | not) and $n != 0)}]
+              # Admission of the goal (GH-164): the lint issue-file ran on one
+              # filed now, and the needs-triage label of one found and updated.
+              | (if $t.goal != null then
+                   (($t.goal.labels // []) | index(["needs-triage"])) as $triaged
+                   | {admitted: ($triaged == null),
+                      reasons: (if $triaged == null then [] else ["\($t.repo)#\($n) is labelled needs-triage; once its body admits, run the admit word on it"] end)}
+                 elif $n != 0 then {admitted: ($made.lint.admitted == true), reasons: ($made.lint.reasons // [])}
+                 else {admitted: false, reasons: []} end) as $verdict
+              | .teams += [$t + {iid: $n, web_url: $url, posted: (($had | not) and $n != 0), admitted: $verdict.admitted, reasons: $verdict.reasons}]
               | if $had or $n == 0 then .
                 else .ops += [{op: "comment", owner: $or[0], repo: $or[1], issue: ($n | tostring),
                                comment_body: ("Planned for release \($s.release.version); evidence counts in \($t.environment) for \($t.cites | length) requirement(s).\n\n" + $marker)}] end)' > "$work/out.json" 2> "$work/err" || status=$?
@@ -683,8 +691,11 @@ tools:
           | ($goals.results) as $results
           | (reduce $events.teams[] as $t ($results;
               reduce $t.members[] as $i (.;
-                .[$i] = ({key: $goals_plan.objectives[$i].key, action: $t.action, project: $t.repo}
-                  + (if $t.iid != 0 then {iid: $t.iid} else {} end)
+                .[$i] = ({key: $goals_plan.objectives[$i].key,
+                          action: (if $t.iid != 0 and $t.admitted == false then "refused" else $t.action end),
+                          project: $t.repo}
+                  + (if $t.iid != 0 then {iid: $t.iid, admitted: ($t.admitted != false)} else {} end)
+                  + (if $t.iid != 0 and $t.admitted == false then {reasons: ($t.reasons // [])} else {} end)
                   + (if ($t.web_url | test("://")) then {web_url: $t.web_url} else {} end)
                   + (if ($t.warnings | length) > 0 then {warnings: $t.warnings} else {} end)
                   + {planned_event_posted: $t.posted})))) as $all

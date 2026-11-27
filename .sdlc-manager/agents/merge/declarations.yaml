@@ -173,6 +173,64 @@ tools:
         parameters:
           branch: $from(deliver).branch
 
+  - name: merge_skills_back
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        # When the merge changed .sdlc-manager, the issue's worktree holds the
+        # skills its upgrade installed: copy them, the files install's block
+        # in the clone's shared exclude lists, into the main checkout the
+        # merge moved to the merged commit, where they differ, so the check
+        # there reads no drift and pop copies current skills (GH-158). git
+        # ignores them; nothing tracked is written.
+        set -eu
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        printf '%s' "$1" > "$work/branch.json"
+        main=$(jq -r '.main // ""' "$work/branch.json")
+        touched=$(jq -r '[(.paths // [])[] | select(startswith(".sdlc-manager/"))] | length' "$work/branch.json")
+        here=$(git rev-parse --show-toplevel)
+        : > "$work/copied"
+        if [ -n "$main" ] && [ "$main" != "$here" ] && [ "$touched" -gt 0 ]; then
+          exclude=$(git -C "$here" rev-parse --path-format=absolute --git-path info/exclude)
+          if [ -f "$exclude" ]; then
+            sed -n -e '/^# skill install: /,/^# end skill install$/p' "$exclude" | grep '^/' > "$work/files" || true
+            while IFS= read -r file; do
+              [ -f "$here$file" ] || continue
+              cmp -s "$here$file" "$main$file" && continue
+              mkdir -p "$(dirname "$main$file")"
+              cp "$here$file" "$main$file"
+              printf '%s\n' "$file" >> "$work/copied"
+            done < "$work/files"
+          fi
+        fi
+        jq -Rsc --arg main "$main" --argjson touched "$touched" \
+          '{checkout: $main, sdlc_manager_changed: ($touched > 0), refreshed: (split("\n") | map(select(. != "")))}' "$work/copied"
+      - merge_skills_back
+    argv:
+      - {field: branch, positional: true, position: 1, source: $from(branch).$}
+    visibility: internal
+    category: word
+    description: When the merge changed .sdlc-manager, copy the issue's worktree's installed skills into the main checkout the merge moved, where they differ, so its check reads no drift (GH-158).
+    signature:
+      input: builtin.Message<sdlc-manager-merge-declarations-types.SkillsBackInput>
+      emits:
+        - {signal: SkillsRefreshed, message: builtin.Message<builtin.Object>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: SkillsRefreshed, parse: json}
+      - {default: CommandError}
+    output:
+      description: The main checkout, whether the merge changed .sdlc-manager, and the skill files copied there.
+    side_effects:
+      - {kind: filesystem_write, target: main_checkout, description: Copies the installed skill files git ignores; nothing tracked is written.}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: 'The files are untracked copies; a re-run copies only what differs.'}
+    errors:
+      - {signal: CommandError, condition: 'sh, git, or jq cannot start, or a file cannot be copied', message_shape: 'merge_skills_back: <error>', state_after_failure: the delivery stands; the main checkout keeps the skills it had}
+
   - name: merge_kept
     type: exec
     binary: jq

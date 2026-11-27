@@ -89,3 +89,10 @@ issues:
     opened: "2026-11-26"
     closed: "2026-11-26"
     state: closed
+  mesh-intelligence/caramel-oxide#94:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/94
+    title: ep001 is agreed
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

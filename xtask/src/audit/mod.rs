@@ -169,13 +169,13 @@ mod tests {
     #[test]
     fn loads_the_repository_docs_tree() {
         let tree = DocsTree::load(&docs_root()).expect("the repository tree loads");
-        assert_eq!(tree.srds.len(), 18, "software requirements documents");
+        assert_eq!(tree.srds.len(), 19, "software requirements documents");
         assert_eq!(tree.use_cases.len(), 14, "use cases");
         assert_eq!(tree.suites.len(), 14, "test suites");
         assert_eq!(tree.interfaces.len(), 9, "interface specifications");
         assert_eq!(tree.roadmap.doc.releases.len(), 15, "roadmap releases");
         assert_eq!(tree.markdown_srds.len(), 0, "SRDs still held as Markdown");
-        assert_eq!(tree.specifications.doc.srd_index.len(), 18, "srd index");
+        assert_eq!(tree.specifications.doc.srd_index.len(), 19, "srd index");
     }
 
     #[test]

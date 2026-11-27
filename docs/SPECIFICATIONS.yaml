@@ -167,6 +167,10 @@ srd_index:
     path: docs/specs/software-requirements/srd017-declarative-rest-tools.yaml
     title: Declarative REST Tools (HTTP Port, Load-Time Generation from Configuration)
     release: "99.2"
+  - id: srd018-the-verdict
+    path: docs/specs/software-requirements/srd018-the-verdict.yaml
+    title: 'The verdict: the contract of caramel check'
+    release: "99.0"
 config_format_index: []
 semantic_model_index: []
 use_case_index:

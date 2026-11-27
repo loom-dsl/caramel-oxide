@@ -11,4 +11,5 @@ expand:
       labels: $from(plan).add
       label: $from(plan).remove
       comment_body: $from(plan).note
+      issue_body: $from(body).text
 rest: {}

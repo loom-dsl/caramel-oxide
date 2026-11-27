@@ -65,7 +65,9 @@ states:
     File with issue_file (--project, --system, --title, --body-file, one
     --path per named path, --kind when asked); the word sets the plane, kind, and
     component from the paths. When admission did not admit it, the reasons
-    come back: fix the body and run issue_lint, then call done.
+    come back: fix issue.md and run issue_lint with --body-file issue.md,
+    which puts the fixed body on the issue before it lints it (#149), then
+    call done.
 - name: Parse
   meaning: |
     The model's response is parsed into one tool call. A parse failure is

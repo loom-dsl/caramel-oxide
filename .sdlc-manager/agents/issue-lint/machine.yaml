@@ -18,7 +18,9 @@ purpose: |-
   reasons on a refusal, posted once, and on an admission needs-triage
   dropped, with a note under an earlier refusal. It never changes another
   label or the assignee. The request names the project and issue, and
-  optionally the control checkout and ref.
+  optionally the control checkout and ref, and body_file, a fixed body that
+  replaces the issue's body before it is read, so a refused issue whose body
+  was fixed is linted as fixed (#149).
 configuration:
   machine: plugin/agents/issue-lint/machine.yaml
   tools: plugin/agents/issue-lint/tools.yaml
@@ -28,17 +30,19 @@ invariants:
 - Each write runs only when a value predicate on the verdict's plan holds, so a second lint of an unchanged issue writes nothing
 lifecycle: |-
   1. Idle → Request (Seed): read_request reads the project and issue
-  2. Request → Control (RequestRead): read_control reads the label axes, policy, and subsystem SRDs
-  3. Control → Issue (ControlRead): github_get_issue reads the issue
-  4. Issue → Subject (GitHubRead): lint_subject reads it as admission does, its component added when it has none
-  5. Subject → Lint (SubjectRead): admission_lint checks it
-  6. Lint → Comments (Linted): github_list_comments reads its comments
-  7. Comments → Plan (GitHubRead): lint_plan decides the writes
-  8. Plan → Adding → Add (AddNeeded): github_add_labels adds the component or needs-triage
-  9. Adding or Add → Removing → Remove (RemoveNeeded): github_remove_label drops needs-triage
-  10. Removing or Remove → Noting → Note (NoteNeeded): github_create_comment posts admission's comment
-  11. Noting or Note → Report: lint_report reports the verdict
-  12. Report → Done (Reported); an admitted and a refused issue both end here, the verdict in the report
+  2. Request → Body (RequestRead): lint_body reads the request's body_file, when it names one
+  3. Body → Edit (BodyGiven): github_update_issue_body puts that body on the issue; Body → Control (NoBody) when it names none
+  4. Edit → Control (GitHubWritten): read_control reads the label axes, policy, and subsystem SRDs
+  5. Control → Issue (ControlRead): github_get_issue reads the issue
+  6. Issue → Subject (GitHubRead): lint_subject reads it as admission does, its component added when it has none
+  7. Subject → Lint (SubjectRead): admission_lint checks it
+  8. Lint → Comments (Linted): github_list_comments reads its comments
+  9. Comments → Plan (GitHubRead): lint_plan decides the writes
+  10. Plan → Adding → Add (AddNeeded): github_add_labels adds the component or needs-triage
+  11. Adding or Add → Removing → Remove (RemoveNeeded): github_remove_label drops needs-triage
+  12. Removing or Remove → Noting → Note (NoteNeeded): github_create_comment posts admission's comment
+  13. Noting or Note → Report: lint_report reports the verdict
+  14. Report → Done (Reported); an admitted and a refused issue both end here, the verdict in the report
 external_labels:
 - seed
 initial_state: Idle
@@ -48,6 +52,8 @@ budget:
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Request, meaning: read_request reads the run's request.}
+- {name: Body, meaning: 'lint_body reads the fixed body the request names, if any.'}
+- {name: Edit, meaning: 'github_update_issue_body puts the fixed body on the issue.'}
 - {name: Control, meaning: read_control reads the program's control files and subsystem SRDs.}
 - {name: Issue, meaning: github_get_issue reads the issue.}
 - {name: Subject, meaning: lint_subject reads the issue as admission does.}
@@ -83,6 +89,9 @@ signals:
 - {name: RequestRefused, trigger: The request names no repository or no issue.}
 - {name: ControlRead, trigger: The control files and subsystem SRDs are read.}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
+- {name: BodyGiven, trigger: The request names a fixed body to put on the issue.}
+- {name: NoBody, trigger: 'The request names no body; the issue is linted as it is.'}
+- {name: BodyRefused, trigger: The body file the request names cannot be read.}
 - {name: SubjectRead, trigger: The issue is read as admission reads it.}
 - {name: Linted, trigger: Admission checked the issue.}
 - {name: Planned, trigger: The writes are decided.}
@@ -95,7 +104,7 @@ signals:
 - {name: Reported, trigger: The report is composed.}
 - {name: GitHubRead, trigger: GitHub answered the read.}
 - {name: GitHubCreated, trigger: GitHub posted the comment.}
-- {name: GitHubWritten, trigger: GitHub changed the labels.}
+- {name: GitHubWritten, trigger: GitHub changed the body or the labels.}
 - {name: GitHubMissing, trigger: GitHub has no such issue or label.}
 - {name: GitHubUnauthorized, trigger: GitHub does not accept the token.}
 - {name: GitHubForbidden, trigger: 'The token may not do this, or the rate limit is spent.'}
@@ -105,7 +114,19 @@ signals:
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
 - {state: Idle, signal: Seed, next: Request, action: read_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Request, signal: RequestRead, next: Body, action: lint_body, label: body}
+- {state: Body, signal: BodyGiven, next: Edit, action: github_update_issue_body, label: edited}
+- {state: Body, signal: NoBody, next: Control, action: read_control, label: control}
+- {state: Body, signal: BodyRefused, next: Refused}
+- {state: Body, signal: CommandError, next: Failed}
+- {state: Edit, signal: GitHubWritten, next: Control, action: read_control, label: control}
+- {state: Edit, signal: GitHubMissing, next: Refused}
+- {state: Edit, signal: GitHubUnauthorized, next: Refused}
+- {state: Edit, signal: GitHubForbidden, next: Refused}
+- {state: Edit, signal: GitHubRejected, next: Refused}
+- {state: Edit, signal: GitHubUnavailable, next: Failed}
+- {state: Edit, signal: GitHubRefused, next: Failed}
+- {state: Edit, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
 - {state: Control, signal: ControlRead, next: Issue, action: github_get_issue, label: issue}

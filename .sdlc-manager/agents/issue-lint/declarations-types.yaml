@@ -5,10 +5,26 @@ kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-issue-lint-declarations-types
 types:
+  - name: LintBodyInput
+    schema:
+      description: What lint_body reads from the request.
+      type: object
+      properties:
+        body_file: {description: "The fixed body's path, from the run's directory; empty when the request names none.", type: string}
+  - name: LintBody
+    schema:
+      description: The fixed body lint_body read from the request's body_file, which github_update_issue_body puts on the issue.
+      type: object
+      required: [text]
+      properties:
+        text: {description: "The body file's text; named text, since a selector's .body is the message's own body.", type: string}
   - name: IssueLintInput
     schema:
       description: The request issue lint reads, its fields at the top level or under parameters.
       properties:
+        body_file:
+          description: A fixed body, read from the run's directory, that replaces the issue's body before it is linted; empty lints the issue as it is.
+          type: string
         control:
           description: The checkout of the program's system repository holding control/; empty finds it in or beside the run's checkout.
           type: string

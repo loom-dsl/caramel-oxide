@@ -19,6 +19,55 @@ imports:
   - ../../units/predicate-types.yaml
   - ../../units/github-words.yaml
 tools:
+  - name: lint_body
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The fixed body the request names, from the run's directory, which
+        # replaces the issue's body before it is read (#149); no body_file
+        # lints the issue as it is.
+        file=""
+        if [ $# -ge 1 ]; then file=$1; fi
+        if [ -z "$file" ]; then
+          echo "the request names no body_file; the issue is linted as it is"
+          exit 3
+        fi
+        if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+          echo "body_file $file cannot be read from the run's directory"
+          exit 1
+        fi
+        jq -n -c --rawfile body "$file" '{text: $body}'
+      - lint-body
+    argv:
+      - {field: body_file, positional: true, position: 1, source: $from(request).body_file, optional: true, default: ""}
+    visibility: internal
+    category: word
+    description: Read the fixed body the request's body_file names, if any, so it replaces the issue's body before the lint.
+    signature:
+      input: builtin.Message<sdlc-manager-issue-lint-declarations-types.LintBodyInput>
+      emits:
+        - {signal: BodyGiven, message: builtin.Message<sdlc-manager-issue-lint-declarations-types.LintBody>}
+        - {signal: NoBody, message: builtin.Message<builtin.Text>}
+        - {signal: BodyRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: BodyGiven, parse: json}
+      - {exit: 3, signal: NoBody}
+      - {exit: 1, signal: BodyRefused}
+      - {default: CommandError}
+    output:
+      description: The fixed body, for github_update_issue_body.
+    side_effects:
+      - {kind: filesystem_read, target: the request's body_file, description: Reads the fixed body.}
+    reversibility: {classification: reversible, requires_confirmation: false}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: BodyRefused, condition: the body file is not there or not readable, message_shape: 'body_file <path> cannot be read from the run''s directory', state_after_failure: the issue is unchanged}
+      - {signal: CommandError, condition: sh or jq cannot run, message_shape: 'lint_body: <error>', state_after_failure: the issue is unchanged}
+
   - name: lint_subject
     type: exec
     binary: jq

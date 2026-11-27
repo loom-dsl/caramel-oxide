@@ -39,6 +39,9 @@ types:
   - name: IssueLintInput
     schema:
       properties:
+        body_file:
+          description: The fixed body, such as issue.md, that replaces the issue's body before it is linted; empty lints the issue as filed.
+          type: string
         control:
           description: Program repository holding control/ files.
           type: string

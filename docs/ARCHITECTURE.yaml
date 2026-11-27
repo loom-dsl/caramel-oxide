@@ -31,7 +31,9 @@ overview: |-
 interfaces:
   - name: Documents and Findings
     summary: |-
-      syntax hands model a spanned tree; model hands check a typed document set in which every field remembers where it came from; check returns `Checked<...>` or a list of findings. A finding is data: the statement id it enforces, the span it points at, and the message, in that order of authority. The CLI renders findings for a terminal and the conformance harness counts them against the fixtures' expected verdicts; neither adds information the finding does not carry. Declared in the core crate when it lands; the YAML interface declarations under docs/interfaces/ describe the spindle-era set until the rewrite.
+      syntax hands model a spanned tree; model hands check a typed document set in which every field remembers where it came from. Loading is an exchange, not I/O: the core takes each document as its path and its text, resolves its references lexically, and returns the files it still needs read and the directories it still needs listed; its caller, the CLI natively, the fixture harness in tests, or a wasm32 host, hands back the text, the listing, or the fact that it could not, until nothing is outstanding (srd018-the-verdict R1.4). check consumes the loaded set and returns either `Checked<...>` of it or its findings, never both, and a set with any finding or any unresolved reference yields no Checked value (srd018-the-verdict R5.3).
+
+      A finding is data with four fields, in this order of authority: the statement id it enforces, one of Loom 2.0.0's 69 static statements; the span it points at, the file and the start and end line and column, counted from 1, columns in Unicode scalar values, the end just after the node; the node path, the keynames and 0-based indices from the document's root to the node it concerns, naming the source a composed or expanded structure was written in; and the message, which is for a reader and never identifies a finding (decision 6, srd018-the-verdict R2). A run yields every finding of the set, an identical one once. The machine-readable form is JSON Lines, one object per finding with the fields `statement`, `file`, `start` and `end` (each holding `line` and `column`), `node` (strings for keynames, integers for indices), and `message`, in that order; findings come sorted by file, span, statement id, node path, and message, byte-identical across runs and hosts, and the wasm32 build returns the same records as data (srd018-the-verdict R3.2, R3.3). The CLI renders findings for a terminal, the conformance harness counts them against the fixtures' expected verdicts, and the differential suite's adapter compares them by statement id, span, and node path; none adds information the finding does not carry. Declared in the core crate when it lands; the YAML interface declarations under docs/interfaces/ describe the spindle-era set until the rewrite.
   - name: Effects
     summary: |-
       The engine's whole runtime surface is two calls: `next_step()`, which returns either a dispatch effect carrying a correlation id and the complete request description the declaration produced at load time, or the finished run's record; and `resume(id, signal, payload)`, which feeds a result back. The host decides how to perform an effect, with tokio natively, with fetch or wasi-http on a WASM host, or from a script in a test, and the engine cannot tell the difference. Several effects may be outstanding at once when parallel states arrive; the correlation id is already there to carry it.
@@ -40,7 +42,7 @@ interfaces:
       Each release publishes the engine's verdict on every active Loom 2.0 statement and the examples that run on it, in loom-specification's results format (its st005; this repository's st003). The conformance harness produces it from the same findings the checker emits and the same records the engine writes; it is an output of the pipeline, not a separate measurement.
   - name: The command line
     summary: |-
-      `caramel check <paths>` prints located findings and exits nonzero on any; `caramel run` drives the engine with the native host; `caramel run --script <file>` drives it with the scripted host and writes the transition record. The CLI parses arguments and renders output; every decision belongs to the components behind it.
+      `caramel check [--format text|json] [--library <name>=<path>]... <paths>` prints located findings, as text through miette or as JSON Lines, to standard output, and every error to standard error. It exits 0 when the set loaded completely and yielded no finding, 1 when it yielded a finding, and 2 on a usage error or an I/O error, an unresolved reference among them; the run still writes the findings it reached, and 2 takes precedence over 1 (srd018-the-verdict R3.4, R4). `caramel run` drives the engine with the native host; `caramel run --script <file>` drives it with the scripted host and writes the transition record. The CLI parses arguments and renders output; every decision belongs to the components behind it.
 components:
   - name: syntax
     responsibility: |-
@@ -144,12 +146,16 @@ design_decisions:
   - id: "6"
     title: Findings are data
     decision: |-
-      A finding is (statement id, span, message), produced by check and the model's refusals, consumed by the CLI's renderer, the fixture harness, and the results file writer. No component below the CLI formats text for a terminal.
+      A finding is (statement id, span, node path, message), produced by check and the model's refusals, consumed by the CLI's renderer, the fixture harness, the results file writer, and the differential suite's adapter. No component below the CLI formats text for a terminal.
+
+      Amended 2026-11-26 (caramel-oxide#100). The decision first made a finding (statement id, span, message). The node path, the path within the document to the node the finding concerns, joins it as a fourth field, because ft001-the-verdict R1.4's differential adapter compares caramel-oxide's findings with air-apparent's node by node, and a span alone does not name the node in a form two engines share. srd018-the-verdict R2.4 states the node path's form.
     benefits:
       - The conformance harness and the site's checker reuse the checker without a terminal
       - The results file is an aggregation of findings, not a second measurement
+      - The differential adapter reads the node path from the finding itself, with nothing to join
     alternatives_rejected:
       - 'String errors rendered where they occur: unusable for the harness and untestable against fixtures'
+      - 'A second record beside the finding carrying the node path: two records per fault to keep in step, and every consumer joining them back together'
 technology_choices:
   - component: language
     technology: Rust (edition 2024, toolchain pinned by rust-toolchain.toml)
@@ -197,6 +203,7 @@ related_documents:
   - docs/SPECIFICATIONS.yaml
   - docs/road-map.yaml
   - docs/specs/software-requirements/srd001-subsystem.yaml
+  - docs/specs/software-requirements/srd018-the-verdict.yaml
   - docs/specs/epics/ep001-loom-2-engine.yaml
   - docs/specs/features/README.md
   - docs/engineering/README.md

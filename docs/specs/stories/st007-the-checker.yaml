@@ -64,8 +64,10 @@ issues:
   mesh-intelligence/caramel-oxide#108:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/108
     title: The tool, REST and profile checks pass their fixtures
+    who: petar-djukic
     opened: "2026-11-27"
-    state: open
+    closed: "2026-11-27"
+    state: closed
   mesh-intelligence/caramel-oxide#109:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/109
     title: The application checks pass, and a clean set yields the checked value

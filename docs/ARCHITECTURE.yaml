@@ -176,7 +176,7 @@ technology_choices:
     technology: thiserror in the crates, anyhow in binaries
     purpose: typed variants callers route on, a context chain where a human reads it
   - component: diagnostics rendering
-    technology: miette, in the CLI only
+    technology: miette, in the CLI only, with its fancy-no-syscall feature
     purpose: pretty spanned output from findings that are already data
   - component: async runtime
     technology: tokio, in caramel-oxide-host only
@@ -188,8 +188,11 @@ technology_choices:
     technology: clap (derive API)
     purpose: argument parsing in caramel-oxide-cli
   - component: tests
-    technology: insta for record snapshots, proptest for checker invariants
+    technology: insta for record snapshots, proptest for checker invariants, assert_cmd for the CLI's process tests
     purpose: the specification's fixtures stay the normative evidence
+  - component: wasm32 smoke test
+    technology: wasmtime, a host tool, as Cargo's target runner for wasm32-wasip1
+    purpose: runs the core's checker inside a 32-bit wasm build in cargo xtask ci's wasm32-smoke stage; it is a prerequisite on every machine that runs the gate (README, Build and test), and the stage fails rather than skips without it; wasm-bindgen-test under Node was rejected for its crates and toolchain
   - component: build system
     technology: cargo, with composite gates in the xtask workspace crate
     purpose: plain cargo builds and tests; xtask chains gates and audits the docs tree
@@ -197,13 +200,13 @@ technology_choices:
     technology: git
     purpose: replay and the differential runner rely on serialized records
 project_structure: |-
-  Everything is in this repository, mesh-intelligence/caramel-oxide. It is a cargo workspace: Cargo.toml lists the members, today only xtask, and the core, host, and cli crates join under crates/ as the features land, in that order. .cargo/config.toml holds the alias that makes `cargo xtask` resolve to the xtask crate, and rust-toolchain.toml pins the toolchain, 1.97.1 with rustfmt and clippy, so lints fire identically everywhere. Crate versions are pinned in Cargo.toml as each crate lands; docs/external-pins.yaml pins the corpus format's parent release and is not a crate registry.
+  Everything is in this repository, mesh-intelligence/caramel-oxide. It is a cargo workspace: Cargo.toml lists the members, today xtask, crates/caramel-oxide (the core), crates/caramel-oxide-cli (`caramel`), and crates/caramel-oxide-wasm-smoke, a test crate that runs the core's checker built for wasm32-wasip1; the host crate joins under crates/ as ft002 lands. .cargo/config.toml holds the alias that makes `cargo xtask` resolve to the xtask crate and names wasmtime as the wasm32-wasip1 runner, and rust-toolchain.toml pins the toolchain, 1.97.1 with rustfmt and clippy and the wasm32-unknown-unknown and wasm32-wasip1 targets, so lints and builds fire identically everywhere. Crate versions are pinned in Cargo.toml as each crate lands; docs/external-pins.yaml pins the corpus format's parent release and is not a crate registry.
 
   The core crate's modules follow the components: src/syntax/, src/model/, src/check/, and src/engine/, with src/lib.rs holding module declarations, crate-level lints, and re-exports and no logic. The host crate holds one module per adapter, exec, rest, dialect, clock, and the scripted host beside them under test support. Integration tests go under each crate's tests/, named for the feature they prove.
 
   xtask/ is the build automation, the audit, test-release, and ci tasks, a workspace binary outside the engine's component graph. docs/ holds the corpus: these Markdown foundation documents, the epics, the features recording the tracer use cases, and beside them the spindle-era YAML corpus, the YAML SRDs, use cases, test suites, interface declarations, and ARCHITECTURE.yaml, which `cargo xtask audit` checks until the features replace it slice by slice. .sdlc-manager/ vendors the program's sdlc-manager release, which agent-kernel runs.
 implementation_status: |-
-  As of 2026-11-25 none of the engine is implemented: what builds is the xtask crate, and `cargo xtask audit` passes over the spindle-era YAML corpus, 17 SRDs, 14 use cases, 14 test suites, and 9 interfaces. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
+  As of 2026-11-27 the first slice, ft001-the-verdict, is built: syntax, model, and check in the core, the Checked gate, `caramel check` in the cli crate, and the fixture sweep passing all 203 of Loom 2.0.0's fixtures across its 51 fixture-carrying statements; the results file waits on loom-specification's results format (caramel-oxide#112). The engine and the host are not implemented. `cargo xtask audit` passes over the corpus, 19 SRDs, 14 use cases, 15 test suites, and 9 interfaces. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
 related_documents:
   - docs/VISION.yaml
   - docs/SPECIFICATIONS.yaml

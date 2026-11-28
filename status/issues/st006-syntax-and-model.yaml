@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st006-syntax-and-model
+issues:
+  mesh-intelligence/caramel-oxide#103:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/103
+    title: The core crate parses YAML into a spanned tree
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#104:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/104
+    title: The model maps the header, machines and tools into typed kinds
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#105:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/105
+    title: The model maps profiles, REST tools, types and applications
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#121:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/121
+    title: ARCHITECTURE names saphyr-parser and sha2, as the core and xtask build on them
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#136:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/136
+    title: xtask's serde_yaml comment cites ARCHITECTURE's technology choices, not a decision 8 it no longer has
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

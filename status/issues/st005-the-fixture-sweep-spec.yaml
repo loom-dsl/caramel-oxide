@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st005-the-fixture-sweep-spec
+issues:
+  mesh-intelligence/caramel-oxide#101:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/101
+    title: The fixture sweep's test suite
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#102:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/102
+    title: The sweep's specification gaps are filed in loom-specification
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#117:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/117
+    title: A test suite that traces SRD requirements may be named test-<name>.yaml
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

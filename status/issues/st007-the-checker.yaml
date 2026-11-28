@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st007-the-checker
+issues:
+  mesh-intelligence/caramel-oxide#106:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/106
+    title: The check component and the fixture harness, with the INTRO and MODEL checks
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#107:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/107
+    title: The machine checks pass their fixtures
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#108:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/108
+    title: The tool, REST and profile checks pass their fixtures
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#109:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/109
+    title: The application checks pass, and a clean set yields the checked value
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#131:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/131
+    title: ARCHITECTURE says check returns Checked<DocumentSet>, and the engine's Checked<Machine> is projected from it
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

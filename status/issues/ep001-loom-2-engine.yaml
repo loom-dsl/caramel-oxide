@@ -1,0 +1,31 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: ep001-loom-2-engine
+issues:
+  mesh-intelligence/caramel-oxide#138:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/138
+    title: The spindle-era corpus cites ARCHITECTURE decisions 7 to 12, which the current ARCHITECTURE lacks
+    opened: "2026-11-27"
+    state: open
+  mesh-intelligence/caramel-oxide#90:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
+    title: st004, st005, and st006 are agreed for caramel-oxide's first sprint
+    who: petar-djukic
+    opened: "2026-11-26"
+    closed: "2026-11-26"
+    state: closed
+  mesh-intelligence/caramel-oxide#94:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/94
+    title: ep001 is agreed
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed
+  mesh-intelligence/caramel-oxide#96:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/96
+    title: st007 and st008 are agreed for caramel-oxide's first sprint
+    who: petar-djukic
+    opened: "2026-11-27"
+    closed: "2026-11-27"
+    state: closed

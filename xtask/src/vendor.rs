@@ -19,8 +19,6 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::audit;
-
 /// The repository the specification is taken from, as the pin records it.
 const REPOSITORY: &str = "mesh-intelligence/loom-specification";
 
@@ -86,7 +84,7 @@ struct Blob {
 /// directory at the tag holds anything but regular files, or when the copy or
 /// the pin cannot be written.
 pub fn vendor_spec(checkout: Option<PathBuf>) -> Result<()> {
-    let root = audit::workspace_root();
+    let root = crate::workspace_root();
     let checkout = checkout.unwrap_or_else(|| root.join(DEFAULT_CHECKOUT));
     let pin = vendor(&checkout, &root.join(VENDOR_ROOT))?;
     println!(
@@ -106,7 +104,7 @@ pub fn vendor_spec(checkout: Option<PathBuf>) -> Result<()> {
 /// this repository takes, or when a vendored file differs from its pin, is
 /// missing, or is not in the pin. Every such file prints before the error.
 pub fn check_pin() -> Result<()> {
-    let pin = check_pin_at(&audit::workspace_root().join(VENDOR_ROOT))?;
+    let pin = check_pin_at(&crate::workspace_root().join(VENDOR_ROOT))?;
     println!(
         "spec-pin: {} files match {} ({})",
         pin.files.len(),
@@ -338,7 +336,7 @@ mod tests {
 
     /// A fresh directory under `target/` for one test.
     fn scratch(name: &str) -> PathBuf {
-        let dir = audit::workspace_root()
+        let dir = crate::workspace_root()
             .join("target/vendor-fixtures")
             .join(name);
         // Best-effort: a leftover from an earlier run may not exist.
@@ -388,7 +386,7 @@ mod tests {
 
     #[test]
     fn the_repository_copy_matches_its_pin() {
-        let pin = check_pin_at(&audit::workspace_root().join(VENDOR_ROOT))
+        let pin = check_pin_at(&crate::workspace_root().join(VENDOR_ROOT))
             .expect("the vendored specification matches its pin");
         assert_eq!(pin.tag, TAG);
         assert!(

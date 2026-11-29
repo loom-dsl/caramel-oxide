@@ -21,7 +21,7 @@
 //! set names is decided, so a fixture left pending fails the sweep, as does
 //! any fixture decided against its verdict.
 //!
-//! One test function per statement, named as the suite's `test_fn`, sweeps
+//! One test function per statement, named as the suite's case `test`, sweeps
 //! that statement's fixtures; `fixture_sweep_summary` sweeps them all and
 //! prints the counts by statement group. Run it with `-- --nocapture` to see
 //! each fixture's line.

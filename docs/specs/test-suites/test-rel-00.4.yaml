@@ -7,17 +7,18 @@ release: rel00.4
 traces:
   - rel00.4-uc001-dynamic-dispatch
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Each case's test names the Rust function that implements it, per
+    docs/constitutions/testing.yaml T1 and T3.
 
-harness:
+integration_target:
   file: tests/rel00_4/uc001.rs
   suite_command: cargo test --test rel00_4
   case_command: cargo test rel00_4_uc001
-  note: |
-    Each case's test_fn names the Rust function that implements it, per
-    docs/constitutions/testing.yaml T1 and T3.
 
 preconditions:
   - Clean git repository on main branch
@@ -28,14 +29,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.4-uc001-dynamic-dispatch
-  # S1: The machine loads with a $tool action and the dispatch loop
-  #     resolves the tool name from the previous result.
-  # ------------------------------------------------------------------
 
   - name: rel00.4-uc001-S1-dollar-tool-resolves-from-previous-result
-    test_fn: rel00_4_uc001_s1_dollar_tool_resolves_from_previous_result
+    use_case: rel00.4-uc001-dynamic-dispatch
+    description: "S1: The machine loads with a $tool action and the dispatch loop resolves the tool name from the previous result."
+    test: rel00_4_uc001_s1_dollar_tool_resolves_from_previous_result
     inputs:
       machine: |
         states: start (initial), choose, succeeded (terminal)
@@ -65,14 +63,11 @@ test_cases:
       - rel00.4-uc001-dynamic-dispatch S1
       - rel00.4-uc001-dynamic-dispatch S2
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.4-uc001-dynamic-dispatch
-  # S2: $tool resolves the tool name from the previous result and
-  #     dispatches it. An unknown tool name produces ToolFailed.
-  # ------------------------------------------------------------------
 
   - name: rel00.4-uc001-S2-dollar-tool-unknown-tool-routes-to-failed
-    test_fn: rel00_4_uc001_s2_dollar_tool_unknown_tool_routes_to_failed
+    use_case: rel00.4-uc001-dynamic-dispatch
+    description: "S2: $tool resolves the tool name from the previous result and dispatches it. An unknown tool name produces ToolFailed."
+    test: rel00_4_uc001_s2_dollar_tool_unknown_tool_routes_to_failed
     inputs:
       machine: |
         states: start (initial), choose, dispatch, failed (terminal)
@@ -105,7 +100,9 @@ test_cases:
       - rel00.4-uc001-dynamic-dispatch S3
 
   - name: rel00.4-uc001-S2-dollar-tool-non-string-output-routes-to-failed
-    test_fn: rel00_4_uc001_s2_dollar_tool_non_string_output_routes_to_failed
+    use_case: rel00.4-uc001-dynamic-dispatch
+    description: "S2: $tool resolves the tool name from the previous result and dispatches it. An unknown tool name produces ToolFailed."
+    test: rel00_4_uc001_s2_dollar_tool_non_string_output_routes_to_failed
     inputs:
       machine: |
         states: start (initial), choose, dispatch, failed (terminal)
@@ -138,7 +135,9 @@ test_cases:
       - rel00.4-uc001-dynamic-dispatch S3
 
   - name: rel00.4-uc001-S2-dollar-tool-with-builder-registry-and-default-builder
-    test_fn: rel00_4_uc001_s2_dollar_tool_with_builder_registry_and_default_builder
+    use_case: rel00.4-uc001-dynamic-dispatch
+    description: "S2: $tool resolves the tool name from the previous result and dispatches it. An unknown tool name produces ToolFailed."
+    test: rel00_4_uc001_s2_dollar_tool_with_builder_registry_and_default_builder
     inputs:
       machine: |
         states: start (initial), choose, succeeded (terminal)

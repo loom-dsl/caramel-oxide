@@ -7,10 +7,12 @@ release: rel99.0
 traces:
   - rel99.0-uc001-rollback-execution
 
-tags:
+note:
+  cases: "Placeholder: test cases will be added if the deferred rollback use case is scheduled."
+  tags:
   - unit
 
-harness:
+integration_target:
   file: tests/rel99_0/uc001.rs
   suite_command: cargo test --test rel99_0
   case_command: cargo test rel99_0_uc001
@@ -19,4 +21,5 @@ preconditions:
   - Rollback (deferred) implemented
   - Tools implement undo with recorded results
 
-# Placeholder: test cases will be added if the deferred rollback use case is scheduled.
+
+test_cases: []

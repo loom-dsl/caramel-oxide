@@ -7,17 +7,18 @@ release: rel00.5
 traces:
   - rel00.5-uc001-budget-exhaustion
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Each case's test names the Rust function that implements it, per
+    docs/constitutions/testing.yaml T1 and T3.
 
-harness:
+integration_target:
   file: tests/rel00_5/uc001.rs
   suite_command: cargo test --test rel00_5
   case_command: cargo test rel00_5_uc001
-  note: |
-    Each case's test_fn names the Rust function that implements it, per
-    docs/constitutions/testing.yaml T1 and T3.
 
 preconditions:
   - Clean git repository on main branch
@@ -27,15 +28,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.5-uc001-budget-exhaustion
-  # S1: The dispatcher halts with BudgetExceeded after the step budget is
-  #     exceeded and the machine routes to Failed; the classifier assigns
-  #     Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5).
-  # ------------------------------------------------------------------
 
   - name: rel00.5-uc001-S1-clean-success-with-no-retry-cycles
-    test_fn: rel00_5_uc001_s1_clean_success_with_no_retry_cycles
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_clean_success_with_no_retry_cycles
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -54,7 +51,9 @@ test_cases:
       - srd008-outcome-classifier AC2
 
   - name: rel00.5-uc001-S1-recovery-after-validation-to-composing-return
-    test_fn: rel00_5_uc001_s1_recovery_after_validation_to_composing_return
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_recovery_after_validation_to_composing_return
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -77,7 +76,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.5-uc001-S1-stuck-on-budget-exhaustion-with-repetition
-    test_fn: rel00_5_uc001_s1_stuck_on_budget_exhaustion_with_repetition
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_stuck_on_budget_exhaustion_with_repetition
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -99,7 +100,9 @@ test_cases:
       - srd008-outcome-classifier AC7
 
   - name: rel00.5-uc001-S1-divergent-on-budget-exhaustion-without-repetition
-    test_fn: rel00_5_uc001_s1_divergent_on_budget_exhaustion_without_repetition
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_divergent_on_budget_exhaustion_without_repetition
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -119,7 +122,9 @@ test_cases:
       - srd008-outcome-classifier AC5
 
   - name: rel00.5-uc001-S1-determinism-same-execution-same-type
-    test_fn: rel00_5_uc001_s1_determinism_same_execution_same_type
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_determinism_same_execution_same_type
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -141,7 +146,9 @@ test_cases:
       - srd008-outcome-classifier AC6
 
   - name: rel00.5-uc001-S1-threshold-and-window-configurable-with-defaults
-    test_fn: rel00_5_uc001_s1_threshold_and_window_configurable_with_defaults
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_threshold_and_window_configurable_with_defaults
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -166,7 +173,9 @@ test_cases:
       - srd008-outcome-classifier AC7
 
   - name: rel00.5-uc001-S1-state-role-read-from-machine-not-name-matched
-    test_fn: rel00_5_uc001_s1_state_role_read_from_machine_not_name_matched
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_state_role_read_from_machine_not_name_matched
     inputs:
       machine_states:
         - {name: Builder, role: composing}
@@ -190,7 +199,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.5-uc001-S1-empty-and-single-entry-executions-are-total
-    test_fn: rel00_5_uc001_s1_empty_and_single_entry_executions_are_total
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_empty_and_single_entry_executions_are_total
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -212,7 +223,9 @@ test_cases:
       - srd008-outcome-classifier AC1
 
   - name: rel00.5-uc001-S1-cancelled-execution-is-not-classified
-    test_fn: rel00_5_uc001_s1_cancelled_execution_is_not_classified
+    use_case: rel00.5-uc001-budget-exhaustion
+    description: "S1: The dispatcher halts with BudgetExceeded after the step budget is exceeded and the machine routes to Failed; the classifier assigns Stuck or Divergent based on late-entry repetition (srd008 AC4, AC5)."
+    test: rel00_5_uc001_s1_cancelled_execution_is_not_classified
     inputs:
       machine_states:
         - {name: Composing, role: composing}
@@ -231,12 +244,10 @@ test_cases:
       - srd003-async-dispatcher AC8
       - rel00.5-uc001-budget-exhaustion S2
 
-  # ------------------------------------------------------------------
-  # Budget enforcement and per-tool timeout (srd003 R6, AC6)
-  # ------------------------------------------------------------------
 
   - name: rel00.5-uc001-S1-budget-exceeded-routes-to-failed
-    test_fn: rel00_5_uc001_s1_budget_exceeded_routes_to_failed
+    description: "Budget enforcement and per-tool timeout (srd003 R6, AC6)"
+    test: rel00_5_uc001_s1_budget_exceeded_routes_to_failed
     inputs:
       machine_yaml: |
         name: budget-loop
@@ -264,7 +275,8 @@ test_cases:
       - srd003-async-dispatcher AC6
 
   - name: rel00.5-uc001-S1-budget-exceeded-no-handling-halts-with-error
-    test_fn: rel00_5_uc001_s1_budget_exceeded_no_handling_halts_with_error
+    description: "Budget enforcement and per-tool timeout (srd003 R6, AC6)"
+    test: rel00_5_uc001_s1_budget_exceeded_no_handling_halts_with_error
     inputs:
       machine_yaml: |
         name: budget-unhandled
@@ -285,7 +297,8 @@ test_cases:
       - srd003-async-dispatcher AC6
 
   - name: rel00.5-uc001-S1-default-budget-allows-normal-run
-    test_fn: rel00_5_uc001_s1_default_budget_allows_normal_run
+    description: "Budget enforcement and per-tool timeout (srd003 R6, AC6)"
+    test: rel00_5_uc001_s1_default_budget_allows_normal_run
     inputs:
       machine_yaml: |
         name: budget-default
@@ -306,7 +319,8 @@ test_cases:
       - srd003-async-dispatcher AC6
 
   - name: rel00.5-uc001-S1-per-tool-timeout-emits-toolfailed
-    test_fn: rel00_5_uc001_s1_per_tool_timeout_emits_toolfailed
+    description: "Budget enforcement and per-tool timeout (srd003 R6, AC6)"
+    test: rel00_5_uc001_s1_per_tool_timeout_emits_toolfailed
     inputs:
       machine_yaml: |
         name: timeout-machine
@@ -331,7 +345,8 @@ test_cases:
       - srd003-async-dispatcher AC6
 
   - name: rel00.5-uc001-S1-per-tool-timeout-default-allows-normal-run
-    test_fn: rel00_5_uc001_s1_per_tool_timeout_default_allows_normal_run
+    description: "Budget enforcement and per-tool timeout (srd003 R6, AC6)"
+    test: rel00_5_uc001_s1_per_tool_timeout_default_allows_normal_run
     inputs:
       machine_yaml: |
         name: timeout-default

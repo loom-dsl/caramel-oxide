@@ -7,19 +7,20 @@ release: rel00.1
 traces:
   - rel00.1-uc001-run-dispatch-loop
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Cases that drive the dispatch loop are async and carry #[tokio::test],
+    the native test harness's async entry point.
+    Each case's test names the Rust function that implements it, per
+    docs/constitutions/testing.yaml T1 and T3.
 
-harness:
+integration_target:
   file: tests/rel00_1/uc001.rs
   suite_command: cargo test --test rel00_1
   case_command: cargo test rel00_1_uc001
-  note: |
-    Cases that drive the dispatch loop are async and carry #[tokio::test],
-    the native test harness's async entry point.
-    Each case's test_fn names the Rust function that implements it, per
-    docs/constitutions/testing.yaml T1 and T3.
 
 preconditions:
   - Clean git repository on main branch
@@ -32,14 +33,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.1-uc001-run-dispatch-loop
-  # S1: The dispatch loop halts at a terminal state with a complete
-  #     execution record of (state, signal, tool, result) tuples.
-  # ------------------------------------------------------------------
 
   - name: rel00.1-uc001-S1-halts-at-terminal-with-complete-record
-    test_fn: rel00_1_uc001_s1_halts_at_terminal_with_complete_record
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "S1: The dispatch loop halts at a terminal state with a complete execution record of (state, signal, tool, result) tuples."
+    test: rel00_1_uc001_s1_halts_at_terminal_with_complete_record
     inputs:
       machine: |
         states: start (initial), done (terminal)
@@ -64,7 +62,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S1
 
   - name: rel00.1-uc001-S1-multi-step-records-each-transition
-    test_fn: rel00_1_uc001_s1_multi_step_records_each_transition
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "S1: The dispatch loop halts at a terminal state with a complete execution record of (state, signal, tool, result) tuples."
+    test: rel00_1_uc001_s1_multi_step_records_each_transition
     inputs:
       machine: |
         states: s1 (initial), s2, s3 (terminal)
@@ -91,7 +91,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S1
 
   - name: rel00.1-uc001-S1-per-tool-task-sends-result-on-channel
-    test_fn: rel00_1_uc001_s1_per_tool_task_sends_result_on_channel
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "S1: The dispatch loop halts at a terminal state with a complete execution record of (state, signal, tool, result) tuples."
+    test: rel00_1_uc001_s1_per_tool_task_sends_result_on_channel
     inputs:
       machine: |
         states: start (initial), done (terminal)
@@ -115,15 +117,11 @@ test_cases:
       - srd003-async-dispatcher AC3
       - rel00.1-uc001-run-dispatch-loop S1
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.1-uc001-run-dispatch-loop
-  # S2: The default builder forwards the previous tool's result output as
-  #     the next tool's input parameter, with no custom builder or builder
-  #     registry.
-  # ------------------------------------------------------------------
 
   - name: rel00.1-uc001-S2-default-builder-forwards-output-as-input
-    test_fn: rel00_1_uc001_s2_default_builder_forwards_output_as_input
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "S2: The default builder forwards the previous tool's result output as the next tool's input parameter, with no custom builder or builder registry."
+    test: rel00_1_uc001_s2_default_builder_forwards_output_as_input
     inputs:
       machine: |
         states: s1 (initial), s2, s3 (terminal)
@@ -150,7 +148,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S2
 
   - name: rel00.1-uc001-S2-default-builder-returns-empty-map-for-null-output
-    test_fn: rel00_1_uc001_s2_default_builder_returns_empty_map_for_null_output
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "S2: The default builder forwards the previous tool's result output as the next tool's input parameter, with no custom builder or builder registry."
+    test: rel00_1_uc001_s2_default_builder_returns_empty_map_for_null_output
     inputs:
       operation: |
         DefaultBuilder.build(&result_with_output(Value::Null), "s1", &signal)
@@ -162,7 +162,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S2
 
   - name: rel00.1-uc001-S2-default-builder-forwards-non-null-output
-    test_fn: rel00_1_uc001_s2_default_builder_forwards_non_null_output
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "S2: The default builder forwards the previous tool's result output as the next tool's input parameter, with no custom builder or builder registry."
+    test: rel00_1_uc001_s2_default_builder_forwards_non_null_output
     inputs:
       operation: |
         DefaultBuilder.build(&result_with_output(json!("hello")), "s1", &signal)
@@ -173,14 +175,11 @@ test_cases:
       - srd013-data-flow AC2
       - rel00.1-uc001-run-dispatch-loop S2
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.1-uc001-run-dispatch-loop
-  # Panic handling: a fake tool that panics produces a ToolFailed signal
-  # without terminating the engine.
-  # ------------------------------------------------------------------
 
   - name: rel00.1-uc001-S1-panic-produces-tool-failed
-    test_fn: rel00_1_uc001_s1_panic_produces_tool_failed
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "Panic handling: a fake tool that panics produces a ToolFailed signal without terminating the engine."
+    test: rel00_1_uc001_s1_panic_produces_tool_failed
     inputs:
       machine: |
         states: start (initial), mid, recover_state, done (terminal), failed (terminal)
@@ -215,7 +214,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S1
 
   - name: rel00.1-uc001-S1-tool-error-produces-tool-failed-signal
-    test_fn: rel00_1_uc001_s1_tool_error_produces_tool_failed_signal
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "Panic handling: a fake tool that panics produces a ToolFailed signal without terminating the engine."
+    test: rel00_1_uc001_s1_tool_error_produces_tool_failed_signal
     inputs:
       machine: |
         states: start (initial), mid, failed (terminal)
@@ -242,7 +243,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S1
 
   - name: rel00.1-uc001-S1-dispatcher-closes-result-channel-on-halt
-    test_fn: rel00_1_uc001_s1_dispatcher_closes_result_channel_on_halt
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "Panic handling: a fake tool that panics produces a ToolFailed signal without terminating the engine."
+    test: rel00_1_uc001_s1_dispatcher_closes_result_channel_on_halt
     inputs:
       machine: |
         states: start (initial), done (terminal)
@@ -264,7 +267,9 @@ test_cases:
       - rel00.1-uc001-run-dispatch-loop S1
 
   - name: rel00.1-uc001-S1-cancellation-halts-at-recorded-boundary
-    test_fn: rel00_1_uc001_s1_cancellation_halts_at_recorded_boundary
+    use_case: rel00.1-uc001-run-dispatch-loop
+    description: "Panic handling: a fake tool that panics produces a ToolFailed signal without terminating the engine."
+    test: rel00_1_uc001_s1_cancellation_halts_at_recorded_boundary
     inputs:
       machine: |
         states: s1 (initial), s2, s3 (terminal)

@@ -7,18 +7,19 @@ release: rel00.7
 traces:
   - rel00.7-uc001-machine-to-otel-traces
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Each case writes its trace file into its own temporary directory, because
+    cargo runs tests in parallel. Each case's test names the Rust function
+    that implements it.
 
-harness:
+integration_target:
   file: tests/rel00_7/uc001.rs
   suite_command: cargo test --test rel00_7
   case_command: cargo test rel00_7_uc001
-  note: |
-    Each case writes its trace file into its own temporary directory, because
-    cargo runs tests in parallel. Each case's test_fn names the Rust function
-    that implements it.
 
 preconditions:
   - Clean git repository on main branch
@@ -31,14 +32,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.7-uc001-machine-to-otel-traces
-  # S1: The engine loads machine.yaml and the dispatch loop reaches a
-  #     terminal state (srd001 AC5, srd003 AC1).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S1-engine-runs-to-terminal-state
-    test_fn: rel00_7_uc001_s1_engine_runs_to_terminal_state
+    use_case: rel00.7-uc001-machine-to-otel-traces
+    description: "S1: The engine loads machine.yaml and the dispatch loop reaches a terminal state (srd001 AC5, srd003 AC1)."
+    test: rel00_7_uc001_s1_engine_runs_to_terminal_state
     inputs:
       machine_yaml: |
         name: trace-smoke
@@ -60,13 +58,10 @@ test_cases:
       - srd001-machine-core AC5
       - srd003-async-dispatcher AC1
 
-  # ------------------------------------------------------------------
-  # S2: The trace file contains valid NDJSON with one agent.run root
-  #     span (srd005 AC1).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S2-trace-file-contains-one-agent-run-root-span
-    test_fn: rel00_7_uc001_s2_trace_file_contains_one_agent_run_root_span
+    description: "S2: The trace file contains valid NDJSON with one agent.run root span (srd005 AC1)."
+    test: rel00_7_uc001_s2_trace_file_contains_one_agent_run_root_span
     inputs:
       machine_yaml: |
         name: trace-root
@@ -92,13 +87,10 @@ test_cases:
     traces:
       - srd005-otel-trace-instrumentation AC1
 
-  # ------------------------------------------------------------------
-  # S3: Each dispatch cycle produces an invoke_agent span with state,
-  #     signal, and step_index attributes (srd005 AC2).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S3-each-cycle-emits-invoke-agent-span
-    test_fn: rel00_7_uc001_s3_each_cycle_emits_invoke_agent_span
+    description: "S3: Each dispatch cycle produces an invoke_agent span with state, signal, and step_index attributes (srd005 AC2)."
+    test: rel00_7_uc001_s3_each_cycle_emits_invoke_agent_span
     inputs:
       machine_yaml: |
         name: trace-cycles
@@ -128,13 +120,10 @@ test_cases:
     traces:
       - srd005-otel-trace-instrumentation AC2
 
-  # ------------------------------------------------------------------
-  # S4: The span hierarchy has agent.run as root, invoke_agent as
-  #     children, and execute_tool as grandchildren (srd005 AC6).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S4-span-hierarchy-mirrors-machine-structure
-    test_fn: rel00_7_uc001_s4_span_hierarchy_mirrors_machine_structure
+    description: "S4: The span hierarchy has agent.run as root, invoke_agent as children, and execute_tool as grandchildren (srd005 AC6)."
+    test: rel00_7_uc001_s4_span_hierarchy_mirrors_machine_structure
     inputs:
       machine_yaml: |
         name: trace-hierarchy
@@ -166,13 +155,10 @@ test_cases:
     traces:
       - srd005-otel-trace-instrumentation AC6
 
-  # ------------------------------------------------------------------
-  # S5: Each tool execution produces an execute_tool span with tool
-  #     name, signal, and duration attributes (srd005 AC3).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S5-each-tool-emits-execute-tool-span
-    test_fn: rel00_7_uc001_s5_each_tool_emits_execute_tool_span
+    description: "S5: Each tool execution produces an execute_tool span with tool name, signal, and duration attributes (srd005 AC3)."
+    test: rel00_7_uc001_s5_each_tool_emits_execute_tool_span
     inputs:
       machine_yaml: |
         name: trace-tools
@@ -200,13 +186,10 @@ test_cases:
     traces:
       - srd005-otel-trace-instrumentation AC3
 
-  # ------------------------------------------------------------------
-  # S6: Span attributes on run, cycle, and tool spans use string,
-  #     integer, or bool types (srd005 AC5).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S6-span-attributes-use-typed-values
-    test_fn: rel00_7_uc001_s6_span_attributes_use_typed_values
+    description: "S6: Span attributes on run, cycle, and tool spans use string, integer, or bool types (srd005 AC5)."
+    test: rel00_7_uc001_s6_span_attributes_use_typed_values
     inputs:
       machine_yaml: |
         name: trace-typed-attrs
@@ -236,13 +219,10 @@ test_cases:
     traces:
       - srd005-otel-trace-instrumentation AC5
 
-  # ------------------------------------------------------------------
-  # S7: Each span carries a step_index attribute matching the execution
-  #     record's step index (srd005 AC7).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S7-step-index-joins-trace-to-execution-record
-    test_fn: rel00_7_uc001_s7_step_index_joins_trace_to_execution_record
+    description: "S7: Each span carries a step_index attribute matching the execution record's step index (srd005 AC7)."
+    test: rel00_7_uc001_s7_step_index_joins_trace_to_execution_record
     inputs:
       machine_yaml: |
         name: trace-step-index
@@ -272,12 +252,10 @@ test_cases:
     traces:
       - srd005-otel-trace-instrumentation AC7
 
-  # ------------------------------------------------------------------
-  # Tracer flush on the failure path (srd010 AC6, srd005 AC3).
-  # ------------------------------------------------------------------
 
   - name: rel00.7-uc001-S2-tracer-flushes-on-error-path
-    test_fn: rel00_7_uc001_s2_tracer_flushes_on_error_path
+    description: "Tracer flush on the failure path (srd010 AC6, srd005 AC3)."
+    test: rel00_7_uc001_s2_tracer_flushes_on_error_path
     inputs:
       machine_yaml: |
         name: trace-error-flush

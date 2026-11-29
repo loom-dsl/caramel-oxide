@@ -7,18 +7,19 @@ release: rel00.6
 traces:
   - rel00.6-uc001-error-recovery
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Each case creates its own temporary directory and lets it drop, because
+    cargo runs tests in parallel. Each case's test names the Rust function
+    that implements it.
 
-harness:
+integration_target:
   file: tests/rel00_6/uc001.rs
   suite_command: cargo test --test rel00_6
   case_command: cargo test rel00_6_uc001
-  note: |
-    Each case creates its own temporary directory and lets it drop, because
-    cargo runs tests in parallel. Each case's test_fn names the Rust function
-    that implements it.
 
 preconditions:
   - Clean git repository on main branch
@@ -31,15 +32,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.6-uc001-error-recovery
-  # S1: A ToolFailed signal is routed to a recovery state, the corrective
-  #     tool succeeds, and the machine reaches Succeeded (srd003 AC7,
-  #     srd008 AC3).
-  # ------------------------------------------------------------------
 
   - name: rel00.6-uc001-S1-toolfailed-routes-to-recovery-and-succeeds
-    test_fn: rel00_6_uc001_s1_toolfailed_routes_to_recovery_and_succeeds
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_toolfailed_routes_to_recovery_and_succeeds
     inputs:
       machine_yaml: |
         name: error-recovery
@@ -71,7 +68,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.6-uc001-S1-toolfailed-with-no-recovery-transition-halts
-    test_fn: rel00_6_uc001_s1_toolfailed_with_no_recovery_transition_halts
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_toolfailed_with_no_recovery_transition_halts
     inputs:
       machine_yaml: |
         name: no-recovery
@@ -96,7 +95,9 @@ test_cases:
       - srd003-async-dispatcher AC7
 
   - name: rel00.6-uc001-S1-toolfailed-from-builder-error-routes-to-recovery
-    test_fn: rel00_6_uc001_s1_toolfailed_from_builder_error_routes_to_recovery
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_toolfailed_from_builder_error_routes_to_recovery
     inputs:
       machine_yaml: |
         name: builder-recovery
@@ -127,7 +128,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.6-uc001-S1-toolfailed-from-panic-routes-to-recovery
-    test_fn: rel00_6_uc001_s1_toolfailed_from_panic_routes_to_recovery
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_toolfailed_from_panic_routes_to_recovery
     inputs:
       machine_yaml: |
         name: panic-recovery
@@ -157,7 +160,9 @@ test_cases:
       - srd003-async-dispatcher AC7
 
   - name: rel00.6-uc001-S1-classifier-assigns-recovery-after-self-correction
-    test_fn: rel00_6_uc001_s1_classifier_assigns_recovery_after_self_correction
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_classifier_assigns_recovery_after_self_correction
     inputs:
       machine_states:
         - {name: Reading, role: composing}
@@ -180,7 +185,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.6-uc001-S1-classifier-assigns-clean-when-no-toolfailed
-    test_fn: rel00_6_uc001_s1_classifier_assigns_clean_when_no_toolfailed
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_classifier_assigns_clean_when_no_toolfailed
     inputs:
       machine_states:
         - {name: Reading, role: composing}
@@ -199,7 +206,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.6-uc001-S1-readtool-file-not-found-emits-error-kind
-    test_fn: rel00_6_uc001_s1_readtool_file_not_found_emits_error_kind
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_readtool_file_not_found_emits_error_kind
     inputs:
       path: <tmpdir>/missing.txt
       operation: |
@@ -217,7 +226,9 @@ test_cases:
       - srd006-file-tools AC6
 
   - name: rel00.6-uc001-S1-writetool-corrective-write-succeeds
-    test_fn: rel00_6_uc001_s1_writetool_corrective_write_succeeds
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_writetool_corrective_write_succeeds
     inputs:
       path: <tmpdir>/created.txt
       content: hello
@@ -236,7 +247,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.6-uc001-S1-end-to-end-file-recovery-on-temp-dir
-    test_fn: rel00_6_uc001_s1_end_to_end_file_recovery_on_temp_dir
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_end_to_end_file_recovery_on_temp_dir
     inputs:
       machine_yaml: |
         name: file-recovery
@@ -286,7 +299,9 @@ test_cases:
       - srd008-outcome-classifier AC3
 
   - name: rel00.6-uc001-S1-toolfailed-routes-to-failed-when-recovery-missing
-    test_fn: rel00_6_uc001_s1_toolfailed_routes_to_failed_when_recovery_missing
+    use_case: rel00.6-uc001-error-recovery
+    description: "S1: A ToolFailed signal is routed to a recovery state, the corrective tool succeeds, and the machine reaches Succeeded (srd003 AC7, srd008 AC3)."
+    test: rel00_6_uc001_s1_toolfailed_routes_to_failed_when_recovery_missing
     inputs:
       machine_yaml: |
         name: no-recovery-failed

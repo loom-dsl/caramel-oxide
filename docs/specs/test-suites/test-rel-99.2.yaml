@@ -7,21 +7,22 @@ release: rel99.2
 traces:
   - rel99.2-uc001-declared-rest-tool
 
-tags:
+note:
+  tags:
   - unit
   - integration
-
-harness:
-  file: tests/rel99_2/uc001.rs
-  suite_command: cargo test --test rel99_2
-  case_command: cargo test rel99_2_uc001
-  note: |
+  harness: |-
     Cases that drive the dispatch loop are async and carry #[tokio::test],
-    the native test harness's async entry point. Each case's test_fn names
+    the native test harness's async entry point. Each case's test names
     the Rust function that implements it, per docs/constitutions/testing.yaml
     T1 and T3. The HTTP port binds to a scripted stub double per srd017 R3.4:
     each case declares the stub's response inline, and no case touches a live
     network.
+
+integration_target:
+  file: tests/rel99_2/uc001.rs
+  suite_command: cargo test --test rel99_2
+  case_command: cargo test rel99_2_uc001
 
 preconditions:
   - Clean git repository on main branch
@@ -33,13 +34,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel99.2-uc001-declared-rest-tool
-  # S1: load, generation, and validation with no code
-  # ------------------------------------------------------------------
 
   - name: rel99.2-uc001-S1-well-formed-declaration-generates-and-validates
-    test_fn: rel99_2_uc001_s1_well_formed_declaration_generates_and_validates
+    use_case: rel99.2-uc001-declared-rest-tool
+    description: "S1: load, generation, and validation with no code"
+    test: rel99_2_uc001_s1_well_formed_declaration_generates_and_validates
     inputs:
       profile: |
         a rest declaration "lookup" with endpoint /items/{id}, method GET,
@@ -56,7 +55,9 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S1
 
   - name: rel99.2-uc001-S1-missing-endpoint-rejected-naming-field
-    test_fn: rel99_2_uc001_s1_missing_endpoint_rejected_naming_field
+    use_case: rel99.2-uc001-declared-rest-tool
+    description: "S1: load, generation, and validation with no code"
+    test: rel99_2_uc001_s1_missing_endpoint_rejected_naming_field
     inputs:
       profile: a rest declaration with no endpoint field
       operation: load profile
@@ -67,7 +68,9 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S1
 
   - name: rel99.2-uc001-S1-unmatched-path-placeholder-rejected
-    test_fn: rel99_2_uc001_s1_unmatched_path_placeholder_rejected
+    use_case: rel99.2-uc001-declared-rest-tool
+    description: "S1: load, generation, and validation with no code"
+    test: rel99_2_uc001_s1_unmatched_path_placeholder_rejected
     inputs:
       profile: endpoint /items/{id} with no declared path parameter id
       operation: load profile
@@ -78,7 +81,9 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S1
 
   - name: rel99.2-uc001-S1-emits-disagreeing-with-mapping-rejected
-    test_fn: rel99_2_uc001_s1_emits_disagreeing_with_mapping_rejected
+    use_case: rel99.2-uc001-declared-rest-tool
+    description: "S1: load, generation, and validation with no code"
+    test: rel99_2_uc001_s1_emits_disagreeing_with_mapping_rejected
     inputs:
       profile: mapping deriving [ToolDone, NotFound, ToolFailed] but emits listing only [ToolDone, ToolFailed]
       operation: load profile
@@ -89,7 +94,9 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S1
 
   - name: rel99.2-uc001-S1-unhandled-mapped-signal-fails-validation
-    test_fn: rel99_2_uc001_s1_unhandled_mapped_signal_fails_validation
+    use_case: rel99.2-uc001-declared-rest-tool
+    description: "S1: load, generation, and validation with no code"
+    test: rel99_2_uc001_s1_unhandled_mapped_signal_fails_validation
     inputs:
       profile: mapping includes 404 -> NotFound
       machine: the dispatching state handles ToolDone and ToolFailed but not NotFound
@@ -101,7 +108,9 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S1
 
   - name: rel99.2-uc001-S1-two-body-parameters-rejected
-    test_fn: rel99_2_uc001_s1_two_body_parameters_rejected
+    use_case: rel99.2-uc001-declared-rest-tool
+    description: "S1: load, generation, and validation with no code"
+    test: rel99_2_uc001_s1_two_body_parameters_rejected
     inputs:
       profile: a rest declaration with two parameters declaring the body location
       operation: load profile
@@ -111,12 +120,10 @@ test_cases:
       - srd017-declarative-rest-tools AC6
       - rel99.2-uc001-declared-rest-tool S1
 
-  # ------------------------------------------------------------------
-  # S2: parameter binding
-  # ------------------------------------------------------------------
 
   - name: rel99.2-uc001-S2-parameters-bind-into-declared-locations
-    test_fn: rel99_2_uc001_s2_parameters_bind_into_declared_locations
+    description: "S2: parameter binding"
+    test: rel99_2_uc001_s2_parameters_bind_into_declared_locations
     inputs:
       profile: |
         endpoint /items/{id}, method POST, parameters id (path), filter
@@ -130,7 +137,8 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S2
 
   - name: rel99.2-uc001-S2-missing-required-parameter-fails-before-request
-    test_fn: rel99_2_uc001_s2_missing_required_parameter_fails_before_request
+    description: "S2: parameter binding"
+    test: rel99_2_uc001_s2_missing_required_parameter_fails_before_request
     inputs:
       profile: parameter id (path, required)
       stub: counts requests
@@ -142,12 +150,10 @@ test_cases:
       - srd017-declarative-rest-tools AC6
       - rel99.2-uc001-declared-rest-tool S2
 
-  # ------------------------------------------------------------------
-  # S3: mapping and error taxonomy
-  # ------------------------------------------------------------------
 
   - name: rel99.2-uc001-S3-first-matching-rule-wins-in-declaration-order
-    test_fn: rel99_2_uc001_s3_first_matching_rule_wins_in_declaration_order
+    description: "S3: mapping and error taxonomy"
+    test: rel99_2_uc001_s3_first_matching_rule_wins_in_declaration_order
     inputs:
       profile: |
         mapping [200..299 with body predicate status=ok -> ToolDone,
@@ -162,7 +168,8 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S3
 
   - name: rel99.2-uc001-S3-predicate-miss-falls-through-to-later-rule
-    test_fn: rel99_2_uc001_s3_predicate_miss_falls_through_to_later_rule
+    description: "S3: mapping and error taxonomy"
+    test: rel99_2_uc001_s3_predicate_miss_falls_through_to_later_rule
     inputs:
       profile: same mapping as the previous case
       stub: 'answers 200 with body {"status": "partial"}'
@@ -174,7 +181,8 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S3
 
   - name: rel99.2-uc001-S3-unmapped-status-emits-tool-failed
-    test_fn: rel99_2_uc001_s3_unmapped_status_emits_tool_failed
+    description: "S3: mapping and error taxonomy"
+    test: rel99_2_uc001_s3_unmapped_status_emits_tool_failed
     inputs:
       profile: mapping [200 -> ToolDone]
       stub: answers 503 with a body
@@ -187,7 +195,8 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S3
 
   - name: rel99.2-uc001-S3-transport-failure-emits-tool-failed-after-retries
-    test_fn: rel99_2_uc001_s3_transport_failure_emits_tool_failed_after_retries
+    description: "S3: mapping and error taxonomy"
+    test: rel99_2_uc001_s3_transport_failure_emits_tool_failed_after_retries
     inputs:
       profile: retry count 2
       stub: refuses the connection every time, counting attempts
@@ -200,7 +209,8 @@ test_cases:
       - rel99.2-uc001-declared-rest-tool S3
 
   - name: rel99.2-uc001-S3-timeout-distinguishable-from-transport-failure
-    test_fn: rel99_2_uc001_s3_timeout_distinguishable_from_transport_failure
+    description: "S3: mapping and error taxonomy"
+    test: rel99_2_uc001_s3_timeout_distinguishable_from_transport_failure
     inputs:
       profile: timeout shorter than the stub's gated delay
       stub: holds the response behind a test-controlled gate
@@ -211,12 +221,10 @@ test_cases:
       - srd017-declarative-rest-tools AC5
       - rel99.2-uc001-declared-rest-tool S3
 
-  # ------------------------------------------------------------------
-  # S4: the port surface and cancellation
-  # ------------------------------------------------------------------
 
   - name: rel99.2-uc001-S4-cancellation-ends-an-in-flight-request
-    test_fn: rel99_2_uc001_s4_cancellation_ends_an_in_flight_request
+    description: "S4: the port surface and cancellation"
+    test: rel99_2_uc001_s4_cancellation_ends_an_in_flight_request
     inputs:
       profile: a generous timeout
       stub: holds the response behind a gate
@@ -228,12 +236,10 @@ test_cases:
       - srd017-declarative-rest-tools AC3
       - rel99.2-uc001-declared-rest-tool S4
 
-  # ------------------------------------------------------------------
-  # S5: the result flows onward
-  # ------------------------------------------------------------------
 
   - name: rel99.2-uc001-S5-mapped-body-reaches-the-next-tool
-    test_fn: rel99_2_uc001_s5_mapped_body_reaches_the_next_tool
+    description: "S5: the result flows onward"
+    test: rel99_2_uc001_s5_mapped_body_reaches_the_next_tool
     inputs:
       profile: mapping [200 -> ToolDone]; a recording tool follows in the machine
       stub: 'answers 200 with body {"value": 42}'

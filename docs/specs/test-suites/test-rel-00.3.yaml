@@ -7,18 +7,19 @@ release: rel00.3
 traces:
   - rel00.3-uc001-exercise-file-tools
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Each case creates its own temporary directory and lets it drop; no case
+    writes to a shared fixture path, because cargo runs tests in parallel.
+    Each case's test names the Rust function that implements it.
 
-harness:
+integration_target:
   file: tests/rel00_3/uc001.rs
   suite_command: cargo test --test rel00_3
   case_command: cargo test rel00_3_uc001
-  note: |
-    Each case creates its own temporary directory and lets it drop; no case
-    writes to a shared fixture path, because cargo runs tests in parallel.
-    Each case's test_fn names the Rust function that implements it.
 
 preconditions:
   - Clean git repository on main branch
@@ -30,14 +31,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # S1: The machine loads and the dispatch loop reaches the Succeeded
-  #     terminal state after dispatching all five file tools in sequence.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-S1-machine-reaches-succeeded-terminal
-    test_fn: rel00_3_uc001_s1_machine_reaches_succeeded_terminal
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S1: The machine loads and the dispatch loop reaches the Succeeded terminal state after dispatching all five file tools in sequence."
+    test: rel00_3_uc001_s1_machine_reaches_succeeded_terminal
     inputs:
       machine: |
         states: reading (initial), writing, editing, finding, listing, succeeded (terminal), failed (terminal)
@@ -93,13 +91,11 @@ test_cases:
       - srd006-file-tools AC6
       - rel00.3-uc001-exercise-file-tools S1
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # S1: ReadTool reads the source file and returns its contents via ToolDone.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-S1-read-tool-reads-source-file
-    test_fn: rel00_3_uc001_s1_read_tool_reads_source_file
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S1: ReadTool reads the source file and returns its contents via ToolDone."
+    test: rel00_3_uc001_s1_read_tool_reads_source_file
     inputs:
       operation: |
         ReadTool.execute(params!{"path": source_path}, &token).await on a temp
@@ -112,14 +108,11 @@ test_cases:
       - srd006-file-tools AC1
       - rel00.3-uc001-exercise-file-tools S1
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # S2: WriteTool writes the transformed content to the target file and
-  #     returns ToolDone.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-S2-write-tool-writes-transformed-content
-    test_fn: rel00_3_uc001_s2_write_tool_writes_transformed_content
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S2: WriteTool writes the transformed content to the target file and returns ToolDone."
+    test: rel00_3_uc001_s2_write_tool_writes_transformed_content
     inputs:
       operation: |
         WriteTool.execute(params!{"path": target_path, "content": "HELLO WORLD"}, &token).await
@@ -132,14 +125,11 @@ test_cases:
       - srd006-file-tools AC2
       - rel00.3-uc001-exercise-file-tools S2
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # S3: EditTool edits the target file, replacing the first match and
-  #     recording prior content for undo.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-S3-edit-tool-edits-target-file
-    test_fn: rel00_3_uc001_s3_edit_tool_edits_target_file
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S3: EditTool edits the target file, replacing the first match and recording prior content for undo."
+    test: rel00_3_uc001_s3_edit_tool_edits_target_file
     inputs:
       operation: |
         EditTool.execute(params!{"path": target_path, "pattern": "HELLO", "replacement": "GREETING"}, &token).await
@@ -156,7 +146,9 @@ test_cases:
       - rel00.3-uc001-exercise-file-tools S3
 
   - name: rel00.3-uc001-S3-edit-tool-replaces-only-first-occurrence
-    test_fn: rel00_3_uc001_s3_edit_tool_replaces_only_first_occurrence
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S3: EditTool edits the target file, replacing the first match and recording prior content for undo."
+    test: rel00_3_uc001_s3_edit_tool_replaces_only_first_occurrence
     inputs:
       operation: |
         EditTool.execute(params!{"path": target_path, "pattern": "HELLO", "replacement": "GREETING"}, &token).await
@@ -169,7 +161,9 @@ test_cases:
       - srd006-file-tools AC3
 
   - name: rel00.3-uc001-S3-edit-tool-undo-restores
-    test_fn: rel00_3_uc001_s3_edit_tool_undo_restores
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S3: EditTool edits the target file, replacing the first match and recording prior content for undo."
+    test: rel00_3_uc001_s3_edit_tool_undo_restores
     inputs:
       operation: |
         EditTool.execute on an existing file, then EditTool.undo with the
@@ -182,14 +176,11 @@ test_cases:
       - srd006-file-tools AC7
       - rel00.3-uc001-exercise-file-tools S3
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # S4: FindTool returns the line EditTool produced, matching the search
-  #     pattern to the replacement.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-S4-find-tool-returns-edited-line
-    test_fn: rel00_3_uc001_s4_find_tool_returns_edited_line
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S4: FindTool returns the line EditTool produced, matching the search pattern to the replacement."
+    test: rel00_3_uc001_s4_find_tool_returns_edited_line
     inputs:
       operation: |
         FindTool.execute(params!{"path": target_path, "pattern": "GREETING"}, &token).await
@@ -203,7 +194,9 @@ test_cases:
       - rel00.3-uc001-exercise-file-tools S4
 
   - name: rel00.3-uc001-S4-find-returns-edited-line-end-to-end
-    test_fn: rel00_3_uc001_s4_find_returns_edited_line_end_to_end
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S4: FindTool returns the line EditTool produced, matching the search pattern to the replacement."
+    test: rel00_3_uc001_s4_find_returns_edited_line_end_to_end
     inputs:
       machine: |
         end-to-end five-tool machine: read "hello world" -> write uppercased
@@ -220,14 +213,11 @@ test_cases:
       - srd013-data-flow AC3
       - rel00.3-uc001-exercise-file-tools S4
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # S5: ListTool lists the directory entries including the target file
-  #     produced by the earlier steps.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-S5-list-tool-lists-directory
-    test_fn: rel00_3_uc001_s5_list_tool_lists_directory
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S5: ListTool lists the directory entries including the target file produced by the earlier steps."
+    test: rel00_3_uc001_s5_list_tool_lists_directory
     inputs:
       operation: |
         ListTool.execute(params!{"directory": dir}, &token).await on a temp dir
@@ -243,7 +233,9 @@ test_cases:
       - rel00.3-uc001-exercise-file-tools S5
 
   - name: rel00.3-uc001-S5-listing-includes-target-file
-    test_fn: rel00_3_uc001_s5_listing_includes_target_file
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "S5: ListTool lists the directory entries including the target file produced by the earlier steps."
+    test: rel00_3_uc001_s5_listing_includes_target_file
     inputs:
       machine: |
         end-to-end five-tool machine with a list step over the working directory
@@ -257,13 +249,11 @@ test_cases:
       - srd006-file-tools AC5
       - rel00.3-uc001-exercise-file-tools S5
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.3-uc001-exercise-file-tools
-  # Execution record and end-to-end content verification.
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-execution-record-contains-all-transitions
-    test_fn: rel00_3_uc001_execution_record_contains_all_transitions
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "Execution record and end-to-end content verification."
+    test: rel00_3_uc001_execution_record_contains_all_transitions
     inputs:
       machine: |
         states: reading, writing, editing, finding, listing, succeeded, failed
@@ -285,7 +275,9 @@ test_cases:
       - rel00.3-uc001-exercise-file-tools S1
 
   - name: rel00.3-uc001-transformed-and-edited-file-contains-expected-content
-    test_fn: rel00_3_uc001_transformed_and_edited_file_contains_expected_content
+    use_case: rel00.3-uc001-exercise-file-tools
+    description: "Execution record and end-to-end content verification."
+    test: rel00_3_uc001_transformed_and_edited_file_contains_expected_content
     inputs:
       machine: |
         end-to-end five-tool machine with transform and edit builders
@@ -301,12 +293,10 @@ test_cases:
       - rel00.3-uc001-exercise-file-tools S2
       - rel00.3-uc001-exercise-file-tools S3
 
-  # ------------------------------------------------------------------
-  # srd006-file-tools: factory dispatch and reversibility declarations
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-srd006-file-factory-dispatches-all-five-tools
-    test_fn: rel00_3_uc001_srd006_file_factory_dispatches_all_five_tools
+    description: "srd006-file-tools: factory dispatch and reversibility declarations"
+    test: rel00_3_uc001_srd006_file_factory_dispatches_all_five_tools
     inputs:
       operation: |
         FileFactory::build with operation "read", "write", "edit", "find", and "list"
@@ -321,7 +311,8 @@ test_cases:
       - srd006-file-tools AC7
 
   - name: rel00.3-uc001-srd006-reversibility-declarations
-    test_fn: rel00_3_uc001_srd006_reversibility_declarations
+    description: "srd006-file-tools: factory dispatch and reversibility declarations"
+    test: rel00_3_uc001_srd006_reversibility_declarations
     inputs:
       operation: |
         reversibility() for ReadTool, WriteTool, EditTool, FindTool, and ListTool
@@ -340,7 +331,8 @@ test_cases:
       - srd006-file-tools AC7
 
   - name: rel00.3-uc001-srd006-read-only-tools-undo-is-noop
-    test_fn: rel00_3_uc001_srd006_read_only_tools_undo_is_noop
+    description: "srd006-file-tools: factory dispatch and reversibility declarations"
+    test: rel00_3_uc001_srd006_read_only_tools_undo_is_noop
     inputs:
       operation: |
         undo(ToolResult::default()).await for ReadTool, FindTool, and ListTool
@@ -352,12 +344,10 @@ test_cases:
       - srd006-file-tools AC5
       - srd006-file-tools AC7
 
-  # ------------------------------------------------------------------
-  # srd013-data-flow: builder registry and custom builders
-  # ------------------------------------------------------------------
 
   - name: rel00.3-uc001-srd013-custom-builder-shapes-write-parameters
-    test_fn: rel00_3_uc001_srd013_custom_builder_shapes_write_parameters
+    description: "srd013-data-flow: builder registry and custom builders"
+    test: rel00_3_uc001_srd013_custom_builder_shapes_write_parameters
     inputs:
       machine: |
         end-to-end five-tool machine with a write builder uppercasing the source
@@ -374,7 +364,8 @@ test_cases:
       - rel00.3-uc001-exercise-file-tools S2
 
   - name: rel00.3-uc001-srd013-builder-registry-injectable
-    test_fn: rel00_3_uc001_srd013_builder_registry_injectable
+    description: "srd013-data-flow: builder registry and custom builders"
+    test: rel00_3_uc001_srd013_builder_registry_injectable
     inputs:
       operation: |
         Engine::with_builders, then the builders accessor and run

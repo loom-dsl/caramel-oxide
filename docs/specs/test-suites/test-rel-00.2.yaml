@@ -7,18 +7,19 @@ release: rel00.2
 traces:
   - rel00.2-uc001-read-write-file-machine
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    File tool cases create their own temporary directory per test and let it
+    drop; no case writes to a shared fixture path, because cargo runs tests in
+    parallel. Each case's test names the Rust function that implements it.
 
-harness:
+integration_target:
   file: tests/rel00_2/uc001.rs
   suite_command: cargo test --test rel00_2
   case_command: cargo test rel00_2_uc001
-  note: |
-    File tool cases create their own temporary directory per test and let it
-    drop; no case writes to a shared fixture path, because cargo runs tests in
-    parallel. Each case's test_fn names the Rust function that implements it.
 
 preconditions:
   - Clean git repository on main branch
@@ -30,14 +31,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.2-uc001-read-write-file-machine
-  # S1: The machine loads and the dispatch loop reaches the Succeeded
-  #     terminal state.
-  # ------------------------------------------------------------------
 
   - name: rel00.2-uc001-S1-machine-reaches-succeeded-terminal
-    test_fn: rel00_2_uc001_s1_machine_reaches_succeeded_terminal
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S1: The machine loads and the dispatch loop reaches the Succeeded terminal state."
+    test: rel00_2_uc001_s1_machine_reaches_succeeded_terminal
     inputs:
       machine: |
         states: composing (initial), parsing, validating, succeeded (terminal), failed (terminal)
@@ -78,14 +76,11 @@ test_cases:
       - srd003-async-dispatcher AC1
       - rel00.2-uc001-read-write-file-machine S1
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.2-uc001-read-write-file-machine
-  # S2: The read tool reads the source file and returns its contents via
-  #     ToolDone.
-  # ------------------------------------------------------------------
 
   - name: rel00.2-uc001-S2-read-tool-reads-source-file
-    test_fn: rel00_2_uc001_s2_read_tool_reads_source_file
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S2: The read tool reads the source file and returns its contents via ToolDone."
+    test: rel00_2_uc001_s2_read_tool_reads_source_file
     inputs:
       operation: |
         ReadTool.execute(params!{"path": source_path}, &token).await on a temp
@@ -99,7 +94,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S2
 
   - name: rel00.2-uc001-S2-read-tool-declares-noop-reversibility
-    test_fn: rel00_2_uc001_s2_read_tool_declares_noop_reversibility
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S2: The read tool reads the source file and returns its contents via ToolDone."
+    test: rel00_2_uc001_s2_read_tool_declares_noop_reversibility
     inputs:
       operation: |
         ReadTool.reversibility() and ReadTool.undo(ToolResult::default()).await
@@ -112,7 +109,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S2
 
   - name: rel00.2-uc001-S2-read-tool-non-utf8-file-fails-cleanly
-    test_fn: rel00_2_uc001_s2_read_tool_non_utf8_file_fails_cleanly
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S2: The read tool reads the source file and returns its contents via ToolDone."
+    test: rel00_2_uc001_s2_read_tool_non_utf8_file_fails_cleanly
     inputs:
       operation: |
         ReadTool.execute(params!{"path": binary_path}, &token).await on a file
@@ -126,14 +125,11 @@ test_cases:
     traces:
       - srd006-file-tools AC6
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.2-uc001-read-write-file-machine
-  # S3: The write tool writes the transformed content to the target file
-  #     and returns ToolDone.
-  # ------------------------------------------------------------------
 
   - name: rel00.2-uc001-S3-write-tool-writes-transformed-content
-    test_fn: rel00_2_uc001_s3_write_tool_writes_transformed_content
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S3: The write tool writes the transformed content to the target file and returns ToolDone."
+    test: rel00_2_uc001_s3_write_tool_writes_transformed_content
     inputs:
       operation: |
         WriteTool.execute(params!{"path": target_path, "content": "HELLO WORLD"}, &token).await
@@ -147,7 +143,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S3
 
   - name: rel00.2-uc001-S3-write-tool-declares-reversible-and-restores
-    test_fn: rel00_2_uc001_s3_write_tool_declares_reversible_and_restores
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S3: The write tool writes the transformed content to the target file and returns ToolDone."
+    test: rel00_2_uc001_s3_write_tool_declares_reversible_and_restores
     inputs:
       operation: |
         WriteTool.execute on an existing file, then WriteTool.undo with the
@@ -162,7 +160,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S3
 
   - name: rel00.2-uc001-S3-write-tool-undo-deletes-new-file
-    test_fn: rel00_2_uc001_s3_write_tool_undo_deletes_new_file
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S3: The write tool writes the transformed content to the target file and returns ToolDone."
+    test: rel00_2_uc001_s3_write_tool_undo_deletes_new_file
     inputs:
       operation: |
         WriteTool.execute on a path that does not exist, then WriteTool.undo
@@ -176,7 +176,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S3
 
   - name: rel00.2-uc001-S3-file-factory-dispatches-read-and-write
-    test_fn: rel00_2_uc001_s3_file_factory_dispatches_read_and_write
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S3: The write tool writes the transformed content to the target file and returns ToolDone."
+    test: rel00_2_uc001_s3_file_factory_dispatches_read_and_write
     inputs:
       operation: |
         FileFactory::build with operation "read" and "write"
@@ -187,14 +189,11 @@ test_cases:
       - srd006-file-tools AC6
       - srd006-file-tools AC7
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.2-uc001-read-write-file-machine
-  # S4: The execution record contains all dispatch transitions from
-  #     Composing through Succeeded.
-  # ------------------------------------------------------------------
 
   - name: rel00.2-uc001-S4-execution-record-contains-all-transitions
-    test_fn: rel00_2_uc001_s4_execution_record_contains_all_transitions
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S4: The execution record contains all dispatch transitions from Composing through Succeeded."
+    test: rel00_2_uc001_s4_execution_record_contains_all_transitions
     inputs:
       machine: |
         states: composing (initial), parsing, validating, succeeded (terminal), failed (terminal)
@@ -216,7 +215,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S4
 
   - name: rel00.2-uc001-S4-transformed-file-contains-expected-content
-    test_fn: rel00_2_uc001_s4_transformed_file_contains_expected_content
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S4: The execution record contains all dispatch transitions from Composing through Succeeded."
+    test: rel00_2_uc001_s4_transformed_file_contains_expected_content
     inputs:
       machine: |
         end-to-end read/write machine with a transform builder uppercasing the source
@@ -234,7 +235,9 @@ test_cases:
       - rel00.2-uc001-read-write-file-machine S4
 
   - name: rel00.2-uc001-S4-custom-builder-shapes-write-parameters
-    test_fn: rel00_2_uc001_s4_custom_builder_shapes_write_parameters
+    use_case: rel00.2-uc001-read-write-file-machine
+    description: "S4: The execution record contains all dispatch transitions from Composing through Succeeded."
+    test: rel00_2_uc001_s4_custom_builder_shapes_write_parameters
     inputs:
       machine: |
         end-to-end read/write machine with a transform builder
@@ -250,12 +253,10 @@ test_cases:
       - srd013-data-flow AC4
       - rel00.2-uc001-read-write-file-machine S4
 
-  # ------------------------------------------------------------------
-  # srd013-data-flow: default builder and builder registry
-  # ------------------------------------------------------------------
 
   - name: rel00.2-uc001-srd013-default-builder-forwards-read-output
-    test_fn: rel00_2_uc001_srd013_default_builder_forwards_read_output
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_default_builder_forwards_read_output
     inputs:
       operation: |
         two-tool machine with the default builder; inspect the second tool's
@@ -268,7 +269,8 @@ test_cases:
       - srd013-data-flow AC3
 
   - name: rel00.2-uc001-srd013-builder-registry-resolves-default-and-custom
-    test_fn: rel00_2_uc001_srd013_builder_registry_resolves_default_and_custom
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_builder_registry_resolves_default_and_custom
     inputs:
       operation: |
         BuilderRegistry::new, resolve the reserved default name, register a
@@ -281,7 +283,8 @@ test_cases:
       - srd013-data-flow AC4
 
   - name: rel00.2-uc001-srd013-default-builder-empty-map-for-null-output
-    test_fn: rel00_2_uc001_srd013_default_builder_empty_map_for_null_output
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_default_builder_empty_map_for_null_output
     inputs:
       operation: |
         DefaultBuilder.build(&result_with_output(Value::Null), "s1", &signal)
@@ -292,7 +295,8 @@ test_cases:
       - srd013-data-flow AC2
 
   - name: rel00.2-uc001-srd013-validator-rejects-unregistered-builder
-    test_fn: rel00_2_uc001_srd013_validator_rejects_unregistered_builder
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_validator_rejects_unregistered_builder
     inputs:
       machine: |
         a transition references builder "missing", which is not in the registry
@@ -307,7 +311,8 @@ test_cases:
       - srd013-data-flow AC5
 
   - name: rel00.2-uc001-srd013-builder-error-surfaces-tool-failed
-    test_fn: rel00_2_uc001_srd013_builder_error_surfaces_tool_failed
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_builder_error_surfaces_tool_failed
     inputs:
       machine: |
         two-tool machine whose second transition names a builder that returns Err
@@ -322,7 +327,8 @@ test_cases:
       - srd013-data-flow AC5
 
   - name: rel00.2-uc001-srd013-missing-required-param-tool-failed
-    test_fn: rel00_2_uc001_srd013_missing_required_param_tool_failed
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_missing_required_param_tool_failed
     inputs:
       machine: |
         a builder produces no "path" key for WriteTool, whose path parameter is required
@@ -335,7 +341,8 @@ test_cases:
       - srd013-data-flow AC5
 
   - name: rel00.2-uc001-srd013-builder-registry-injectable
-    test_fn: rel00_2_uc001_srd013_builder_registry_injectable
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_builder_registry_injectable
     inputs:
       operation: |
         Engine::with_builders, then the builders accessor and run
@@ -346,7 +353,8 @@ test_cases:
       - srd013-data-flow AC4
 
   - name: rel00.2-uc001-srd013-dollar-tool-deferred-to-runtime
-    test_fn: rel00_2_uc001_srd013_dollar_tool_deferred_to_runtime
+    description: "srd013-data-flow: default builder and builder registry"
+    test: rel00_2_uc001_srd013_dollar_tool_deferred_to_runtime
     inputs:
       operation: |
         The Validator exempts "$tool" transitions from builder type-safety,
@@ -361,12 +369,10 @@ test_cases:
     traces:
       - srd013-data-flow AC6
 
-  # ------------------------------------------------------------------
-  # srd004-exec-tool: trait, config, execute, signals, undo, params
-  # ------------------------------------------------------------------
 
   - name: rel00.2-uc001-srd004-exec-tool-declares-trait
-    test_fn: rel00_2_uc001_srd004_exec_tool_declares_trait
+    description: "srd004-exec-tool: trait, config, execute, signals, undo, params"
+    test: rel00_2_uc001_srd004_exec_tool_declares_trait
     inputs:
       operation: |
         ExecTool::new("exec", ExecConfig { binary: "/bin/echo".into(), ..Default::default() });
@@ -381,7 +387,8 @@ test_cases:
       - srd004-exec-tool AC6
 
   - name: rel00.2-uc001-srd004-exec-tool-yaml-config
-    test_fn: rel00_2_uc001_srd004_exec_tool_yaml_config
+    description: "srd004-exec-tool: trait, config, execute, signals, undo, params"
+    test: rel00_2_uc001_srd004_exec_tool_yaml_config
     inputs:
       operation: |
         ExecTool::new with binary, args, working_dir, env, and timeout set
@@ -393,7 +400,8 @@ test_cases:
       - srd004-exec-tool AC7
 
   - name: rel00.2-uc001-srd004-exec-tool-launches-binary
-    test_fn: rel00_2_uc001_srd004_exec_tool_launches_binary
+    description: "srd004-exec-tool: trait, config, execute, signals, undo, params"
+    test: rel00_2_uc001_srd004_exec_tool_launches_binary
     inputs:
       operation: |
         ExecTool.execute with /bin/echo and the argument "probe"
@@ -406,7 +414,8 @@ test_cases:
       - srd004-exec-tool AC4
 
   - name: rel00.2-uc001-srd004-exec-tool-undo-irreversible
-    test_fn: rel00_2_uc001_srd004_exec_tool_undo_irreversible
+    description: "srd004-exec-tool: trait, config, execute, signals, undo, params"
+    test: rel00_2_uc001_srd004_exec_tool_undo_irreversible
     inputs:
       operation: |
         ExecTool.undo(ToolResult::default()).await
@@ -417,7 +426,8 @@ test_cases:
       - srd004-exec-tool AC5
 
   - name: rel00.2-uc001-srd004-exec-tool-cancellation-kills-child
-    test_fn: rel00_2_uc001_srd004_exec_tool_cancellation_kills_child
+    description: "srd004-exec-tool: trait, config, execute, signals, undo, params"
+    test: rel00_2_uc001_srd004_exec_tool_cancellation_kills_child
     inputs:
       operation: |
         ExecTool.execute with a long-running binary, cancelling the token

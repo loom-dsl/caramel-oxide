@@ -7,19 +7,20 @@ release: rel00.0
 traces:
   - rel00.0-uc001-load-and-validate-machine
 
-tags:
+note:
+  tags:
   - unit
   - integration
-
-harness:
-  file: tests/rel00_0/uc001.rs
-  suite_command: cargo test --test rel00_0
-  case_command: cargo test rel00_0_uc001
-  note: |
-    Each case's test_fn names the Rust function that implements it, per
+  harness: |-
+    Each case's test names the Rust function that implements it, per
     docs/constitutions/testing.yaml T1 and T3. The release directory carries a
     main.rs declaring `mod uc001;` so cargo compiles the directory as one
     integration test target.
+
+integration_target:
+  file: tests/rel00_0/uc001.rs
+  suite_command: cargo test --test rel00_0
+  case_command: cargo test rel00_0_uc001
 
 preconditions:
   - Clean git repository on main branch
@@ -29,13 +30,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel00.0-uc001-load-and-validate-machine
-  # S1: Engine::from_file returns Ok with the machine loaded and validated.
-  # ------------------------------------------------------------------
 
   - name: rel00.0-uc001-S1-valid-machine-loads-and-validates
-    test_fn: rel00_0_uc001_s1_valid_machine_loads_and_validates
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_valid_machine_loads_and_validates
     inputs:
       machine_yaml: |
         name: echo-machine
@@ -68,7 +67,9 @@ test_cases:
       - srd012-validator AC6
 
   - name: rel00.0-uc001-S1-malformed-yaml-rejected-at-load
-    test_fn: rel00_0_uc001_s1_malformed_yaml_rejected_at_load
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_malformed_yaml_rejected_at_load
     inputs:
       machine_yaml: |
         name: broken
@@ -86,7 +87,9 @@ test_cases:
       - srd001-machine-core AC5
 
   - name: rel00.0-uc001-S1-missing-initial-state-rejected-at-load
-    test_fn: rel00_0_uc001_s1_missing_initial_state_rejected_at_load
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_missing_initial_state_rejected_at_load
     inputs:
       machine_yaml: |
         name: no-initial
@@ -106,7 +109,9 @@ test_cases:
       - srd001-machine-core AC5
 
   - name: rel00.0-uc001-S1-machine-struct-holds-declared-fields
-    test_fn: rel00_0_uc001_s1_machine_struct_holds_declared_fields
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_machine_struct_holds_declared_fields
     inputs:
       machine_yaml: |
         name: struct-check
@@ -142,7 +147,9 @@ test_cases:
       - srd001-machine-core AC3
 
   - name: rel00.0-uc001-S1-signal-type-and-lookup-map
-    test_fn: rel00_0_uc001_s1_signal_type_and_lookup_map
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_signal_type_and_lookup_map
     inputs:
       machine_yaml: |
         name: lookup-check
@@ -168,7 +175,9 @@ test_cases:
       - srd001-machine-core AC6
 
   - name: rel00.0-uc001-S1-tool-action-stored-as-is-including-dollar-tool
-    test_fn: rel00_0_uc001_s1_tool_action_stored_as_is_including_dollar_tool
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_tool_action_stored_as_is_including_dollar_tool
     inputs:
       machine_yaml: |
         name: dollar-tool-check
@@ -193,7 +202,9 @@ test_cases:
       - srd001-machine-core AC7
 
   - name: rel00.0-uc001-S1-tool-trait-and-result-struct
-    test_fn: rel00_0_uc001_s1_tool_trait_and_result_struct
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_tool_trait_and_result_struct
     inputs:
       operation: |
         // A minimal Tool implementation exercising the contract:
@@ -231,7 +242,9 @@ test_cases:
       - srd002-tool-contract AC5
 
   - name: rel00.0-uc001-S1-unresolved-tool-name-rejected-at-validation
-    test_fn: rel00_0_uc001_s1_unresolved_tool_name_rejected_at_validation
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_unresolved_tool_name_rejected_at_validation
     inputs:
       machine_yaml: |
         name: unresolved-tool
@@ -260,7 +273,9 @@ test_cases:
       - srd012-validator AC6
 
   - name: rel00.0-uc001-S1-unhandled-signal-rejected-at-validation
-    test_fn: rel00_0_uc001_s1_unhandled_signal_rejected_at_validation
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_unhandled_signal_rejected_at_validation
     inputs:
       machine_yaml: |
         name: unhandled-signal
@@ -291,7 +306,9 @@ test_cases:
       - srd012-validator AC6
 
   - name: rel00.0-uc001-S1-unreachable-terminal-state-rejected-at-validation
-    test_fn: rel00_0_uc001_s1_unreachable_terminal_state_rejected_at_validation
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_unreachable_terminal_state_rejected_at_validation
     inputs:
       machine_yaml: |
         name: unreachable-terminal
@@ -318,7 +335,9 @@ test_cases:
       - srd012-validator AC6
 
   - name: rel00.0-uc001-S1-missing-initial-state-rejected-at-validation
-    test_fn: rel00_0_uc001_s1_missing_initial_state_rejected_at_validation
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_missing_initial_state_rejected_at_validation
     inputs:
       machine_yaml: |
         name: missing-initial
@@ -345,7 +364,9 @@ test_cases:
       - srd012-validator AC6
 
   - name: rel00.0-uc001-S1-validation-errors-collected-and-reported-together
-    test_fn: rel00_0_uc001_s1_validation_errors_collected_and_reported_together
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_validation_errors_collected_and_reported_together
     inputs:
       machine_yaml: |
         name: multiple-failures
@@ -374,7 +395,9 @@ test_cases:
       - srd012-validator AC6
 
   - name: rel00.0-uc001-S1-registry-resolve-and-duplicate-detection
-    test_fn: rel00_0_uc001_s1_registry_resolve_and_duplicate_detection
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_registry_resolve_and_duplicate_detection
     inputs:
       operation: |
         let mut r = Registry::new();
@@ -392,7 +415,9 @@ test_cases:
       - srd011-registry AC6
 
   - name: rel00.0-uc001-S1-registry-visibility-preserves-order-and-skips-missing
-    test_fn: rel00_0_uc001_s1_registry_visibility_preserves_order_and_skips_missing
+    use_case: rel00.0-uc001-load-and-validate-machine
+    description: "S1: Engine::from_file returns Ok with the machine loaded and validated."
+    test: rel00_0_uc001_s1_registry_visibility_preserves_order_and_skips_missing
     inputs:
       operation: |
         let mut r = Registry::new();

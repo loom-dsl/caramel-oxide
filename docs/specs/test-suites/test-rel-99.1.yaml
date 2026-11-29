@@ -7,20 +7,21 @@ release: rel99.1
 traces:
   - rel99.1-uc001-parallel-fan-out-join
 
-tags:
+note:
+  tags:
   - unit
   - integration
-
-harness:
-  file: tests/rel99_1/uc001.rs
-  suite_command: cargo test --test rel99_1
-  case_command: cargo test rel99_1_uc001
-  note: |
+  harness: |-
     Cases that drive the dispatch loop are async and carry #[tokio::test],
-    the native test harness's async entry point. Each case's test_fn names
+    the native test harness's async entry point. Each case's test names
     the Rust function that implements it, per docs/constitutions/testing.yaml
     T1 and T3. Fake tools signal their completion through test-controlled
     gates so a case can force a branch arrival order without sleeping.
+
+integration_target:
+  file: tests/rel99_1/uc001.rs
+  suite_command: cargo test --test rel99_1
+  case_command: cargo test rel99_1_uc001
 
 preconditions:
   - Clean git repository on main branch
@@ -33,13 +34,11 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # Use case: rel99.1-uc001-parallel-fan-out-join
-  # S1: load-time acceptance and rejection of parallel constructs
-  # ------------------------------------------------------------------
 
   - name: rel99.1-uc001-S1-valid-parallel-machine-loads-and-validates
-    test_fn: rel99_1_uc001_s1_valid_parallel_machine_loads_and_validates
+    use_case: rel99.1-uc001-parallel-fan-out-join
+    description: "S1: load-time acceptance and rejection of parallel constructs"
+    test: rel99_1_uc001_s1_valid_parallel_machine_loads_and_validates
     inputs:
       machine: |
         states: start (initial), gather (parallel: branches [fetch_a, fetch_b], join: merge),
@@ -58,7 +57,9 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S1
 
   - name: rel99.1-uc001-S1-single-branch-parallel-state-rejected
-    test_fn: rel99_1_uc001_s1_single_branch_parallel_state_rejected
+    use_case: rel99.1-uc001-parallel-fan-out-join
+    description: "S1: load-time acceptance and rejection of parallel constructs"
+    test: rel99_1_uc001_s1_single_branch_parallel_state_rejected
     inputs:
       machine: a parallel state declaring branches [only_one] and a join
       operation: load, then validate
@@ -70,7 +71,9 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S1
 
   - name: rel99.1-uc001-S1-join-without-declaration-rejected
-    test_fn: rel99_1_uc001_s1_join_without_declaration_rejected
+    use_case: rel99.1-uc001-parallel-fan-out-join
+    description: "S1: load-time acceptance and rejection of parallel constructs"
+    test: rel99_1_uc001_s1_join_without_declaration_rejected
     inputs:
       machine: a parallel state whose join field names a state carrying no policy
       operation: load, then validate
@@ -81,7 +84,9 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S1
 
   - name: rel99.1-uc001-S1-branch-reaching-neither-join-nor-terminal-rejected
-    test_fn: rel99_1_uc001_s1_branch_reaching_neither_join_nor_terminal_rejected
+    use_case: rel99.1-uc001-parallel-fan-out-join
+    description: "S1: load-time acceptance and rejection of parallel constructs"
+    test: rel99_1_uc001_s1_branch_reaching_neither_join_nor_terminal_rejected
     inputs:
       machine: |
         branch entry loop_a whose transitions cycle loop_a -> loop_b -> loop_a
@@ -94,7 +99,9 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S1
 
   - name: rel99.1-uc001-S1-unhandled-join-signal-rejected
-    test_fn: rel99_1_uc001_s1_unhandled_join_signal_rejected
+    use_case: rel99.1-uc001-parallel-fan-out-join
+    description: "S1: load-time acceptance and rejection of parallel constructs"
+    test: rel99_1_uc001_s1_unhandled_join_signal_rejected
     inputs:
       machine: a join state with a transition on JoinSucceeded but none on JoinFailed
       operation: load, then validate
@@ -104,12 +111,10 @@ test_cases:
       - srd016-parallel-machines AC2
       - rel99.1-uc001-parallel-fan-out-join S1
 
-  # ------------------------------------------------------------------
-  # S2: join policies resolve per their rules
-  # ------------------------------------------------------------------
 
   - name: rel99.1-uc001-S2-all-branches-unanimous-success
-    test_fn: rel99_1_uc001_s2_all_branches_unanimous_success
+    description: "S2: join policies resolve per their rules"
+    test: rel99_1_uc001_s2_all_branches_unanimous_success
     inputs:
       machine: two branches, join policy all_branches
       tools: both branch tools emit ToolDone
@@ -122,7 +127,8 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S2
 
   - name: rel99.1-uc001-S2-all-branches-fails-on-first-failure
-    test_fn: rel99_1_uc001_s2_all_branches_fails_on_first_failure
+    description: "S2: join policies resolve per their rules"
+    test: rel99_1_uc001_s2_all_branches_fails_on_first_failure
     inputs:
       machine: two branches, join policy all_branches
       tools: branch one's tool emits ToolFailed while branch two's tool is gated open
@@ -135,7 +141,8 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S2
 
   - name: rel99.1-uc001-S2-first-success-resolves-early-and-cancels
-    test_fn: rel99_1_uc001_s2_first_success_resolves_early_and_cancels
+    description: "S2: join policies resolve per their rules"
+    test: rel99_1_uc001_s2_first_success_resolves_early_and_cancels
     inputs:
       machine: two branches, join policy first_success
       tools: branch one's tool emits ToolDone while branch two's tool is gated open
@@ -149,7 +156,8 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S3
 
   - name: rel99.1-uc001-S2-quorum-met-at-threshold
-    test_fn: rel99_1_uc001_s2_quorum_met_at_threshold
+    description: "S2: join policies resolve per their rules"
+    test: rel99_1_uc001_s2_quorum_met_at_threshold
     inputs:
       machine: three branches, join policy quorum with threshold 2
       tools: two branch tools emit ToolDone, the third is gated open
@@ -162,7 +170,8 @@ test_cases:
       - rel99.1-uc001-parallel-fan-out-join S2
 
   - name: rel99.1-uc001-S2-quorum-unmeetable-fails-early
-    test_fn: rel99_1_uc001_s2_quorum_unmeetable_fails_early
+    description: "S2: join policies resolve per their rules"
+    test: rel99_1_uc001_s2_quorum_unmeetable_fails_early
     inputs:
       machine: three branches, join policy quorum with threshold 3
       tools: one branch tool emits ToolFailed, the others are gated open
@@ -174,12 +183,10 @@ test_cases:
       - srd016-parallel-machines AC5
       - rel99.1-uc001-parallel-fan-out-join S2
 
-  # ------------------------------------------------------------------
-  # S3: aggregated join result feeds the next tool
-  # ------------------------------------------------------------------
 
   - name: rel99.1-uc001-S3-join-aggregates-branch-outputs-by-entry-name
-    test_fn: rel99_1_uc001_s3_join_aggregates_branch_outputs_by_entry_name
+    description: "S3: aggregated join result feeds the next tool"
+    test: rel99_1_uc001_s3_join_aggregates_branch_outputs_by_entry_name
     inputs:
       machine: two branches fetch_a and fetch_b, all_branches, a recording tool after the join
       tools: fetch_a's tool outputs "alpha", fetch_b's tool outputs "beta"
@@ -191,12 +198,10 @@ test_cases:
       - srd016-parallel-machines AC5
       - rel99.1-uc001-parallel-fan-out-join S3
 
-  # ------------------------------------------------------------------
-  # S4: resume across a fan-out boundary
-  # ------------------------------------------------------------------
 
   - name: rel99.1-uc001-S4-mid-fan-out-position-restores-and-resumes
-    test_fn: rel99_1_uc001_s4_mid_fan_out_position_restores_and_resumes
+    description: "S4: resume across a fan-out boundary"
+    test: rel99_1_uc001_s4_mid_fan_out_position_restores_and_resumes
     inputs:
       machine: two branches, all_branches
       tools: branch one's tool completes and its arrival is recorded; branch two is gated open
@@ -211,12 +216,10 @@ test_cases:
       - srd016-parallel-machines AC3
       - rel99.1-uc001-parallel-fan-out-join S4
 
-  # ------------------------------------------------------------------
-  # S5: cancellation during fan-out
-  # ------------------------------------------------------------------
 
   - name: rel99.1-uc001-S5-cancellation-halts-branches-at-recorded-boundaries
-    test_fn: rel99_1_uc001_s5_cancellation_halts_branches_at_recorded_boundaries
+    description: "S5: cancellation during fan-out"
+    test: rel99_1_uc001_s5_cancellation_halts_branches_at_recorded_boundaries
     inputs:
       machine: two branches whose tools are gated to run multiple transitions
       operation: cancel the engine's token after each branch records at least one entry
@@ -229,12 +232,10 @@ test_cases:
       - srd016-parallel-machines AC4
       - rel99.1-uc001-parallel-fan-out-join S5
 
-  # ------------------------------------------------------------------
-  # S6: interleaving invariance
-  # ------------------------------------------------------------------
 
   - name: rel99.1-uc001-S6-identical-branch-traces-fold-and-classify-identically
-    test_fn: rel99_1_uc001_s6_identical_branch_traces_fold_and_classify_identically
+    description: "S6: interleaving invariance"
+    test: rel99_1_uc001_s6_identical_branch_traces_fold_and_classify_identically
     inputs:
       machine: two branches, all_branches, both branches recording two transitions each
       operation: |

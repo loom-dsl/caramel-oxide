@@ -7,18 +7,19 @@ release: rel00.9
 traces:
   - rel00.9-uc001-checkpoint-state-persistence
 
-tags:
+note:
+  tags:
   - unit
   - integration
+  harness: |-
+    Adapter cases run over in-memory storage bindings that record the get,
+    put, and scan operations they receive, so every case is hermetic. Each
+    case's test names the Rust function that implements it.
 
-harness:
+integration_target:
   file: tests/rel00_9/uc001.rs
   suite_command: cargo test --test rel00_9
   case_command: cargo test rel00_9_uc001
-  note: |
-    Adapter cases run over in-memory storage bindings that record the get,
-    put, and scan operations they receive, so every case is hermetic. Each
-    case's test_fn names the Rust function that implements it.
 
 preconditions:
   - Cargo workspace initialized with the caramel-oxide crate
@@ -31,13 +32,10 @@ preconditions:
 
 test_cases:
 
-  # ------------------------------------------------------------------
-  # S1: Save timing — the engine calls Checkpoint::save after each tool
-  #     completes and before the next lookup (srd009 R2, AC2).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S1-save-timing-after-each-tool
-    test_fn: rel00_9_uc001_s1_save_timing_after_each_tool
+    description: "S1: Save timing — the engine calls Checkpoint::save after each tool completes and before the next lookup (srd009 R2, AC2)."
+    test: rel00_9_uc001_s1_save_timing_after_each_tool
     inputs:
       machine: two-cycle (Start -> Mid -> Done) with step1 and step2 tools
       checkpoint: a recording adapter that records every save call
@@ -54,7 +52,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S1
 
   - name: rel00.9-uc001-S1-save-error-halts-run
-    test_fn: rel00_9_uc001_s1_save_error_halts_run
+    description: "S1: Save timing — the engine calls Checkpoint::save after each tool completes and before the next lookup (srd009 R2, AC2)."
+    test: rel00_9_uc001_s1_save_error_halts_run
     inputs:
       machine: two-cycle
       checkpoint: an adapter returning Err from save
@@ -68,14 +67,10 @@ test_cases:
       - srd009-checkpoint-port AC2
       - rel00.9-uc001-checkpoint-state-persistence S1
 
-  # ------------------------------------------------------------------
-  # S2: Resume — load returns the last persisted snapshot and the engine
-  #     re-enters at the restored position without re-executing recorded
-  #     tools (srd009 R3, AC3).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S2-resume-restores-position
-    test_fn: rel00_9_uc001_s2_resume_restores_position
+    description: "S2: Resume — load returns the last persisted snapshot and the engine re-enters at the restored position without re-executing recorded tools (srd009 R3, AC3)."
+    test: rel00_9_uc001_s2_resume_restores_position
     inputs:
       machine: one-cycle (Start -> Done)
       checkpoint: InMemoryCheckpoint seeded with a terminal-state position
@@ -92,12 +87,10 @@ test_cases:
       - srd009-checkpoint-port AC3
       - rel00.9-uc001-checkpoint-state-persistence S2
 
-  # ------------------------------------------------------------------
-  # S3: Checkpoint port and adapter registration (srd009 AC1, AC5).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S3-checkpoint-port-adapter-registration
-    test_fn: rel00_9_uc001_s3_checkpoint_port_adapter_registration
+    description: "S3: Checkpoint port and adapter registration (srd009 AC1, AC5)."
+    test: rel00_9_uc001_s3_checkpoint_port_adapter_registration
     inputs:
       machine: one-cycle
       checkpoint: InMemoryCheckpoint
@@ -117,12 +110,10 @@ test_cases:
       - srd009-checkpoint-port AC5
       - rel00.9-uc001-checkpoint-state-persistence S3
 
-  # ------------------------------------------------------------------
-  # S4: InMemoryCheckpoint and NoopCheckpoint (srd009 AC6, AC7).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S4-in-memory-store-and-restore
-    test_fn: rel00_9_uc001_s4_in_memory_store_and_restore
+    description: "S4: InMemoryCheckpoint and NoopCheckpoint (srd009 AC6, AC7)."
+    test: rel00_9_uc001_s4_in_memory_store_and_restore
     inputs:
       checkpoint: InMemoryCheckpoint
       position: {current_state: Mid, last_signal: ToolDone}
@@ -139,7 +130,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S4
 
   - name: rel00.9-uc001-S4-in-memory-load-without-save
-    test_fn: rel00_9_uc001_s4_in_memory_load_without_save
+    description: "S4: InMemoryCheckpoint and NoopCheckpoint (srd009 AC6, AC7)."
+    test: rel00_9_uc001_s4_in_memory_load_without_save
     inputs:
       checkpoint: InMemoryCheckpoint with no save called
       operation: |
@@ -151,7 +143,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S4
 
   - name: rel00.9-uc001-S4-noop-load-error
-    test_fn: rel00_9_uc001_s4_noop_load_error
+    description: "S4: InMemoryCheckpoint and NoopCheckpoint (srd009 AC6, AC7)."
+    test: rel00_9_uc001_s4_noop_load_error
     inputs:
       checkpoint: NoopCheckpoint
       operation: |
@@ -165,12 +158,10 @@ test_cases:
       - srd009-checkpoint-port AC7
       - rel00.9-uc001-checkpoint-state-persistence S4
 
-  # ------------------------------------------------------------------
-  # S5: Idempotent save (srd009 AC8).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S5-idempotent-save-skips-equal
-    test_fn: rel00_9_uc001_s5_idempotent_save_skips_equal
+    description: "S5: Idempotent save (srd009 AC8)."
+    test: rel00_9_uc001_s5_idempotent_save_skips_equal
     inputs:
       backend: a counting adapter
       position: {current_state: Mid, last_signal: ToolDone}
@@ -188,7 +179,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S5
 
   - name: rel00.9-uc001-S5-idempotent-save-delegates-diff
-    test_fn: rel00_9_uc001_s5_idempotent_save_delegates_diff
+    description: "S5: Idempotent save (srd009 AC8)."
+    test: rel00_9_uc001_s5_idempotent_save_delegates_diff
     inputs:
       backend: a counting adapter
       operation: |
@@ -201,12 +193,10 @@ test_cases:
       - srd009-checkpoint-port AC8
       - rel00.9-uc001-checkpoint-state-persistence S5
 
-  # ------------------------------------------------------------------
-  # S6: Adapter contract over the storage operations (srd015 AC1, srd009 AC9).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S6-adapter-implements-checkpoint-over-get-put-scan
-    test_fn: rel00_9_uc001_s6_adapter_implements_checkpoint_over_get_put_scan
+    description: "S6: Adapter contract over the storage operations (srd015 AC1, srd009 AC9)."
+    test: rel00_9_uc001_s6_adapter_implements_checkpoint_over_get_put_scan
     inputs:
       checkpoint: the persistent adapter over a recording in-memory store binding
       operation: run a two-cycle machine, then load
@@ -219,7 +209,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S6
 
   - name: rel00.9-uc001-S6-load-errors-when-no-snapshot-exists
-    test_fn: rel00_9_uc001_s6_load_errors_when_no_snapshot_exists
+    description: "S6: Adapter contract over the storage operations (srd015 AC1, srd009 AC9)."
+    test: rel00_9_uc001_s6_load_errors_when_no_snapshot_exists
     inputs:
       checkpoint: the persistent adapter over an empty store
       operation: call load before any save
@@ -230,7 +221,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S6
 
   - name: rel00.9-uc001-S6-storage-failure-ends-the-run
-    test_fn: rel00_9_uc001_s6_storage_failure_ends_the_run
+    description: "S6: Adapter contract over the storage operations (srd015 AC1, srd009 AC9)."
+    test: rel00_9_uc001_s6_storage_failure_ends_the_run
     inputs:
       checkpoint: the persistent adapter over a binding scripted to fail the second put
       operation: run a two-cycle machine
@@ -241,12 +233,10 @@ test_cases:
       - srd015-state-persistence AC1
       - rel00.9-uc001-checkpoint-state-persistence S6
 
-  # ------------------------------------------------------------------
-  # S7-S8: Key layout and scan replay (srd015 AC2, srd009 AC9).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S7-keys-are-run-prefixed-and-machine-agnostic
-    test_fn: rel00_9_uc001_s7_keys_are_run_prefixed_and_machine_agnostic
+    description: "S7-S8: Key layout and scan replay (srd015 AC2, srd009 AC9)."
+    test: rel00_9_uc001_s7_keys_are_run_prefixed_and_machine_agnostic
     inputs:
       checkpoint: the persistent adapter over a recording binding
       operation: run the same machine under two run identifiers
@@ -259,7 +249,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S7
 
   - name: rel00.9-uc001-S7-step-keys-sort-in-step-order-past-ten
-    test_fn: rel00_9_uc001_s7_step_keys_sort_in_step_order_past_ten
+    description: "S7-S8: Key layout and scan replay (srd015 AC2, srd009 AC9)."
+    test: rel00_9_uc001_s7_step_keys_sort_in_step_order_past_ten
     inputs:
       checkpoint: the persistent adapter over a recording binding
       operation: run a machine for twelve cycles
@@ -270,7 +261,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S7
 
   - name: rel00.9-uc001-S8-load-reassembles-execution-from-ordered-scan
-    test_fn: rel00_9_uc001_s8_load_reassembles_execution_from_ordered_scan
+    description: "S7-S8: Key layout and scan replay (srd015 AC2, srd009 AC9)."
+    test: rel00_9_uc001_s8_load_reassembles_execution_from_ordered_scan
     inputs:
       checkpoint: the persistent adapter over a store holding five persisted steps
       operation: load
@@ -282,12 +274,10 @@ test_cases:
       - srd009-checkpoint-port AC9
       - rel00.9-uc001-checkpoint-state-persistence S8
 
-  # ------------------------------------------------------------------
-  # S9-S10: Versioned envelope and migration (srd015 AC3, srd009 AC10).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S9-every-persisted-value-carries-the-envelope
-    test_fn: rel00_9_uc001_s9_every_persisted_value_carries_the_envelope
+    description: "S9-S10: Versioned envelope and migration (srd015 AC3, srd009 AC10)."
+    test: rel00_9_uc001_s9_every_persisted_value_carries_the_envelope
     inputs:
       checkpoint: the persistent adapter over a recording binding
       operation: run one cycle, inspect the stored bytes
@@ -299,7 +289,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S9
 
   - name: rel00.9-uc001-S9-newer-envelope-fails-naming-both-versions
-    test_fn: rel00_9_uc001_s9_newer_envelope_fails_naming_both_versions
+    description: "S9-S10: Versioned envelope and migration (srd015 AC3, srd009 AC10)."
+    test: rel00_9_uc001_s9_newer_envelope_fails_naming_both_versions
     inputs:
       checkpoint: the persistent adapter over a store holding an envelope one version ahead
       operation: load
@@ -311,7 +302,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S9
 
   - name: rel00.9-uc001-S10-old-schema-run-migrates-on-read-and-resumes
-    test_fn: rel00_9_uc001_s10_old_schema_run_migrates_on_read_and_resumes
+    description: "S9-S10: Versioned envelope and migration (srd015 AC3, srd009 AC10)."
+    test: rel00_9_uc001_s10_old_schema_run_migrates_on_read_and_resumes
     inputs:
       checkpoint: the persistent adapter over a store holding a run persisted under the previous schema version
       operation: load, resume, run one further cycle
@@ -323,12 +315,10 @@ test_cases:
       - srd015-state-persistence AC3
       - rel00.9-uc001-checkpoint-state-persistence S10
 
-  # ------------------------------------------------------------------
-  # S11: Idempotence at the key level (srd015 AC4).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S11-equal-snapshot-writes-nothing-unequal-writes-only-new-keys
-    test_fn: rel00_9_uc001_s11_equal_snapshot_writes_nothing_unequal_writes_only_new_keys
+    description: "S11: Idempotence at the key level (srd015 AC4)."
+    test: rel00_9_uc001_s11_equal_snapshot_writes_nothing_unequal_writes_only_new_keys
     inputs:
       checkpoint: the persistent adapter over a recording binding
       operation: save a snapshot, save it again unchanged, then save with one appended entry
@@ -340,12 +330,10 @@ test_cases:
       - srd015-state-persistence AC4
       - rel00.9-uc001-checkpoint-state-persistence S11
 
-  # ------------------------------------------------------------------
-  # S12: Isolation and realization portability (srd015 AC2, AC5).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S12-concurrent-runs-do-not-observe-each-other
-    test_fn: rel00_9_uc001_s12_concurrent_runs_do_not_observe_each_other
+    description: "S12: Isolation and realization portability (srd015 AC2, AC5)."
+    test: rel00_9_uc001_s12_concurrent_runs_do_not_observe_each_other
     inputs:
       checkpoint: two persistent adapters over one shared store, distinct run identifiers
       operation: run both machines, then load each
@@ -356,7 +344,8 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S12
 
   - name: rel00.9-uc001-S12-snapshot-ports-across-bindings
-    test_fn: rel00_9_uc001_s12_snapshot_ports_across_bindings
+    description: "S12: Isolation and realization portability (srd015 AC2, AC5)."
+    test: rel00_9_uc001_s12_snapshot_ports_across_bindings
     inputs:
       checkpoint: save through the embedded-store binding, copy the key range into a second binding of a different kind, load through it
       operation: save, copy, load
@@ -367,12 +356,10 @@ test_cases:
       - rel00.9-uc001-checkpoint-state-persistence S12
 
 
-  # ------------------------------------------------------------------
-  # Cancellation leaves a resumable snapshot (srd009 AC2, srd003 AC8).
-  # ------------------------------------------------------------------
 
   - name: rel00.9-uc001-S13-cancelled-run-resumes-from-last-snapshot
-    test_fn: rel00_9_uc001_s13_cancelled_run_resumes_from_last_snapshot
+    description: "Cancellation leaves a resumable snapshot (srd009 AC2, srd003 AC8)."
+    test: rel00_9_uc001_s13_cancelled_run_resumes_from_last_snapshot
     inputs:
       machine: three-cycle (Start -> Mid -> Late -> Done)
       checkpoint: InMemoryCheckpoint

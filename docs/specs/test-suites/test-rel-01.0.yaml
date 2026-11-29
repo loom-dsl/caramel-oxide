@@ -7,11 +7,13 @@ release: rel01.0
 traces:
   - rel01.0-uc001-scoped-toolsets
 
-tags:
+note:
+  cases: "Placeholder: test cases will be added as the 01.0 use case is implemented."
+  tags:
   - unit
   - integration
 
-harness:
+integration_target:
   file: tests/rel01_0/uc001.rs
   suite_command: cargo test --test rel01_0
   case_command: cargo test rel01_0_uc001
@@ -22,4 +24,5 @@ preconditions:
   - The PromptAssembler builds a filtered ToolManifest
   - The Dispatcher rejects hallucinated tool names before Registry resolution
 
-# Placeholder: test cases will be added as the 01.0 use case is implemented.
+
+test_cases: []

@@ -46,13 +46,33 @@ tools:
     type: exec
     binary: jq
     args:
-      - --null-input
       - --exit-status
       - --compact-output
       - |-
         def refuse($why): ($why + "\n") | halt_error(1);
         def repository: test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
-        ($ARGS.positional | map(gsub("^\\s+|\\s+$"; ""))) as [$url, $named_project, $ref, $issue_project, $named_branch]
+        def strip: gsub("^\\s+|\\s+$"; "");
+        # The request's fields come at its top level, as the positions hold
+        # them, or under parameters, the shape issue-file, issue-lint, and
+        # admit take, read from the whole request on stdin (GH-310). A
+        # parameters that is no object, or names none of the fields, is
+        # refused naming the shape, never read as a request naming nothing.
+        ["project", "issue", "issue_project", "branch"] as $fields
+        | (.parameters // null) as $parameters
+        | if $parameters != null and ($parameters | type) != "object" then
+            refuse("pop reads project, issue, issue_project, and branch at the request's top level or under parameters, an object: parameters is \($parameters | @json)")
+          else . end
+        | ($parameters // {}) as $parameters
+        | ($ARGS.positional | map(strip)) as [$url, $top_project, $top_ref, $top_issue_project, $top_branch]
+        | if ($parameters | length) > 0 and ([$top_project, $top_ref, $top_issue_project, $top_branch] | all(. == ""))
+             and ($parameters | keys | any(. as $k | $fields | index($k)) | not) then
+            refuse("pop reads project, issue, issue_project, and branch at the request's top level or under parameters, and the request names none of them: parameters names \($parameters | keys | join(", "))")
+          else . end
+        | def field($top; $name): if $top != "" then $top else ($parameters[$name] // "" | tostring | strip) end;
+        field($top_project; "project") as $named_project
+        | field($top_ref; "issue") as $ref
+        | field($top_issue_project; "issue_project") as $issue_project
+        | field($top_branch; "branch") as $named_branch
         | ($url | capture("^(https?://[^/]+/|ssh://[^/]+/|[^@/]+@[^:]+:)(?<p>[^/]+/[^/]+?)(\\.git)?/?$").p // "") as $origin
         | (if $named_project == "" then $origin else $named_project end) as $branch
         | ($ref | capture("^(?<project>[^#]*)#(?<number>.*)$") // {project: "", number: $ref}) as $cite
@@ -71,8 +91,10 @@ tools:
             named: ($cite.number != "" | tostring)
           } end
       - --args
-    # The request's fields, each optional; a space stands for one the
-    # request leaves out, so the positions hold.
+    # The request's top-level fields, each optional; a space stands for one
+    # the request leaves out, so the positions hold. The whole request comes
+    # on stdin, for the fields under parameters (GH-310).
+    stdin_source: $from(seed).$
     argv:
       - {field: origin, positional: true, position: 1, source: $from(origin).$, optional: true, default: " "}
       - {field: project, positional: true, position: 2, source: $from(seed).project, optional: true, default: " "}
@@ -81,7 +103,7 @@ tools:
       - {field: branch, positional: true, position: 5, source: $from(seed).branch, optional: true, default: " "}
     visibility: internal
     category: word
-    description: Read the pop's request, the project the checkout's origin names when it names none, refusing a project or issue that is not one; an issue the request does not name leaves named false.
+    description: Read the pop's request, at its top level or under parameters (GH-310), the project the checkout's origin names when it names none, refusing a project or issue that is not one, and a parameters it cannot read; an issue the request does not name leaves named false.
     signature:
       input: builtin.Message<sdlc-manager-claim-types.RequestInput>
       emits:
@@ -99,7 +121,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: RequestRefused, condition: 'the request names no project and the checkout''s origin names none, or the issue is not a number', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: RequestRefused, condition: 'the request names no project and the checkout''s origin names none, the issue is not a number, or its parameters is no object or names none of pop''s fields', message_shape: <the reason>, state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: 'jq cannot start, or the request is not a JSON object', message_shape: 'claim_request: <error>', state_after_failure: nothing was read or written}
 
   - name: claim_issue_named

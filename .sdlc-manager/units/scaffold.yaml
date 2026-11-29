@@ -512,11 +512,9 @@ tools:
             [ -f "$v" ] && yq -o=json -I=0 "$srd_tree" "$v" >> "$work/srds.ndjson" || true
           done
         fi
-        audit=
-        if gh api -H "Accept: application/vnd.github.raw" "repos/$system/contents/control/policy.yaml$q" > "$work/policy" 2> /dev/null; then
-          audit=$(yq -r '.admission.audit_command // ""' "$work/policy") || audit=
-        fi
-        [ -n "$audit" ] || audit="agent-kernel --profile .sdlc-manager/agents/backlog-check/profile.yaml --core-root .sdlc-manager/agent-core --directory ."
+        # The check is the program's corpus gate (sdlc-manager#321), whatever
+        # the system's policy says of an audit.
+        gate="agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory ."
         gh api --paginate "repos/$system/issues?state=open&per_page=100" > "$work/issues" || exit 1
         jq -s 'add // [] | map(select(.pull_request == null) | {number, body: (.body // "")})' "$work/issues" > "$work/open.json" || exit 1
         # A new subsystem SRD, from the subsystem template: its id, owner, scrum
@@ -544,7 +542,7 @@ tools:
         fi
         jq -c -n --slurpfile srds "$work/srds.ndjson" --slurpfile open "$work/open.json" --slurpfile template "$work/template.json" \
           --arg system "$system" --arg subsystem "$subsystem" --arg repository "$repository" --arg path "$path" --arg role "$role" \
-          --arg initiative "$initiative" --arg owner "$owner" --arg components "$components" --arg audit "$audit" --arg srd_dir "$srds" --arg ext "$ext" \
+          --arg initiative "$initiative" --arg owner "$owner" --arg components "$components" --arg gate "$gate" --arg srd_dir "$srds" --arg ext "$ext" \
           --argjson listed "$(jq -c '[.[] | .name]' "$work/listing")" '
           def project_path:
             sub("/$"; "") | sub("\\.git$"; "")
@@ -587,16 +585,16 @@ tools:
                   + (if $owner == "" then "naming its owner where it says \($who)" else "owned by \($owner)" end)
                   + ", then write its problem, goals, requirements, and acceptance criteria.\n\n```yaml\n@@SRD@@```\n\n## Acceptance Criteria\n\n- \($subsystem) exists, "
                   + (if $role == "scrum" then "names \($repo) as its scrum repository" elif $role == "initiative" then "names \($initiative) as its initiative, whose epics and features \($repo) holds" else "lists \($repo)" end)
-                  + ", and the corpus audit passes (test: \($audit); environment: local)")}
+                  + ", and the check passes (test: \($gate); environment: local)")}
              elif $role == "initiative" then
                {title: "Register \($repo) in \($subsystem)",
-                body: "\($repo) joins the program as \($initiative)'"'"'s initiative repository: it holds the initiative'"'"'s epics and features, which the site draws under \($initiative) (design.md subsystem_srd, GH-2811).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), set the context item initiative to \($initiative), and, where implementation_targets does not list it yet, add {name: <component name>, repository: \($repository), path: /}.\n\n## Acceptance Criteria\n\n- \($subsystem) names \($initiative) as its initiative and lists \($repo), and the corpus audit passes (test: \($audit); environment: local)"}
+                body: "\($repo) joins the program as \($initiative)'"'"'s initiative repository: it holds the initiative'"'"'s epics and features, which the site draws under \($initiative) (design.md subsystem_srd, GH-2811).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), set the context item initiative to \($initiative), and, where implementation_targets does not list it yet, add {name: <component name>, repository: \($repository), path: /}.\n\n## Acceptance Criteria\n\n- \($subsystem) names \($initiative) as its initiative and lists \($repo), and the check passes (test: \($gate); environment: local)"}
              elif $role == "scrum" then
                {title: "Register \($repo) in \($subsystem)",
-                body: "\($repo) joins the program as the scrum repository of \($subsystem), where the team plans and journals (design.md subsystem_srd, GH-2738).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), set the context item scrum_repository to \($repository).\n\n## Acceptance Criteria\n\n- \($subsystem) names \($repo) as its scrum repository, and the corpus audit passes (test: \($audit); environment: local)"}
+                body: "\($repo) joins the program as the scrum repository of \($subsystem), where the team plans and journals (design.md subsystem_srd, GH-2738).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), set the context item scrum_repository to \($repository).\n\n## Acceptance Criteria\n\n- \($subsystem) names \($repo) as its scrum repository, and the check passes (test: \($gate); environment: local)"}
              else
                {title: "Register \($repo) in \($subsystem)",
-                body: "\($repo) joins the program and asks to be listed in \($subsystem) (design.md D7: membership is declared, not inferred).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), add {name: <component name>, repository: \($repository), path: \($path)} to implementation_targets, naming the component.\n\n## Acceptance Criteria\n\n- \($subsystem) lists \($repo), and the corpus audit passes (test: \($audit); environment: local)"}
+                body: "\($repo) joins the program and asks to be listed in \($subsystem) (design.md D7: membership is declared, not inferred).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), add {name: <component name>, repository: \($repository), path: \($path)} to implementation_targets, naming the component.\n\n## Acceptance Criteria\n\n- \($subsystem) lists \($repo), and the check passes (test: \($gate); environment: local)"}
              end) as $issue
           | {refusal: "", reason: $reason, needed: ($reason == ""), system: $system, repository: $repo, missing: $missing, srd: $srd,
              title: $issue.title, body: ($issue.body + "\n\n" + $marker + "\n"),

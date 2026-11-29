@@ -188,7 +188,12 @@ tools:
         # in the clone's shared exclude lists, into the main checkout the
         # merge moved to the merged commit, where they differ, so the check
         # there reads no drift and pop copies current skills (GH-158). git
-        # ignores them; nothing tracked is written. A skill the upgrade
+        # ignores them; nothing tracked is written, and nothing through a
+        # symlink: a path in the main checkout that is a symlink, lies under
+        # one, or that git tracks is kept and named (GH-311). The
+        # .claude/settings.json is never copied: the worktree's sdlc-manager
+        # hook entries are merged into the main checkout's, every other key
+        # and hook kept, as install merges them (GH-224). A skill the upgrade
         # removed, stamped by an install, unedited, and no longer in the block
         # or the worktree, is removed from the main checkout too, so it is not
         # left there untracked (GH-174); one a person edited, or one no
@@ -220,11 +225,50 @@ tools:
           exclude=$(git -C "$here" rev-parse --path-format=absolute --git-path info/exclude)
           if [ -f "$exclude" ]; then
             sed -n -e '/^# skill install: /,/^# end skill install$/p' "$exclude" | grep '^/' > "$work/files" || true
+            root=$(cd "$main" && pwd -P)
             while IFS= read -r file; do
               [ -f "$here$file" ] || continue
-              cmp -s "$here$file" "$main$file" && continue
+              if [ -L "$main$file" ]; then
+                jq -cn --arg p "$file" --arg to "$(readlink "$main$file")" '{path: $p, reason: ("a symlink to " + $to + "; nothing is written through it")}' >> "$work/kept"
+                continue
+              fi
+              # The nearest directory on the path that exists must be the path
+              # itself, not one a symlink puts elsewhere.
+              rel=${file#/} dir=$(dirname "$rel")
+              while [ "$dir" != . ] && [ ! -e "$main/$dir" ]; do dir=$(dirname "$dir"); done
+              if [ "$dir" != . ] && { [ ! -d "$main/$dir" ] || [ "$(cd "$main/$dir" && pwd -P)" != "$root/$dir" ]; }; then
+                jq -cn --arg p "$file" --arg d "/$dir" '{path: $p, reason: ($d + " is a symlink or no directory; nothing is written through it")}' >> "$work/kept"
+                continue
+              fi
+              if git -C "$main" ls-files --error-unmatch -- "$rel" > /dev/null 2>&1; then
+                jq -cn --arg p "$file" '{path: $p, reason: "tracked by git; nothing tracked is written"}' >> "$work/kept"
+                continue
+              fi
+              if [ "$file" = /.claude/settings.json ]; then
+                if [ -f "$main$file" ] && ! jq -e . "$main$file" > /dev/null 2>&1; then
+                  jq -cn --arg p "$file" '{path: $p, reason: "not JSON; kept"}' >> "$work/kept"
+                  continue
+                fi
+                if [ -f "$main$file" ]; then jq -c . "$main$file" > "$work/have.json"; else echo null > "$work/have.json"; fi
+                jq -e . "$here$file" > "$work/want.json" 2> /dev/null || continue
+                jq -n --indent 2 --slurpfile have "$work/have.json" --slurpfile want "$work/want.json" '
+                  def ours: (.command // "") | tostring | contains(".claude/hooks/sdlc-manager-");
+                  def only(f): with_entries(.value |= [.[] | .hooks |= [(. // [])[] | select(ours | f)] | select((.hooks | length) > 0)]);
+                  ($have[0] // {}) as $h
+                  | ((($want[0] // {}).hooks // {}) | only(.)) as $w
+                  | (reduce ($w | to_entries[]) as $e (($h.hooks // {}) | only(not); .[$e.key] = ((.[$e.key] // []) + $e.value))
+                     | with_entries(select((.value | length) > 0))) as $hooks
+                  | if ($hooks | length) > 0 then $h + {hooks: $hooks} else $h | del(.hooks) end' > "$work/settings.json"
+                if [ -f "$main$file" ] && [ "$(jq -cS . "$work/settings.json")" = "$(jq -cS . "$main$file")" ]; then continue; fi
+                src=$work/settings.json
+              else
+                cmp -s "$here$file" "$main$file" && continue
+                src=$here$file
+              fi
               mkdir -p "$(dirname "$main$file")"
-              cp "$here$file" "$main$file"
+              # A rename replaces the path itself; it never follows a link.
+              cp "$src" "$main$file.sdlc-manager-$$"
+              mv -f "$main$file.sdlc-manager-$$" "$main$file"
               printf '%s\n' "$file" >> "$work/copied"
             done < "$work/files"
           fi
@@ -253,7 +297,7 @@ tools:
     stdin_source: $from(branch).$
     visibility: internal
     category: word
-    description: When the merge changed .sdlc-manager, copy the issue's worktree's installed skills into the main checkout the merge moved, where they differ, and remove the stamped, unedited skills the upgrade dropped, so its check reads no drift and its status stays clean (GH-158, GH-174).
+    description: When the merge changed .sdlc-manager, copy the issue's worktree's installed skills into the main checkout the merge moved, where they differ, merge its sdlc-manager hook entries into the main checkout's .claude/settings.json keeping every other key, keep and name any path there that is a symlink, lies under one, or that git tracks, and remove the stamped, unedited skills the upgrade dropped, so its check reads no drift and its status stays clean (GH-158, GH-174, GH-311).
     signature:
       input: builtin.Message
       emits:
@@ -265,7 +309,7 @@ tools:
     output:
       description: The main checkout, whether the merge changed .sdlc-manager, the skill files copied there, the ones removed, and the ones kept with why.
     side_effects:
-      - {kind: filesystem_write, target: main_checkout, description: Copies the installed skill files git ignores and removes the dropped ones an install wrote; nothing tracked is written.}
+      - {kind: filesystem_write, target: main_checkout, description: 'Copies the installed skill files git ignores, merges the hook entries into an untracked .claude/settings.json, and removes the dropped ones an install wrote; nothing tracked, and nothing through a symlink, is written.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: 'The files are untracked copies; a re-run copies only what differs.'}
     errors:

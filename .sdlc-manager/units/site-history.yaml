@@ -157,7 +157,16 @@ tools:
           fi
           prev=$tag prev_md=$md
         done < "$src/program-tags"
-        jq -s -c '.' "$work/steps" > "$work/steps.json"
+        # A committed step the run does not recompute, one from a tag the
+        # program no longer lists, as one older than the oldest the road map
+        # names now, stands as the committed history holds it, before the
+        # steps the run writes. A step between two tags does not change after
+        # them, and the publish removes what the stage lacks (sdlc-manager#325,
+        # as #299 keeps the timeline's snapshots).
+        jq -R -s -c 'split("\n") | map(select(. != ""))' "$src/program-tags" > "$work/program-tags.json"
+        jq -c --slurpfile tags "$work/program-tags.json" '.[] | select(type == "object" and (.from | type) == "string" and (.to | type) == "string")
+          | select(.from as $f | $tags[0] | any(.[]; . == $f) | not)' "$work/committed.json" > "$work/kept"
+        cat "$work/kept" "$work/steps" | jq -s -c '.' > "$work/steps.json"
         jq -c -L "$lib" 'include "history"; history_pages(.)' "$work/steps.json" > "$work/pages.json"
         jq -r 'keys[]' "$work/pages.json" | while IFS= read -r p; do
           mkdir -p "$stage/$(dirname "$p")"
@@ -174,7 +183,7 @@ tools:
       - {field: lib, positional: true, position: 4, source: $from(site).lib}
     visibility: internal
     category: word
-    description: "List what changed between consecutive program corpus tags (srd048 R6.1): each requirement item and acceptance criterion added, reworded, retired, removed, or moved, carried, placed, or taken off a release, with the merges that changed its document, from local git, each tag's corpus in the form it holds, a Markdown one through the corpus unit's view (st010); a step between tags whose corpus does not read stands as the reports checkout's history holds it. site_publish writes the pages under site/history/ and the facts under site/data/history/."
+    description: "List what changed between consecutive program corpus tags (srd048 R6.1): each requirement item and acceptance criterion added, reworded, retired, removed, or moved, carried, placed, or taken off a release, with the merges that changed its document, from local git, each tag's corpus in the form it holds, a Markdown one through the corpus unit's view (st010); a step between tags whose corpus does not read, and one from a tag the program no longer lists, stands as the reports checkout's history holds it (sdlc-manager#325). site_publish writes the pages under site/history/ and the facts under site/data/history/."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteInput>
       emits:

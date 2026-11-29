@@ -26,16 +26,28 @@ tools:
           | if length > 40 then .[:40] | sub("-+$"; "") else . end
           | if . == "" then "issue" else . end;
         def quote_meta: gsub("(?<c>[\\\\.+*?()|\\[\\]{}^$])"; "\\\(.c)");
+        def refuse($why): ($why + "\n") | halt_error(1);
         $ARGS.positional[0] as $request
         | "\($request.project)#\($request.issue)" as $cite
+        # A moved repository answers its former name from its new home
+        # (sdlc-manager#291): the issue's url names where it is now, and a
+        # merge may cite it under either name. A read that answers with
+        # another issue is refused, naming both.
+        | ((.body.html_url // "") | capture("github\\.com/(?<project>[^/]+/[^/]+)/issues/(?<number>[0-9]+)") // null) as $now
+        | if $now != null and $now.number != ($request.issue | tostring) then
+            refuse("\($cite) answered as \($now.project)#\($now.number), a different issue, so nothing closed; close it under the name GitHub gives it now")
+          else . end
+        | (if $now != null and ($now.project | ascii_downcase) != ($request.project | ascii_downcase)
+           then [$cite, "\($now.project)#\($request.issue)"] else [$cite] end) as $cites
+        | ($cites | map(quote_meta) | join("|")) as $either
         | ($request.commit // "" | tostring) as $commit
         | "\(.body.number)-\(.body.title | slug)" as $branch
         | {
-            cite: $cite,
+            cite: ($cites | join(" or ")),
             branch: $branch,
             branch_ref: "refs/heads/\($branch)",
-            grep: "--grep=\($cite | quote_meta)([^0-9]|$)",
-            own_grep: "--grep=(\($cite | quote_meta)|GH-\($request.issue))([^0-9]|$)",
+            grep: "--grep=(\($either))([^0-9]|$)",
+            own_grep: "--grep=(\($either)|GH-\($request.issue))([^0-9]|$)",
             not_branch_ref: "^refs/heads/\($branch)",
             since: (if $commit == "" and (.body.created_at // "") != "" then "--since=\(.body.created_at)" else "--since=1970-01-01T00:00:00Z" end),
             commit: $commit,
@@ -48,14 +60,16 @@ tools:
       - {field: request, positional: true, source: $from(request).$}
     visibility: internal
     category: word
-    description: How a merge cites the issue and where to look for it, the issue's pop branch and its created time, and the merge the request names.
+    description: 'How a merge cites the issue, under the repository''s former name too where the issue read shows it moved (sdlc-manager#291), and where to look for it, the issue''s pop branch and its created time, and the merge the request names.'
     signature:
       input: builtin.Message<sdlc-manager-close-declarations-types.PlanInput>
       emits:
         - {signal: Planned, message: builtin.Message<sdlc-manager-close-declarations-types.Plan>}
+        - {signal: IssueMoved, message: builtin.Message<builtin.Text>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     outcomes:
       - {exit: 0, signal: Planned, parse: json}
+      - {exit: 1, signal: IssueMoved}
       - {default: CommandError}
     output:
       description: cite, branch, branch_ref, grep, own_grep, since, and commit.
@@ -64,6 +78,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
+      - {signal: IssueMoved, condition: 'the issue read answers with another issue, as a redirect to a transferred issue does', message_shape: '<project>#<n> answered as <project>#<m>, a different issue, so nothing closed; ...', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'close_plan: <error>', state_after_failure: nothing was written}
 
   - name: default_branch

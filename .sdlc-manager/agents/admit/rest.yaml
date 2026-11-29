@@ -9,4 +9,7 @@ expand:
   - fragment: ../../units/github.yaml
     args:
       milestone_number: $from(plan).milestone_number
+      milestone_title: $from(plan).milestone
+      milestone_description: $from(plan).milestone_description
+      milestone_due_on: $from(plan).due_on
 rest: {}

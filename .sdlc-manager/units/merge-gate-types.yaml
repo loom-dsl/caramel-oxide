@@ -144,22 +144,13 @@ types:
     schema:
       description: What control/policy.yaml and control/people.yaml say of a merge, each the default where absent.
       type: object
-      required: [require_approval, default_reviewer, audit_command, audit_extra, audit_source, scrum, scrum_reviewer, merge_checks]
+      required: [require_approval, default_reviewer, scrum, scrum_reviewer, merge_checks, warnings]
       properties:
         require_approval:
           description: Whether a merge needs another person's approval of the tip, true or false.
           type: string
         default_reviewer:
           description: Who signs off on what no one is named to review; empty is no one.
-          type: string
-        audit_command:
-          description: The policy's audit_command, as written, or the default.
-          type: string
-        audit_extra:
-          description: The audit command the gate runs after the backlog check, when the policy names one the check is not; empty otherwise.
-          type: string
-        audit_source:
-          description: 'Whose entry the audit command came from: admission.audit_commands.<owner/name>, admission.audit_command, or the default (GH-179).'
           type: string
         scrum:
           description: The scrum the branch's repository belongs to, by its name below the program's group; empty when no subsystem names it.
@@ -176,6 +167,10 @@ types:
             properties:
               name: {type: string}
               command: {type: string}
+        warnings:
+          description: 'One for each setting the policy holds that the merge ignores, audit_command and audit_commands, which the check replaced as the corpus gate (sdlc-manager#321).'
+          type: array
+          items: {type: string}
   - name: Reviews
     schema:
       description: The branch's open pull request and its reviews, oldest first.
@@ -241,7 +236,7 @@ types:
         merged: {type: string, description: 'Whether the base already held the branch, true or false.'}
         commit: {type: string, description: "The merge that delivered it, when merged is true."}
         audit_run: {type: boolean}
-        audit_command: {type: string}
+        corpus_gate: {type: string, description: 'The corpus gate the merge ran on a docs/ change, the backlog check; empty when it ran none.'}
         audit_reason: {type: string}
         checks: {type: array, items: {type: string}, description: 'The merge checks that ran and passed, by name.'}
         approved_by: {type: array, items: {type: string}}
@@ -249,6 +244,7 @@ types:
         already_closed: {type: array, items: {type: string}}
         message: {type: string, description: The merge commit's message.}
         require_approval: {type: string, description: "The policy's require_approval, true or false: under it the merge pushes nothing of the branch (GH-238)."}
+        warnings: {type: array, items: {type: string}, description: "The policy's warnings, each a setting the merge ignores."}
         dry_run: {type: boolean}
   - name: ReviewsInput
     schema:
@@ -261,11 +257,6 @@ types:
       type: object
       properties:
         project: {type: string, description: The repository the branch is in.}
-  - name: AuditInput
-    schema:
-      type: object
-      properties:
-        command: {type: string, description: The policy's audit command.}
   - name: WhyInput
     schema:
       type: object

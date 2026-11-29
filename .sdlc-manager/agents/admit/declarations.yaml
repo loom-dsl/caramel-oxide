@@ -46,13 +46,29 @@ tools:
             else {title: "", reason: "several active milestones cover \($day): \($s.covering | join(", ")); name one as the issue's milestone"} end;
         $ARGS.positional[0] as $r | $ARGS.positional[1].body as $i | $ARGS.positional[2] as $f
         | ($r.milestone // "" | tostring) as $named
-        | (if $named != "" then $named
-           else sprint_milestone($f.milestones; $f.released; $f.today; ([$i.labels[]?.name] | holds("kind::release")))
-             | if .title == "" then refuse("no milestone named and \(.reason); name the milestone") else .title end
-           end) as $title
-        | (([$f.milestones[] | select(.title == $title) | .number] | first)
-           // refuse("\($r.project) finds no milestone \($title) in its group or an ancestor: milestone \($title) for \($r.project): not found")) as $number
-        | {milestone: $title, milestone_number: $number, change_count: (if ($i.milestone.title // "") == $title then 0 else 1 end)}
+        | (($r.create // false) | tostring | ascii_downcase) as $create
+        | ($i.milestone.title // "") as $now
+        # "none" takes the issue out of its milestone, and changes nothing
+        # for one with none; create "true" makes a named milestone the
+        # repository lacks before the issue moves into it (sdlc-manager#293).
+        | if ($named | ascii_downcase) == "none" then
+            {milestone: "", milestone_number: null, milestone_description: "", due_on: null,
+             change_count: (if $now == "" then 0 else 1 end), create: "false"}
+          else
+            (if $named != "" then $named
+             else sprint_milestone($f.milestones; $f.released; $f.today; ([$i.labels[]?.name] | holds("kind::release")))
+               | if .title == "" then refuse("no milestone named and \(.reason); name the milestone") else .title end
+             end) as $title
+            | ([$f.milestones[] | select(.title == $title) | .number] | first) as $number
+            | if $number == null and $named != "" and $create == "true" then
+                {milestone: $title, milestone_number: null, milestone_description: "", due_on: null, change_count: 1, create: "true"}
+              elif $number == null then
+                refuse("\($r.project) finds no milestone \($title) in its group or an ancestor: milestone \($title) for \($r.project): not found")
+              else
+                {milestone: $title, milestone_number: $number, milestone_description: "", due_on: null,
+                 change_count: (if $now == $title then 0 else 1 end), create: "false"}
+              end
+          end
       - --jsonargs
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
@@ -60,7 +76,7 @@ tools:
       - {field: facts, positional: true, position: 3, source: $from(facts).$}
     visibility: internal
     category: word
-    description: The milestone the issue goes in, the request's or the active sprint's (srd013 R3.3), refusing one the repository lacks and an empty one when no single sprint covers today.
+    description: 'The milestone the issue goes in, the request''s or the active sprint''s (srd013 R3.3), or none when the request names "none", refusing one the repository lacks unless the request says create "true", and an empty one when no single sprint covers today (sdlc-manager#293).'
     signature:
       input: builtin.Message<sdlc-manager-admit-declarations-types.PlanInput>
       emits:
@@ -78,7 +94,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A plan changes nothing.}
     errors:
-      - {signal: PlanRefused, condition: "the repository lacks the milestone, or none is named and no single sprint covers today", message_shape: <the reason and its fix>, state_after_failure: nothing was written}
+      - {signal: PlanRefused, condition: "the repository lacks the milestone and the request does not say create, or none is named and no single sprint covers today", message_shape: <the reason and its fix>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'admit_plan: <error>', state_after_failure: nothing was written}
 
   - name: admit_moves
@@ -100,3 +116,55 @@ tools:
       operand_type: number
       satisfied: MoveNeeded
       unsatisfied: MoveNotNeeded
+
+  - name: admit_creates
+    type: builtin
+    init: value_predicate
+    visibility: internal
+    category: word
+    description: 'Whether admit creates the milestone before the issue moves into it (sdlc-manager#293).'
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: CreateNeeded, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
+        - {signal: CreateNotNeeded, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      left: $from(plan).create
+      op: eq
+      right: "true"
+      operand_type: string
+      satisfied: CreateNeeded
+      unsatisfied: CreateNotNeeded
+
+  - name: admit_created
+    type: exec
+    binary: jq
+    args:
+      - --null-input
+      - --compact-output
+      - |-
+        $ARGS.positional[0] + {milestone_number: $ARGS.positional[1].mapped.number, create: "false"}
+      - --jsonargs
+    argv:
+      - {field: plan, positional: true, position: 1, source: $from(plan).$}
+      - {field: created, positional: true, position: 2, source: $from(created).$}
+    visibility: internal
+    category: word
+    description: 'The plan again, with the number of the milestone admit created, so the issue moves into it (sdlc-manager#293).'
+    signature:
+      input: builtin.Message<sdlc-manager-admit-declarations-types.CreatedInput>
+      emits:
+        - {signal: Planned, message: builtin.Message<sdlc-manager-admit-declarations-types.AdmitPlan>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Planned, parse: json}
+      - {default: CommandError}
+    output:
+      description: The plan with the created milestone's number.
+    side_effects:
+      - {kind: none, target: command_state, description: 'Reads the plan and GitHub''s answer.'}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A plan changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'admit_created: <error>', state_after_failure: the milestone stands as created}

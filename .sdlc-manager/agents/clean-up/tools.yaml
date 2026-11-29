@@ -14,6 +14,8 @@ tools:
   - cleanup_remove_worktree
   - cleanup_has_branch
   - cleanup_delete_branch
+  - cleanup_has_pull
+  - cleanup_close_pull
   - cleanup_on_origin
   - cleanup_delete_remote
   - cleanup_report

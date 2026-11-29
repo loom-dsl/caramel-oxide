@@ -40,13 +40,19 @@ properties:
         description: Who signs off on what no one is named to review (srd013 R11); None is no one.
         $ref: common.schema.yaml#/$defs/setting
       audit_command:
-        description: The corpus gate issue merge runs before merging a docs/ change.
-        $ref: common.schema.yaml#/$defs/name
+        description: >-
+          Ignored (sdlc-manager#321): the check is the corpus gate issue merge
+          runs on a docs/ change, and a code gate is one of merge_checks. It is
+          accepted for one release, with a warning, so a policy that sets it
+          keeps parsing.
+        deprecated: true
+        type: string
       audit_commands:
         description: >-
-          Each repository's own audit command, by owner/name, in place of
-          audit_command for that repository; an empty one runs no audit after
-          the backlog check (GH-179).
+          Ignored (sdlc-manager#321), as audit_command is: once each
+          repository's own audit command, by owner/name (GH-179). It is
+          accepted for one release, with a warning.
+        deprecated: true
         type: object
         additionalProperties:
           type: string

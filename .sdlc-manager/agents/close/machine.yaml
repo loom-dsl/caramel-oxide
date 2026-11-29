@@ -27,7 +27,7 @@ invariants:
 lifecycle: |-
   1. Idle → Request (Seed): read_request reads the project and issue
   2. Request → Issue (RequestRead): github_get_issue reads the issue
-  3. Issue → Plan (GitHubRead): close_plan names the cite, the pop branch, and where to look
+  3. Issue → Plan (GitHubRead): close_plan names the cite, under a moved repository's former name too, the pop branch, and where to look, refusing an issue read that answers with another issue (IssueMoved, sdlc-manager#291)
   4. Plan → Open (Planned): still_open asks whether the issue is open
   5. Open → Already (IssueClosed): reports_complete sends a closed issue close-delivered reports on to Events, without a merge of its own to find
   6. Open or Already → Base (IssueOpen, ReportsNothing): default_branch reads where a merge lands
@@ -85,7 +85,8 @@ states:
   meaning: |
     Terminal. The close was refused, and the signal that ended the run
     names why: NotDelivered when no merge commit on the default branch
-    cites the issue, or not the one the request names.
+    cites the issue, or not the one the request names; IssueMoved when
+    the issue read answers with another issue.
 - {name: Failed, run_status: failed, meaning: Terminal. GitHub or the run failed outside the word's refusals.}
 terminal_states:
 - Done
@@ -96,6 +97,7 @@ signals:
 - {name: RequestRead, trigger: The request names a repository and an issue.}
 - {name: RequestRefused, trigger: The request names no repository or no issue.}
 - {name: Planned, trigger: The cite and the pop branch are named.}
+- {name: IssueMoved, trigger: 'The issue read answers with another issue (sdlc-manager#291).'}
 - {name: IssueOpen, trigger: The issue is open.}
 - {name: IssueClosed, trigger: The issue is closed.}
 - {name: Reports, trigger: The request asks for a Sprint Goal report.}
@@ -137,6 +139,7 @@ transitions:
 - {state: Issue, signal: GitHubRefused, next: Failed}
 - {state: Issue, signal: CommandError, next: Failed}
 - {state: Plan, signal: Planned, next: Open, action: still_open}
+- {state: Plan, signal: IssueMoved, next: Refused}
 - {state: Plan, signal: CommandError, next: Failed}
 - {state: Open, signal: IssueOpen, next: Base, action: default_branch, label: base, summary: true}
 - {state: Open, signal: IssueClosed, next: Already, action: reports_complete}

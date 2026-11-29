@@ -97,12 +97,45 @@ tools:
             exit 1
           fi
         fi
+        # git-crypt stores an empty file as a 22-byte blob, its header and
+        # nonce, and git counts the 0-byte checkout of it as changed for good,
+        # so git merge's stash fails (sdlc-manager#289). Where every change
+        # git sees in the main checkout is such a file, each is removed
+        # before the merge, which git writes again, and checked out from
+        # HEAD after it where HEAD still holds it. Any other change leaves
+        # them all in place, and the merge refuses as it would have.
+        phantoms=$(mktemp)
+        trap 'rm -f "$phantoms"' EXIT
+        crypt_empty() { [ "$(git -C "$1" cat-file -s "HEAD:$2" 2> /dev/null)" = 22 ] && [ "$(git -C "$1" cat-file blob "HEAD:$2" | head -c 9 | tail -c 8)" = GITCRYPT ]; }
+        git -C "$1" update-index -q --refresh > /dev/null 2>&1 || true
+        others=false
+        while IFS= read -r p; do
+          [ -n "$p" ] || continue
+          if [ -f "$1/$p" ] && [ ! -s "$1/$p" ] && crypt_empty "$1" "$p"; then
+            printf '%s\n' "$p" >> "$phantoms"
+          else
+            others=true
+          fi
+        done <<CHANGED
+        $(git -C "$1" diff-index --name-only HEAD --)
+        CHANGED
+        if [ "$others" = true ]; then
+          : > "$phantoms"
+        fi
+        while IFS= read -r p; do rm -f "$1/$p"; done < "$phantoms"
+        restore() {
+          while IFS= read -r p; do
+            [ -e "$1/$p" ] || ! git -C "$1" cat-file -e "HEAD:$p" 2> /dev/null || git -C "$1" checkout -q HEAD -- "$p"
+          done < "$phantoms"
+        }
         if out=$(git -C "$1" merge -q --no-ff "$2" -m "$3" 2>&1); then
+          restore "$1"
           git -C "$1" rev-parse HEAD
           exit 0
         fi
         paths=$(git -C "$1" diff --name-only --diff-filter=U 2> /dev/null | tr '\n' ' ' | sed 's/ $//')
         git -C "$1" merge --abort > /dev/null 2>&1 || true
+        restore "$1"
         echo "the merge of $2 into $4 does not apply, so nothing merged: $out"
         [ -z "$paths" ] || echo "it conflicts in $paths; merge $4 into the branch, resolve it there, push it, and merge again"
         exit 1
@@ -116,7 +149,7 @@ tools:
       - {field: require_approval, positional: true, position: 6, source: $from(gate).require_approval}
     visibility: internal
     category: boundary
-    description: Push the branch's local head to origin, fast-forward only and not under require_approval, then merge the branch --no-ff into the default branch of the main checkout with the message the gates wrote, citing the issue and each closes (srd013 R5.7, R11.3); a merge that does not apply is aborted.
+    description: Push the branch's local head to origin, fast-forward only and not under require_approval, then merge the branch --no-ff into the default branch of the main checkout with the message the gates wrote, past 0-byte git-crypt files git counts as changed for good where they are the checkout's only changes (sdlc-manager#289), citing the issue and each closes (srd013 R5.7, R11.3); a merge that does not apply is aborted.
     signature:
       input: builtin.Message<sdlc-manager-merge-branch-types.MergeInput>
       emits:

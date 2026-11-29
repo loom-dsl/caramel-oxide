@@ -7,3 +7,4 @@ tools:
   - read_request
   - delivery_targets
   - close_on_merge
+  - closings_refused

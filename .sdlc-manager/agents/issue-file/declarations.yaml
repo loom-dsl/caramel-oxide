@@ -6,7 +6,9 @@
 # words' program.Derive and SprintMilestone gave, admission's check
 # (admission.yaml), and the GitHub rest unit's create_issue and
 # create_comment. No word is an sdlc-manager binary: the decisions are jq over
-# yq's reading of the YAML control files and SRDs, and gh reads GitHub.
+# yq's reading of the YAML control files and the subsystem SRDs, a Markdown
+# one read through the corpus unit's view (st004, st006), and gh reads GitHub.
+# A path names a planning document in Markdown or in YAML alike.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-issue-file-declarations
@@ -16,6 +18,7 @@ imports:
   - ../../units/admission.yaml
   - ../../units/sprint.yaml
   - ../../units/github-words.yaml
+  - ../../units/take.yaml
 tools:
   - name: file_request
     type: exec
@@ -36,6 +39,25 @@ tools:
         jq --compact-output --rawfile text "$text" --arg readable "$readable" '
           def refuse($why): ($why + "\n") | halt_error(1);
           def str($k): (.[$k] // "") | tostring;
+          # The link-line targets the request settles exactly (GH-247): a bare
+          # #N is the request project'"'"'s issue N, and a github.com issue or pull
+          # request URL is owner/repo#N. Implements names a story or an epic, so
+          # its lines are left as they are, and nothing else is guessed: any
+          # other target stays for admission to refuse, with its reasons.
+          def settle($project):
+            . as $text
+            | reduce ($text | split("\n") | to_entries[]) as $e ({lines: [], fixes: []};
+                ([$e.value | capture("^(?<kind>Blocked-by|Blocks|Depends-on|Relates-to|Duplicates):(?<sp>\\s*)(?<target>.*?)(?<tail>\\s*)$")] | first) as $m
+                | if $m == null then .lines += [$e.value]
+                  else ($m.target
+                        | if test("^#[0-9]+$") then $project + .
+                          elif test("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(issues|pull)/[0-9]+/?$") then
+                            capture("^https://github\\.com/(?<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(issues|pull)/(?<n>[0-9]+)") | "\(.repo)#\(.n)"
+                          else . end) as $to
+                    | if $to == $m.target then .lines += [$e.value]
+                      else .lines += ["\($m.kind):\($m.sp)\($to)\($m.tail)"]
+                        | .fixes += ["\($m.kind) line: \($m.target) is \($to)"] end end)
+            | {text: (.lines | join("\n")), fixes: .fixes};
           if type != "object" then refuse("the request is not a JSON object") else . end
           | (.parameters // .) as $q
           | ($q | str("project")) as $project
@@ -53,12 +75,14 @@ tools:
             elif ($q | str("due")) as $d | $d != "" and ($d | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) then
               refuse("due \($q | str("due")) is not YYYY-MM-DD")
             else
-              {
+              ((if $body != null then $body else $text end) | settle($project)) as $settled
+              | {
                 project: $project,
                 owner: ($project | split("/")[0]),
                 name: ($project | split("/")[1]),
                 title: ($q | str("title")),
-                text: (if $body != null then $body else $text end),
+                text: $settled.text,
+                fixes: $settled.fixes,
                 labels: ($q.labels // [] | if type == "array" then map(tostring) elif type == "string" and . != "" then split(",") | map(gsub("^\\s+|\\s+$"; "")) else [] end),
                 paths: ($q.path // [] | if type == "array" then map(tostring) elif type == "string" and . != "" then [.] else [] end),
                 plane: ($q | str("plane")),
@@ -69,14 +93,15 @@ tools:
                 due: ($q | str("due")),
                 control: ($q | str("control")),
                 ref: ($q | str("ref")),
-                system: ($q | str("system"))
+                system: ($q | str("system")),
+                take: ($q | str("take"))
               }
             end' "$work/request" 2>&1
       - file-request
     stdin_source: $from(seed).$
     visibility: internal
     category: word
-    description: Read the run's request and the body file it names, refusing one with no project as owner/name, no title, an unreadable body, a system named as a filesystem path, or a malformed due date.
+    description: Read the run's request and the body file it names, refusing one with no project as owner/name, no title, an unreadable body, a system named as a filesystem path, or a malformed due date, and write out the link-line targets the request settles exactly — a bare #N as the project's issue, a github.com issue or pull request URL as owner/repo#N — naming each fix, so the lint that follows sees them settled (GH-247). Nothing else is guessed.
     signature:
       input: builtin.Message<sdlc-manager-issue-file-declarations-types.IssueFileInput>
       emits:
@@ -267,7 +292,7 @@ tools:
                 + some("milestone"; $l.milestone) + some("notes"; $l.notes)),
          plane: $s.plane}
         + some("kind"; $s.kind) + some("component"; $s.component) + some("derived"; $s.derived)
-        + some("milestone"; $s.milestone) + some("milestone_reason"; $s.milestone_reason) + {dry_run: false}
+        + some("milestone"; $s.milestone) + some("milestone_reason"; $s.milestone_reason) + some("fixes"; $r.fixes) + {dry_run: false}
       - --jsonargs
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
@@ -276,7 +301,7 @@ tools:
       - {field: created, positional: true, position: 4, source: $from(created).$}
     visibility: internal
     category: word
-    description: What issue file reports, the shape the Go word's --json gave — the issue, its admission, and its plane, kind, component, and milestone with why.
+    description: What issue file reports, the shape the Go word's --json gave — the issue, its admission, and its plane, kind, component, and milestone with why — and each fix the run made to the body before its lint (GH-247).
     signature:
       input: builtin.Message<sdlc-manager-issue-file-declarations-types.ReportInput>
       emits:

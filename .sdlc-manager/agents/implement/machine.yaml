@@ -17,7 +17,14 @@ purpose: |-
   report.
 
   Once the run ends in Done, finish with the merge profile, run from the
-  issue's worktree as its own top-level run with the same request (st035):
+  issue's worktree as its own top-level run with the same request (st035),
+  with no check or backlog-check run by hand first: merge's gate runs them
+  where they apply (GH-236). Where control/policy.yaml names this
+  repository under admission.merge_checks, the gate runs those checks on
+  the branch merged with the default branch, so build and run only the
+  tests the change touches, and do not rerun the suite or the audit by hand
+  before the merge (GH-248). Where it names none, run the repository's
+  tests before the merge, as before:
 
       agent-kernel --profile .sdlc-manager/agents/merge/profile.yaml --core-root .sdlc-manager/agent-core --directory . --request request.json
 
@@ -26,6 +33,21 @@ purpose: |-
   issues record (srd045 R4.4), and removes the worktree; its refusal is
   its report. Run at top level it has its own command budget and no child's
   time limit, so merge checks that run past ten minutes still merge.
+
+  At the pop and at the merge, the context-size hook reports a session
+  over 300k tokens, past which a fresh session costs less than its history
+  (GH-200). After the pop, the person then continues the issue in a fresh
+  session started in the worktree, from the issue. After the merge, the
+  issue's session ends, and the next issue starts in a fresh session from
+  that issue, its story and AGENTS.md (GH-225).
+
+  Mid-issue, when the hook reports the session past 400k tokens, the work
+  is handed off before the reset (GH-226): a comment on the issue, with the
+  comment word, says what was done and tried, what failed and why, what is
+  left against the requirements, the next step, and the branch, worktree,
+  and anything uncommitted. The person then continues in a fresh session
+  started in the worktree, which reads the issue's latest hand-off comment
+  first. A reset after a merge needs none: the merge closed the issue.
 configuration:
   machine: plugin/agents/implement/machine.yaml
   tools: plugin/agents/implement/tools.yaml

@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: MIT
 # plan candidates as declarations (st015 R1.1; srd031 R2, R3, R6.4; tpm
 # ARCHITECTURE decisions 8 and 9): the request read with jq, the corpus read
-# with yq from the run's checkout, the forge's facts read with gh, and the
-# ranking a jq program over them. They replace internal/plan's MakeCandidates
-# and MakeBacklog, which read the Markdown documents through the tracker.
+# from the run's checkout, its Markdown documents through the corpus unit's
+# view (st007, ARCHITECTURE decision 17) and its YAML ones and the road map
+# with yq, the forge's facts read with gh, and the ranking a jq program over
+# them. They replace internal/plan's MakeCandidates and MakeBacklog, which
+# read the Markdown documents through the tracker.
 #
 # A machine labels the steps request (plan_request), release (plan_release),
 # corpus (plan_corpus), forge (plan_forge), and ranked (plan_rank); plan_rank
@@ -132,8 +134,8 @@ tools:
         root=$(pwd -P)
         json() { yq -o=json -I=0 '.' "$1" > "$2" || refuse "$1 does not parse as YAML"; }
         twin() { [ -f "$(dirname "$1")/$(basename "$1" .md).yaml" ]; }
-        # The road map, which a Markdown corpus not yet converted would leave
-        # unread: refused, never read as absent.
+        # The road map is tracking data and stays YAML (st007 R1.3): a
+        # Markdown one is refused, never read as absent.
         if [ -f docs/road-map.yaml ]; then
           json docs/road-map.yaml "$work/road.json"
         elif [ -f docs/road-map.md ]; then
@@ -141,27 +143,59 @@ tools:
         else
           echo null > "$work/road.json"
         fi
+        # A corpus document is Markdown with marker tags, else YAML, never
+        # both (st007, ARCHITECTURE decision 17). The hierarchy, ARCHITECTURE,
+        # and the sprint-end summaries read through the corpus unit's view,
+        # the engine's format parser, when one of them is Markdown; the view
+        # mirrors the checkout, each document at its path as .yaml. The corpus
+        # holds Markdown when any of its documents is.
+        form=yaml
+        for f in docs/VISION.md docs/ARCHITECTURE.md docs/SPECIFICATIONS.md docs/engineering/eng[0-9]*.md docs/specs/software-requirements/srd[0-9]*.md \
+          docs/specs/themes/th[0-9]*.md docs/specs/initiatives/in[0-9]*.md docs/specs/objectives/obj[0-9]*.md docs/specs/epics/ep[0-9]*.md \
+          docs/specs/features/ft[0-9]*.md docs/specs/stories/st[0-9]*.md docs/sprint-ends/[0-9]*.md; do
+          if [ -f "$f" ]; then form=md; break; fi
+        done
+        src=$root
+        read=false
+        for f in docs/ARCHITECTURE.md docs/specs/themes/th[0-9]*.md docs/specs/initiatives/in[0-9]*.md docs/specs/objectives/obj[0-9]*.md \
+          docs/specs/epics/ep[0-9]*.md docs/specs/features/ft[0-9]*.md docs/specs/stories/st[0-9]*.md docs/sprint-ends/[0-9]*.md; do
+          if [ -f "$f" ]; then read=true; break; fi
+        done
+        if [ "$read" = true ]; then
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          if [ -z "$agents" ]; then
+            for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+              if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+            done
+          fi
+          [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the corpus holds Markdown, and no corpus-view profile is vendored here to read it; take the release that reads Markdown with the upgrade"
+          command -v agent-kernel > /dev/null || refuse "the corpus holds Markdown, and agent-kernel is not on PATH to read it"
+          jq -n -c --arg dir "$root" --arg out "$work/view" --arg agents "$agents" \
+            '{dir: $dir, paths: ["docs/ARCHITECTURE", "docs/specs/themes", "docs/specs/initiatives", "docs/specs/objectives", "docs/specs/epics", "docs/specs/features", "docs/specs/stories", "docs/sprint-ends"], out: $out, profiles: $agents}' > "$work/view.json"
+          if ! agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err"; then
+            refuse "the corpus does not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+          fi
+          src=$work/view
+        fi
+        # path is the document a view's tree was read from: its Markdown, else
+        # its YAML.
+        path() { if [ -f "$1.md" ]; then echo "$1.md"; else echo "$1.yaml"; fi; }
         # The hierarchy, level by level and then by path: an initiative's
         # objective documents count as initiatives (srd034 R1.1).
         : > "$work/hierarchy.ndjson"
         for spec in theme:themes/th initiative:initiatives/in initiative:objectives/obj epic:epics/ep feature:features/ft story:stories/st; do
           kind=$(echo "$spec" | cut -d: -f1)
           prefix=$(echo "$spec" | cut -d: -f2)
-          for f in docs/specs/"$prefix"[0-9]*.md; do
+          for f in "$src"/docs/specs/"$prefix"[0-9]*.yaml; do
             [ -f "$f" ] || continue
-            twin "$f" || refuse "$f is Markdown; convert it to YAML with mage convert"
-          done
-          for f in docs/specs/"$prefix"[0-9]*.yaml; do
-            [ -f "$f" ] || continue
-            json "$f" "$work/doc.json"
-            jq -c --arg path "$f" --arg kind "$kind" '{path: $path, kind: $kind, data: .}' "$work/doc.json" >> "$work/hierarchy.ndjson"
+            p=$(path "docs/specs/$(dirname "$prefix")/$(basename "$f" .yaml)")
+            yq -o=json -I=0 '.' "$f" > "$work/doc.json" || refuse "$p does not parse as YAML"
+            jq -c --arg path "$p" --arg kind "$kind" '{path: $path, kind: $kind, data: .}' "$work/doc.json" >> "$work/hierarchy.ndjson"
           done
         done
-        if [ -f docs/ARCHITECTURE.yaml ]; then
-          json docs/ARCHITECTURE.yaml "$work/doc.json"
+        if [ -f "$src/docs/ARCHITECTURE.yaml" ]; then
+          yq -o=json -I=0 '.' "$src/docs/ARCHITECTURE.yaml" > "$work/doc.json" || refuse "$(path docs/ARCHITECTURE) does not parse as YAML"
           jq -c '.components // []' "$work/doc.json" > "$work/architecture.json"
-        elif [ -f docs/ARCHITECTURE.md ]; then
-          refuse "docs/ARCHITECTURE.md is Markdown; convert it to docs/ARCHITECTURE.yaml with mage convert"
         else
           echo null > "$work/architecture.json"
         fi
@@ -170,13 +204,9 @@ tools:
           team=true
         fi
         : > "$work/ends.ndjson"
-        for f in docs/sprint-ends/*.md; do
+        for f in "$src"/docs/sprint-ends/*.yaml; do
           [ -f "$f" ] || continue
-          twin "$f" || refuse "$f is Markdown; convert it to YAML with mage convert"
-        done
-        for f in docs/sprint-ends/*.yaml; do
-          [ -f "$f" ] || continue
-          json "$f" "$work/doc.json"
+          yq -o=json -I=0 '.' "$f" > "$work/doc.json" || refuse "$(path "docs/sprint-ends/$(basename "$f" .yaml)") does not parse as YAML"
           jq -c --arg release "$(basename "$f" .yaml)" '{release: $release, stories_done: .stories_done}' "$work/doc.json" >> "$work/ends.ndjson"
         done
         # The period's program rollup: the one named, else the latest under
@@ -205,11 +235,11 @@ tools:
         if [ -n "$control" ] && [ -d "$control" ] && [ "$(cd "$control" && pwd -P)" != "$root" ] && [ -f "$control/docs/road-map.yaml" ]; then
           json "$control/docs/road-map.yaml" "$work/system.json"
         fi
-        jq -n -c --arg root "$root" --argjson team "$team" \
+        jq -n -c --arg root "$root" --argjson team "$team" --arg form "$form" \
           --slurpfile road "$work/road.json" --slurpfile hierarchy "$work/hierarchy.ndjson" \
           --slurpfile architecture "$work/architecture.json" --slurpfile ends "$work/ends.ndjson" \
           --slurpfile rollup "$work/rollup.json" --slurpfile aggregate "$work/aggregate.json" --slurpfile system "$work/system.json" '
-          {root: $root, road_map: $road[0], hierarchy: $hierarchy, architecture: $architecture[0], team: $team,
+          {root: $root, form: $form, road_map: $road[0], hierarchy: $hierarchy, architecture: $architecture[0], team: $team,
            sprint_ends: $ends, rollup: $rollup[0], aggregate: $aggregate[0], system_road_map: $system[0]}'
       - plan-corpus
     argv:
@@ -218,7 +248,7 @@ tools:
       - {field: aggregate, positional: true, position: 3, source: $from(request).aggregate, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: Read the checkout's road map, hierarchy, ARCHITECTURE components, sprint-end summaries, and the period's rollup or aggregate with yq, and the control checkout's road map, refusing a document still in Markdown.
+    description: Read the checkout's road map and the period's rollup or aggregate with yq, its hierarchy, ARCHITECTURE components, and sprint-end summaries in Markdown through the corpus unit's view or in YAML with yq, and the control checkout's road map, refusing a document held in both forms or that does not parse (st007).
     signature:
       input: builtin.Message<sdlc-manager-plan-types.CorpusInput>
       emits:
@@ -236,7 +266,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: CorpusRefused, condition: 'a document is still Markdown, does not parse, or the named rollup or aggregate is not there', message_shape: <the reason and its fix>, state_after_failure: nothing was read or written}
+      - {signal: CorpusRefused, condition: 'the road map is Markdown, a document is held in both forms or does not parse, or the named rollup or aggregate is not there', message_shape: <the reason and its fix>, state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: 'sh, yq, or jq cannot run', message_shape: 'plan_corpus: <error>', state_after_failure: nothing was read or written}
 
   - name: plan_forge

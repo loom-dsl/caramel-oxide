@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: MIT
 # What choosing a data issue's sprint reads from GitHub (st012): the caller,
 # the repository's milestones, a sprint's Start line in its description
-# beside its due date, and the sprints that ended, their kind::release issue
-# closed in the repository or the system repository, as the Go words'
-# program.SprintMilestone read them through the tracker. gh reads it all, so
+# beside its due date, and the sprints that ended, their sprint-end issue
+# (type::sprint, or a recurring kind::release one) closed as completed in the
+# repository or the system repository, or the system repository's release
+# issue, as the Go words' program.SprintMilestone read them through the
+# tracker; one closed as not planned ended no sprint (GH-188), and a member
+# repository's artifact release issue ends none (GH-260). gh reads it all, so
 # the milestones and issues page past GitHub's hundred. A machine labels the
 # step facts; it reads the steps labelled request and control.
 kind: tool-declaration
@@ -31,14 +34,31 @@ tools:
           --jq '.[] | {number, title, state, description: (.description // ""), due_on: (.due_on // "")}' > "$work/milestones" 2> "$work/err" \
           || refuse "gh cannot read $project's milestones: $(cat "$work/err")"
         : > "$work/released"
-        released() {
-          gh api --paginate "repos/$1/issues?state=closed&labels=kind%3A%3Arelease&per_page=100" \
-            --jq '.[] | .milestone.title // empty' >> "$work/released" 2> "$work/err"
+        # closed REPO LABEL FILTER appends the milestones of REPO's issues
+        # closed as completed under LABEL that FILTER keeps.
+        closed() {
+          gh api --paginate "repos/$1/issues?state=closed&labels=$2&per_page=100" \
+            --jq ".[] | select(.state_reason != \"not_planned\") | $3 | .milestone.title // empty" >> "$work/released" 2> "$work/err"
         }
-        released "$project" || refuse "gh cannot read $project's closed release issues: $(cat "$work/err")"
-        # A system repository GitHub does not hold adds no ended sprint.
+        # ended REPO MEMBER reads the sprints REPO ended: a closed sprint-end
+        # issue (type::sprint, or a recurring kind::release one), and, in the
+        # system repository, its program release issue. A member repository
+        # cuts an artifact release per version inside the sprint; that
+        # kind::release issue ends no sprint (GH-260).
+        ended() {
+          closed "$1" type%3A%3Asprint . || return 1
+          if [ "$2" = member ]; then
+            closed "$1" kind%3A%3Arelease 'select(any(.labels[]?; .name == "type::recurring"))'
+          else
+            closed "$1" kind%3A%3Arelease .
+          fi
+        }
         if [ -n "$system" ] && [ "$system" != "$project" ]; then
-          released "$system" || grep -q 'HTTP 404' "$work/err" || refuse "gh cannot read $system's closed release issues: $(cat "$work/err")"
+          ended "$project" member || refuse "gh cannot read $project's closed sprint-end issues: $(cat "$work/err")"
+          # A system repository GitHub does not hold adds no ended sprint.
+          ended "$system" system || grep -q 'HTTP 404' "$work/err" || refuse "gh cannot read $system's closed release issues: $(cat "$work/err")"
+        else
+          ended "$project" system || refuse "gh cannot read $project's closed release issues: $(cat "$work/err")"
         fi
         jq -n --compact-output --arg caller "$caller" --arg today "$(date +%Y-%m-%d)" \
           --slurpfile milestones "$work/milestones" --rawfile released "$work/released" \
@@ -49,7 +69,7 @@ tools:
       - {field: system, positional: true, position: 2, source: $from(control).system, optional: true, default: "-"}
     visibility: internal
     category: boundary
-    description: "Read what filing and admitting need from GitHub: the caller, the repository's milestones, and the sprints whose release or sprint-end issue is closed in it or the system repository."
+    description: "Read what filing and admitting need from GitHub: the caller, the repository's milestones, and the sprints whose sprint-end issue is closed as completed in it or the system repository, or whose release issue is in the system repository; one closed as not planned ends no sprint (GH-188), and a member repository's artifact release issue ends none (GH-260)."
     signature:
       input: builtin.Message<sdlc-manager-sprint-types.FactsInput>
       emits:

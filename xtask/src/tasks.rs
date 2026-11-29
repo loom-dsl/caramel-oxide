@@ -8,7 +8,6 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 
 use crate::ReleaseId;
-use crate::audit;
 use crate::vendor;
 
 /// The core crate, which performs no I/O and so builds for wasm32.
@@ -40,7 +39,7 @@ type Stage<'a> = (&'a str, Box<dyn FnOnce() -> Result<()> + 'a>);
 /// when cargo reports a test failure.
 pub fn test_release(rel: ReleaseId) -> Result<()> {
     let target = rel.target_name();
-    let dir = audit::workspace_root().join("tests").join(&target);
+    let dir = crate::workspace_root().join("tests").join(&target);
     if !dir.is_dir() {
         bail!(
             "release {rel} has no integration tests: expected a directory at tests/{target}/ \
@@ -52,8 +51,9 @@ pub fn test_release(rel: ReleaseId) -> Result<()> {
 }
 
 /// Runs the full gate: formatting, lints, the vendored specification against
-/// its pin, tests, the core's wasm32 build, the wasm32 smoke test, the
-/// specification audit, then advisories.
+/// its pin, tests, the core's wasm32 build, the wasm32 smoke test, then
+/// advisories. The corpus under docs/ is gated by sdlc-manager's check, so
+/// no stage reads it (GH-141).
 ///
 /// The pin check runs before the tests, which read the vendored copy, so a
 /// drifted copy is reported as drift rather than as a failing snapshot.
@@ -76,7 +76,6 @@ pub fn ci() -> Result<()> {
             Box::new(|| cargo(&["build", "--package", CORE_CRATE, "--target", WASM_TARGET])),
         ),
         ("wasm32-smoke", Box::new(wasm32_smoke)),
-        ("audit", Box::new(audit::run)),
         ("advisories", Box::new(advisories)),
     ])
 }
@@ -286,7 +285,7 @@ mod tests {
     #[cfg(unix)]
     fn fake_tool(name: &str, exit_code: i32) -> std::path::PathBuf {
         use std::os::unix::fs::PermissionsExt;
-        let dir = audit::workspace_root().join("target/advisory-fixtures");
+        let dir = crate::workspace_root().join("target/advisory-fixtures");
         fs::create_dir_all(&dir).expect("create fixture dir");
         let path = dir.join(name);
         fs::write(&path, format!("#!/bin/sh\nexit {exit_code}\n")).expect("write script");
@@ -348,7 +347,8 @@ mod tests {
         // existing stages keep their order and semantics, advisories appends.
         // GH-103 adds the spec pin before the tests that read the vendored
         // copy, and the core's wasm32 build after them; GH-111 the wasm32
-        // smoke test after the build.
+        // smoke test after the build. GH-141 drops the corpus audit, which
+        // sdlc-manager's check gates.
         let expected = [
             "fmt",
             "clippy",
@@ -356,7 +356,6 @@ mod tests {
             "test",
             "wasm32",
             "wasm32-smoke",
-            "audit",
             "advisories",
         ];
         let source = include_str!("tasks.rs");
@@ -382,45 +381,5 @@ mod tests {
             let pos_b = pos_b.unwrap_or_else(|| panic!("stage {b} missing from ci"));
             assert!(pos_a < pos_b, "stage {a} must precede {b}");
         }
-    }
-
-    /// The audit stage fails when the docs tree it reads has a defect.
-    ///
-    /// Exercises the same function `ci` calls, against a fixture tree carrying
-    /// one untraced requirement item.
-    #[test]
-    fn the_audit_stage_fails_on_a_broken_docs_tree() {
-        let docs = audit::workspace_root().join("target/ci-fixtures/broken");
-        let _ = fs::remove_dir_all(&docs);
-        for dir in ["software-requirements", "use-cases", "test-suites"] {
-            fs::create_dir_all(docs.join("specs").join(dir)).expect("create fixture dir");
-        }
-        fs::create_dir_all(docs.join("interfaces")).expect("create interfaces dir");
-        fs::write(
-            docs.join("road-map.yaml"),
-            "id: r\ntitle: t\nreleases: []\n",
-        )
-        .expect("write roadmap");
-        fs::write(
-            docs.join("SPECIFICATIONS.yaml"),
-            "id: s\ntitle: t\noverview: o\nroadmap_summary: []\nsrd_index: []\n\
-             use_case_index: []\ntest_suite_index: []\ncoverage_gaps: []\n",
-        )
-        .expect("write specifications");
-        fs::write(
-            docs.join("specs/software-requirements/srd001-untraced.yaml"),
-            "id: srd001-untraced\ntitle: t\nproblem: |\n  none\ngoals:\n  - G1: none\n\
-             requirements:\n  R1:\n    title: g\n    items:\n      - \"R1.1\": untraced\n\
-             non_goals:\n  - none\nacceptance_criteria: []\n",
-        )
-        .expect("write srd");
-
-        let err = audit::run_at(&docs).expect_err("an untraced requirement is a finding");
-        assert!(
-            err.to_string().contains("audit found"),
-            "the audit reports its findings: {err}"
-        );
-
-        let _ = fs::remove_dir_all(&docs);
     }
 }

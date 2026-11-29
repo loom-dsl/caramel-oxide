@@ -39,6 +39,8 @@ tools:
         decrypted=$(arg "$5")
         cache=$(arg "$6")
         dry_run=$(arg "$7")
+        control=$(arg "$8")
+        ref=$(arg "$9")
         # The settings file of the run's checkout carries what a request does
         # not name, as the Go words read .sdlc-manager.yaml.
         setting() {
@@ -49,6 +51,13 @@ tools:
         [ -n "$web_base" ] || web_base=$(setting web_base)
         [ -n "$cache" ] || cache=$(setting site_cache)
         [ -n "$decrypted" ] || decrypted=$(setting site_decrypted)
+        # The control checkout as read_control finds it (units/control.yaml):
+        # the request's control and ref, else the settings' control and
+        # control_ref, else the search below (GH-284).
+        if [ -z "$control" ]; then
+          control=$(setting control)
+          if [ -n "$control" ] && [ -z "$ref" ]; then ref=$(setting control_ref); fi
+        fi
         case $decrypted in true) ;; *) decrypted=false ;; esac
         case $dry_run in true) ;; *) dry_run=false ;; esac
         [ -d "$dir" ] || refuse "$dir is no reports repository checkout; name it as dir or reports in .sdlc-manager.yaml"
@@ -76,7 +85,10 @@ tools:
         # per repository, as checkout.FindTrackers finds it.
         top=$(git -C "$reports" rev-parse --show-toplevel 2> /dev/null || echo "$reports")
         system=
-        if [ -f "$top/control/trackers.yaml" ] || [ -f "$top/control/trackers.md" ]; then
+        if [ -n "$control" ]; then
+          [ -d "$control" ] || refuse "control $control is no directory; name the checkout of the program's system repository"
+          system=$(cd "$control" && pwd -P)
+        elif [ -f "$top/control/trackers.yaml" ] || [ -f "$top/control/trackers.md" ]; then
           system=$top
         else
           : > "$work/found"
@@ -96,10 +108,19 @@ tools:
           system=$(cat "$work/repos")
         fi
         [ -n "$system" ] || refuse "no system repository's checkout beside $reports holds control/trackers.yaml; check it out beside the reports repository"
+        # The site words read the checkout's files, so a ref must be the one
+        # it has checked out.
+        if [ -n "$ref" ]; then
+          at=$(git -C "$system" rev-parse --verify -q "$ref^{commit}") || refuse "$system has no ref $ref"
+          head=$(git -C "$system" rev-parse --verify -q "HEAD^{commit}" || true)
+          [ "$at" = "$head" ] || refuse "control $system has not checked out $ref; check it out there, or name the checkout that has"
+        fi
+        [ -f "$system/control/trackers.yaml" ] || [ -f "$system/control/trackers.md" ] || refuse "control $system holds no control/trackers.yaml; name the checkout of the program's system repository"
         [ -f "$system/control/trackers.yaml" ] || refuse "$system/control/trackers.md is Markdown; convert it to control/trackers.yaml with mage convert"
         jq -n -c --arg dir "$reports" --arg system "$system" --arg today "$today" --arg version "$version" --arg web_base "$web_base" \
           --arg decrypted "$decrypted" --arg cache "$cache" --arg dry_run "$dry_run" --arg lib "$lib" \
-          '{dir: $dir, system: $system, today: $today, version: $version, web_base: $web_base, decrypted: $decrypted, cache: $cache, dry_run: $dry_run, lib: $lib}'
+          --arg ref "$ref" \
+          '{dir: $dir, system: $system, today: $today, version: $version, web_base: $web_base, decrypted: $decrypted, cache: $cache, dry_run: $dry_run, lib: $lib, ref: $ref}'
       - site-request
     argv:
       - {field: dir, positional: true, position: 1, source: $from(params).dir, optional: true, default: "-"}
@@ -109,9 +130,11 @@ tools:
       - {field: decrypted, positional: true, position: 5, source: $from(params).decrypted, optional: true, default: "-"}
       - {field: cache, positional: true, position: 6, source: $from(params).cache, optional: true, default: "-"}
       - {field: dry_run, positional: true, position: 7, source: $from(params).dry_run, optional: true, default: "-"}
+      - {field: control, positional: true, position: 8, source: $from(params).control, optional: true, default: "-"}
+      - {field: ref, positional: true, position: 9, source: $from(params).ref, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the site's request (srd048): the reports checkout (dir, else the settings' reports, else the run's checkout), the system checkout beside it holding control/trackers.yaml, the day the site is drawn on, the stamp's version, the forge's web base, the site cache, whether an encrypted corpus may be copied, and the release's site library, refusing a checkout that is not there."
+    description: "Read the site's request (srd048): the reports checkout (dir, else the settings' reports, else the run's checkout), the system checkout (the request's control at its ref, else the settings' control and control_ref, else the one beside it holding control/trackers.yaml, as read_control finds it; GH-284), the day the site is drawn on, the stamp's version, the forge's web base, the site cache, whether an encrypted corpus may be copied, and the release's site library, refusing a checkout that is not there."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteInput>
       emits:
@@ -123,7 +146,7 @@ tools:
       - {exit: 1, signal: RequestRefused}
       - {default: CommandError}
     output:
-      description: "The request: dir, system, today, version, web_base, decrypted, cache, dry_run, and lib, each a string."
+      description: "The request: dir, system, today, version, web_base, decrypted, cache, dry_run, lib, and ref, each a string."
     side_effects:
       - {kind: none, target: filesystem, description: Reads the settings and finds the checkouts; nothing is written.}
     reversibility: {classification: reversible}

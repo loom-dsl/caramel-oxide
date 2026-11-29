@@ -11,12 +11,11 @@
 #![warn(clippy::pedantic)]
 #![deny(unsafe_code)]
 
-mod audit;
 mod tasks;
 mod vendor;
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use anyhow::Result;
@@ -24,6 +23,19 @@ use clap::{Parser, Subcommand};
 
 fn main() -> Result<()> {
     Cli::parse().command.run()
+}
+
+/// Returns the workspace root, one level above the xtask crate.
+///
+/// It is resolved from the manifest directory at compile time rather than
+/// from the working directory, so a task reads the same tree whichever
+/// subdirectory cargo was invoked from. This is a compile-time constant, not
+/// a runtime environment read.
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the xtask crate always sits one level below the workspace root")
+        .to_path_buf()
 }
 
 /// Build automation for caramel-oxide.
@@ -36,9 +48,6 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Validate the docs tree against the formats design.yaml defines.
-    Audit,
-
     /// Run the use-case integration tests for one release gate.
     TestRelease {
         /// Release to test, as NN.N (for example 00.1).
@@ -47,7 +56,8 @@ enum Command {
     },
 
     /// Run the full gate: fmt, clippy, the spec pin, tests, the wasm32 build,
-    /// the wasm32 smoke test, audit, then advisories.
+    /// the wasm32 smoke test, then advisories. The corpus under docs/ is
+    /// sdlc-manager's check's to gate, not xtask's (GH-141).
     Ci,
 
     /// Check the dependency tree against the `RustSec` advisory database.
@@ -69,7 +79,6 @@ enum Command {
 impl Command {
     fn run(self) -> Result<()> {
         match self {
-            Self::Audit => audit::run(),
             Self::TestRelease { rel } => tasks::test_release(rel),
             Self::Ci => tasks::ci(),
             Self::Advisories => tasks::advisories(),
@@ -184,14 +193,16 @@ mod tests {
     }
 
     // Every subcommand is implemented, so no test asserts otherwise. Each is
-    // covered where it lives: `audit` in the audit module, `test-release` and
-    // `ci` in `tasks`, `vendor-spec` and `spec-pin` in `vendor`. A test here that called `Command::Ci.run()` would spawn
+    // covered where it lives: `test-release` and `ci` in `tasks`, `vendor-spec` and `spec-pin` in `vendor`. A test here that called `Command::Ci.run()` would spawn
     // the whole pipeline, including a nested `cargo test`.
 
     #[test]
     fn cli_parses_each_subcommand() {
-        assert!(Cli::try_parse_from(["xtask", "audit"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "ci"]).is_ok());
+        assert!(
+            Cli::try_parse_from(["xtask", "audit"]).is_err(),
+            "the corpus audit is gone (GH-141)"
+        );
         assert!(Cli::try_parse_from(["xtask", "test-release", "--rel", "00.1"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "spec-pin"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "vendor-spec"]).is_ok());

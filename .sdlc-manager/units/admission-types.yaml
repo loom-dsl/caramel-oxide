@@ -17,6 +17,9 @@ types:
         control:
           description: The control files as read_control read them.
           type: string
+        held:
+          description: implements_held's output, as JSON.
+          type: string
   - name: Subject
     schema:
       description: An issue as admission reads it, filed or about to be.
@@ -63,4 +66,22 @@ types:
           items: {type: string}
         note:
           description: The admission comment a refusal leaves, headed by the lint marker; empty when admitted.
+          type: string
+  - name: HeldInput
+    schema:
+      type: object
+      properties:
+        project:
+          description: The issue's repository, owner/name.
+          type: string
+        subject:
+          description: The issue as admission reads it, as JSON.
+          type: string
+  - name: Held
+    schema:
+      type: object
+      required: [missing]
+      properties:
+        missing:
+          description: Why the document the Implements line names is not there, or empty.
           type: string

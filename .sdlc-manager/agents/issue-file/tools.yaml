@@ -8,8 +8,13 @@ tools:
   - read_control
   - sprint_facts
   - file_derive
+  - implements_held
   - admission_lint
   - admission_refused
   - github_create_issue
   - github_create_comment
   - file_report
+  - take_wanted
+  - take_pop
+  - take_result
+  - take_refused

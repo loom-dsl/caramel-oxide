@@ -29,7 +29,7 @@ tools:
     args:
       - -n
       - --compact-output
-      - '[$ARGS.positional[] | if . == "-" then "" else . end] as $v | {"dir": ($v[0] // ""), "today": ($v[1] // ""), "version": ($v[2] // ""), "web_base": ($v[3] // ""), "decrypted": ($v[4] // ""), "cache": ($v[5] // ""), "dry_run": ($v[6] // "")}'
+      - '[$ARGS.positional[] | if . == "-" then "" else . end] as $v | {"dir": ($v[0] // ""), "today": ($v[1] // ""), "version": ($v[2] // ""), "web_base": ($v[3] // ""), "decrypted": ($v[4] // ""), "cache": ($v[5] // ""), "dry_run": ($v[6] // ""), "control": ($v[7] // ""), "ref": ($v[8] // "")}'
       - --args
     argv:
       - {field: dir, positional: true, position: 1, source: $from(seed).dir, optional: true, default: "-"}
@@ -39,9 +39,11 @@ tools:
       - {field: decrypted, positional: true, position: 5, source: $from(seed).decrypted, optional: true, default: "-"}
       - {field: cache, positional: true, position: 6, source: $from(seed).cache, optional: true, default: "-"}
       - {field: dry_run, positional: true, position: 7, source: $from(seed).dry_run, optional: true, default: "-"}
+      - {field: control, positional: true, position: 8, source: $from(seed).control, optional: true, default: "-"}
+      - {field: ref, positional: true, position: 9, source: $from(seed).ref, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "The request's parameters this profile reads, each empty when the request names none: dir, the reports repository's checkout; today, the day the site is drawn on; version, the stamp's; web_base, the forge's web root; decrypted, true to copy an encrypted corpus; cache, where each tag's corpus is kept; and dry_run, true to write nothing."
+    description: "The request's parameters this profile reads, each empty when the request names none: dir, the reports repository's checkout; today, the day the site is drawn on; version, the stamp's; web_base, the forge's web root; decrypted, true to copy an encrypted corpus; cache, where each tag's corpus is kept; dry_run, true to write nothing; and control and ref, the system repository's checkout and the ref it is read at (GH-284)."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteFields>
       emits:

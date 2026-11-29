@@ -84,6 +84,19 @@ tools:
     args:
       - -c
       - |-
+        # The branch's local head goes to origin first, fast-forward only, so
+        # its pull request shows the work the merge delivers (GH-238). Never
+        # forced: git refuses a push that is not a fast-forward, and then
+        # nothing merges. Under require_approval nothing is pushed: the
+        # approval covers the head on origin, which the reviewer read.
+        if [ "$2" = "refs/heads/$5" ] && [ "$6" != "true" ]; then
+          if ! out=$(git -C "$1" push -q origin "refs/heads/$5:refs/heads/$5" 2>&1); then
+            here=$(git -C "$1" rev-parse -q --verify "refs/heads/$5")
+            there=$(git -C "$1" ls-remote origin "refs/heads/$5" 2> /dev/null | cut -f1)
+            echo "origin refused the push of $5, so nothing merged: the branch's head $here is not a fast-forward of origin's $there, and merge never force-pushes; bring the branch level with origin's and merge again: $out"
+            exit 1
+          fi
+        fi
         if out=$(git -C "$1" merge -q --no-ff "$2" -m "$3" 2>&1); then
           git -C "$1" rev-parse HEAD
           exit 0
@@ -99,9 +112,11 @@ tools:
       - {field: ref, positional: true, position: 2, source: $from(gate).ref}
       - {field: message, positional: true, position: 3, source: $from(gate).message}
       - {field: base, positional: true, position: 4, source: $from(gate).base}
+      - {field: branch, positional: true, position: 5, source: $from(gate).branch}
+      - {field: require_approval, positional: true, position: 6, source: $from(gate).require_approval}
     visibility: internal
     category: boundary
-    description: Merge the branch --no-ff into the default branch of the main checkout with the message the gates wrote, citing the issue and each closes (srd013 R5.7, R11.3); a merge that does not apply is aborted.
+    description: Push the branch's local head to origin, fast-forward only and not under require_approval, then merge the branch --no-ff into the default branch of the main checkout with the message the gates wrote, citing the issue and each closes (srd013 R5.7, R11.3); a merge that does not apply is aborted.
     signature:
       input: builtin.Message<sdlc-manager-merge-branch-types.MergeInput>
       emits:
@@ -116,10 +131,12 @@ tools:
       description: The merge commit.
     side_effects:
       - {kind: filesystem_write, target: the main checkout, description: Makes the merge commit on the default branch.}
+      - {kind: external_api, target: origin, description: "Pushes the issue's branch, fast-forward only."}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: 'Before the push a person resets the default branch to origin''s; a re-run finds the merge and pushes it.'}
     errors:
       - {signal: MergeRefused, condition: the merge conflicts or git refuses it, message_shape: 'the merge of <ref> into <base> does not apply, so nothing merged: <git''s output>', state_after_failure: the merge is aborted and the default branch is as it was}
+      - {signal: MergeRefused, condition: 'origin refuses the push of the branch, its head not a fast-forward of origin''s', message_shape: 'origin refused the push of <branch>, so nothing merged: the branch''s head <commit> is not a fast-forward of origin''s <commit> ...', state_after_failure: nothing was pushed or merged}
       - {signal: CommandError, condition: sh cannot start, message_shape: 'deliver_merge: <error>', state_after_failure: nothing merged}
 
   - name: deliver_push

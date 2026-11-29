@@ -30,17 +30,22 @@ tools:
         # agent-kernel expands each dollar-brace reference first.
         exec 2> "$work/log"
         export LC_ALL=C
-        src=$1 lib=$2 today=$3
-        jq -n -c -L "$lib" --arg today "$today" --slurpfile road "$src/road.json" --slurpfile ms "$src/milestones.json" --slurpfile reg "$src/registry.json" '
+        src=$1 lib=$2 today=$3 control=$4 ref=$5
+        [ "$ref" != - ] || ref=
+        # The reports words read the control site_request resolved, at its
+        # ref, never a checkout search of their own (GH-284).
+        jq -n -c -L "$lib" --arg today "$today" --arg control "$control" --arg ref "$ref" --slurpfile road "$src/road.json" --slurpfile ms "$src/milestones.json" --slurpfile reg "$src/registry.json" '
           include "timeline"; include "status";
           ($road[0] // {} | releases($ms[0])) as $releases
           | period($releases; $today) as $p
-          | {project: ($reg[0].system // ""), artifact: "corpus", from: $p.from, to: $p.to, date: $today}'
+          | {project: ($reg[0].system // ""), artifact: "corpus", from: $p.from, to: $p.to, date: $today, control: $control, ref: $ref}'
       - site-period
     argv:
       - {field: src, positional: true, position: 1, source: $from(sources).dir}
       - {field: lib, positional: true, position: 2, source: $from(site).lib}
       - {field: today, positional: true, position: 3, source: $from(site).today}
+      - {field: system, positional: true, position: 4, source: $from(site).system}
+      - {field: ref, positional: true, position: 5, source: $from(site).ref, optional: true, default: "-"}
     visibility: internal
     category: word
     description: "Name the sprint the status pages report on (srd048 R4): the release's whose sprint holds today, else the latest begun, as ISO weeks, this week alone when no release has a sprint, with the system repository as the project, as the weekly reports' words read their request."
@@ -53,7 +58,7 @@ tools:
       - {exit: 0, signal: PeriodRead, parse: json}
       - {default: CommandError}
     output:
-      description: "The reports words' request: project, artifact, from, to, and date."
+      description: "The reports words' request: project, artifact, from, to, date, and the control and ref site_request resolved (GH-284)."
     side_effects:
       - {kind: none, target: sources, description: Reads the site's sources; nothing is written.}
     reversibility: {classification: reversible}
@@ -95,7 +100,9 @@ tools:
         # forge where an encrypted corpus is withheld (archLinks, withheld).
         encrypted() { git -C "$1" check-attr filter -- "$2" 2> /dev/null | grep -q ': git-crypt$'; }
         withheld=false
-        if [ "$decrypted" != true ] && { encrypted "$top" docs/VISION.yaml || encrypted "$top" docs/ARCHITECTURE.yaml; } && ! encrypted "$dir" site/index.md; then withheld=true; fi
+        # held DOC: the document as the system holds it, Markdown, else YAML.
+        held() { if [ -f "$top/docs/$1.md" ]; then echo "docs/$1.md"; else echo "docs/$1.yaml"; fi; }
+        if [ "$decrypted" != true ] && { encrypted "$top" "$(held VISION)" || encrypted "$top" "$(held ARCHITECTURE)"; } && ! encrypted "$dir" site/index.md; then withheld=true; fi
         (cd "$top/docs" && for f in *.yaml *.md; do [ -f "$f" ] && echo "$f" | sed 's/\.yaml$/.md/'; done) | sort -u | jq -R -s -c 'split("\n") | map(select(. != ""))' > "$work/held.json"
         # The program's latest rollup the system repository holds.
         latest=$(ls "$top"/status/rollups/*/*-program.yaml 2> /dev/null | awk -F/ '{print $NF "\t" $0}' | sort | tail -n 1 | cut -f2)

@@ -205,9 +205,9 @@ traceability:
 
   reference_paths:
     - "Architecture: docs/ARCHITECTURE.yaml"
-    - "SRDs: docs/specs/software-requirements/srd*.yaml"
-    - "Use cases: docs/specs/use-cases/rel*-uc*-*.yaml"
-    - "Test suites (YAML specs): docs/specs/test-suites/test-rel-*.yaml"
+    - "SRDs: docs/specs/software-requirements/srd*.md"
+    - "Use cases: docs/specs/use-cases/rel*-uc*-*.md"
+    - "Test suites (Markdown specs): docs/specs/test-suites/test-rel*-*.md"
     - "Release tests (Rust): tests/rel*/uc*.rs"
     - "Engineering guidelines: docs/engineering/eng*.yaml"
     - "Vision: docs/VISION.yaml"
@@ -225,9 +225,8 @@ build_and_test:
 
     Composite gates run through xtask, which is itself cargo:
 
-      cargo xtask ci                    # fmt, clippy, test, audit, advisories
+      cargo xtask ci                    # fmt, clippy, spec pin, test, wasm32, advisories
       cargo xtask advisories            # dependency advisory check alone
-      cargo xtask audit                 # validate the docs tree
       cargo xtask test-release --rel NN.N  # one release's integration tests
 
     Binaries land in target/, which is git-ignored. The split is by kind:
@@ -334,8 +333,8 @@ sections:
       pass before a task is complete: cargo fmt --check, cargo clippy with
       warnings denied, cargo build, and cargo test. Every test must pass on its
       first run. Composite gates run through xtask, a workspace binary invoked
-      by cargo alias: cargo xtask ci chains all four, the docs audit, and
-      the dependency advisory check, and cargo xtask test-release runs one
+      by cargo alias: cargo xtask ci chains all four, the spec pin, the
+      wasm32 builds, and the dependency advisory check, and cargo xtask test-release runs one
       release's integration tests. The advisory stage uses cargo-audit when
       installed and skips with a notice when absent, so the gate itself
       needs nothing beyond cargo.

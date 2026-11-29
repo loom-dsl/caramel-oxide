@@ -52,6 +52,9 @@ types:
         system:
           description: The system repository as owner/name; empty is the control checkout's origin.
           type: string
+        take:
+          description: With true, pop runs on the filed issue as the run's child, so the run files and takes it at once (GH-237).
+          type: string
         title:
           description: The issue's title.
           type: string
@@ -66,15 +69,19 @@ types:
     schema:
       description: The request as file_request reads it, with the body's text.
       type: object
-      required: [project, owner, name, title, text, labels, paths, plane, kind, component, type, milestone, due, control, ref, system]
+      required: [project, owner, name, title, text, labels, paths, plane, kind, component, type, milestone, due, control, ref, system, take]
       properties:
         project: {type: string}
         owner: {type: string}
         name: {type: string}
         title: {type: string}
         text:
-          description: The body file's text, or the body the request passes.
+          description: The body file's text, or the body the request passes, with the link-line targets the request settles exactly written out (GH-247).
           type: string
+        fixes:
+          description: Each link-line target file_request wrote out, as what it was and what it is.
+          type: array
+          items: {type: string}
         labels:
           description: The labels the request names, empty when they are derived.
           type: array
@@ -89,6 +96,7 @@ types:
         control: {type: string}
         ref: {type: string}
         system: {type: string}
+        take: {type: string}
   - name: FileSubject
     schema:
       description: The issue to file, as admission reads it, and how its labels and milestone were decided.
@@ -129,6 +137,10 @@ types:
         derived: {type: object}
         milestone: {type: string}
         milestone_reason: {type: string}
+        fixes:
+          description: Each fix the run made to the body before its lint, the request settling it exactly (GH-247).
+          type: array
+          items: {type: string}
         dry_run: {type: boolean}
   - name: DeriveInput
     schema:

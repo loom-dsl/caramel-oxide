@@ -16,6 +16,7 @@ types:
         force: {type: string, description: '"true" replaces the files a person edited.'}
         dry_run: {type: string, description: '"true" reports what install would do and writes nothing.'}
         release_dir: {type: string, description: 'The release to vendor: a checkout of sdlc-manager, or a directory install.sh unpacked. (source is a reserved selector field on agent-kernel.)'}
+        home: {type: string, description: 'The directory install.sh installed a release into, as its --home names it; read when the request names no release_dir, ahead of the settings and the data home (GH-192).'}
         parameters: {type: object, description: A wrapped request.}
   - name: InstallRequest
     schema:
@@ -79,6 +80,7 @@ types:
         agents: {type: string}
         units: {type: string}
         roster: {type: string}
+        templates: {type: string}
   - name: Rendered
     schema:
       type: object
@@ -95,6 +97,21 @@ types:
               head: {type: string, description: The Agent Skills front matter.}
               body: {type: string}
               digest: {type: string, description: 'The sha256 of the front matter and body, which the stamp records.'}
+        hooks:
+          type: array
+          description: The claude agent's hook scripts from the release's templates/claude/hooks (GH-224).
+          items:
+            type: object
+            required: [agent, name, body, digest]
+            properties:
+              agent: {type: string}
+              name: {type: string}
+              body: {type: string}
+              digest: {type: string, description: 'The sha256 of the script, which its stamp records.'}
+              event: {type: string, description: 'The Claude Code hook event its claude-hook line names, PostToolUse by default.'}
+              matcher: {type: string}
+              timeout: {type: number}
+        settings: {description: 'The hook entries the scripts name, for the project''s .claude/settings.json; null when the release ships no hook.'}
   - name: SkillsPlanInput
     schema:
       type: object
@@ -151,7 +168,6 @@ types:
     schema:
       type: object
       properties:
-        vendored: {type: string}
         skills: {type: string}
   - name: Report
     schema:

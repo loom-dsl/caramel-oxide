@@ -7,12 +7,11 @@ publish = false
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 # Archived upstream; 0.9.34 is the final release, so this range cannot move.
-# ARCHITECTURE.yaml's technology_choices say why: its forks are worse (YAML
-# parsing), and it stays in xtask, never parsing a Loom document (the docs audit).
+# ARCHITECTURE's technology_choices say why: its forks are worse (YAML
+# parsing), and it stays in xtask, reading and writing only the vendored
+# specification's pin.yaml, never a Loom document.
 serde_yaml = "0.9"
 # The vendored specification's pin records each file's SHA-256 (GH-103).
 sha2 = "=0.11.2"
-thiserror = "2"

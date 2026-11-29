@@ -99,11 +99,8 @@ types:
       properties:
         artifact:
           type: string
-        local:
-          description: The checkout's tags, one a line.
-          type: string
-        remote:
-          description: remote_tags' output, the tags origin holds.
+        policy:
+          description: release_policy's output. Origin's tags come on stdin and the checkout's from git (GH-280).
           type: string
   - name: Candidate
     schema:
@@ -161,7 +158,8 @@ types:
     schema:
       type: object
       properties:
-        commits:
+        latest:
+          description: release_latest's output. The commits come on stdin (GH-280).
           type: string
         chosen:
           description: The request's version, a candidate chosen over the recommendation, or blank.

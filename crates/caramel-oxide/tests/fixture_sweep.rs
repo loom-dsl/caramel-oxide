@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! The fixture sweep over Loom 2.0.0's static statements, as
-//! docs/specs/test-suites/test-fixture-sweep.yaml specifies it.
+//! docs/specs/test-suites/test-rel99.0-fixture-sweep.md specifies it.
 //!
 //! The fixture set is every `assertion: fixture` entry of an active static
 //! statement of the vendored v2.0/language.yaml. Each fixture is the one entry
@@ -21,7 +21,7 @@
 //! set names is decided, so a fixture left pending fails the sweep, as does
 //! any fixture decided against its verdict.
 //!
-//! One test function per statement, named as the suite's `test_fn`, sweeps
+//! One test function per statement, named as the suite's case `test`, sweeps
 //! that statement's fixtures; `fixture_sweep_summary` sweeps them all and
 //! prints the counts by statement group. Run it with `-- --nocapture` to see
 //! each fixture's line.

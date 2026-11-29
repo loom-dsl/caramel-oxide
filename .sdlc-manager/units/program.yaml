@@ -3,8 +3,10 @@
 # The program-wide words (st017 R1.4, R1.6; srd043 R6-R8), as declarations
 # over sh, git, gh, yq, and jq on the stock agent-kernel, with no
 # sdlc-manager binary (tpm ARCHITECTURE decision 8): setup's system checkout,
-# the registry the YAML subsystem SRDs and control/program.yaml declare,
-# checkouts, reconcile's sweep and its issues, and roll.
+# the registry the subsystem SRDs and control/program.yaml declare,
+# checkouts, reconcile's sweep and its issues, and roll. A Markdown corpus
+# document reads through the corpus unit's view, run with agent-kernel from
+# PATH (st007, ARCHITECTURE decision 17).
 #
 # roll runs the release's upgrade profile in each repository's worktree by
 # calling agent-kernel from PATH, where declarative-agents' install.sh puts
@@ -113,12 +115,32 @@ tools:
           "" | /* | .*) refuse "$root has no forge origin to name the registered repositories by; run from the system repository's checkout" ;;
         esac
         srds=$root/docs/specs/software-requirements
+        # A subsystem SRD is Markdown with marker tags, else YAML, never both
+        # (st007, ARCHITECTURE decision 17): when one is Markdown, all read
+        # through the corpus unit's view, which mirrors the checkout with each
+        # one's tree at its path as .yaml.
+        for f in "$srds"/srd*.md; do
+          [ -f "$f" ] || continue
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          if [ -z "$agents" ]; then
+            for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+              if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+            done
+          fi
+          [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the subsystem SRDs in $root are Markdown, and no corpus-view profile is vendored here to read them; take the release that reads Markdown with the upgrade"
+          command -v agent-kernel > /dev/null || refuse "the subsystem SRDs in $root are Markdown, and agent-kernel is not on PATH to read them"
+          jq -n -c --arg dir "$root" --arg out "$work/view" --arg agents "$agents" '{dir: $dir, paths: ["docs/specs/software-requirements"], out: $out, profiles: $agents}' > "$work/view.json" || exit 1
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err" \
+            || refuse "the subsystem SRDs in $root do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+          srds=$work/view/docs/specs/software-requirements
+          break
+        done
         : > "$work/srds.ndjson"
         for f in "$srds"/srd*.yaml; do
           [ -f "$f" ] || continue
           yq -o=json -I=0 '{"id": (.id // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "/")}]}' "$f" >> "$work/srds.ndjson" || exit 1
         done
-        [ -s "$work/srds.ndjson" ] || refuse "the registry names no repositories: $root holds no YAML subsystem SRD under docs/specs/software-requirements"
+        [ -s "$work/srds.ndjson" ] || refuse "the registry names no repositories: $root holds no subsystem SRD under docs/specs/software-requirements"
         echo '{}' > "$work/program.json"
         if [ -f "$root/control/program.yaml" ]; then yq -o=json -I=0 '.' "$root/control/program.yaml" > "$work/program.json" || exit 1; fi
         # Each registered repository: the teams' SRDs' scrum repositories and
@@ -180,7 +202,7 @@ tools:
       - registry_read
     visibility: internal
     category: word
-    description: "Read the program's registry from the system checkout (GH-2812, GH-2813, GH-2822): the YAML subsystem SRDs' scrum repositories and components, the system's own excepted, and the site repository control/program.yaml names; each one's clone URL, its checkout's place at the system checkout's group path, and where it is checked out, by its origin; and what the program declares - the registered repositories, the system SRD's other implementation targets, and the group's repositories control/program.yaml lists under non_program_repositories (GH-2923). It refuses a checkout with no forge origin or no SRD."
+    description: "Read the program's registry from the system checkout (GH-2812, GH-2813, GH-2822): the subsystem SRDs' scrum repositories and components, in Markdown or YAML, the system's own excepted, and the site repository control/program.yaml names; each one's clone URL, its checkout's place at the system checkout's group path, and where it is checked out, by its origin; and what the program declares - the registered repositories, the system SRD's other implementation targets, and the group's repositories control/program.yaml lists under non_program_repositories (GH-2923). It refuses a checkout with no forge origin or no SRD."
     signature:
       input: builtin.Message<sdlc-manager-program-types.RegistryInput>
       emits:
@@ -216,12 +238,32 @@ tools:
           "" | /* | .*) refuse "$root has no forge origin to name the registered repositories by; run from the system repository's checkout" ;;
         esac
         srds=$root/docs/specs/software-requirements
+        # A subsystem SRD is Markdown with marker tags, else YAML, never both
+        # (st007, ARCHITECTURE decision 17): when one is Markdown, all read
+        # through the corpus unit's view, which mirrors the checkout with each
+        # one's tree at its path as .yaml.
+        for f in "$srds"/srd*.md; do
+          [ -f "$f" ] || continue
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          if [ -z "$agents" ]; then
+            for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+              if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+            done
+          fi
+          [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the subsystem SRDs in $root are Markdown, and no corpus-view profile is vendored here to read them; take the release that reads Markdown with the upgrade"
+          command -v agent-kernel > /dev/null || refuse "the subsystem SRDs in $root are Markdown, and agent-kernel is not on PATH to read them"
+          jq -n -c --arg dir "$root" --arg out "$work/view" --arg agents "$agents" '{dir: $dir, paths: ["docs/specs/software-requirements"], out: $out, profiles: $agents}' > "$work/view.json" || exit 1
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err" \
+            || refuse "the subsystem SRDs in $root do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+          srds=$work/view/docs/specs/software-requirements
+          break
+        done
         : > "$work/srds.ndjson"
         for f in "$srds"/srd*.yaml; do
           [ -f "$f" ] || continue
           yq -o=json -I=0 '{"id": (.id // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "/")}]}' "$f" >> "$work/srds.ndjson" || exit 1
         done
-        [ -s "$work/srds.ndjson" ] || refuse "the registry names no repositories: $root holds no YAML subsystem SRD under docs/specs/software-requirements"
+        [ -s "$work/srds.ndjson" ] || refuse "the registry names no repositories: $root holds no subsystem SRD under docs/specs/software-requirements"
         echo '{}' > "$work/program.json"
         if [ -f "$root/control/program.yaml" ]; then yq -o=json -I=0 '.' "$root/control/program.yaml" > "$work/program.json" || exit 1; fi
         # Each registered repository: the teams' SRDs' scrum repositories and
@@ -432,8 +474,33 @@ tools:
             finding "$project" "$srd's initiative item names $initiative, which the system repository does not hold; fix the item or add the document"
           fi
           # A parent pinned by URL to a project the registry does not name, or to a
-          # document its checkout does not hold (GH-2738, GH-2811).
-          for f in "$dir"/docs/specs/initiatives/*.yaml "$dir"/docs/specs/epics/*.yaml "$dir"/docs/specs/features/*.yaml "$dir"/docs/specs/stories/*.yaml; do
+          # document its checkout does not hold (GH-2738, GH-2811). A document is
+          # Markdown with marker tags, else YAML (st007, ARCHITECTURE decision 17):
+          # the checkout's Markdown ones read through the corpus unit's view,
+          # which mirrors it with each one's tree at its path as .yaml, and a pin
+          # to either form finds the document in the other.
+          docs=$dir
+          rm -rf "$work/view"
+          if ls "$dir"/docs/specs/initiatives/*.md "$dir"/docs/specs/epics/*.md "$dir"/docs/specs/features/*.md "$dir"/docs/specs/stories/*.md 2> /dev/null | grep -Eq '/(in|ep|ft|st)[0-9][^/]*[.]md$'; then
+            agents=$(printenv SDLC_MANAGER_AGENTS || true)
+            if [ -z "$agents" ]; then
+              for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+                if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+              done
+            fi
+            if [ -z "$agents" ] || [ ! -f "$agents/corpus-view/profile.yaml" ] || [ -z "$kernel" ]; then
+              finding "$project" "its planning documents are Markdown, and no corpus-view profile is vendored in $root, or no agent-kernel is on PATH, to read them; take the release that reads Markdown with the upgrade"
+            else
+              jq -n -c --arg dir "$dir" --arg out "$work/view" --arg agents "$agents" \
+                '{dir: $dir, paths: ["docs/specs/initiatives", "docs/specs/epics", "docs/specs/features", "docs/specs/stories"], out: $out, profiles: $agents}' > "$work/view.json" || exit 1
+              if "$kernel" --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err"; then
+                docs=$work/view
+              else
+                finding "$project" "its planning documents do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+              fi
+            fi
+          fi
+          for f in "$docs"/docs/specs/initiatives/*.yaml "$docs"/docs/specs/epics/*.yaml "$docs"/docs/specs/features/*.yaml "$docs"/docs/specs/stories/*.yaml; do
             [ -f "$f" ] || continue
             parent=$(yq -r '.context.parent // ""' "$f" 2> /dev/null || true)
             case $parent in *://*) ;; *) continue ;; esac
@@ -447,7 +514,8 @@ tools:
             fi
             target=$(jq -r --arg p "$pp" '.repositories[] | select(.project == $p) | .checkout' "$work/registry.json")
             [ "$pp" != "$system" ] || target=$root
-            if [ -n "$target" ] && [ ! -e "$target/$rel" ]; then
+            stem=$(printf '%s' "$rel" | sed -E 's/[.](md|yaml)$//')
+            if [ -n "$target" ] && [ ! -e "$target/$rel" ] && [ ! -e "$target/$stem.md" ] && [ ! -e "$target/$stem.yaml" ]; then
               finding "$project" "$id's parent pins $rel, which $pp's checkout does not hold; fix the pin or add the document"
             fi
           done

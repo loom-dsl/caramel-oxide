@@ -36,7 +36,7 @@ external_labels:
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 9
+  max_iterations: 13
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
@@ -44,6 +44,9 @@ states:
 - {name: Control, meaning: 'read_control reads the system checkout''s control files and subsystem SRDs.'}
 - {name: Program, meaning: 'reports_program reads the roster and the teams.'}
 - {name: Issues, meaning: 'reports_status_issues leaves the week''s issues.'}
+- {name: LintTargets, meaning: 'status_lint_targets names each issue the run filed, to lint (GH-39).'}
+- {name: Lint, meaning: 'lint_filed runs issue-lint as a child on each issue the run filed, as issue-file does (GH-39).'}
+- {name: LintReport, meaning: 'lint_report adds admission''s verdict on each filed issue to the report.'}
 - name: Done
   run_status: succeeded
   meaning: |
@@ -61,6 +64,11 @@ terminal_states:
 - Refused
 - Failed
 signals:
+- {name: TargetsRead, trigger: The issues the run filed are named.}
+- {name: ToolDone, trigger: issue-lint linted the issue.}
+- {name: LintsDone, trigger: Every filed issue is linted.}
+- {name: LintsFailed, trigger: 'A lint did not finish; the others ran.'}
+- {name: Reported, trigger: The report is composed.}
 - {name: Seed, trigger: 'Loop initialization.'}
 - {name: FieldsRead, trigger: 'The parameters are read.'}
 - {name: RequestRead, trigger: 'The request is read.'}
@@ -78,7 +86,7 @@ transitions:
 - {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
 - {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
 - {state: Control, signal: ControlRead, next: Program, action: reports_program, label: program}
-- {state: Program, signal: ProgramRead, next: Issues, action: reports_status_issues, summary: true}
+- {state: Program, signal: ProgramRead, next: Issues, action: reports_status_issues, label: filing, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
@@ -86,8 +94,30 @@ transitions:
 - {state: Control, signal: CommandError, next: Failed}
 - {state: Program, signal: ProgramRefused, next: Refused}
 - {state: Program, signal: CommandError, next: Failed}
-- {state: Issues, signal: StatusIssuesLeft, next: Done}
+- {state: Issues, signal: StatusIssuesLeft, next: LintTargets, action: status_lint_targets, label: lint_targets}
 - {state: Issues, signal: StatusIssuesRefused, next: Refused}
 - {state: Issues, signal: ToolFailed, next: Failed}
 - {state: Issues, signal: CommandError, next: Failed}
 - {state: Idle, signal: CommandError, next: Failed}
+- state: LintTargets
+  signal: TargetsRead
+  next: Lint
+  action: lint_filed
+  for_each:
+    items: $from(lint_targets).filed
+    as: filed
+    mode: sequential
+    failure: collect_all
+    continue_on: [ToolDone]
+    fail_on: [ToolFailed]
+    abort_on: [CommandError]
+    join:
+      next: Lint
+      label: linted
+      signals: {all_success: LintsDone, partial: LintsFailed, failed: LintsFailed, empty: LintsDone}
+- {state: LintTargets, signal: CommandError, next: Failed}
+- {state: Lint, signal: LintsDone, next: LintReport, action: lint_report, summary: true}
+- {state: Lint, signal: LintsFailed, next: LintReport, action: lint_report, summary: true}
+- {state: Lint, signal: CommandError, next: Failed}
+- {state: LintReport, signal: Reported, next: Done}
+- {state: LintReport, signal: CommandError, next: Failed}

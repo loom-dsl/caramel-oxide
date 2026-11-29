@@ -10,10 +10,11 @@ purpose: |-
   with no plan yet, and write docs/architecture-status.md for readers. Use
   when a person asks what exists, what is being built, or what is planned.
 
-  This machine has no model state: one yq and jq query of the YAML
-  documents and git's tags, which the stock agent-kernel runs (st010; tpm
-  ARCHITECTURE decisions 8 and 9). The run starts in a checkout of the
-  program; its request may name another checkout (dir).
+  This machine has no model state: one yq and jq query of the documents,
+  a Markdown one read through the corpus unit's view (st009), and git's
+  tags, which the stock agent-kernel runs (st010; tpm ARCHITECTURE
+  decisions 8 and 9). The run starts in a checkout of the program; its
+  request may name another checkout (dir).
 configuration:
   machine: plugin/agents/architecture-status/machine.yaml
   tools: plugin/agents/architecture-status/tools.yaml

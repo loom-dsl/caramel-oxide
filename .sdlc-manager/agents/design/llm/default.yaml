@@ -65,8 +65,14 @@ tools:
         Constraints:
         - Check the existing components with backlog_components first; name
           each component the design adds or changes by its id
-        - Pass only docs/ARCHITECTURE.md and files under docs/engineering/ as
-          path parameters of issue_file; never a hierarchy document, an SRD, or code
+        - Read ARCHITECTURE and the engineering documents the design changes
+          as the repository holds them: docs/ARCHITECTURE.md and
+          docs/engineering/engNN-<name>.md, Markdown with marker tags, or
+          their .yaml where the corpus is still YAML; name each by that path,
+          and say which marker-tag section of it the design changes
+        - Pass only docs/ARCHITECTURE.md (or .yaml) and files under
+          docs/engineering/ as path parameters of issue_file; never a
+          hierarchy document, an SRD, or code
         - In the system repository, design subsystem boundaries; in a team's
           repository, a component's shape
         - Ask the person only for a choice the request leaves open; ask nothing

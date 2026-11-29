@@ -22,3 +22,5 @@ target
 
 # Symlink to the shared coding-skills .claude directory
 .claude
+# This host's sdlc-manager settings: its home, and the control checkout and ref
+.sdlc-manager.yaml

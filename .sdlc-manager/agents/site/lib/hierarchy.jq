@@ -10,10 +10,14 @@
 include "site";
 include "pages";
 
+# team_doc(tm; name): the team's docs/NAME in the form the team holds,
+# Markdown when its facts say so, else YAML (GH-251).
+def team_doc($tm; $name): "docs/\($name).\(if ($tm.form // "") == "md" then "md" else "yaml" end)";
+
 def initiative_repo($tm):
   if ($tm.url // "") == "" then "Its epics and features live in \($tm.scrum), its repository.\n\n"
   else ($tm.url + "/blob/HEAD/") as $blob
-    | "Its epics and features live in [\($tm.scrum)](\($tm.url)), its repository, whose [ARCHITECTURE](\($blob)docs/ARCHITECTURE.yaml) says how they are built\(if $tm.vision then " and whose [VISION](\($blob)docs/VISION.yaml) says why" else "" end).\n\n" end;
+    | "Its epics and features live in [\($tm.scrum)](\($tm.url)), its repository, whose [ARCHITECTURE](\($blob)\(team_doc($tm; "ARCHITECTURE"))) says how they are built\(if $tm.vision then " and whose [VISION](\($blob)\(team_doc($tm; "VISION"))) says why" else "" end).\n\n" end;
 
 def source_name: if (.path // "") != "" then .path else .id end;
 
@@ -191,7 +195,7 @@ def team_page($nodes; $head; $arch):
   + (if $s.apart then "**Plans in** \($repo): its stories, Sprint Goals, sprint-end summaries, status reports, and team rollup. **Code in** \($code | join(", ")).\n\n"
          else "**Plans and codes in** \($repo)" + (if ($code | length) > 1 then ", with code also in \($code[1:] | join(", "))" else "" end) + ".\n\n" end)
   + "**Area:** \($s | area_links($arch)). A story of this scrum names only these components in its architecture; backlog check warns when one strays outside them.\n\n"
-  + (if $s.vision then (if ($s.url // "") != "" then "**Vision:** its [VISION](\($s.url)/blob/HEAD/docs/VISION.yaml) says why the team builds what it builds.\n\n" else "**Vision:** its docs/VISION.yaml says why the team builds what it builds.\n\n" end) else "" end)
+  + (if $s.vision then (if ($s.url // "") != "" then "**Vision:** its [VISION](\($s.url)/blob/HEAD/\(team_doc($s; "VISION"))) says why the team builds what it builds.\n\n" else "**Vision:** its \(team_doc($s; "VISION")) says why the team builds what it builds.\n\n" end) else "" end)
   + (if $s.points > 0 then "\($s.done) of \($s.points) story points done across \(plurals($s.stories; "story")).\n\n" else "" end)
   + ($s | goals_section($nodes; href))
   + "## Epics\n\nThe epics this scrum's features and stories serve, its own and the cross-team epics in the system repository.\n\n"

@@ -17,9 +17,10 @@
 # .sdlc-manager.yaml names the system repository and finds none is refused;
 # otherwise, with none found, the defaults srd001 fixes apply and no
 # component is read. A ref reads every file at that
-# ref with git show; none reads the working tree. A control file or subsystem
-# SRD still in Markdown is refused, since reading it as absent would apply the
-# defaults in its place.
+# ref with git show; none reads the working tree. A control file in Markdown
+# is refused, since reading it as absent would apply the defaults in its
+# place; a subsystem SRD in Markdown reads through the corpus unit's view
+# (st004, ARCHITECTURE decision 17), and one held in both forms is refused.
 #
 # A machine labels the step control; it reads the step labelled request.
 kind: tool-declaration
@@ -151,16 +152,35 @@ tools:
         : > "$work/srds.json"
         if [ -n "$control" ]; then
           srds | LC_ALL=C sort > "$work/srd-paths"
+          # A subsystem SRD is Markdown with marker tags, else YAML, never both
+          # (st004, ARCHITECTURE decision 17). The Markdown ones read through
+          # the corpus unit's view, the engine's format parser, run only when
+          # one exists.
+          sed -n -E 's/[.](md|yaml)$//p' "$work/srd-paths" | sort | uniq -d > "$work/twice"
+          if [ -s "$work/twice" ]; then
+            refuse "$(head -n 1 "$work/twice") in $control is held both as Markdown and as YAML; keep one of the two"
+          fi
+          if grep -q '/srd[^/]*[.]md$' "$work/srd-paths"; then
+            agents=$(printenv SDLC_MANAGER_AGENTS || true)
+            if [ -z "$agents" ]; then
+              for d in "$top/.sdlc-manager/agents" "$top/plugin/agents"; do
+                if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+              done
+            fi
+            [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the subsystem SRDs in $control are Markdown, and no corpus-view profile is vendored here to read them; take the release that reads Markdown with the upgrade"
+            command -v agent-kernel > /dev/null || refuse "the subsystem SRDs in $control are Markdown, and agent-kernel is not on PATH to read them"
+            jq -n -c --arg dir "$control" --arg ref "$ref" --arg out "$work/view" --arg agents "$agents" \
+              '{dir: $dir, ref: $ref, paths: ["docs/specs/software-requirements"], out: $out, profiles: $agents}' > "$work/view.json"
+            if ! agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$top" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err"; then
+              refuse "the subsystem SRDs in $control do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+            fi
+          fi
           while IFS= read -r p; do
+            case "$p" in */srd*.yaml | */srd*.md) ;; *) continue ;; esac
             case "$p" in
-              */srd*.yaml)
-                show "$p" | yq -o=json -I=0 '{"id": (.id // ""), "owner": (.context.owner // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "")}]}' >> "$work/srds.json" 2> /dev/null || true
-                ;;
-              */srd*.md)
-                y=$(echo "$p" | sed 's/\.md$/.yaml/')
-                grep -qxF "$y" "$work/srd-paths" || refuse "$p in $control is Markdown; convert it to YAML with mage convert"
-                ;;
-            esac
+              *.yaml) show "$p" ;;
+              *) cat "$work/view/$(printf '%s' "$p" | sed 's/[.]md$/.yaml/')" ;;
+            esac | yq -o=json -I=0 '{"id": (.id // ""), "owner": (.context.owner // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "")}]}' >> "$work/srds.json" 2> /dev/null || true
           done < "$work/srd-paths"
         fi
         jq -n --compact-output --arg control "$control" --arg ref "$ref" --arg system "$system" --arg origin "$origin" \
@@ -227,7 +247,7 @@ tools:
       description: A read changes nothing.
     errors:
       - signal: ControlRefused
-        condition: the control checkout is not a directory, has no such ref, is ambiguous among siblings, or holds a control file or subsystem SRD still in Markdown
+        condition: the control checkout is not a directory, has no such ref, is ambiguous among siblings, holds a control file in Markdown, holds a subsystem SRD in both forms or one whose Markdown does not read
         message_shape: <the reason and its fix>
         state_after_failure: nothing was read or written
       - signal: CommandError

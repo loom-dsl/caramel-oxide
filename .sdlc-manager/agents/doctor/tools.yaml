@@ -14,6 +14,7 @@ tools:
   - install_skills_render
   - install_skills_plan
   - scaffold_plan
+  - doctor_skills_file
   - doctor_plan
   # The repair.
   - doctor_apply

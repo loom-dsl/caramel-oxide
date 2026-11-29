@@ -13,8 +13,9 @@ purpose: |-
   This machine has no model state and no sdlc-manager binary (st015, tpm
   ARCHITECTURE decision 8): the plan-candidates template reads the request
   with jq, the control checkout, policy, and the corpus artifact's tags as
-  the release words do, the checkout's YAML documents and the latest
-  program rollup with yq, and the slipped Sprint Goals and the latest
+  the release words do, the checkout's documents, Markdown ones through
+  the corpus unit's view and YAML ones and the latest program rollup with
+  yq, and the slipped Sprint Goals and the latest
   milestone with gh, and ranks the candidates with jq. The run starts in
   the checkout of the system repository, or of a team's repository; each
   request field is a string. The rollup and aggregate parameters name the

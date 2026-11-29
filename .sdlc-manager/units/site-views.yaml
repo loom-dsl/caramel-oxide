@@ -205,10 +205,14 @@ tools:
         if [ -n "$common" ] && [ "$(basename "$common")" = .git ]; then main=$(dirname "$common"); fi
         name=$(jq -n -r -L "$lib" --arg o "$origin" --arg main "$(basename "$main")" 'include "site"; ($o | project_path) as $p | if $p == "" or ($o | startswith("/")) then $main else $p end')
         # The vision's executive summary, its first paragraph, where the
-        # site's corpus holds the vision (GH-2837).
+        # site's corpus holds the vision (GH-2837): its YAML, else its
+        # Markdown's tree as the corpus unit's view site_sources wrote reads
+        # it (st010).
         vision=
-        if [ -f "$dir/site/corpus/VISION.md" ] && [ -f "$top/docs/VISION.yaml" ]; then
-          vision=$(yq -r '.executive_summary // ""' "$top/docs/VISION.yaml" 2> /dev/null | awk 'BEGIN { RS = "" } NR == 1 { print; exit }' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
+        tree=$top/docs/VISION.yaml
+        [ ! -f "$src/corpus/docs/VISION.yaml" ] || tree=$src/corpus/docs/VISION.yaml
+        if [ -f "$dir/site/corpus/VISION.md" ] && [ -f "$tree" ]; then
+          vision=$(yq -r '.executive_summary // ""' "$tree" 2> /dev/null | awk 'BEGIN { RS = "" } NR == 1 { print; exit }' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
         fi
         jq -n -c -L "$lib" --slurpfile f "$facts" --arg name "$name" --arg vision "$vision" 'include "site"; include "pages"; include "views"; {pages: {"site/overview.md": overview_page($f[0]; $name; $vision)}}' > "$work/pages.json"
         stage=$(mktemp -d)

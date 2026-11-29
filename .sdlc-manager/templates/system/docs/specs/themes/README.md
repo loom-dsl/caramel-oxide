@@ -8,8 +8,8 @@ progress is the progress of the initiatives under it.
 
 ## Documents here
 
-- Name: `thNNN-short-name.yaml`, numbered in order and never reused.
-- Format: a YAML document that passes this level's schema in .sdlc-manager/schemas, with the fields docs/constitutions/design.md lists for this level; the draft skill drafts one in that layout.
+- Name: `thNNN-short-name.md`, numbered in order and never reused.
+- Format: a Markdown document with the marker tags of this level's format, which reads back within this level's schema in .sdlc-manager/schemas, with the fields docs/constitutions/design.md lists for this level; the draft skill drafts one in that layout.
 - Status: `to_be_agreed` while it is drafted, `agreed` once it passes review, and `retired` when it is replaced. Only agreed documents are planned and rolled up. A retired document keeps its path, because links pin it.
 - Parent: none. A theme is the top of the hierarchy, and initiatives name it as theirs.
 - Changes go through an issue and the corpus gate, never a direct edit on main.

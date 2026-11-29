@@ -3,10 +3,11 @@
 # The issue-list machine's words (st012, sdlc-manager#29): the request, the
 # control files (control.yaml), and the list the Go words'
 # program.ListImplementing and ListAssigned made: the open issues
-# implementing a story, or an epic and every story under it in the YAML
-# hierarchy yq reads, in the stories' rank order then by number, or the
-# caller's own, each with the open issues its Blocked-by lines name. gh reads
-# GitHub. No word is an sdlc-manager binary.
+# implementing a story, or an epic and every story under it in the hierarchy
+# yq reads, each Markdown document through the corpus unit's view (st006,
+# ARCHITECTURE decision 17, eng06), in the stories' rank order then by number,
+# or the caller's own, each with the open issues its Blocked-by lines name. gh
+# reads GitHub. No word is an sdlc-manager binary.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-issue-list-declarations
@@ -79,11 +80,40 @@ tools:
         epic=$(q .epic)
         dir=$(q .dir)
         pp='sub("/$"; "") | sub("\\.git$"; "") | if test("://") then (sub("^[^:]*://"; "") | if test("/") then sub("^[^/]*/"; "") else "" end) elif test("^[^/:]+:.") then sub("^[^/:]+:"; "") else . end | gsub("^/+|/+$"; "")'
-        # The planning documents, for an epic: each one's id, kind, parent, and rank.
+        # The planning documents, for an epic: each one's id, kind, parent, and
+        # rank. A document is X.md, Markdown with marker tags read as its tree
+        # through the corpus unit's view, else X.yaml; one held in both forms, or
+        # whose Markdown does not parse, is refused (ARCHITECTURE decision 17).
+        # The view's profiles are SDLC_MANAGER_AGENTS', else the vendored
+        # release's, else this repository's own; agent-kernel is the one on PATH.
+        # A YAML hierarchy needs neither.
         : > "$work/docs.json"
         if [ "$mode" = epic ]; then
+          (cd "$dir" 2> /dev/null && for f in docs/specs/themes/*.md docs/specs/initiatives/*.md docs/specs/objectives/*.md \
+                   docs/specs/epics/*.md docs/specs/features/*.md docs/specs/stories/*.md; do
+            if [ -f "$f" ]; then printf '%s\n' "$f"; fi
+          done) > "$work/markdown" || true
+          if [ -s "$work/markdown" ]; then
+            here=$(pwd)
+            top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null || (cd "$dir" && pwd))
+            agents=$(printenv SDLC_MANAGER_AGENTS || true)
+            if [ -z "$agents" ]; then
+              for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$top/.sdlc-manager/agents" "$top/plugin/agents"; do
+                if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
+              done
+            fi
+            [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the hierarchy in $dir is Markdown, and no corpus-view profile is vendored here to read it; take the release that reads Markdown with the upgrade"
+            command -v agent-kernel > /dev/null || refuse "the hierarchy in $dir is Markdown, and agent-kernel is not on PATH to read it"
+            sed 's/[.]md$//' "$work/markdown" | jq -Rsc --arg dir "$(cd "$dir" && pwd)" --arg out "$work/view" --arg agents "$agents" \
+              '{dir: $dir, paths: (split("\n") | map(select(. != ""))), out: $out, profiles: $agents}' > "$work/view.json"
+            if ! agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(cd "$dir" && pwd)" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err"; then
+              refuse "the hierarchy in $dir does not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+            fi
+          fi
           for f in "$dir"/docs/specs/themes/*.yaml "$dir"/docs/specs/initiatives/*.yaml "$dir"/docs/specs/objectives/*.yaml \
-                   "$dir"/docs/specs/epics/*.yaml "$dir"/docs/specs/features/*.yaml "$dir"/docs/specs/stories/*.yaml; do
+                   "$dir"/docs/specs/epics/*.yaml "$dir"/docs/specs/features/*.yaml "$dir"/docs/specs/stories/*.yaml \
+                   "$work"/view/docs/specs/themes/*.yaml "$work"/view/docs/specs/initiatives/*.yaml "$work"/view/docs/specs/objectives/*.yaml \
+                   "$work"/view/docs/specs/epics/*.yaml "$work"/view/docs/specs/features/*.yaml "$work"/view/docs/specs/stories/*.yaml; do
             [ -f "$f" ] || continue
             kind=$(basename "$(dirname "$f")")
             yq -o=json -I=0 '{"id": (.id // ""), "parent": (.context.parent // ""), "rank": (.context.rank // "")}' "$f" 2> /dev/null \
@@ -128,7 +158,8 @@ tools:
           --slurpfile docs "$work/docs.json" --slurpfile issues "$work/issues.json" --slurpfile states "$work/states.json" '
           def refuse($why): ($why + "\n") | halt_error(1);
           def trim: gsub("^\\s+|\\s+$"; "");
-          def doc_id: split("#")[0] | trim | split("/") | last | sub("\\.(md|yaml)$"; "");
+          # A document with no parent, a theme at the top, names no id.
+          def doc_id: (split("#")[0] // "") | trim | (split("/") | last // "") | sub("\\.(md|yaml)$"; "");
           def rank_value: (tostring | trim) as $r | if ($r | test("^-?[0-9]+$")) then ($r | tonumber) else 9223372036854775807 end;
           def links($kind): [.body | split("\n")[] | trim | select(startswith($kind + ":")) | ltrimstr($kind + ":") | trim];
           def implements_of: (links("Implements") | last // "") | if . == "" then "" else doc_id end;
@@ -185,8 +216,9 @@ tools:
       description: The stories read and the issues, workable and blocked.
     side_effects:
       - {kind: external_api, target: github.issues, state: read_only, description: "Reads the repositories' open issues and the blockers they name."}
+      - {kind: filesystem_read, target: the hierarchy documents, state: read_only, description: "For an epic, reads the hierarchy, each Markdown document through the corpus-view profile on agent-kernel, whose cache is under the git directory."}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: ListRefused, condition: "the checkout holds no such epic, no repository is known for mine, or gh cannot read the issues", message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: ListRefused, condition: "the checkout holds no such epic, its hierarchy holds a document in both forms, or in Markdown that does not parse or that no corpus-view profile or agent-kernel reads, no repository is known for mine, or gh cannot read the issues", message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, yq, gh, or jq cannot start', message_shape: 'issue_list: <error>', state_after_failure: nothing was written}

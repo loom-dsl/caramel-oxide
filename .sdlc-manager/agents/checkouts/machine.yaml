@@ -13,7 +13,8 @@ purpose: |-
 
   This machine has no model state: words on the stock agent-kernel, with no
   sdlc-manager binary (design.md D10, D14; st017). registry_read reads the
-  YAML subsystem SRDs and control/program.yaml in the system checkout the run
+  subsystem SRDs, Markdown ones through the corpus unit's view, and
+  control/program.yaml in the system checkout the run
   starts in; checkouts_apply clones each registered repository missing at its
   group path and fast-forwards each one there on its default branch, keeping
   one with changes or on another branch. With dry_run it says what it would

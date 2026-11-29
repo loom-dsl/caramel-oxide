@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: MIT
 # plan push as declarations (st015 R1.3; srd031 R4.2, R4.3, R4.6, R4.7;
 # srd038 R1.1; srd001 R7; tpm ARCHITECTURE decisions 8 and 9): the release's
-# push plan read with yq and jq from the road map, the initiatives, and the
-# subsystem SRDs; each word's facts read from GitHub with gh, and its writes
-# computed as data, which the machine applies through st008's GitHub rest unit
-# and, for a new issue, the ported issue-file profile, so admission lints it.
+# push plan read with jq from plan_corpus's reading of the road map and the
+# initiatives, Markdown ones through the corpus unit's view (st007), and
+# read_control's of the subsystem SRDs; each word's facts read from GitHub
+# with gh, and its writes computed as data, which the machine applies through
+# st008's GitHub rest unit and, for a new issue, the ported issue-file
+# profile, so admission lints it.
 # They replace internal/plan's Push, PushMilestone, PushSprintIssue,
 # PushSprintEnds, and PushEvents.
 #
@@ -124,7 +126,8 @@ tools:
                      + (if ($repos | index([$system])) then [] else ["\($system): no subsystem SRD declares it as a component, so it has no sprint-end issue"] end)),
                    milestone_spec: {title: ($r.release.publication.milestone | text), start: ($start | strftime("%Y-%m-%d")), due: $q.end,
                      description: "Release \($q.version), \($start | strftime("%G-W%V")) to \($end | strftime("%G-W%V"))."},
-                   milestone_targets: $targets, web_base: $web, control: ($c.control // ""), ref: ($c.ref // "")}
+                   milestone_targets: $targets, web_base: $web, control: ($c.control // ""), ref: ($c.ref // ""),
+                   summary: "docs/sprint-ends/\($q.version).\(if ($corpus.form // "yaml") == "md" then "md" else "yaml" end)"}
                 end
             end' > "$work/plan.json"
         if jq -e 'has("refused")' "$work/plan.json" > /dev/null; then
@@ -319,11 +322,21 @@ tools:
           gh api --paginate "repos/$repo/issues?state=open&labels=type::recurring&per_page=100" \
             --jq '.[] | select(.pull_request | not) | {number, body: (.body // "")} | tojson' > "$work/issues" 2> "$work/err" \
             || refuse "the recurring issues of $repo could not be read: $(cat "$work/err")"
-          jq -c -s --arg repo "$repo" '{repo: $repo, issues: .}' "$work/issues" >> "$work/found.ndjson"
+          # The paths its default branch holds, for the form its summary takes;
+          # null when they cannot be read, and the system corpus's form stands.
+          paths=null
+          if branch=$(gh api "repos/$repo" --jq '.default_branch' 2> /dev/null) && [ -n "$branch" ] \
+            && gh api "repos/$repo/git/trees/$branch?recursive=1" --jq '[.tree[]? | select(.type == "blob") | .path]' > "$work/paths" 2> /dev/null; then
+            paths=$(jq -c 'if type == "array" then . else null end' "$work/paths" 2> /dev/null) || paths=null
+          fi
+          jq -c -s --arg repo "$repo" --argjson paths "$paths" '{repo: $repo, issues: ., paths: $paths}' "$work/issues" >> "$work/found.ndjson"
         done < "$work/repos"
         # One sprint-end issue per releasing repository, found by its marker,
         # its labels a recurring data issue whose work is a release, with the
-        # repository's component (srd038 R1.1, GH-2824).
+        # repository's component (srd038 R1.1, GH-2824). It names the summary
+        # in the form that repository holds, as sprint-end writes it: the
+        # summary already there, else Markdown once any corpus document is,
+        # else YAML (GH-250).
         jq -n -c --slurpfile p "$work/push.json" --slurpfile c "$work/control.json" --slurpfile found "$work/found.ndjson" '
           def trim: gsub("^\\s+|\\s+$"; "");
           def project_path:
@@ -338,19 +351,28 @@ tools:
             // "";
           $p[0] as $p | ($c[0].subsystems // []) as $subs
           | "<!-- sdlc-manager plan sprint-end release=\($p.version) -->" as $marker
-          | ("The end of release \($p.version)'"'"'s period, due \($p.end) (srd038 R1).\n\n## Requirements\n\n"
+          | "docs/sprint-ends/\($p.version)" as $stem
+          | def markdown_corpus: any(.[]; test("^docs/(VISION|ARCHITECTURE|SPECIFICATIONS|engineering/eng[0-9][^/]*|specs/software-requirements/srd[0-9][^/]*|specs/use-cases/[^/]*-uc[0-9][^/]*|specs/test-suites/test-[^/]*|specs/(themes/th|initiatives/in|objectives/obj|epics/ep|features/ft|stories/st)[0-9][^/]*|sprint-ends/[0-9][^/]*)\\.md$"));
+            def summary_in($paths):
+              if $paths == null then ($p.summary // "\($stem).yaml")
+              elif ($paths | index(["\($stem).md"])) then "\($stem).md"
+              elif ($paths | index(["\($stem).yaml"])) then "\($stem).yaml"
+              elif ($paths | markdown_corpus) then "\($stem).md"
+              else "\($stem).yaml" end;
+            def body($summary): ("The end of release \($p.version)'"'"'s period, due \($p.end) (srd038 R1).\n\n## Requirements\n\n"
              + "1. Run the sprint-end skill in this repository'"'"'s checkout; its facts step gives the period'"'"'s aggregate, each objective issue'"'"'s ledger and reported status, and the recommended version.\n"
              + "2. Model step (combine): draft the period'"'"'s summary from the period'"'"'s reports and that output.\n"
              + "3. Ask the owner whether anything in the summary, the objectives, or the release should change, and apply what the owner names in the worktree.\n"
-             + "4. Commit the summary at docs/sprint-ends/\($p.version).yaml and merge it with the merge skill, listing in closes each objective the owner reports complete; the merge closes this issue.\n"
+             + "4. Commit the summary at \($summary) and merge it with the merge skill, listing in closes each objective the owner reports complete; the merge closes this issue.\n"
              + "5. Ask the owner to confirm the release and its version. With no confirmation, or nothing to release, stop: the merge alone closes this issue.\n"
              + "6. Once the summary merges, run the release skill on main with this issue as the release issue; it gates and tags.\n\n"
              + "## Acceptance Criteria\n\n- The summary merges, and a confirmed release is tagged on main after a passing gate (test: integration_sprint_end; environment: dev)\n\n"
              + "## Recurrence\n\nOnce per period. The plan-push skill, publishing the next release, files the next sprint-end issue.\n\n"
-             + "## Previous Runs\n\n- none\n\n" + $marker + "\n") as $body
-          | ($body | sub("\n+$"; "") + "\n\nDue: " + $p.end + "\n") as $full
-          | reduce $found[] as $f ({actions: [], ops: []};
+             + "## Previous Runs\n\n- none\n\n" + $marker + "\n");
+            reduce $found[] as $f ({actions: [], ops: []};
               ($f.repo | split("/")) as $or
+              | body(summary_in($f.paths)) as $body
+              | ($body | sub("\n+$"; "") + "\n\nDue: " + $p.end + "\n") as $full
               | (first($f.issues[] | select(.body | contains($marker))) // null) as $have
               | component_for($f.repo; $subs) as $component
               | if $have == null then
@@ -370,7 +392,7 @@ tools:
       - {field: control, positional: true, position: 1, source: $from(control).$}
     visibility: internal
     category: word
-    description: The sprint-ends word's facts (srd031 R4.7; srd038 R1.1; GH-206, GH-2824), read from GitHub with gh — each releasing repository's sprint-end issue for the release, found by its marker — and the writes that file or update each.
+    description: The sprint-ends word's facts (srd031 R4.7; srd038 R1.1; GH-206, GH-2824), read from GitHub with gh — each releasing repository's sprint-end issue for the release, found by its marker, and the paths its default branch holds, for the form its summary takes (GH-250) — and the writes that file or update each.
     signature:
       input: builtin.Message<sdlc-manager-plan-types.EndsInput>
       emits:

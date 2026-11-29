@@ -13,3 +13,6 @@ tools:
   - reports_push_asked
   - reports_aggregate
   - reports_push
+  - push_lint_targets
+  - lint_filed
+  - lint_report

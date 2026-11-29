@@ -34,7 +34,8 @@ lifecycle: |-
      the run
   4. Converse ↔ Parse: the model loop — invoke_llm, parse_response, $tool;
      backlog_check and backlog_template run their ported profiles as
-     children, seeded from the model's call (st019 R1.4)
+     children, seeded from the model's call (st019 R1.4), and draft_check
+     reads the written document back through the corpus unit's view (st007)
   5. Parse → Done (TaskCompleted): the model called done with the document
      and its check verdict
 initial_state: Idle
@@ -70,11 +71,16 @@ states:
        runtime, deployment, and decisions. Write nothing until the person
        answers or says to use your recommendations; ask for no other
        confirmation.
-    4. Write the document at the level's location with status to_be_agreed (an
-       engineering document has no status; name it in ARCHITECTURE.md's
-       related documents). Run backlog_check and fix every finding.
-    5. Show the document and revise it with the person, running
-       backlog_check after each revision.
+    4. Call draft_check with the document's path at the level's location,
+       without its extension: it names the file to write, Markdown with marker
+       tags when the corpus holds Markdown, else YAML. Write it there from
+       backlog_template's template of the level with status to_be_agreed (an
+       engineering document has no status; name it in ARCHITECTURE's related
+       documents). Run draft_check on the written document, which reads it
+       back held to its level's schema, and backlog_check, and fix every
+       finding.
+    5. Show the document and revise it with the person, running draft_check
+       and backlog_check after each revision.
     6. Offer the next level down (initiatives under a theme, epics under an
        initiative, features or stories under an epic) and draft each child
        with this skill.

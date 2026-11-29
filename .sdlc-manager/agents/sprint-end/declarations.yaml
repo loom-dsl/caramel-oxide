@@ -51,7 +51,7 @@ tools:
     init: self_invoke
     visibility: external
     category: boundary
-    description: Record the stories the owner reports done in the release's YAML summary (srd038 R2.4) by running the sprint-end-stories profile as a child on the same agent-kernel (st016, sdlc-manager#42).
+    description: Record the stories the owner reports done in the release's summary (srd038 R2.4), and given the summary's prose, write the whole summary, a new one in the form the repository's corpus holds (st009), by running the sprint-end-stories profile as a child on the same agent-kernel (st016, sdlc-manager#42).
     signature:
       input: builtin.Message<sdlc-manager-sprint-end-declarations-types.SprintEndStoriesInput>
       emits:
@@ -61,11 +61,11 @@ tools:
     output:
       description: The sprint-end-stories child's output, its record the last JSON line.
     side_effects:
-      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the sprint-end-stories machine, which writes the summary''s stories_done in the worktree.'}
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the sprint-end-stories machine, which writes the summary''s stories done, or the whole summary, in the worktree.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: 'A person records the stories again, or undoes the worktree''s change before it is committed.'}
     errors:
-      - {signal: ToolFailed, condition: 'the sprint-end-stories machine refuses: no release, a bare story with no project, or no summary yet', message_shape: '<tool> failed: <status/output>', state_after_failure: nothing was written}
+      - {signal: ToolFailed, condition: 'the sprint-end-stories machine refuses: no release, a bare story with no project, no summary yet nor given, or one that does not read back', message_shape: '<tool> failed: <status/output>', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'the call''s parameters do not resolve, or the child cannot start', message_shape: '<tool>: <error>', state_after_failure: nothing was written}
     config:
       profile: ../sprint-end-stories/profile.yaml
@@ -75,6 +75,8 @@ tools:
           release: $from(call).parameters.release
           done: $from(call).parameters.done
           project: $from(call).parameters.project
+          summary: $from(call).parameters.summary
+          title: $from(call).parameters.title
   - name: git_push
     type: exec
     binary: git

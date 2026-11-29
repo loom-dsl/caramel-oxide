@@ -144,7 +144,6 @@ types:
         scaffold: {type: string}
         tracker: {type: string}
         registration: {type: string}
-        vendored: {type: string}
         skills: {type: string}
   - name: Report
     schema:

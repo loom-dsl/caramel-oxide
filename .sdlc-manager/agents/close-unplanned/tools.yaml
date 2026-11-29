@@ -13,6 +13,7 @@ tools:
   - pop_branch_here
   - merges_of_branch
   - merges_since_opened
+  - brought_citing
   - delivered_by
   - delivered_refusal
   - already_closed

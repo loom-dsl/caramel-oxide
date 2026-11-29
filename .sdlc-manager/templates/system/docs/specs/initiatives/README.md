@@ -10,8 +10,8 @@ read as an initiative.
 
 ## Documents here
 
-- Name: `inNNN-short-name.yaml`, numbered in order and never reused.
-- Format: a YAML document that passes this level's schema in .sdlc-manager/schemas, with the fields docs/constitutions/design.md lists for this level; the draft skill drafts one in that layout.
+- Name: `inNNN-short-name.md`, numbered in order and never reused.
+- Format: a Markdown document with the marker tags of this level's format, which reads back within this level's schema in .sdlc-manager/schemas, with the fields docs/constitutions/design.md lists for this level; the draft skill drafts one in that layout.
 - Status: `to_be_agreed` while it is drafted, `agreed` once it passes review, and `retired` when it is replaced. Only agreed documents are planned and rolled up. A retired document keeps its path, because links pin it.
 - Parent: a theme. Epics name an initiative as theirs.
 - Changes go through an issue and the corpus gate, never a direct edit on main.

@@ -173,17 +173,17 @@ issue_structure:
         when: Updating system overview, components, design decisions
 
       - type: SRD
-        location: "docs/specs/software-requirements/srd[NNN]-[feature-name].yaml"
+        location: "docs/specs/software-requirements/srd[NNN]-[feature-name].md"
         format_rule: srd-format
         when: New or updated product requirements
 
       - type: Use case
-        location: "docs/specs/use-cases/rel[NN].[N]-uc[NNN]-[short-name].yaml"
+        location: "docs/specs/use-cases/rel[NN].[N]-uc[NNN]-[short-name].md"
         format_rule: use-case-format
         when: Tracer-bullet flows, actor/trigger, demo criteria
 
       - type: Test suite
-        location: "docs/specs/test-suites/test-rel-[release-id].yaml"
+        location: "docs/specs/test-suites/test-rel[release-id]-[short-name].md"
         format_rule: test-case-format
         when: Release-level test coverage spec; use cases as sub-sections
 

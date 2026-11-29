@@ -12,8 +12,9 @@ purpose: |-
 
   This machine has no model state and no sdlc-manager binary (st018; the
   program's ARCHITECTURE decisions 8 and 9): one word per output family, run in
-  order, each rendering its pages from the YAML documents, the reports,
-  and GitHub with sh, git, gh, yq, and jq, and the site's publish word
+  order, each rendering its pages from the documents, a Markdown one read
+  through the corpus unit's view (st010), the reports, and GitHub with sh,
+  git, gh, yq, and jq, and the site's publish word
   writing them, as stamped pages a person's edit keeps. The run starts in
   the system repository's checkout; dir, else the reports setting, names
   the reports repository's checkout. The words write files and never

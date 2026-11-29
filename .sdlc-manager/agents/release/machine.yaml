@@ -38,7 +38,10 @@ external_labels:
 - seed
 initial_state: Idle
 budget:
-  command_timeout: 16m
+  # gate_run runs the policy's release gates, mage tag:gates for
+  # sdlc-manager, which outlast 16 minutes on a loaded machine: a hang guard,
+  # not a speed limit, as merge's 45m is for its merge checks (GH-229).
+  command_timeout: 90m
   max_iterations: 80
 compose:
 - template: ../../units/release-facts-machine.yaml

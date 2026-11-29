@@ -27,6 +27,10 @@ params:
     type: string
     default: ""
     description: The label of next_action's output.
+  - name: skills_action
+    type: string
+    default: doctor_skills_file
+    description: "The word that files the skills plan: doctor_skills_file, or the check's doctor_skills_file_tracked, which leaves out the skills git ignores (GH-282)."
 initial_state: Facts
 states:
 - {name: Facts, meaning: 'doctor_facts reads the level, the release vendored, the pin, and the release to repair to.'}
@@ -35,6 +39,7 @@ states:
 - {name: Request, meaning: scaffold_request_doctor names the level the missing files are laid down at.}
 - {name: Render, meaning: install_skills_render renders the release's skills.}
 - {name: Skills, meaning: install_skills_plan decides which installed skills differ from the release.}
+- {name: SkillsFile, meaning: 'doctor_skills_file writes the skills plan to a file doctor_plan and doctor_apply read (GH-269).'}
 - {name: Scaffold, meaning: 'scaffold_plan decides each file the release lays down, in doctor''s mode.'}
 - {name: Plan, meaning: doctor_plan builds the repaired repository in a mirror and reports the drift.}
 - name: Planned
@@ -67,6 +72,7 @@ signals:
 - {name: SkillsUnrendered, trigger: They could not be.}
 - {name: SkillsPlanned, trigger: The skills that differ are known.}
 - {name: SkillsUnplanned, trigger: They could not be read.}
+- {name: SkillsFiled, trigger: The skills plan is in its file.}
 - {name: ScaffoldPlanned, trigger: The files are planned.}
 - {name: ScaffoldUnplanned, trigger: They could not be.}
 - {name: DoctorPlanned, trigger: The repair is planned.}
@@ -86,7 +92,9 @@ transitions:
 - {state: Render, signal: SkillsRendered, next: Skills, action: install_skills_plan, label: skills_plan}
 - {state: Render, signal: SkillsUnrendered, next: NotPlanned}
 - {state: Render, signal: CommandError, next: Failed}
-- {state: Skills, signal: SkillsPlanned, next: Scaffold, action: scaffold_plan, label: scaffold_plan}
+- {state: Skills, signal: SkillsPlanned, next: SkillsFile, action: $param(skills_action), label: skills_file}
+- {state: SkillsFile, signal: SkillsFiled, next: Scaffold, action: scaffold_plan, label: scaffold_plan}
+- {state: SkillsFile, signal: CommandError, next: Failed}
 - {state: Skills, signal: SkillsUnplanned, next: NotPlanned}
 - {state: Skills, signal: CommandError, next: Failed}
 - {state: Scaffold, signal: ScaffoldPlanned, next: Plan, action: doctor_plan, label: doctor_plan}

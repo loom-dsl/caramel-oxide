@@ -814,9 +814,15 @@ tools:
         while IFS= read -r ref; do
           if ! jq -s -e --arg r "$ref" 'add // {} | has($r)' "$work/issues.ndjson" > /dev/null; then fetch "$ref" no; fi
         done < "$work/linked"
+        # The facts hold everything the aggregate reads and grow with the
+        # program, past agent-kernel's 1 MiB limit on an exec word's stdin,
+        # so they go to a file reports_aggregate reads and removes, never
+        # through stdin or argv (GH-283).
+        out=$(mktemp)
         jq -n -c --slurpfile c "$work/collection.json" --slurpfile p "$work/program.json" --slurpfile q "$work/request.json" \
           --slurpfile repos "$work/repos.json" --slurpfile issues "$work/issues.ndjson" \
-          '{collection: $c[0], program: $p[0], request: $q[0], facts: {issues: ($issues | add // {}), repos: $repos[0]}}'
+          '{collection: $c[0], program: $p[0], request: $q[0], facts: {issues: ($issues | add // {}), repos: $repos[0]}}' > "$out"
+        jq -n -c --arg path "$out" '{path: $path}'
       - reports-facts
     argv:
       - {field: collection, positional: true, position: 1, source: $from(collection).$}
@@ -836,7 +842,7 @@ tools:
       - {exit: 2, signal: ToolFailed}
       - {default: CommandError}
     output:
-      description: The collection, the program, and the request, beside the issues and repositories' facts.
+      description: "The file holding the facts: the collection, the program, and the request, beside the issues and repositories' facts (GH-283)."
     side_effects:
       - {kind: external_api, target: github.issues, state: read_only, description: Reads issues and their comments; writes nothing.}
       - {kind: child_process, target: git, state: read_only, description: 'Fetches and reads the default branch''s history in each checkout beside the system checkout.'}
@@ -848,9 +854,18 @@ tools:
 
   - name: reports_aggregate
     type: exec
-    binary: jq
+    binary: sh
     args:
-      - --compact-output
+      - -c
+      - |-
+        set -eu
+        # The facts come as the file reports_facts wrote, since they outgrow
+        # agent-kernel's 1 MiB stdin limit (GH-283); the file is removed
+        # once read.
+        program=$1 facts=$2
+        trap 'rm -f "$facts"' EXIT
+        jq --compact-output "$program" "$facts"
+      - reports-aggregate
       - |-
         def project_path:
           sub("/$"; "") | sub("\\.git$"; "")
@@ -993,12 +1008,13 @@ tools:
             source: (if $reporters > 0 then "in place: the roster in \($p.system) control/reports.yaml names \($reporters) reporter(s)"
                      else "in place: the roster in \($p.system) control/reports.yaml names no reporter" end)
           }
-    stdin_source: $from(facts).$
+    argv:
+      - {field: facts, positional: true, position: 1, source: $from(facts).path}
     visibility: internal
     category: word
     description: Aggregate a week or a range of reports into signals by component (srd018 R3.1, R3.2, R3.4, R3.5) — shared, aging blockers, slipped commitments, tracker contradictions, missing reports, and merged work no report accounts for — and each Sprint Goal's progress from its latest report and its ledger, naming components, never a person.
     signature:
-      input: builtin.Message
+      input: builtin.Message<sdlc-manager-reports-types.AggregateInput>
       emits:
         - {signal: Aggregated, message: builtin.Message<sdlc-manager-reports-types.Aggregation>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
@@ -1008,11 +1024,11 @@ tools:
     output:
       description: The aggregate as reports aggregate gives it, with where the reports were read.
     side_effects:
-      - {kind: none, target: the facts, description: Computes from the facts it is given; reads and writes nothing.}
+      - {kind: none, target: the facts, description: "Computes from the facts file reports_facts wrote, and removes that temporary file; writes nothing else (GH-283)."}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: Nothing is written.}
     errors:
-      - {signal: CommandError, condition: 'jq cannot start, or the facts are not JSON', message_shape: 'reports_aggregate: <error>', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh or jq cannot start, or the facts file is missing or not JSON', message_shape: 'reports_aggregate: <error>', state_after_failure: nothing was written}
 
   - name: reports_push
     type: exec

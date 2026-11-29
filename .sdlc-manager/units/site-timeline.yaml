@@ -35,44 +35,90 @@ tools:
         tl() { jq -L "$lib" "$@"; }
         : > "$work/notes"
         note() { jq -n -c --arg n "$1" '$n' >> "$work/notes"; }
-        # hierarchy ROOT TEAM TOP OUT: the hierarchy's YAML documents of the
-        # tree at ROOT, level by level and then by path, objectives read as
-        # initiatives, each a JSON line naming its team and its checkout's
-        # root TOP, empty for a tree outside one (hierarchy.Load).
+        # The corpus unit (st003, st010, ARCHITECTURE decision 17): a tree whose
+        # docs/ holds a Markdown corpus document reads through corpus-view's
+        # view, each document's tree at its path as .yaml, the profiles at
+        # SDLC_MANAGER_AGENTS, else the release's beside the site library, and
+        # agent-kernel from PATH. A YAML tree reads as it is, with no
+        # agent-kernel.
+        agents=$(printenv SDLC_MANAGER_AGENTS || true)
+        [ -n "$agents" ] || agents=$(cd "$lib/../.." && pwd -P)
+        here=$(pwd -P)
+        # markdown_corpus TREE: whether a corpus document under the tree's
+        # docs/ is Markdown.
+        markdown_corpus() {
+          for f in "$1"/docs/VISION.md "$1"/docs/ARCHITECTURE.md "$1"/docs/SPECIFICATIONS.md "$1"/docs/road-map.md "$1"/docs/engineering/eng[0-9]*.md \
+                   "$1"/docs/specs/software-requirements/srd[0-9]*.md "$1"/docs/specs/use-cases/*-uc[0-9]*.md "$1"/docs/specs/test-suites/test-*.md \
+                   "$1"/docs/specs/themes/th[0-9]*.md "$1"/docs/specs/initiatives/in[0-9]*.md "$1"/docs/specs/objectives/obj[0-9]*.md \
+                   "$1"/docs/specs/epics/ep[0-9]*.md "$1"/docs/specs/features/ft[0-9]*.md "$1"/docs/specs/stories/st[0-9]*.md "$1"/docs/sprint-ends/[0-9]*.md; do
+            [ -f "$f" ] && return 0
+          done
+          return 1
+        }
+        # view TREE OUT: the tree's corpus as the words read it, written at OUT:
+        # the view of its documents, OUT/.paths.json naming the document each
+        # view file holds, and its issues records (st011). It fails, the reason
+        # in $work/why, when a document is refused, the others written.
+        view() {
+          v_tree=$(cd "$1" && pwd -P)
+          v_out=$2
+          mkdir -p "$v_out"
+          echo '{}' > "$v_out/.paths.json"
+          if [ -d "$v_tree/status/issues" ]; then mkdir -p "$v_out/status" && cp -R "$v_tree/status/issues" "$v_out/status/"; fi
+          [ -f "$agents/corpus-view/profile.yaml" ] || { echo "no corpus-view profile at $agents reads its Markdown; take the release that reads Markdown with the upgrade" > "$work/why"; return 1; }
+          command -v agent-kernel > /dev/null || { echo "agent-kernel is not on PATH to read its Markdown" > "$work/why"; return 1; }
+          v_aux=$(mktemp "$work/view.XXXXXX")
+          jq -n -c --arg dir "$v_tree" --arg out "$v_out" --arg agents "$agents" '{dir: $dir, paths: ["docs"], out: $out, profiles: $agents}' > "$v_aux.json"
+          v_st=0
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$here" --request "$v_aux.json" < /dev/null > "$v_aux.out" 2> "$v_aux.err" || v_st=1
+          jq -c '[.documents[]? | {key: .view, value: .path}] | from_entries' "$v_aux.out" > "$v_out/.paths.json" 2> /dev/null || echo '{}' > "$v_out/.paths.json"
+          [ "$v_st" -ne 0 ] || return 0
+          jq -r '.refused // [] | join("; ")' "$v_aux.out" > "$work/why" 2> /dev/null || head -c 400 "$v_aux.out" > "$work/why"
+          return 1
+        }
+        # hierarchy ROOT TEAM TOP OUT [BASE]: the hierarchy's documents of the
+        # tree at ROOT, read from BASE, its view where it holds Markdown, level
+        # by level and then by path, objectives read as initiatives, each a JSON
+        # line naming its own path, its team, and its checkout's root TOP, empty
+        # for a tree outside one (hierarchy.Load). A story's or an epic's issues
+        # and mirror are its record's, status/issues/<id>.yaml, where it has one
+        # (st011).
         hierarchy() {
-          h_root=$1 h_team=$2 h_top=$3 h_out=$4
+          h_root=$1 h_team=$2 h_top=$3 h_out=$4 h_base=$1
+          [ $# -lt 5 ] || h_base=$5
           h_origin=
           [ -z "$h_top" ] || h_origin=$(git -C "$h_top" config --get remote.origin.url || true)
           : > "$work/hfiles"
           for spec in themes/th initiatives/in objectives/obj epics/ep features/ft stories/st; do
-            for f in "$h_root"/docs/specs/$spec[0-9]*.yaml; do [ -f "$f" ] && echo "$f" | sed "s|^$h_root/||" >> "$work/hfiles"; done
+            for f in "$h_base"/docs/specs/$spec[0-9]*.yaml; do [ -f "$f" ] && echo "$f" | sed "s|^$h_base/||" >> "$work/hfiles"; done
           done
           [ -s "$work/hfiles" ] || return 0
-          (cd "$h_root" && xargs yq -o=json -I=0 '{"rel": filename, "data": .}' < "$work/hfiles") > "$work/hdocs" || refuse "a document under $h_root/docs/specs does not parse as YAML"
+          (cd "$h_base" && xargs yq -o=json -I=0 '{"rel": filename, "data": .}' < "$work/hfiles") > "$work/hdocs" || refuse "a document under $h_root/docs/specs does not parse as YAML"
+          if [ -f "$h_base/.paths.json" ]; then cp "$h_base/.paths.json" "$work/hpaths.json"; else echo '{}' > "$work/hpaths.json"; fi
+          for r in "$h_base"/status/issues/*.yaml; do [ ! -f "$r" ] || yq -o=json -I=0 '.' "$r" 2> /dev/null || true; done \
+            | jq -s -c 'map(select(type == "object" and (.id // "") != "") | {key: (.id | tostring), value: .}) | from_entries' > "$work/hrecords.json"
           jq -c --arg root "$h_root" --arg team "$h_team" --arg top "$h_top" --arg origin "$h_origin" \
-            '. + {path: ($root + "/" + .rel), team: $team, root: $top, origin: $origin}' "$work/hdocs" >> "$h_out"
-        }
-        # markdown ROOT: the Markdown hierarchy documents with no YAML twin
-        # in the tree at ROOT, a corpus not yet converted.
-        markdown() {
-          for f in "$1"/docs/specs/themes/th[0-9]*.md "$1"/docs/specs/initiatives/in[0-9]*.md "$1"/docs/specs/objectives/obj[0-9]*.md \
-                   "$1"/docs/specs/epics/ep[0-9]*.md "$1"/docs/specs/features/ft[0-9]*.md "$1"/docs/specs/stories/st[0-9]*.md "$1"/docs/road-map.md "$1"/docs/sprint-ends/*.md; do
-            [ -f "$f" ] && [ ! -f "$(dirname "$f")/$(basename "$f" .md).yaml" ] && echo "$f"
-          done
-          return 0
+            --slurpfile paths "$work/hpaths.json" --slurpfile records "$work/hrecords.json" '
+            .rel = ($paths[0][.rel] // .rel)
+            | ($records[0][.data.id // "" | tostring] // null) as $r
+            | (if $r == null then .
+               else (if $r.issues != null then .data.issues = $r.issues else . end)
+                 | (if ($r.issue // "") != "" then .data.context.issue = $r.issue | .data.context.issue_url = ($r.issue_url // .data.context.issue_url) else . end) end)
+            | . + {path: ($root + "/" + .rel), team: $team, root: $top, origin: $origin}' "$work/hdocs" >> "$h_out"
         }
         top=$(cat "$src/top")
         origin=$(cat "$src/origin")
         group=$(cat "$src/group")
         arch_tag=$(cat "$src/arch-tag")
-        # facts ROOT AS_OF TOP OUT: the timeline of the corpus at ROOT, the
-        # working tree's with TOP its checkout, a tag's with none.
+        # facts ROOT AS_OF TOP OUT TEAM BASE: the timeline of the corpus at
+        # ROOT, read from BASE, its view where it holds Markdown, the working
+        # tree's with TOP its checkout, a tag's with none.
         facts() {
-          f_root=$1 f_asof=$2 f_top=$3 f_out=$4 f_team=$5
+          f_root=$1 f_asof=$2 f_top=$3 f_out=$4 f_team=$5 f_base=$6
           : > "$work/docs"
-          hierarchy "$f_root" "" "$f_top" "$work/docs"
+          hierarchy "$f_root" "" "$f_top" "$work/docs" "$f_base"
           echo null > "$work/road.json"
-          if [ -f "$f_root/docs/road-map.yaml" ]; then yq -o=json -I=0 '.' "$f_root/docs/road-map.yaml" > "$work/road.json" || refuse "$f_root/docs/road-map.yaml does not parse as YAML"; fi
+          if [ -f "$f_base/docs/road-map.yaml" ]; then yq -o=json -I=0 '.' "$f_base/docs/road-map.yaml" > "$work/road.json" || refuse "$f_root/docs/road-map.yaml does not parse as YAML"; fi
           # A milestone named by title, not by its weeks, is dated by the
           # program's milestone of that title.
           echo '{}' > "$work/milestones.json"
@@ -97,7 +143,11 @@ tools:
             | sed -e 's/</\\u003c/g' -e 's/>/\\u003e/g' -e 's/&/\\u0026/g' > "$f_out"
         }
         mkdir -p "$stage/site/timeline"
-        facts "$top" "" "$top" "$stage/site/timeline/facts.json" "$src/team-docs"
+        # The working tree's corpus as site_sources read it: its view, when a
+        # document is Markdown.
+        now=$top
+        [ ! -d "$src/corpus" ] || now=$src/corpus
+        facts "$top" "" "$top" "$stage/site/timeline/facts.json" "$src/team-docs" "$now"
         cp "$stage/site/timeline/facts.json" "$work/now.json"
         # The program's corpus tags, oldest first, from the oldest the road
         # map names on (ProgramTags); each one's facts as planned then, kept
@@ -129,12 +179,19 @@ tools:
             : > "$tmp/.complete"
             if mkdir -p "$root" 2> /dev/null && [ ! -e "$at" ] && mv "$tmp" "$at" 2> /dev/null; then :; else at=$tmp; fi
           fi
-          if [ -n "$(markdown "$at" | head -n 1)" ]; then
-            note "$tag: its corpus is Markdown, so its plan is not drawn; the facts an earlier site wrote for it are kept"
-            continue
+          # The tag's corpus in whichever form it holds it: Markdown before
+          # the switch to YAML and after the move back, YAML between.
+          base=$at
+          if markdown_corpus "$at"; then
+            base=$work/tag-view
+            rm -rf "$base"
+            if ! view "$at" "$base"; then
+              note "$tag: its corpus does not read, so its plan is not drawn; the facts an earlier site wrote for it are kept: $(cat "$work/why")"
+              continue
+            fi
           fi
           : > "$work/none"
-          facts "$at" "$tag" "" "$stage/site/timeline/$name" "$work/none"
+          facts "$at" "$tag" "" "$stage/site/timeline/$name" "$work/none" "$base"
         done < "$work/program-tags"
         jq -R -s -c 'split("\n") | map(select(. != ""))' "$work/program-tags" > "$work/program-tags.json"
         tl -j --slurpfile tags "$work/program-tags.json" 'include "timeline"; timeline_index($tags[0])' "$work/now.json" > "$stage/site/timeline/index.md"
@@ -149,7 +206,7 @@ tools:
       - {field: lib, positional: true, position: 6, source: $from(site).lib}
     visibility: internal
     category: word
-    description: "Compute the timeline facts (srd048 R3): each initiative, epic, feature, story, Sprint Goal, and issue's planned and actual days on the sprint axis, from the sources site_sources read, the system checkout's YAML documents, road map, sprint-end summaries, and registry, the team repositories' documents, and the issues GitHub holds; the same as planned at each program corpus tag, kept once written; and the timeline's index. site_publish writes them under site/timeline/."
+    description: "Compute the timeline facts (srd048 R3): each initiative, epic, feature, story, Sprint Goal, and issue's planned and actual days on the sprint axis, from the sources site_sources read, the system checkout's documents, a Markdown one through the corpus unit's view (st010), its road map, sprint-end summaries, and registry, the team repositories' documents, and the issues GitHub holds; the same as planned at each program corpus tag, kept once written; and the timeline's index. site_publish writes them under site/timeline/."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteInput>
       emits:
@@ -172,5 +229,5 @@ tools:
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: The cache is a copy of what each tag holds; the stage is removed when the pages publish.}
     errors:
-      - {signal: RenderRefused, condition: 'the system corpus is Markdown, or a document does not parse as YAML', message_shape: '<the reason and its fix>', state_after_failure: nothing was written}
+      - {signal: RenderRefused, condition: 'a document does not parse as YAML', message_shape: '<the reason and its fix>', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, git, gh, yq, or jq cannot run', message_shape: 'site_timeline: <error>', state_after_failure: nothing was written}

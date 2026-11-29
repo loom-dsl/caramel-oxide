@@ -13,7 +13,7 @@ include "architecture";
 # carry (hierarchy.Parse). Its id is <team>/<id> for a team's copy.
 def doc:
   . as $src | ($src.data // {}) as $d | ($d.context // {}) as $c
-  | ($src.rel | base | sub("\\.yaml$"; "")) as $file
+  | ($src.rel | base | sub("\\.(md|yaml)$"; "")) as $file
   | {
       id: (if ($src.team // "") != "" then $src.team + "/" + ($d.id | str) else ($d.id | str) end),
       own_id: ($d.id | str),
@@ -270,6 +270,7 @@ def facts($s):
       # The scrums as the facts carry them (teamFacts), each named by its
       # scrum repository's path below the group.
       | ($s.teams | map(select(.vision) | (.repository // "" | project_path), .name) | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $vision
+      | ($s.teams | map(select(.form == "md") | (.repository // "" | project_path), .name) | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $markdown
       | [($reg.teams // [])[] as $sub
          | ($sub.scrum | if . != "" then project_path else ($sub.components[0].repository // "" | project_path) end) as $scrum
          | select($scrum != "")
@@ -278,7 +279,8 @@ def facts($s):
             repositories: (([$sub.scrum | select(. != "") | project_path] + [$sub.components[].repository | project_path | select(. != "")]) | uniq),
             scrum: $scrum, apart: ($sub.scrum != ""), initiative: $sub.initiative,
             url: (if $sub.scrum != "" then $sub.scrum else ($sub.components[0].repository // "") end | web_of)}
-         | .vision = ($vision[.scrum] or $vision[.name] or $vision[.scrum | base])] as $teams
+         | .vision = ($vision[.scrum] or $vision[.name] or $vision[.scrum | base])
+         | .form = (if $markdown[.scrum] or $markdown[.name] or $markdown[.scrum | base] then "md" else "yaml" end)] as $teams
       | [$teams[] | select(.initiative != "" and ($ids[.initiative] | not))
          | "\(.subsystem): its initiative item names \(.initiative), which the system repository does not hold, so \(.name)'s epics and features attach nowhere"] as $team_notes
       # The architecture (architectureFacts): each subsystem of the registry
@@ -360,7 +362,7 @@ def facts($s):
               | reduce (if $so != null then $so.by else [] end)[] as $w (.; .named[$w] = true)
             end)) as $rf
       | (reduce $s.srds[] as $srd ($rf;
-          ($srd.rel | base | sub("\\.yaml$"; "")) as $id
+          ($srd.rel | base | sub("\\.(md|yaml)$"; "")) as $id
           | (if ($srd.reviewer | str) != "" then .named[$srd.reviewer] = true | .reviews[$srd.reviewer] += [$id] else . end)
           | reduce ($srd.authors | names | map(select(. != "your-tracker-username")))[] as $w (.; .named[$w] = true | .wrote[$w] += [$id]))) as $rf
       | (reduce ($rf.items[] | .ledger // [] | .[] | .reviewer // "" | select(. != "")) as $w ($rf; .named[$w] = true)) as $rf
@@ -369,7 +371,7 @@ def facts($s):
          | sort_by(.username) | map({username} + opt("scrums"; .scrums) + opt("epics"; .epics) + opt("reviews"; .reviews) + opt("wrote"; .wrote))) as $person_rows
       | {today: $s.today, releases: ($releases | map(release_out)), items: ($rf.items | map(item_out))}
         + opt("unread"; $s.unread // [])
-        + opt("teams"; $teams | map({name, subsystem, owner, components, repositories, scrum} + (if .apart then {apart} else {} end) + opt("initiative"; .initiative) + opt("url"; .url) + (if .vision then {vision} else {} end)))
+        + opt("teams"; $teams | map({name, subsystem, owner, components, repositories, scrum} + (if .apart then {apart} else {} end) + opt("initiative"; .initiative) + opt("url"; .url) + (if .vision then {vision} else {} end) + (if .form == "md" then {form} else {} end)))
         + (if $people == null and $pf.rows == [] and $person_rows == [] then {} else opt("people"; $person_rows) end)
         + opt("architecture"; $architecture.facts)
         + opt("system"; $system)

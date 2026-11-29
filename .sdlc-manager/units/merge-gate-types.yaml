@@ -93,7 +93,7 @@ types:
     schema:
       description: What git says of the branch, read before anything merges.
       type: object
-      required: [main, base, upstream, branch, ref, tip, is_base, merged, commit, has_work, docs, code, audit_reason, paths, why]
+      required: [main, base, upstream, branch, ref, tip, is_base, merged, commit, has_work, docs, code, audit_reason, sdlc_manager_changed, why]
       properties:
         main:
           description: The main checkout, the one the repository's common git dir belongs to.
@@ -134,10 +134,9 @@ types:
         audit_reason:
           description: Why the check runs or does not, as srd013 R5.3 words it.
           type: string
-        paths:
-          description: The paths the branch changes over the base.
-          type: array
-          items: {type: string}
+        sdlc_manager_changed:
+          description: Whether the branch changes .sdlc-manager/, true or false. The facts carry no list of the changed paths, which grows with the branch (GH-280).
+          type: string
         why:
           description: Why git's facts refuse the merge, or empty.
           type: string
@@ -145,7 +144,7 @@ types:
     schema:
       description: What control/policy.yaml and control/people.yaml say of a merge, each the default where absent.
       type: object
-      required: [require_approval, default_reviewer, audit_command, audit_extra, scrum, scrum_reviewer, merge_checks]
+      required: [require_approval, default_reviewer, audit_command, audit_extra, audit_source, scrum, scrum_reviewer, merge_checks]
       properties:
         require_approval:
           description: Whether a merge needs another person's approval of the tip, true or false.
@@ -158,6 +157,9 @@ types:
           type: string
         audit_extra:
           description: The audit command the gate runs after the backlog check, when the policy names one the check is not; empty otherwise.
+          type: string
+        audit_source:
+          description: 'Whose entry the audit command came from: admission.audit_commands.<owner/name>, admission.audit_command, or the default (GH-179).'
           type: string
         scrum:
           description: The scrum the branch's repository belongs to, by its name below the program's group; empty when no subsystem names it.
@@ -246,6 +248,7 @@ types:
         closes: {type: array, items: {type: string}, description: "Every closes reference, open or closed."}
         already_closed: {type: array, items: {type: string}}
         message: {type: string, description: The merge commit's message.}
+        require_approval: {type: string, description: "The policy's require_approval, true or false: under it the merge pushes nothing of the branch (GH-238)."}
         dry_run: {type: boolean}
   - name: ReviewsInput
     schema:
@@ -268,26 +271,27 @@ types:
       type: object
       properties:
         why: {type: string, description: Why the gate refuses.}
-  - name: FactsInput
+  - name: DocumentsInput
     schema:
       type: object
       properties:
-        request_json: {type: string, description: merge_request's output.}
-        issue_json: {type: string, description: github_get_issue's output.}
-        branch_json: {type: string, description: merge_branch_facts' output.}
-        policy_json: {type: string, description: merge_policy's output.}
-        reviews_json: {type: string, description: merge_reviews' output.}
-        caller_json: {type: string, description: github_get_user's output.}
-  - name: ReportInput
+        project: {type: string, description: The repository the branch merges into.}
+  - name: DocumentReviewers
     schema:
+      description: The planning documents the branch changes, each with who reviews it (GH-95).
       type: object
+      required: [documents]
       properties:
-        request_json: {type: string, description: merge_request's output.}
-        closes_json: {type: string, description: merge_closes' output.}
-        branch_json: {type: string, description: merge_branch_facts' output.}
-        facts_json: {type: string, description: merge_facts' output.}
-        policy_json: {type: string, description: merge_policy's output.}
-        caller_json: {type: string, description: github_get_user's output.}
+        documents:
+          type: array
+          items:
+            type: object
+            required: [path, person, why, added]
+            properties:
+              path: {type: string}
+              person: {type: string, description: 'The reviewer its chain names; empty when none does.'}
+              why: {type: string, description: 'Whose reviewer it is, the document or a parent.'}
+              added: {type: boolean, description: Whether the branch adds the document.}
   - name: ChecksInput
     schema:
       type: object

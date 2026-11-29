@@ -143,8 +143,9 @@ sections:
   - tag: validation
     title: Consistency Check Validation
     content: |
-      The specification consistency check (cargo xtask audit) enforces the
-      interface rules: each file in docs/interfaces/ has an id matching its
+      No check enforces the interface rules since GH-141 removed cargo xtask
+      audit, and sdlc-manager's check, which gates the corpus, declares no
+      interface kind (SPECIFICATIONS GAP8). The rules stand: each file in docs/interfaces/ has an id matching its
       filename and a name no other file declares, every references entry
       names a document that exists, and every entry in a SRD's
       implemented_by and used_by lists matches the name of a declared

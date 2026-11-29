@@ -5,7 +5,10 @@ schema_version: 1
 name: comment
 purpose: |-
   Comment on an issue as the caller (srd013). Use when a person asks to
-  comment on an issue.
+  comment on an issue, or to hand an issue off before a mid-issue reset
+  past 400k tokens (GH-226): the comment then says what was done and tried,
+  what failed and why, what is left against the issue's requirements, the
+  next step, and the branch, worktree, and anything uncommitted.
 
   This machine has no model state and no sdlc-manager binary (st008,
   ARCHITECTURE decision 8): jq reads the request and the comment's text,

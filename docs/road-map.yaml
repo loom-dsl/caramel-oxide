@@ -7,7 +7,7 @@ authors: petar-djukic
 overview: |-
   The releases build the engine one capability at a time, each specified end to end, with requirements, a use case, and a test suite, before any Rust is written. Releases 00.0 to 00.4 build the core: the machine loader, registry, validator, dispatch loop, file and exec tools, the data-flow builder, and dynamic tool resolution. 00.5 and 00.6 add budget control and fault routing, 00.7 and 00.8 trace instrumentation, 00.9 checkpointing and state persistence, 01.0 scoped toolsets, and 01.1 the boundary tool. The 99 releases hold work not yet assigned a numbered release: rollback in 99.0, parallel machines in 99.1, and declarative REST tools in 99.2, which carry the engine toward the wasmCloud target as their specifications land.
 
-  No release is implemented; each is specified. Work goes to the earliest incomplete release, a later use case may be built in part when it shares functionality with the current release, and each issue maps to a use case here. Each release proves itself with `cargo xtask audit` and its test suite, run as `cargo test --test relNN_N`.
+  No release is implemented; each is specified. Work goes to the earliest incomplete release, a later use case may be built in part when it shares functionality with the current release, and each issue maps to a use case here. Each release proves itself with the program's check over the corpus and its test suite, run as `cargo test --test relNN_N`.
 
   These releases target the engine's own machine format. The Loom 2.0 work of ep001-loom-2-engine, under initiative in004-loom-2-rust, has no numbered release yet: srd001-subsystem, which states it, sits in 99.0 until the epic is agreed and planned. Features ft001-the-verdict to ft006-the-served-endpoint record its tracer use cases, in build order, for that planning.
 releases:
@@ -26,11 +26,11 @@ releases:
         summary: Load machine.yaml and profile.yaml, validate tool references and signal coverage, and reject on any failure.
         status: specified
     test_suites:
-      - id: test-rel-00.0
+      - id: test-rel00.0-load-and-validate-machine
         summary: 14 test cases for loading and validating a machine.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_0
   - version: "00.1"
     name: Dispatch Loop
@@ -45,11 +45,11 @@ releases:
         summary: Run the dispatch loop from the initial state to a terminal state, recording each transition.
         status: specified
     test_suites:
-      - id: test-rel-00.1
+      - id: test-rel00.1-run-dispatch-loop
         summary: 10 test cases for the dispatch loop.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_1
   - version: "00.2"
     name: File Read/Write Machine
@@ -68,11 +68,11 @@ releases:
         summary: A machine reads a source file, writes a transformed version, and validates the result.
         status: specified
     test_suites:
-      - id: test-rel-00.2
+      - id: test-rel00.2-read-write-file-machine
         summary: 24 test cases for the read/write file machine.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_2
   - version: "00.3"
     name: File Tools Exercise
@@ -87,11 +87,11 @@ releases:
         summary: A machine dispatches the read, write, edit, find, and list tools in sequence.
         status: specified
     test_suites:
-      - id: test-rel-00.3
+      - id: test-rel00.3-exercise-file-tools
         summary: 17 test cases for the five file tools.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_3
   - version: "00.4"
     name: Dynamic Dispatch
@@ -107,11 +107,11 @@ releases:
         summary: A machine uses `$tool` dynamic dispatch, the tool name resolved from the previous result.
         status: specified
     test_suites:
-      - id: test-rel-00.4
+      - id: test-rel00.4-dynamic-dispatch
         summary: 4 test cases for dynamic dispatch.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_4
   - version: "00.5"
     name: Budget Exhaustion
@@ -127,11 +127,11 @@ releases:
         summary: A machine loops until its step budget is exceeded, and BudgetExceeded routes to Failed.
         status: specified
     test_suites:
-      - id: test-rel-00.5
+      - id: test-rel00.5-budget-exhaustion
         summary: 14 test cases for budget exhaustion.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_5
   - version: "00.6"
     name: Error Recovery
@@ -147,11 +147,11 @@ releases:
         summary: A tool emits ToolFailed, the machine routes to a recovery state, and the corrective tool succeeds.
         status: specified
     test_suites:
-      - id: test-rel-00.6
+      - id: test-rel00.6-error-recovery
         summary: 10 test cases for error recovery.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_6
   - version: "00.7"
     name: OTel Tracer Integration
@@ -167,11 +167,11 @@ releases:
         summary: The engine reads machine.yaml, runs the dispatch loop, and writes the execution as NDJSON OTel spans.
         status: specified
     test_suites:
-      - id: test-rel-00.7
+      - id: test-rel00.7-machine-to-otel-traces
         summary: 8 test cases for OpenTelemetry traces.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_7
   - version: "00.8"
     name: Traceparent Linking
@@ -185,11 +185,11 @@ releases:
         summary: The engine accepts the `--traceparent` flag and links the root run span to the upstream trace.
         status: specified
     test_suites:
-      - id: test-rel-00.8
+      - id: test-rel00.8-traceparent-linking
         summary: 4 test cases for traceparent linking.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_8
   - version: "00.9"
     name: Checkpoint and State Persistence
@@ -204,11 +204,11 @@ releases:
         summary: The engine saves a checkpoint after each tool and resumes through load, and the persistent adapter writes versioned envelopes under run-prefixed keys with scan-ordered replay.
         status: specified
     test_suites:
-      - id: test-rel-00.9
+      - id: test-rel00.9-checkpoint-state-persistence
         summary: 22 test cases for checkpointing and state persistence.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel00_9
   - version: "01.0"
     name: Scoped Toolsets
@@ -223,11 +223,11 @@ releases:
         summary: A machine declares visible_tools per state, the prompt assembler builds a filtered manifest, and the dispatcher rejects a hallucinated tool name before dispatch.
         status: specified
     test_suites:
-      - id: test-rel-01.0
+      - id: test-rel01.0-scoped-toolsets
         summary: A stub with no test cases yet.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel01_0
   - version: "01.1"
     name: Boundary Tool
@@ -237,7 +237,7 @@ releases:
     srds:
       - srd014-boundary-tool
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
   - version: "99.0"
     name: Unscheduled
     description: |-
@@ -252,11 +252,11 @@ releases:
         summary: Walk the execution backward, calling undo on each tool with its recorded result (deferred).
         status: specified
     test_suites:
-      - id: test-rel-99.0
+      - id: test-rel99.0-rollback-execution
         summary: A stub with no test cases yet.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel99_0
   - version: "99.1"
     name: Parallel Machines (unscheduled)
@@ -273,11 +273,11 @@ releases:
         summary: A machine fans out to concurrent branches and a join state merges them under a declared policy, with deterministic recording and classification.
         status: specified
     test_suites:
-      - id: test-rel-99.1
+      - id: test-rel99.1-parallel-fan-out-join
         summary: 14 test cases for parallel fan-out and join.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel99_1
   - version: "99.2"
     name: Declarative REST Tools (unscheduled)
@@ -294,9 +294,9 @@ releases:
         summary: A machine dispatches a tool that exists only as a declaration, generated at load time and exercised against a scripted stub through the HTTP port.
         status: specified
     test_suites:
-      - id: test-rel-99.2
+      - id: test-rel99.2-declared-rest-tool
         summary: 15 test cases for a declared REST tool.
         status: specified
     proof:
-      - cargo xtask audit
+      - agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
       - cargo test --test rel99_2

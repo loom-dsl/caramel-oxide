@@ -5,7 +5,8 @@
 # on entering it with the label request. read_control finds the control
 # checkout (st012); release_policy, local_tags, agent-core's remote_tags, and
 # release_latest name the corpus artifact's tags as the release words do
-# (st013); plan_corpus reads the checkout's YAML documents with yq;
+# (st013); plan_corpus reads the checkout's documents, Markdown ones
+# through the corpus unit's view (st007) and YAML ones with yq;
 # plan_forge reads the slipped Sprint Goals and the latest milestone with
 # gh; and plan_rank ranks the candidates with jq. Ranked is reached on the
 # transition that runs next_action; plan_rank's output, labelled ranked,
@@ -68,7 +69,7 @@ signals:
 - {name: ToolFailed, trigger: 'git could not read the checkout, or origin.'}
 - {name: LatestRead, trigger: The latest version and the candidates are named.}
 - {name: CorpusRead, trigger: The checkout's documents are read.}
-- {name: CorpusRefused, trigger: 'A document is still Markdown or does not parse, or the named rollup or aggregate is not there.'}
+- {name: CorpusRefused, trigger: 'The road map is Markdown, a document is held in both forms or does not parse, or the named rollup or aggregate is not there.'}
 - {name: ForgeRead, trigger: The slipped Sprint Goals and the latest milestone are read.}
 - {name: ForgeRefused, trigger: A slipped Sprint Goal could not be read.}
 - {name: Ranked, trigger: The candidates are ranked.}

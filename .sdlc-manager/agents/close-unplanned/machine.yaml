@@ -33,7 +33,8 @@ lifecycle: |-
   7. Base → Here (BaseRead): pop_branch_here asks whether the pop branch is in this checkout
   8. Here → Merges (BranchHere): merges_of_branch lists the merges citing the issue that bring the branch in
   9. Here → Merges (NoBranchHere): merges_since_opened lists those made since the issue opened
-  10. Merges → Delivery (MergesRead): delivered_by names a merge that delivers the issue
+  10. Merges → Brought (MergesRead): brought_citing lists the commits a merge the request names brings in that cite the issue (GH-272)
+  10b. Brought → Delivery (BroughtRead): delivered_by names a merge that delivers the issue
   10a. Delivery → Delivered (Delivered): delivered_refusal refuses it, naming close (DeliveredRefused)
   11. Delivery → Note (NotDelivered): github_create_comment comments the reason on the issue
   12. Note → Close (GitHubCreated): github_close_issue_not_planned closes it as not planned
@@ -44,7 +45,7 @@ external_labels:
 initial_state: Idle
 budget:
   command_timeout: 2m
-  max_iterations: 18
+  max_iterations: 20
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Request, meaning: read_request reads the run's request.}
@@ -56,6 +57,7 @@ states:
 - {name: Base, meaning: default_branch reads the default branch.}
 - {name: Here, meaning: pop_branch_here asks whether the pop branch is here.}
 - {name: Merges, meaning: git lists the merges citing the issue.}
+- {name: Brought, meaning: 'brought_citing lists the commits a named merge brings in that cite the issue (GH-272).'}
 - {name: Delivery, meaning: delivered_by asks whether a merge delivers the issue.}
 - {name: Delivered, meaning: 'delivered_refusal refuses a delivered issue, naming close.'}
 - {name: Note, meaning: github_create_comment comments the reason on the issue.}
@@ -92,6 +94,7 @@ signals:
 - {name: BranchHere, trigger: The pop branch is in this checkout.}
 - {name: NoBranchHere, trigger: The pop branch is not in this checkout.}
 - {name: MergesRead, trigger: git listed the merges.}
+- {name: BroughtRead, trigger: 'git listed the commits the named merge brings in that cite the issue, or there is no merge named.'}
 - {name: ToolFailed, trigger: 'git could not read the checkout, or it is not one.'}
 - {name: Delivered, trigger: A merge delivers the issue.}
 - {name: NotDelivered, trigger: No merge delivers it.}
@@ -136,7 +139,10 @@ transitions:
 - {state: Here, signal: NoBranchHere, next: Merges, action: merges_since_opened, label: merges}
 - {state: Here, signal: ToolFailed, next: Refused}
 - {state: Here, signal: CommandError, next: Failed}
-- {state: Merges, signal: MergesRead, next: Delivery, action: delivered_by, label: delivery}
+- {state: Merges, signal: MergesRead, next: Brought, action: brought_citing, label: brought}
+- {state: Brought, signal: BroughtRead, next: Delivery, action: delivered_by, label: delivery}
+- {state: Brought, signal: ToolFailed, next: Refused}
+- {state: Brought, signal: CommandError, next: Failed}
 - {state: Merges, signal: ToolFailed, next: Refused}
 - {state: Merges, signal: CommandError, next: Failed}
 - {state: Delivery, signal: Delivered, next: Delivered, action: delivered_refusal}

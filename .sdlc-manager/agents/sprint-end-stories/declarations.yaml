@@ -16,13 +16,15 @@ tools:
     args:
       - -n
       - --compact-output
-      - '[$ARGS.positional[] | if . == "-" then "" else . end] as $v | {"dir": ($v[0] // ""), "release": ($v[1] // ""), "done": ($v[2] // ""), "project": ($v[3] // "")}'
+      - '[$ARGS.positional[] | if . == "-" then "" else . end] as $v | {"dir": ($v[0] // ""), "release": ($v[1] // ""), "done": ($v[2] // ""), "project": ($v[3] // ""), "summary": ($v[4] // ""), "title": ($v[5] // "")}'
       - --args
     argv:
       - {field: dir, positional: true, position: 1, source: $from(seed).dir, optional: true, default: "-"}
       - {field: release, positional: true, position: 2, source: $from(seed).release, optional: true, default: "-"}
       - {field: done, positional: true, position: 3, source: $from(seed).done, optional: true, default: "-"}
       - {field: project, positional: true, position: 4, source: $from(seed).project, optional: true, default: "-"}
+      - {field: summary, positional: true, position: 5, source: $from(seed).summary, optional: true, default: "-"}
+      - {field: title, positional: true, position: 6, source: $from(seed).title, optional: true, default: "-"}
     visibility: internal
     category: word
     description: The request's parameters this profile reads, each empty when the request names none.

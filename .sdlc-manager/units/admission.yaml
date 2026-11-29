@@ -9,7 +9,9 @@
 # either reads the same.
 #
 # It reads the steps a machine labels subject, the issue as admission reads it
-# ({title, text, labels, milestone, author}), and control. Its verdict is one
+# ({title, text, labels, milestone, author}), and control, and no corpus
+# document: a link line names a story or an epic by its folder and prefix, in
+# Markdown or in YAML alike (st006). Its verdict is one
 # message, which value predicates branch on: admitted, the reasons, the
 # labels the issue carries after it, and the admission comment a refusal
 # leaves.
@@ -145,6 +147,9 @@ tools:
            + [$links[] | . as $l | check_target($l) | select(. != null) | $l.kind + " line: " + .]
            + [("Duplicates", "Implements") as $k | ([$links[] | select(.kind == $k)] | length) as $n | select($n > 1) | "has \($n) \($k) lines, at most one"]
           ) as $reasons
+        # The document an Implements line names, which implements_held read
+        # (srd007 R6.5, GH-278): one its repository does not hold is refused.
+        | ($reasons + [($ARGS.positional[2] // {}) | .missing // "" | select(. != "") | "Implements line: " + .]) as $reasons
         | ($reasons | length == 0) as $admitted
         | ($labels | holds($c.triage_label)) as $triaged
         | {
@@ -164,9 +169,10 @@ tools:
     argv:
       - {field: subject, positional: true, position: 1, source: $from(subject).$}
       - {field: control, positional: true, position: 2, source: $from(control).$}
+      - {field: held, positional: true, position: 3, source: $from(held).$, optional: true, default: "{}"}
     visibility: internal
     category: word
-    description: Check one issue against the label schema, the admission policy, and its link lines, and give the verdict, its reasons, the labels it leaves, and the comment a refusal posts (srd013 R1.1).
+    description: Check one issue against the label schema, the admission policy, and its link lines, the document its Implements line names among them as implements_held read it, and give the verdict, its reasons, the labels it leaves, and the comment a refusal posts (srd013 R1.1).
     signature:
       input: builtin.Message<sdlc-manager-admission-types.LintInput>
       emits:
@@ -191,6 +197,74 @@ tools:
         condition: jq cannot start, or a step's output is not JSON
         message_shape: 'admission_lint: <error>'
         state_after_failure: nothing was written
+
+  - name: implements_held
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        # Whether the repository an issue's Implements line points into holds
+        # the document it names (srd007 R6.5, GH-278): a bare id at the issue's
+        # repository's default branch, as docs/specs/stories/ or
+        # docs/specs/epics/ ID.md or ID.yaml, and a pinned URL in its
+        # repository at its tag. It prints {"missing": reason} for one that is
+        # not there, else {"missing": ""}; a malformed line is admission_lint's
+        # to name, and an issue with no Implements line reads nothing.
+        project=$1
+        target=$(printf '%s' "$2" | jq -r '.text // "" | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("Implements:")) | ltrimstr("Implements:") | gsub("^\\s+|\\s+$"; "")' | head -1)
+        say() { jq -nc --arg m "$1" '{missing: $m}'; exit 0; }
+        # held REPO PATH QUERY: 0 when GitHub has it, 1 when it answers 404,
+        # and 2, its answer printed, when it does not answer.
+        held() {
+          if out=$(gh api "repos/$1/contents/$2$3" --silent 2>&1); then return 0; fi
+          case "$out" in *"HTTP 404"*|*"Not Found"*) return 1 ;; esac
+          printf 'the document %s names does not read in %s: %s\n' "$target" "$1" "$out" >&2
+          exit 1
+        }
+        [ -n "$target" ] || say ""
+        case "$target" in
+          *://*)
+            repo=$(printf '%s' "$target" | sed -nE 's#^[a-z]+://[^/]+/([^/]+/[^/]+)/(-/)?blob/.*$#\1#p')
+            rest=$(printf '%s' "$target" | sed -nE 's#^[a-z]+://[^/]+/[^/]+/[^/]+/(-/)?blob/([^?#]*).*$#\2#p')
+            tag=$(printf '%s' "$rest" | awk '{ i = index($0, "/docs/"); if (i > 1) print substr($0, 1, i - 1) }')
+            path=$(printf '%s' "$rest" | awk '{ i = index($0, "/docs/"); if (i > 1) print substr($0, i + 1) }')
+            [ -n "$repo" ] && [ -n "$tag" ] && [ -n "$path" ] || say ""
+            held "$repo" "$path" "?ref=$tag" || say "$target names $path, which $repo does not hold at $tag"
+            ;;
+          st[0-9][0-9][0-9]-*|ep[0-9][0-9][0-9]-*)
+            case "$target" in st*) d=docs/specs/stories ;; *) d=docs/specs/epics ;; esac
+            held "$project" "$d/$target.md" "" || held "$project" "$d/$target.yaml" "" \
+              || say "$target is no story or epic $project holds: neither $d/$target.md nor $d/$target.yaml is at its default branch"
+            ;;
+        esac
+        say ""
+      - implements_held
+    argv:
+      - {field: project, positional: true, position: 1, source: $from(request).project}
+      - {field: subject, positional: true, position: 2, source: $from(subject).$}
+    visibility: internal
+    category: word
+    description: Whether the repository an issue's Implements line points into holds the story or epic it names, a bare id at the issue's repository's default branch and a pinned URL at its tag, so admission refuses one that is not there (srd007 R6.5, GH-278).
+    signature:
+      input: builtin.Message<sdlc-manager-admission-types.HeldInput>
+      emits:
+        - {signal: HeldRead, message: builtin.Message<sdlc-manager-admission-types.Held>}
+        - {signal: HeldUnread, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: HeldRead, parse: json}
+      - {exit: 1, signal: HeldUnread}
+      - {default: CommandError}
+    output:
+      description: missing, the reason the named document is not there, or empty.
+    side_effects:
+      - {kind: external_api, target: github.contents, state: read_only, description: Reads whether the named document is in its repository.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: HeldUnread, condition: GitHub does not answer the read, message_shape: 'the document <target> names does not read in <repository>: <gh''s output>', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh, jq, or gh cannot start', message_shape: 'implements_held: <error>', state_after_failure: nothing was written}
 
   - name: admission_refused
     type: builtin

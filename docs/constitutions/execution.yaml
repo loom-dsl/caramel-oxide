@@ -207,7 +207,7 @@ traceability:
     - "Architecture: docs/ARCHITECTURE.yaml"
     - "SRDs: docs/specs/software-requirements/srd*.yaml"
     - "Use cases: docs/specs/use-cases/rel*-uc*-*.yaml"
-    - "Test suites (YAML specs): docs/specs/test-suites/test-rel-*.yaml"
+    - "Test suites (Markdown specs): docs/specs/test-suites/test-rel*-*.md"
     - "Release tests (Rust): tests/rel*/uc*.rs"
     - "Engineering guidelines: docs/engineering/eng*.yaml"
     - "Vision: docs/VISION.yaml"

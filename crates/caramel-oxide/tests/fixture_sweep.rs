@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! The fixture sweep over Loom 2.0.0's static statements, as
-//! docs/specs/test-suites/test-fixture-sweep.yaml specifies it.
+//! docs/specs/test-suites/test-rel99.0-fixture-sweep.md specifies it.
 //!
 //! The fixture set is every `assertion: fixture` entry of an active static
 //! statement of the vendored v2.0/language.yaml. Each fixture is the one entry

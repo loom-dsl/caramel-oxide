@@ -183,7 +183,7 @@ issue_structure:
         when: Tracer-bullet flows, actor/trigger, demo criteria
 
       - type: Test suite
-        location: "docs/specs/test-suites/test-rel-[release-id].yaml"
+        location: "docs/specs/test-suites/test-rel[release-id]-[short-name].md"
         format_rule: test-case-format
         when: Release-level test coverage spec; use cases as sub-sections
 

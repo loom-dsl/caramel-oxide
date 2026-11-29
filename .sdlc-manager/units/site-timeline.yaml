@@ -193,6 +193,15 @@ tools:
           : > "$work/none"
           facts "$at" "$tag" "" "$stage/site/timeline/$name" "$work/none" "$base"
         done < "$work/program-tags"
+        # A snapshot an earlier run wrote that this run does not rewrite is
+        # kept as it is: a tag the program no longer lists, as one older than
+        # the oldest the road map names now, or one whose corpus does not
+        # read. A tag's history does not change after the tag, and the
+        # publish removes what the stage lacks (sdlc-manager#299).
+        for f in "$dir"/site/timeline/facts@*.json; do
+          [ -f "$f" ] || continue
+          [ -e "$stage/site/timeline/$(basename "$f")" ] || cp "$f" "$stage/site/timeline/"
+        done
         jq -R -s -c 'split("\n") | map(select(. != ""))' "$work/program-tags" > "$work/program-tags.json"
         tl -j --slurpfile tags "$work/program-tags.json" 'include "timeline"; timeline_index($tags[0])' "$work/now.json" > "$stage/site/timeline/index.md"
         cat "$src/notes" "$work/notes" | jq -s -c --arg stage "$stage" '{stage: $stage, ops: [{folder: "timeline"}], notes: .}'

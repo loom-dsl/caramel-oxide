@@ -66,8 +66,10 @@ lifecycle: |-
      Goal
   6. Close → Skills (ToolDone): merge_skills_back copies the worktree's
      installed skills into the main checkout when the merge changed
-     .sdlc-manager (GH-158), so the check there reads no drift, and removes
-     the ones the release dropped, so the record finds it clean (GH-174, GH-176)
+     .sdlc-manager (GH-158), so the check there reads no drift, merges the
+     hook entries into its .claude/settings.json, writes nothing tracked or
+     through a symlink (GH-311), and removes the ones the release dropped, so
+     the record finds it clean (GH-174, GH-176)
   7. Skills → Record: backlog-record, a child, reads the control the gates
      read and writes the close into the story's issues record and pushes it
      (srd045 R4.4; GH-176); a record that fails never blocks the delivery

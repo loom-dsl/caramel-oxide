@@ -127,15 +127,23 @@ rest:
       read_timeout: 30s
       max_request_bytes: 1048576
       max_response_bytes: 8388608
+      # A moved repository answers its former name with a 301 (a read) or
+      # a 307 (a write) to its new home on the same host, and the words
+      # follow it (sdlc-manager#291). Another host is outside the network
+      # allowlist below, so a redirect there is refused as GitHubRefused.
+      # same_host compares the Host each URL names, and GitHub's Location
+      # names no port, so the base_url names none either; the port policy
+      # reads https's 443 from the scheme (sdlc-manager#323).
       redirect:
-        mode: none
+        mode: same_host
+        max_redirects: 3
       network:
         schemes: [https]
         hosts: [api.github.com]
         ports: [443]
   clients:
     github:
-      base_url: https://api.github.com:443
+      base_url: https://api.github.com
       auth_ref: github_auth
       limits_ref: github_limits
       operations:
@@ -852,7 +860,7 @@ rest:
               properties:
                 title: {type: string}
                 description: {type: string}
-                due_on: {type: string}
+                due_on: {description: "An ISO 8601 timestamp; create_milestone_undated makes a milestone with none, since GitHub refuses a null due_on (sdlc-manager#324)."}
             body_source: command_state
             input_mapping:
               owner: $param(owner)
@@ -864,6 +872,47 @@ rest:
             title: "{{ params.title }}"
             description: "{{ params.description }}"
             due_on: "{{ params.due_on }}"
+          success: {status: [201], signal: GitHubCreated}
+          failures:
+            - {status: [404], signal: GitHubMissing}
+            - {status: [401], signal: GitHubUnauthorized}
+            - {status: [403], signal: GitHubForbidden}
+            - {status: [422], signal: GitHubRejected}
+            - {status: [500, 502, 503, 504], signal: GitHubUnavailable}
+            - {stage: network_policy, signal: GitHubRefused}
+          response:
+            output:
+              number: $.number
+              title: $.title
+          side_effects:
+            - {kind: external_api, target: github.milestone, state: milestone_created}
+          reversibility: {classification: irreversible, undo: noop, requires_confirmation: true}
+
+        # A milestone with no due date: GitHub refuses a null due_on with 422,
+        # and the body sends every key it names, so this one names none
+        # (sdlc-manager#324).
+        create_milestone_undated:
+          method: POST
+          path: /repos/{owner}/{repo}/milestones
+          params:
+            path:
+              owner: {type: string}
+              repo: {type: string}
+            body_schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string}
+                description: {type: string}
+            body_source: command_state
+            input_mapping:
+              owner: $param(owner)
+              repo: $param(repo)
+              title: $param(milestone_title)
+              description: $param(milestone_description)
+          body:
+            title: "{{ params.title }}"
+            description: "{{ params.description }}"
           success: {status: [201], signal: GitHubCreated}
           failures:
             - {status: [404], signal: GitHubMissing}

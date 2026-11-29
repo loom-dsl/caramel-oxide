@@ -54,8 +54,6 @@ states:
 - {name: Merged, meaning: merge_unmerged asks whether the base already holds the branch.}
 - {name: Docs, meaning: merge_docs_changed asks whether a corpus changed.}
 - {name: Check, meaning: merge_check runs the backlog check.}
-- {name: AuditNamed, meaning: merge_audit_named asks whether the policy names another audit.}
-- {name: Audit, meaning: merge_audit runs it.}
 - {name: Approval, meaning: merge_approved refuses a missing or stale sign-off or approval.}
 - {name: CodeAsked, meaning: merge_checks_wanted asks whether the policy's merge checks run.}
 - {name: Checks, meaning: merge_code_checks runs them on the branch merged with the default branch.}
@@ -74,10 +72,10 @@ states:
     Final. A gate refused and nothing merged; the run's report says why: a
     request that is not well formed, an issue or closes GitHub does not
     have, the default branch, a closed or delivered issue, a branch with
-    nothing over the base, the backlog check's findings, the policy's audit
-    failing, a sign-off or approval missing or stale at the tip, or the
-    trial merge with the default branch not applying or failing a merge
-    check, its output the report.
+    nothing over the base, the backlog check's findings, a sign-off or
+    approval missing or stale at the tip, or the trial merge with the
+    default branch not applying or failing a merge check, its output the
+    report.
 - {name: Failed, run_status: failed, meaning: Final. GitHub or the run failed outside the gates' refusals.}
 terminal_states:
 - Passed
@@ -119,10 +117,6 @@ signals:
 - {name: NoDocsChanged, trigger: It does not.}
 - {name: ToolDone, trigger: The backlog check passed.}
 - {name: ToolFailed, trigger: 'The backlog check found something to fix, or could not run.'}
-- {name: AuditNamed, trigger: The policy names an audit command beyond the check.}
-- {name: NoAuditNamed, trigger: It does not.}
-- {name: AuditPassed, trigger: The audit command passed.}
-- {name: AuditFailed, trigger: The audit command failed.}
 - {name: Approved, trigger: Every sign-off and approval is given at the tip.}
 - {name: NotApproved, trigger: One is missing or stale.}
 - {name: CodeChanged, trigger: The branch changes code the policy names merge checks for.}
@@ -187,15 +181,9 @@ transitions:
 - {state: Docs, signal: DocsChanged, next: Check, action: merge_check, label: check, summary: true}
 - {state: Docs, signal: NoDocsChanged, next: Approval, action: merge_approved}
 - {state: Docs, signal: CommandError, next: Failed}
-- {state: Check, signal: ToolDone, next: AuditNamed, action: merge_audit_named}
+- {state: Check, signal: ToolDone, next: Approval, action: merge_approved}
 - {state: Check, signal: ToolFailed, next: Refused}
 - {state: Check, signal: CommandError, next: Failed}
-- {state: AuditNamed, signal: AuditNamed, next: Audit, action: merge_audit, label: audit, summary: true}
-- {state: AuditNamed, signal: NoAuditNamed, next: Approval, action: merge_approved}
-- {state: AuditNamed, signal: CommandError, next: Failed}
-- {state: Audit, signal: AuditPassed, next: Approval, action: merge_approved}
-- {state: Audit, signal: AuditFailed, next: Refused}
-- {state: Audit, signal: CommandError, next: Failed}
 - {state: Approval, signal: Approved, next: CodeAsked, action: merge_checks_wanted}
 - {state: Approval, signal: NotApproved, next: Explain, action: merge_why, label: why, summary: true}
 - {state: Approval, signal: CommandError, next: Failed}

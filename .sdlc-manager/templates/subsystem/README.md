@@ -16,12 +16,12 @@ Then ask your coding agent to run the pop skill. With no issue named it lists wh
 
 ## Read it in this order
 
-1. docs/VISION.yaml: what this subsystem is for, and what it is not.
-2. docs/specs/software-requirements/srd001-subsystem.yaml: what the subsystem must do.
+1. docs/VISION.md: what this subsystem is for, and what it is not.
+2. docs/specs/software-requirements/srd001-subsystem.md: what the subsystem must do.
 3. docs/specs/epics/: the team's large bodies of work, each under a program initiative.
 4. docs/specs/features/: optional capabilities inside an epic.
 5. docs/specs/stories/: the Product Backlog, the stories the team finishes one sprint at a time.
-6. docs/ARCHITECTURE.yaml: the subsystem's components and how they fit together.
+6. docs/ARCHITECTURE.md: the subsystem's components and how they fit together.
 7. docs/engineering/: how the subsystem is built, in the detail the architecture has no room for.
 8. docs/road-map.yaml: the releases, and what each one proves.
 

@@ -18,11 +18,11 @@ Then ask your coding agent to run the pop skill. With no issue named it lists wh
 
 ## Read it in this order
 
-1. docs/VISION.yaml: what the program is for, and what it is not.
+1. docs/VISION.md: what the program is for, and what it is not.
 2. docs/specs/themes/: the strategic areas the program serves.
 3. docs/specs/initiatives/: the outcomes the program commits to, each under a theme.
 4. docs/specs/epics/: the large bodies of work that deliver an initiative and span teams.
-5. docs/ARCHITECTURE.yaml: the subsystems and how they fit together.
+5. docs/ARCHITECTURE.md: the subsystems and how they fit together.
 6. docs/engineering/: how the system is built, in the detail the architecture has no room for.
 7. docs/road-map.yaml: the releases, and what each one proves.
 

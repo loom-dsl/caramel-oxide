@@ -87,6 +87,7 @@ signals:
 - {name: Reasoned, trigger: The request gives a reason.}
 - {name: ReasonRefused, trigger: The request gives no reason.}
 - {name: Planned, trigger: The cite and the pop branch are named.}
+- {name: IssueMoved, trigger: 'The issue read answers with another issue (sdlc-manager#291).'}
 - {name: IssueOpen, trigger: The issue is open.}
 - {name: IssueClosed, trigger: The issue is closed.}
 - {name: BaseRead, trigger: The default branch is read.}
@@ -126,6 +127,7 @@ transitions:
 - {state: Issue, signal: GitHubRefused, next: Failed}
 - {state: Issue, signal: CommandError, next: Failed}
 - {state: Plan, signal: Planned, next: Open, action: still_open}
+- {state: Plan, signal: IssueMoved, next: Refused}
 - {state: Plan, signal: CommandError, next: Failed}
 - {state: Open, signal: IssueOpen, next: Base, action: default_branch, label: base}
 - {state: Open, signal: IssueClosed, next: Already, action: already_closed, label: report, summary: true}

@@ -210,8 +210,12 @@ tools:
         git -C "$main" fetch -q origin "$base" || true
         upstream=refs/heads/$base
         git -C "$main" rev-parse --verify -q "refs/remotes/origin/$base" > /dev/null && upstream=refs/remotes/origin/$base
-        ref= tip= is_base=false merged=false commit= has_work=false docs=false code=false why=
+        ref= tip= is_base=false merged=false commit= has_work=false docs=false code=false sdlc_manager_changed=false why=
         reason="no docs/ change"
+        # The facts carry no list of the changed paths: a branch can change
+        # tens of thousands of files, and every word after this one is handed
+        # these facts (GH-280). A word that needs the paths asks git for them
+        # from main, upstream, and ref.
         : > "$work/paths"
         if [ "$branch" = "$base" ]; then
           # Merging the default branch into itself would find it already merged
@@ -265,14 +269,15 @@ tools:
             fi
             # Anything outside every corpus is code the policy's merge checks test.
             grep -qvE '(^|/)docs/' "$work/paths" && code=true
+            grep -q '^\.sdlc-manager/' "$work/paths" && sdlc_manager_changed=true
           fi
         fi
         jq -nc --arg main "$main" --arg base "$base" --arg upstream "$upstream" --arg branch "$branch" --arg ref "$ref" \
           --arg tip "$tip" --arg is_base "$is_base" --arg merged "$merged" --arg commit "$commit" --arg has_work "$has_work" \
-          --arg docs "$docs" --arg code "$code" --arg reason "$reason" --arg why "$why" --rawfile paths "$work/paths" \
+          --arg docs "$docs" --arg code "$code" --arg reason "$reason" --arg why "$why" --arg sdlc "$sdlc_manager_changed" \
           '{main: $main, base: $base, upstream: $upstream, branch: $branch, ref: $ref, tip: $tip, is_base: $is_base,
             merged: $merged, commit: $commit, has_work: $has_work, docs: $docs, code: $code, audit_reason: $reason,
-            paths: ($paths | split("\n") | map(select(. != ""))), why: $why}'
+            sdlc_manager_changed: $sdlc, why: $why}'
       - merge_branch_facts
     stdin_source: $from(request).$
     visibility: internal
@@ -289,7 +294,7 @@ tools:
       - {exit: 1, signal: BranchRefused}
       - {default: CommandError}
     output:
-      description: main, base, upstream, branch, ref, tip, is_base, merged, commit, has_work, docs, code, audit_reason, paths, and why.
+      description: main, base, upstream, branch, ref, tip, is_base, merged, commit, has_work, docs, code, audit_reason, sdlc_manager_changed, and why; never the changed paths, which grow with the branch (GH-280).
     side_effects:
       - kind: filesystem_read
         target: git_checkout
@@ -349,20 +354,29 @@ tools:
              else ($sub.components[0].repository // "") | project_path end) as $scrum_repository
           | (if $group != "" and ($scrum_repository | startswith($group + "/")) then $scrum_repository | ltrimstr($group + "/") else $scrum_repository end) as $scrum
           | ([($people[0].people // [])[]? | select($scrum != "" and ((.reviews // "") | tostring | split(",") | map(trim) | index($scrum)) != null) | .username] | first // "") as $reviewer
-          | ($a.audit_command // "" | tostring | trim) as $audit
+          # The audit command audit_commands names for the repository, an
+          # empty one running none after the backlog check; else the
+          # audit_command of the program (GH-179).
+          | ($a.audit_commands // {}) as $per
+          | (($per | type) == "object" and ($per | has($project))) as $own
+          | (if $own then ($per[$project] | tostring | trim) else ($a.audit_command // "" | tostring | trim) end) as $audit
+          | (if $own then "admission.audit_commands." + $project elif ($a.audit_command // "" | tostring | trim) != "" then "admission.audit_command" else "the default" end) as $audit_source
           | ($a.default_reviewer // "" | tostring | trim) as $default
           # The checks for the repository of the branch, else the default ones.
           | ($a.merge_checks // {}) as $all
           | (if ($all | type) != "object" then null else ($all[$project] // $all.default // []) end) as $checks
           | if ($a.require_approval != null and ($a.require_approval | type) != "boolean") then
               {refused: "control/policy.yaml admission.require_approval is \($a.require_approval | @json), not true or false"}
+            elif ($per | type) != "object" or ($per | any(type != "string")) then
+              {refused: "control/policy.yaml admission.audit_commands is not a map from each repository, owner/name, to its audit command"}
             elif ($checks | type) != "array"
               or ($checks | any(type != "object" or (.name | type) != "string" or (.command | type) != "string")) then
               {refused: "control/policy.yaml admission.merge_checks for \($project) is not a list of checks, each a name and a command"}
             else {
               require_approval: ($a.require_approval == true | tostring),
               default_reviewer: (if ($default | ascii_downcase) == "none" then "" else $default end),
-              audit_command: (if $audit == "" then "mage audit" else $audit end),
+              audit_command: (if $own then $audit elif $audit == "" then "mage audit" else $audit end),
+              audit_source: $audit_source,
               # The backlog check is the corpus gate the merge runs on a docs/
               # change; a policy that names another command has it run after.
               audit_extra: (if $audit == "" or ($audit | test("^(sdlc-manager|scrum-master|tpm) backlog check$")) then "" else $audit end),
@@ -390,13 +404,13 @@ tools:
       - {exit: 1, signal: PolicyRefused}
       - {default: CommandError}
     output:
-      description: require_approval, default_reviewer, audit_command, audit_extra, scrum, scrum_reviewer, and merge_checks.
+      description: require_approval, default_reviewer, audit_command, audit_extra, audit_source, scrum, scrum_reviewer, and merge_checks.
     side_effects:
       - {kind: filesystem_read, target: control files, description: 'Reads control/policy.yaml and control/people.yaml in the control checkout.'}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: PolicyRefused, condition: 'a control file does not parse, require_approval is not true or false, or merge_checks is not a list of checks', message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: PolicyRefused, condition: 'a control file does not parse, require_approval is not true or false, audit_commands is not a map of commands, or merge_checks is not a list of checks', message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: sh cannot start, message_shape: 'merge_policy: <error>', state_after_failure: nothing was written}
 
   - name: merge_reviews
@@ -450,6 +464,273 @@ tools:
       - {signal: ReviewsUnread, condition: GitHub does not answer, message_shape: 'the pull requests of <branch> in <project> do not read: <gh''s output>', state_after_failure: nothing was written}
       - {signal: CommandError, condition: sh cannot start, message_shape: 'merge_reviews: <error>', state_after_failure: nothing was written}
 
+  - name: merge_document_reviewers
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        # The reviewer of each planning document the branch changes (srd013
+        # R11.1; GH-95), as the Go lookup found it: the document's own
+        # reviewer, else its parents' up to its epic. A document is read at
+        # the default branch, so a branch cannot name its own reviewer; one the
+        # branch adds has no earlier version and is read from the branch. A
+        # change to the issues record or the people block alone (authors,
+        # reviewer) is no change to what was agreed. A document whose chain
+        # names no one is listed with no person; merge_facts gives it the
+        # scrum's or the program's default reviewer.
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        project=$1
+        cat > "$work/b"
+        get() { jq -r --arg f "$1" '.[$f] // "" | tostring' "$work/b"; }
+        main=$(get main)
+        upstream=$(get upstream)
+        ref=$(get ref)
+        : > "$work/docs.ndjson"
+        if [ "$(get merged)" != true ] && [ "$(get docs)" = true ]; then
+          # The paths come from git, not the facts, which carry no list of them
+          # (GH-280).
+          git -C "$main" diff --name-only "$upstream...$ref" > "$work/paths" || exit 2
+          signed() {
+            case "$1" in *.md|*.yaml) ;; *) return 1 ;; esac
+            case "$1" in
+              docs/VISION.md|docs/VISION.yaml|docs/ARCHITECTURE.md|docs/ARCHITECTURE.yaml|docs/road-map.md|docs/road-map.yaml) return 0 ;;
+            esac
+            case "$(basename "$1")" in README.*) return 1 ;; esac
+            case "$(dirname "$1")" in
+              docs/specs/software-requirements|docs/specs/objectives|docs/specs/use-cases|docs/specs/themes|docs/specs/initiatives|docs/specs/epics|docs/specs/features|docs/specs/stories) return 0 ;;
+            esac
+            return 1
+          }
+          at() { git -C "$main" cat-file --textconv "$1:$2" 2> /dev/null; }
+          # What was agreed: the document less its issues record and its people.
+          agreed() {
+            case "$1" in
+              *.yaml) yq -o=json -I=0 'del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.authors) | del(.reviewer)' 2> /dev/null ;;
+              *) awk 'NR == 1 && /^---$/ { fm = 1; print; next }
+                      fm && /^---$/ { fm = 0; print; next }
+                      fm && /^[A-Za-z_]+:/ { key = $1 }
+                      fm && (key == "authors:" || key == "reviewer:") { next }
+                      /^<!-- field: / { ctx = ($0 ~ /^<!-- field: context/); skip = ($0 ~ /^<!-- field: issues/) }
+                      ctx && (/^- issue:/ || /^- issue_url:/) { next }
+                      !skip { print }' ;;
+            esac
+          }
+          # The reviewer on its first line, the parent on its second.
+          fields() {
+            case "$1" in
+              *.yaml) yq -r '(.reviewer // "") + "\n" + (.context.parent // "")' 2> /dev/null ;;
+              *) awk 'NR == 1 && /^---$/ { fm = 1; next }
+                      fm && /^---$/ { fm = 0; next }
+                      fm && /^reviewer:/ { sub(/^reviewer:[ \t]*/, ""); gsub(/^"|"$/, ""); r = $0 }
+                      !fm && p == "" && /^- parent:/ { sub(/^- parent:[ \t]*/, ""); gsub(/^"|"$/, ""); p = $0 }
+                      END { print r; print p }' ;;
+            esac
+          }
+          # A document of another repository, at its default branch.
+          remote() { gh api "repos/$1/contents/$2" -H 'Accept: application/vnd.github.raw' 2> /dev/null; }
+          dir_of() {
+            case "$1" in
+              th[0-9]*) echo docs/specs/themes ;; in[0-9]*) echo docs/specs/initiatives ;; ep[0-9]*) echo docs/specs/epics ;;
+              ft[0-9]*) echo docs/specs/features ;; st[0-9]*) echo docs/specs/stories ;; *) echo ;;
+            esac
+          }
+          # read PROJECT FILE: the document's text at its default branch.
+          read_doc() {
+            if [ "$1" = "$project" ]; then at "$upstream" "$2"; else remote "$1" "$2"; fi
+          }
+          has() { git -C "$main" cat-file -e "$1:$2" 2> /dev/null; }
+          # A document is its stem, so X.yaml and X.md are one document and a
+          # conversion between the forms pairs the deleted with the added:
+          # each stem, its path at the default branch, and its path at the
+          # branch, either empty where it has none.
+          while IFS= read -r path; do
+            signed "$path" || continue
+            printf '%s\n' "$path" | sed -E 's/[.](md|yaml)$//'
+          done < "$work/paths" | sort -u | while IFS= read -r stem; do
+            bp= ap=
+            for e in md yaml; do
+              if [ -z "$bp" ] && has "$upstream" "$stem.$e"; then bp=$stem.$e; fi
+              if [ -z "$ap" ] && has "$ref" "$stem.$e"; then ap=$stem.$e; fi
+            done
+            printf '%s|%s|%s\n' "$stem" "$bp" "$ap"
+          done > "$work/stems"
+          # A document held at both ends in one form whose agreed text is the
+          # same is unchanged; any other held at both ends is read through
+          # the corpus view.
+          : > "$work/view"
+          while IFS='|' read -r stem bp ap; do
+            [ -n "$bp" ] && [ -n "$ap" ] || continue
+            if [ "$bp" = "$ap" ] && [ "$(at "$upstream" "$bp" | agreed "$bp")" = "$(at "$ref" "$ap" | agreed "$ap")" ]; then continue; fi
+            printf '%s\n' "$stem" >> "$work/view"
+          done < "$work/stems"
+          # The corpus view reads each such document at both ends, and it is
+          # unchanged when both parse to the same tree less its issues record
+          # and its people, its links to corpus documents read without their
+          # extension: the comparison the corpus audit makes within the
+          # format pin, so a conversion between Markdown and YAML, or a
+          # re-format, changes nothing agreed. With no view to read them, or
+          # a side that does not parse, a difference is a change.
+          same() { return 1; }
+          if [ -s "$work/view" ]; then
+            agents=$(printenv SDLC_MANAGER_AGENTS || true)
+            if [ -z "$agents" ]; then
+              for d in .sdlc-manager/agents plugin/agents "$main/.sdlc-manager/agents"; do
+                if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$(cd "$d" && pwd -P); break; fi
+              done
+            fi
+            if [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] && command -v agent-kernel > /dev/null; then
+              for side in upstream ref; do
+                if [ "$side" = upstream ]; then end=$upstream; else end=$ref; fi
+                jq -R . "$work/view" | jq -s -c --arg dir "$main" --arg ref "$end" --arg out "$work/view-$side" --arg agents "$agents" \
+                  '{dir: $dir, ref: $ref, paths: ., out: $out, profiles: $agents}' > "$work/view-$side.json"
+                agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$main" --request "$work/view-$side.json" > /dev/null 2>&1 || true
+              done
+              same() {
+                [ -f "$work/view-upstream/$1.yaml" ] && [ -f "$work/view-ref/$1.yaml" ] \
+                  && jq -e -n --slurpfile a "$work/view-upstream/$1.yaml" --slurpfile b "$work/view-ref/$1.yaml" '
+                    def bare: walk(if type == "string" then gsub("(?<d>docs/[^ ()#\"]*)[.](md|yaml)"; "\(.d)") else . end);
+                    def agreed: del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.authors) | del(.reviewer) | bare;
+                    ($a[0] | agreed) == ($b[0] | agreed)' > /dev/null 2>&1
+              }
+            fi
+          fi
+          # Each changed document is listed at its path on the branch, or at
+          # the default branch where the branch deletes it, and its reviewer
+          # read from its version at the default branch, or from the branch
+          # for a document it adds.
+          while IFS='|' read -r stem bp ap; do
+            added=no
+            if [ -z "$bp" ] && [ -z "$ap" ]; then
+              continue
+            elif [ -z "$bp" ]; then
+              added=yes path=$ap start=$ap
+            elif [ -z "$ap" ]; then
+              path=$bp start=$bp
+            else
+              grep -qxF "$stem" "$work/view" || continue
+              same "$stem" && continue
+              path=$ap start=$bp
+            fi
+            p=$project f=$start depth=0 person= why=
+            while [ -n "$f" ] && [ "$depth" -lt 8 ]; do
+              if [ "$depth" -eq 0 ] && [ "$added" = yes ]; then text=$(at "$ref" "$f"); else text=$(read_doc "$p" "$f"); fi
+              printf '%s\n' "$text" | fields "$f" > "$work/fields"
+              r=$(sed -n 1p "$work/fields")
+              parent=$(sed -n 2p "$work/fields")
+              if [ -n "$r" ]; then
+                person=$r
+                if [ "$p" = "$project" ]; then why="the reviewer of $f"; else why="the reviewer of $p:$f"; fi
+                break
+              fi
+              case "$(basename "$f")" in st[0-9]*|ft[0-9]*) ;; *) break ;; esac
+              case "$parent" in
+                "") break ;;
+                *://*)
+                  # A pinned URL: https://host/owner/name/blob/ref/path, or
+                  # GitLab's /-/blob/.
+                  np=$(printf '%s' "$parent" | sed -nE 's#^[a-z]+://[^/]+/([^/]+/[^/]+)/(-/)?blob/[^/]+/.+$#\1#p')
+                  nf=$(printf '%s' "$parent" | sed -nE 's#^[a-z]+://[^/]+/[^/]+/[^/]+/(-/)?blob/[^/]+/(.+)$#\2#p')
+                  [ -n "$np" ] && [ -n "$nf" ] || break
+                  p=$np f=$nf ;;
+                *)
+                  d=$(dir_of "$parent")
+                  [ -n "$d" ] || break
+                  f=$d/$parent.md
+                  [ -n "$(read_doc "$p" "$f")" ] || f=$d/$parent.yaml ;;
+              esac
+              depth=$((depth + 1))
+            done
+            jq -nc --arg path "$path" --arg person "$person" --arg why "$why" --arg added "$added" \
+              '{path: $path, person: $person, why: $why, added: ($added == "yes")}' >> "$work/docs.ndjson"
+          done < "$work/stems"
+        fi
+        jq -sc '{documents: .}' "$work/docs.ndjson"
+      - merge_document_reviewers
+    argv:
+      - {field: project, positional: true, position: 1, source: $from(request).branch_project}
+    stdin_source: $from(branch).$
+    visibility: internal
+    category: word
+    description: 'The reviewer of each planning document the branch changes beyond its issues record and its people: its own, else its parents'' up to its epic, read at the default branch, or from the branch for a document it adds; a document moved between YAML and Markdown, or re-formatted, is unchanged when both ends parse to the same tree through the corpus view (srd013 R11.1, GH-95).'
+    signature:
+      input: builtin.Message<sdlc-manager-merge-gate-types.DocumentsInput>
+      emits:
+        - {signal: DocumentsRead, message: builtin.Message<sdlc-manager-merge-gate-types.DocumentReviewers>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentsRead, parse: json}
+      - {default: CommandError}
+    output:
+      description: documents, each a path with the person who reviews it, why, and whether the branch adds it; a document whose chain names no one has no person.
+    side_effects:
+      - {kind: filesystem_read, target: git_checkout, state: read_only, description: 'Reads the documents at the default branch and the branch in the main checkout.'}
+      - {kind: external_api, target: github.contents, state: read_only, description: "Reads a parent held in another repository at its default branch."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'sh, git, yq, or jq cannot run', message_shape: 'merge_document_reviewers: <error>', state_after_failure: nothing was written}
+
+  - name: merge_facts_input
+    type: builtin
+    init: compose
+    visibility: internal
+    category: word
+    description: "Put the earlier words' outputs into the one document merge_facts reads from stdin, since together they can be longer than the OS takes as arguments (GH-280)."
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Composed, message: builtin.Message<builtin.Text>}
+    output:
+      description: A JSON object of the request, the issue, the branch, the policy, the reviews, the caller, and the documents.
+    side_effects:
+      - {kind: none, target: command_state, description: "Writes the earlier words' outputs into one document merge_facts reads."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A document changes nothing.}
+    # The kernel fills each key in turn, so a later key's placeholder in an
+    # earlier value, an issue body quoting a template, would be filled too;
+    # the keys are names no such text holds.
+    config:
+      template: '{"request": {{ gh280_request }}, "issue": {{ gh280_issue }}, "branch": {{ gh280_branch }}, "policy": {{ gh280_policy }}, "reviews": {{ gh280_reviews }}, "caller": {{ gh280_caller }}, "documents": {{ gh280_documents }}}'
+      inputs:
+        gh280_request: $from(request).$
+        gh280_issue: $from(issue).$
+        gh280_branch: $from(branch).$
+        gh280_policy: $from(policy).$
+        gh280_reviews: $from(reviews).$
+        gh280_caller: $from(caller).$
+        gh280_documents: $from(documents).$
+
+  - name: merge_report_input
+    type: builtin
+    init: compose
+    visibility: internal
+    category: word
+    description: "Put the earlier words' outputs into the one document merge_gate_report reads from stdin, since together they can be longer than the OS takes as arguments (GH-280)."
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Composed, message: builtin.Message<builtin.Text>}
+    output:
+      description: A JSON object of the request, the closes, the branch, the gates' facts, the policy, and the caller.
+    side_effects:
+      - {kind: none, target: command_state, description: "Writes the earlier words' outputs into one document merge_gate_report reads."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A document changes nothing.}
+    # The kernel fills each key in turn, so a later key's placeholder in an
+    # earlier value, an issue body quoting a template, would be filled too;
+    # the keys are names no such text holds.
+    config:
+      template: '{"request": {{ gh280_request }}, "closes": {{ gh280_closes }}, "branch": {{ gh280_branch }}, "facts": {{ gh280_gate_facts }}, "policy": {{ gh280_policy }}, "caller": {{ gh280_caller }}}'
+      inputs:
+        gh280_request: $from(request).$
+        gh280_closes: $from(closes).$
+        gh280_branch: $from(branch).$
+        gh280_gate_facts: $from(gate_facts).$
+        gh280_policy: $from(policy).$
+        gh280_caller: $from(caller).$
+
   - name: merge_facts
     type: exec
     binary: jq
@@ -461,7 +742,10 @@ tools:
         def trim: gsub("^\\s+|\\s+$"; "");
         def reviewer_line:
           [split("\n")[] | trim | select(startswith("Reviewer:")) | ltrimstr("Reviewer:") | trim | select(. != "")] | first // "";
-        $ARGS.positional as [$req, $issue, $b, $pol, $rev, $caller]
+        # One document on stdin, which merge_facts_input composes, holds the
+        # earlier words' outputs; none is an argument, which the OS caps
+        # (GH-280).
+        input as {request: $req, issue: $issue, branch: $b, policy: $pol, reviews: $rev, caller: $caller, documents: $docs}
         | ($issue.mapped // {}) as $i
         | ($caller.mapped.login // "") as $me
         | ($b.branch) as $branch
@@ -481,7 +765,17 @@ tools:
         | (if $line != "" then [{person: $line, why: "the issue's Reviewer line", own: true}]
            elif ($pol.scrum_reviewer // "") != "" then [{person: $pol.scrum_reviewer, why: "the reviewer of the scrum \($pol.scrum)"}]
            elif ($pol.default_reviewer // "") != "" then [{person: $pol.default_reviewer, why: "the program's default reviewer"}]
-           else [] end) as $required
+           else [] end) as $issue_required
+        # Beside the issue's, the reviewer of each planning document the branch
+        # changes, else the scrum's or the program's default; a document's
+        # reviewer is added, never replaced by the issue's, and each person is
+        # required once (GH-95).
+        | ([($docs.documents // [])[]
+             | if .person != "" then {person, why}
+               elif ($pol.scrum_reviewer // "") != "" then {person: $pol.scrum_reviewer, why: "the reviewer of the scrum \($pol.scrum), for \(.path)"}
+               elif ($pol.default_reviewer // "") != "" then {person: $pol.default_reviewer, why: "the program's default reviewer, for \(.path)"}
+               else empty end]) as $doc_required
+        | (reduce ($issue_required + $doc_required)[] as $s ([]; if any(.[]; .person == $s.person) then . else . + [$s] end)) as $required
         # A reviewer running the merge signs off by doing it; otherwise only a
         # required person's approval counts for them, and for a reviewer who
         # wrote the work anyone but the authors may approve (srd013 R11.2).
@@ -534,19 +828,13 @@ tools:
                   elif ($approval.ok | not) then $approval.why
                   else "" end)
           }
-      - --jsonargs
-    argv:
-      - {field: request_json, positional: true, position: 1, source: $from(request).$}
-      - {field: issue_json, positional: true, position: 2, source: $from(issue).$}
-      - {field: branch_json, positional: true, position: 3, source: $from(branch).$}
-      - {field: policy_json, positional: true, position: 4, source: $from(policy).$}
-      - {field: reviews_json, positional: true, position: 5, source: $from(reviews).$}
-      - {field: caller_json, positional: true, position: 6, source: $from(caller).$}
+    stdin_source: $from(facts_input).$
+    stdin_max_bytes: 67108864
     visibility: internal
     category: word
     description: 'What the gates compare: the branch is not the default, the issue is open, the branch has work or the merge that delivered it, a corpus changed, and every sign-off and approval the policy requires is given at the tip, with why the first gate that refuses does.'
     signature:
-      input: builtin.Message<sdlc-manager-merge-gate-types.FactsInput>
+      input: builtin.Message
       emits:
         - {signal: FactsRead, message: builtin.Message<sdlc-manager-merge-gate-types.GateFacts>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
@@ -848,7 +1136,10 @@ tools:
       - --null-input
       - --compact-output
       - |-
-        $ARGS.positional as [$req, $closes, $b, $f, $pol, $caller]
+        # One document on stdin, which merge_report_input composes, holds the
+        # earlier words' outputs; none is an argument, which the OS caps
+        # (GH-280).
+        input as {request: $req, closes: $closes, branch: $b, facts: $f, policy: $pol, caller: $caller}
         | ($caller.mapped.login // "") as $me
         | ($b.merged == "true") as $merged
         | (if $merged then [] else $f.approved_by end) as $approvers
@@ -861,26 +1152,22 @@ tools:
             merged: $b.merged, commit: $b.commit,
             audit_run: ($b.docs == "true" and ($merged | not)),
             audit_command: (if $pol.audit_extra != "" then "backlog check, then \($pol.audit_extra)" else "backlog check" end),
+            audit_source: ($pol.audit_source // ""),
             audit_reason: $b.audit_reason,
             checks: (if $f.run_checks == "true" then [$pol.merge_checks[].name] else [] end),
             approved_by: $approvers,
             closes: $req.closes, already_closed: $closes.closed,
             message: ("Merge \($b.branch) (\($cite))\n\nMerged-by: \($me)" + ([$approvers[] | "\nApproved-by: " + .] | join(""))),
+            require_approval: ($pol.require_approval // "false"),
             dry_run: ($req.dry_run == "true")
           }
-      - --jsonargs
-    argv:
-      - {field: request_json, positional: true, position: 1, source: $from(request).$}
-      - {field: closes_json, positional: true, position: 2, source: $from(closes).$}
-      - {field: branch_json, positional: true, position: 3, source: $from(branch).$}
-      - {field: facts_json, positional: true, position: 4, source: $from(gate_facts).$}
-      - {field: policy_json, positional: true, position: 5, source: $from(policy).$}
-      - {field: caller_json, positional: true, position: 6, source: $from(caller).$}
+    stdin_source: $from(report_input).$
+    stdin_max_bytes: 67108864
     visibility: internal
     category: word
     description: 'The gates'' report: what merge-branch merges and with which message, citing the issue and each closes still open and carrying a Merged-by and an Approved-by trailer for each approval (srd013 R11.3), and what close-delivered closes.'
     signature:
-      input: builtin.Message<sdlc-manager-merge-gate-types.ReportInput>
+      input: builtin.Message
       emits:
         - {signal: GateReported, message: builtin.Message<sdlc-manager-merge-gate-types.GateReport>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}

@@ -22,7 +22,7 @@ def snapshot($docs; $road):
          + [($d.acceptance_criteria // [])[] | {key: (.id | str), value: {text: (.criterion // "" | str | normal), retired: ((.status // "") == "retired" or ((.retired_in // "") | str) != "")}}]
         | from_entries) as $items
       | if ($items | length) == 0 then .
-        else .[(($d.id // "") | str | if . == "" then ($f.rel | base | sub("\\.yaml$"; "")) else . end)] = {path: $f.rel, items: $items} end)),
+        else .[(($d.id // "") | str | if . == "" then ($f.rel | base | sub("\\.(md|yaml)$"; "")) else . end)] = {path: $f.rel, items: $items} end)),
    releases: (reduce (($road // {}).releases // [])[] as $r ({}; reduce ($r.deliverables // [])[] as $i (.; .[$i | str | trim] = ($r.version | str)))),
    listed: (reduce (($road // {}).releases // [])[] as $r ({}; reduce ($r.deliverables // [])[] as $i (.; .[$i | str | trim] += [$r.version | str])))};
 

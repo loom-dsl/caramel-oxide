@@ -9,8 +9,8 @@ purpose: |-
   issues, or on a schedule. A second run changes nothing.
 
   This machine has no model state: one declaration over gh, yq, and git,
-  which the stock agent-kernel runs (st010; tpm ARCHITECTURE decisions 8
-  and 9). The run starts in a checkout of the repository holding the
+  reading Markdown documents through the corpus unit's view (st009), which
+  the stock agent-kernel runs (st010; tpm ARCHITECTURE decisions 8 and 9). The run starts in a checkout of the repository holding the
   epics; its request may name another checkout (dir) and set commit.
 configuration:
   machine: plugin/agents/epic-issues/machine.yaml

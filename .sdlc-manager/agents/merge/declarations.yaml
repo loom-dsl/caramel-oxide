@@ -74,9 +74,10 @@ tools:
         ($ARGS.positional[0] | fromjson) as $d
         | ($ARGS.positional[1] // "" | gsub("^\\s+|\\s+$"; "")) as $raw
         # GitHub's own reason when the child's output is its response, else
-        # the output's first lines.
+        # the output in full: close-delivered names each target that did not
+        # close and the close word's reason (GH-272).
         | ((try ($raw | fromjson | [.body.message?, (.body.errors[]?.message?)] | map(select(type == "string" and . != "")) | join(": ")) catch "")
-           | if . == "" then $raw[0:400] else . end) as $why
+           | if . == "" then $raw else . end) as $why
         | "merged \($d.branch) into \($d.base) on \($d.commit), but not everything it closes closed"
           + (if $why == "" then "" else ": " + $why end)
           + "\nre-run close-delivered with project \($d.issue_project), issue \($d.issue), and commit \($d.commit) to finish the delivery"
@@ -110,7 +111,7 @@ tools:
     init: self_invoke
     visibility: internal
     category: boundary
-    description: Run backlog-record with push, writing the close into the story's issues record — who worked on each issue and when it opened and closed — on the default branch of the scrum repository's main checkout, and pushing it (srd045 R4.4).
+    description: Run backlog-record with push and the control, ref, and system the gates read, writing the close into the story's issues record — who worked on each issue and when it opened and closed — on the default branch of the scrum repository's main checkout, and pushing it (srd045 R4.4; GH-176).
     signature:
       input: builtin.Message
       emits:
@@ -131,6 +132,9 @@ tools:
       seed:
         parameters:
           push: "true"
+          control: $from(control).control
+          ref: $from(control).ref
+          system: $from(control).system
 
   - name: merge_clean_up_wanted
     type: builtin
@@ -184,15 +188,34 @@ tools:
         # in the clone's shared exclude lists, into the main checkout the
         # merge moved to the merged commit, where they differ, so the check
         # there reads no drift and pop copies current skills (GH-158). git
-        # ignores them; nothing tracked is written.
+        # ignores them; nothing tracked is written. A skill the upgrade
+        # removed, stamped by an install, unedited, and no longer in the block
+        # or the worktree, is removed from the main checkout too, so it is not
+        # left there untracked (GH-174); one a person edited, or one no
+        # install wrote, is kept and named.
         set -eu
         work=$(mktemp -d)
         trap 'rm -rf "$work"' EXIT
-        printf '%s' "$1" > "$work/branch.json"
+        # The branch facts come on stdin, not as an argument the OS caps; they
+        # say whether .sdlc-manager changed rather than list the paths, which
+        # grow with the branch (GH-280).
+        cat > "$work/branch.json"
         main=$(jq -r '.main // ""' "$work/branch.json")
-        touched=$(jq -r '[(.paths // [])[] | select(startswith(".sdlc-manager/"))] | length' "$work/branch.json")
+        touched=$(jq -r 'if .sdlc_manager_changed == "true" then 1 else 0 end' "$work/branch.json")
         here=$(git rev-parse --show-toplevel)
+        sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+        # stamp FILE: "ours edited", as install reads an install's stamp.
+        stamp() {
+          n=$(grep -n -m1 -E '^<!-- (skill|tpm) install version=[^ ]+ sha256=[0-9a-f]{64} -->$' "$1" | cut -d: -f1)
+          if [ -z "$n" ]; then echo "false false"; return; fi
+          recorded=$(sed -n "$n"p "$1" | sed -E 's/^.* sha256=([0-9a-f]{64}) -->$/\1/')
+          actual=$(sed "$n"d "$1" | sum | cut -d' ' -f1)
+          if [ "$recorded" = "$actual" ]; then echo "true false"; else echo "true true"; fi
+        }
         : > "$work/copied"
+        : > "$work/removed"
+        : > "$work/kept"
+        : > "$work/files"
         if [ -n "$main" ] && [ "$main" != "$here" ] && [ "$touched" -gt 0 ]; then
           exclude=$(git -C "$here" rev-parse --path-format=absolute --git-path info/exclude)
           if [ -f "$exclude" ]; then
@@ -205,17 +228,34 @@ tools:
               printf '%s\n' "$file" >> "$work/copied"
             done < "$work/files"
           fi
+          for dir in .claude/skills .cursor/skills .github/skills; do
+            for f in "$main/$dir"/*/SKILL.md; do
+              [ -f "$f" ] || continue
+              rel=/$dir/$(basename "$(dirname "$f")")/SKILL.md
+              if grep -qxF "$rel" "$work/files" || [ -f "$here$rel" ]; then continue; fi
+              set -- $(stamp "$f")
+              if [ "$1" != true ]; then
+                jq -cn --arg p "$rel" '{path: $p, reason: "no install wrote it; kept"}' >> "$work/kept"
+              elif [ "$2" = true ]; then
+                jq -cn --arg p "$rel" '{path: $p, reason: "no longer shipped but edited since an install wrote it; remove it by hand"}' >> "$work/kept"
+              else
+                rm "$f"
+                rmdir "$(dirname "$f")" 2> /dev/null || true
+                printf '%s\n' "$rel" >> "$work/removed"
+              fi
+            done
+          done
         fi
-        jq -Rsc --arg main "$main" --argjson touched "$touched" \
-          '{checkout: $main, sdlc_manager_changed: ($touched > 0), refreshed: (split("\n") | map(select(. != "")))}' "$work/copied"
+        jq -nc --arg main "$main" --argjson touched "$touched" --rawfile copied "$work/copied" --rawfile removed "$work/removed" --slurpfile kept "$work/kept" \
+          '{checkout: $main, sdlc_manager_changed: ($touched > 0), refreshed: ($copied | split("\n") | map(select(. != ""))),
+            removed: ($removed | split("\n") | map(select(. != ""))), kept: $kept}'
       - merge_skills_back
-    argv:
-      - {field: branch, positional: true, position: 1, source: $from(branch).$}
+    stdin_source: $from(branch).$
     visibility: internal
     category: word
-    description: When the merge changed .sdlc-manager, copy the issue's worktree's installed skills into the main checkout the merge moved, where they differ, so its check reads no drift (GH-158).
+    description: When the merge changed .sdlc-manager, copy the issue's worktree's installed skills into the main checkout the merge moved, where they differ, and remove the stamped, unedited skills the upgrade dropped, so its check reads no drift and its status stays clean (GH-158, GH-174).
     signature:
-      input: builtin.Message<sdlc-manager-merge-declarations-types.SkillsBackInput>
+      input: builtin.Message
       emits:
         - {signal: SkillsRefreshed, message: builtin.Message<builtin.Object>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
@@ -223,9 +263,9 @@ tools:
       - {exit: 0, signal: SkillsRefreshed, parse: json}
       - {default: CommandError}
     output:
-      description: The main checkout, whether the merge changed .sdlc-manager, and the skill files copied there.
+      description: The main checkout, whether the merge changed .sdlc-manager, the skill files copied there, the ones removed, and the ones kept with why.
     side_effects:
-      - {kind: filesystem_write, target: main_checkout, description: Copies the installed skill files git ignores; nothing tracked is written.}
+      - {kind: filesystem_write, target: main_checkout, description: Copies the installed skill files git ignores and removes the dropped ones an install wrote; nothing tracked is written.}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: 'The files are untracked copies; a re-run copies only what differs.'}
     errors:

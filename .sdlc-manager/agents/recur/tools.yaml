@@ -14,3 +14,6 @@ tools:
   - github_create_comment
   - github_close_issue
   - github_create_issue
+  - recur_lint_targets
+  - lint_filed
+  - lint_report

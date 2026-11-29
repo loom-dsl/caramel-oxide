@@ -4,4 +4,6 @@
 kind: tool-selection
 schema_version: 1
 tools:
+  - record_request
+  - read_control
   - backlog_record

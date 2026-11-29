@@ -28,3 +28,5 @@ tools:
   - install_skills_apply
   - release_milestone
   - onboard_report
+  - registration_lint_targets
+  - lint_filed

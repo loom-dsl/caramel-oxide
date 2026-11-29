@@ -21,7 +21,11 @@ purpose: |-
   from. The project parameter defaults to the project the clone's origin
   names. When the run is done, work continues in the worktree path it
   reports, from the current session: change into it, on a remote host as
-  on a local one. It needs no new editor or window. A refusal from the
+  on a local one. It needs no new editor or window. When the context-size
+  hook reports the session over 300k tokens after the pop, a fresh
+  session costs less than this one's history (GH-200): the person
+  continues the issue in a fresh session started in that worktree, from
+  the issue, and this session stops there (GH-225). A refusal from the
   claim — a closed issue, someone else's, a data issue admission has not
   admitted — ends the run in Refused on the signal that names it; a word
   that fails after the claim ends in a partial state a re-run finishes,
@@ -85,7 +89,9 @@ states:
   meaning: |
     Terminal. The issue is claimed, its branch and worktree are open, and
     the skills are in place; the worktree path is the run's report, and work
-    continues there from the current session (srd013 R7).
+    continues there from the current session (srd013 R7), or in a fresh
+    session started there when the context-size hook reports this one over
+    300k tokens (GH-225).
 - name: Refused
   run_status: failed
   meaning: |

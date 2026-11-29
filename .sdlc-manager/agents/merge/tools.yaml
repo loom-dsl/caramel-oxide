@@ -16,6 +16,8 @@ tools:
   - read_control
   - merge_policy
   - merge_reviews
+  - merge_document_reviewers
+  - merge_facts_input
   - merge_facts
   - merge_not_base
   - merge_issue_open
@@ -29,6 +31,7 @@ tools:
   - merge_checks_wanted
   - merge_code_checks
   - merge_why
+  - merge_report_input
   - merge_gate_report
   - merge_dry_run
   # merge-branch (merge-branch-machine.yaml).

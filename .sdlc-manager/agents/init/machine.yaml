@@ -13,8 +13,9 @@ purpose: |-
   no sdlc-manager binary (design.md D10, D14; the program's ARCHITECTURE decision 8;
   st017). install's plan finds the release and plans the vendoring and the
   skills; the scaffold plan decides each file the release's templates lay
-  down - the YAML documents and control files, which pass the release's
-  schemas, the orientation files with their managed blocks, and
+  down - the corpus documents in Markdown with marker tags and the YAML
+  control files and road map, which pass the release's schemas,
+  the orientation files with their managed blocks, and
   control/trackers.yaml naming the tracking system - and every refusal
   comes before the first write. Then the files are written, the tracker is
   seeded when a tracker repository is named, and the release is vendored
@@ -67,7 +68,7 @@ states:
 - name: Scaffold
   meaning: |
     scaffold_plan decides each file the release's system templates lay
-    down: the YAML documents and control files, the orientation files and
+    down: the Markdown corpus documents and the YAML control files, the orientation files and
     their managed blocks, AGENTS.md naming the skills, the system SRD
     declaring this repository at its origin, and control/trackers.yaml when
     the tracking system is known.

@@ -13,8 +13,9 @@ purpose: |-
   This machine has no model state: words on the stock agent-kernel, with
   no sdlc-manager binary (design.md D10, D14; the program's ARCHITECTURE decision 8;
   st017). install's plan finds the release; the scaffold plan decides each
-  file the release's subsystem templates lay down, the YAML documents
-  passing the release's schemas; and the registration plan reads the
+  file the release's subsystem templates lay down, the corpus documents in
+  Markdown with marker tags, which read back within the release's schemas;
+  and the registration plan reads the
   system repository through gh and decides the one issue asking the
   subsystem SRD's owner to list this repository, or why none is needed.
   Every refusal comes before the first write. Then the files are written,
@@ -52,7 +53,7 @@ external_labels:
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 60
+  max_iterations: 64
 compose:
 - template: ../../units/install-plan-machine.yaml
   as: Plan
@@ -71,7 +72,7 @@ states:
 - name: Scaffold
   meaning: |
     scaffold_plan decides each file the release's subsystem templates lay
-    down: the YAML documents, the orientation files and their managed
+    down: the Markdown corpus documents, the orientation files and their managed
     blocks, and AGENTS.md naming the skills.
 - name: Check
   meaning: scaffold_allowed refuses a checkout that is no clone.
@@ -89,6 +90,8 @@ states:
   meaning: registration_needed asks whether the SRD lists the repository or an open issue asks it already.
 - name: File
   meaning: registration_file files the registration in the system repository.
+- {name: LintTargets, meaning: 'registration_lint_targets names each issue the run filed, to lint (GH-39).'}
+- {name: Lint, meaning: 'lint_filed runs issue-lint as a child on each issue the run filed, as issue-file does (GH-39).'}
 - name: Skip
   meaning: registration_skipped reports why no registration is filed.
 - name: Milestone
@@ -134,6 +137,9 @@ terminal_states:
 - SkillsNotInstalled
 - Failed
 signals:
+- {name: TargetsRead, trigger: The issues the run filed are named.}
+- {name: LintsDone, trigger: Every filed issue is linted.}
+- {name: LintsFailed, trigger: 'A lint did not finish; the others ran.'}
 - {name: Seed, trigger: Loop initialization.}
 - {name: ToolDone, trigger: release-milestone ended in Done.}
 - {name: ToolFailed, trigger: 'release-milestone was refused or failed, as when no release is active.'}
@@ -176,13 +182,33 @@ transitions:
 - {state: Needed, signal: RegistrationNeeded, next: File, action: registration_file, label: registration}
 - {state: Needed, signal: RegistrationNotNeeded, next: Skip, action: registration_skipped, label: registration}
 - {state: Needed, signal: CommandError, next: Failed}
-- {state: File, signal: RegistrationFiled, next: ApplyVendor, action: install_vendor_apply, label: vendored}
+- {state: File, signal: RegistrationFiled, next: LintTargets, action: registration_lint_targets, label: lint_targets}
 - {state: File, signal: RegistrationUnfiled, next: NotRegistered}
 - {state: File, signal: CommandError, next: Failed}
 - {state: Skip, signal: RegistrationFiled, next: ApplyVendor, action: install_vendor_apply, label: vendored}
 - {state: Skip, signal: CommandError, next: Failed}
-- {state: Milestone, signal: ToolDone, next: Report, action: onboard_report, label: report}
-- {state: Milestone, signal: ToolFailed, next: Report, action: onboard_report, label: report}
-- {state: Milestone, signal: CommandError, next: Report, action: onboard_report, label: report}
+- {state: Milestone, signal: ToolDone, next: Report, action: onboard_report, label: report, summary: true}
+- {state: Milestone, signal: ToolFailed, next: Report, action: onboard_report, label: report, summary: true}
+- {state: Milestone, signal: CommandError, next: Report, action: onboard_report, label: report, summary: true}
 - {state: Report, signal: Reported, next: Done}
 - {state: Report, signal: CommandError, next: Failed}
+- state: LintTargets
+  signal: TargetsRead
+  next: Lint
+  action: lint_filed
+  for_each:
+    items: $from(lint_targets).filed
+    as: filed
+    mode: sequential
+    failure: collect_all
+    continue_on: [ToolDone]
+    fail_on: [ToolFailed]
+    abort_on: [CommandError]
+    join:
+      next: Lint
+      label: linted
+      signals: {all_success: LintsDone, partial: LintsFailed, failed: LintsFailed, empty: LintsDone}
+- {state: LintTargets, signal: CommandError, next: Failed}
+- {state: Lint, signal: LintsDone, next: ApplyVendor, action: install_vendor_apply, label: vendored}
+- {state: Lint, signal: LintsFailed, next: ApplyVendor, action: install_vendor_apply, label: vendored}
+- {state: Lint, signal: CommandError, next: Failed}

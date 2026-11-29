@@ -6,6 +6,10 @@ admission:
   require_acceptance_criteria: true
   require_approval: false
   audit_command: agent-kernel --profile .sdlc-manager/agents/backlog-check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
+  # A repository's own audit command, in place of audit_command; an empty
+  # one runs none after the backlog check (sdlc-manager#179):
+  # audit_commands:
+  #   owner/name: cargo xtask audit
   rules:
     - one-plane
     - one-type

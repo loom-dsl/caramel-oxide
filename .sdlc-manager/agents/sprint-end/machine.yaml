@@ -78,9 +78,12 @@ states:
     4. Ask the owner what to change in the summary, the Sprint Goals, or the
        release, which Sprint Goals are complete, and which stories each Sprint
        Goal lists are done. Apply the answers in the worktree.
-    5. Write the summary at docs/sprint-ends/<release>.yaml, run
-       sprint_end_stories (--release, --done; a story of another team as
-       project#story), and commit it (stage_all, commit).
+    5. Run sprint_end_stories (--release, --done, a story of another team
+       as project#story; --summary, the summary's prose, and --title, its
+       heading or empty): it writes docs/sprint-ends/<release>, as Markdown
+       when the repository's corpus holds Markdown, else as YAML, with its
+       stories done, and reads it back (st009). Then commit it (stage_all,
+       commit).
     6. Ask the owner to confirm the release and its version (facts recommends
        one); with no confirmation, or nothing to release, there is none.
     7. Call done with a summary naming each Sprint Goal the owner reports

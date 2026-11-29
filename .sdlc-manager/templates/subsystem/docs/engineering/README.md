@@ -12,8 +12,8 @@ a deployment, or a practice such as how its tests or releases work.
 
 ## Documents here
 
-- Name: `engNN-short-name.yaml`, numbered in order and never reused.
-- Format: a YAML document that passes .sdlc-manager/schemas/engineering.schema.yaml, with the fields docs/constitutions/design.md lists for it: an introduction, one or more sections, and references.
+- Name: `engNN-short-name.md`, numbered in order and never reused.
+- Format: a Markdown document with the engineering format's marker tags, which reads back within .sdlc-manager/schemas/engineering.schema.yaml, with the fields docs/constitutions/design.md lists for it: an introduction, one or more sections, and references.
 - Sections: each section is an item of sections with a short id, a title, and its content. Break a long description into more sections.
 - Links: docs/ARCHITECTURE.yaml names each engineering document in its related documents, and a component or decision that needs more than a paragraph points to the one that describes it.
 - Changes go through an issue and the corpus gate, never a direct edit on main.

@@ -115,5 +115,5 @@ types:
           description: The epic an issue implements, by same-repository id or pinned URL.
           type: string
         tag:
-          description: The tag to pin a document of the team's scrum repository at; empty is the newest tag holding it.
+          description: The tag to pin a document of the team's scrum repository at, empty being the newest tag holding it; or, for close-released, the tag the release was cut at.
           type: string

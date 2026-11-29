@@ -26,7 +26,8 @@ lifecycle: |-
   1. Idle → Request (Seed): read_request reads the project and issue
   2. Request → Targets (RequestRead): delivery_targets reads the commit and the closes
   3. Targets → Closing (TargetsRead): close_on_merge runs the close word on each target in turn
-  4. Closing → Done (AllClosed); Closing → Refused (NotAllClosed): merged, but a target did not close
+  4. Closing → Done (AllClosed); Closing → Unclosed (NotAllClosed): merged, but a target did not close
+  5. Unclosed → Refused (Explained): closings_refused prints each target that did not close and the close word's reason in full
 external_labels:
 - seed
 initial_state: Idle
@@ -38,6 +39,7 @@ states:
 - {name: Request, meaning: read_request reads the run's request.}
 - {name: Targets, meaning: delivery_targets reads the targets.}
 - {name: Closing, meaning: close_on_merge closes each target on the merge.}
+- {name: Unclosed, meaning: 'closings_refused names each target that did not close and the close word''s reason (GH-272).'}
 - name: Done
   run_status: succeeded
   meaning: |
@@ -64,10 +66,11 @@ signals:
 - {name: ToolFailed, trigger: The close word refused or failed a target.}
 - {name: AllClosed, trigger: Every target is closed.}
 - {name: NotAllClosed, trigger: A target did not close.}
+- {name: Explained, trigger: closings_refused named each target that did not close and why.}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: read_request, label: request}
-- {state: Request, signal: RequestRead, next: Targets, action: delivery_targets, label: targets}
+- {state: Idle, signal: Seed, next: Request, action: read_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Targets, action: delivery_targets, label: targets, summary: true}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
 - state: Targets
@@ -90,5 +93,7 @@ transitions:
 - {state: Targets, signal: TargetsRefused, next: Refused}
 - {state: Targets, signal: CommandError, next: Failed}
 - {state: Closing, signal: AllClosed, next: Done}
-- {state: Closing, signal: NotAllClosed, next: Refused}
+- {state: Closing, signal: NotAllClosed, next: Unclosed, action: closings_refused, summary: true}
+- {state: Unclosed, signal: Explained, next: Refused}
+- {state: Unclosed, signal: CommandError, next: Failed}
 - {state: Closing, signal: CommandError, next: Failed}

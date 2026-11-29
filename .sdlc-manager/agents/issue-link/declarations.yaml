@@ -3,8 +3,9 @@
 # The issue-link machine's words (st012, sdlc-manager#29): the request
 # (request.yaml), the control files (control.yaml), the target the Go words'
 # links.CheckTarget and ImplementsKind accepted, the document that holds it,
-# pinned in the team's scrum repository when the issue's repository holds no
-# such document (GH-2907), the issue's body with its one Implements line, the
+# X.md else X.yaml and never both (st006, ARCHITECTURE decision 17), pinned in
+# the team's scrum repository when the issue's repository holds no such
+# document (GH-2907), the issue's body with its one Implements line, the
 # GitHub rest unit's update_issue_body, and issue lint again (relint.yaml).
 # No word is an sdlc-manager binary.
 kind: tool-declaration
@@ -133,6 +134,18 @@ tools:
         if [ "$kind" = epic ]; then folder=epics; fi
         held() { gh api "repos/$1/contents/$2?ref=$3" --silent > /dev/null 2>&1; }
         emit() { jq -n --compact-output --arg target "$1" --arg kind "$kind" '{target: $target, kind: $kind}'; exit 0; }
+        # form <project> <stem> <ref>: the extension the document a stem names is
+        # held with at ref, md (Markdown with marker tags) else yaml; refused when
+        # it is held in both forms, and nothing when in neither (st006,
+        # ARCHITECTURE decision 17).
+        form() {
+          if held "$1" "$2.md" "$3"; then
+            if held "$1" "$2.yaml" "$3"; then refuse "$1 holds $2 both as Markdown and as YAML at $3; keep one of the two"; fi
+            echo md
+          elif held "$1" "$2.yaml" "$3"; then
+            echo yaml
+          fi
+        }
         pp='sub("/$"; "") | sub("\\.git$"; "") | if test("://") then (sub("^[^:]*://"; "") | if test("/") then sub("^[^/]*/"; "") else "" end) elif test("^[^/:]+:.") then sub("^[^/:]+:"; "") else . end | gsub("^/+|/+$"; "")'
         case "$target" in
           *://*)
@@ -145,9 +158,8 @@ tools:
             ;;
         esac
         branch=$(gh api "repos/$project" --jq .default_branch 2> /dev/null) || refuse "gh cannot read $project"
-        for ext in yaml md; do
-          if held "$project" "docs/specs/$folder/$target.$ext" "$branch"; then emit "$target"; fi
-        done
+        if ! ext=$(form "$project" "docs/specs/$folder/$target" "$branch"); then echo "$ext"; exit 1; fi
+        if [ -n "$ext" ]; then emit "$target"; fi
         # A bare id names a document of the issue's own repository; one the team's
         # scrum repository holds is pinned there (GH-2907).
         holder=$(printf '%s' "$control" | jq -r --arg p "$project" "def pp: $pp;"'
@@ -158,9 +170,8 @@ tools:
           refuse "$project holds no $kind docs/specs/$folder/$target.md at $branch"
         fi
         if [ -n "$tag" ]; then
-          for ext in yaml md; do
-            if held "$holder" "docs/specs/$folder/$target.$ext" "$tag"; then emit "https://github.com/$holder/blob/$tag/docs/specs/$folder/$target.$ext"; fi
-          done
+          if ! ext=$(form "$holder" "docs/specs/$folder/$target" "$tag"); then echo "$ext"; exit 1; fi
+          if [ -n "$ext" ]; then emit "https://github.com/$holder/blob/$tag/docs/specs/$folder/$target.$ext"; fi
           refuse "$holder holds no $kind docs/specs/$folder/$target.md at $tag"
         fi
         top=$(git rev-parse --show-toplevel 2> /dev/null || pwd -P)
@@ -172,9 +183,13 @@ tools:
         [ -n "$dir" ] || refuse "no checkout of $holder here to read its tags; sdlc-manager checkouts lays it down, or name one with tag"
         git -C "$dir" fetch -q --tags origin 2> /dev/null || true
         for t in $(git -C "$dir" for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags); do
-          for ext in yaml md; do
-            if git -C "$dir" cat-file -e "$t:docs/specs/$folder/$target.$ext" 2> /dev/null; then emit "https://github.com/$holder/blob/$t/docs/specs/$folder/$target.$ext"; fi
-          done
+          md=no
+          if git -C "$dir" cat-file -e "$t:docs/specs/$folder/$target.md" 2> /dev/null; then md=yes; fi
+          if git -C "$dir" cat-file -e "$t:docs/specs/$folder/$target.yaml" 2> /dev/null; then
+            if [ "$md" = yes ]; then refuse "$holder holds docs/specs/$folder/$target both as Markdown and as YAML at $t; keep one of the two"; fi
+            emit "https://github.com/$holder/blob/$t/docs/specs/$folder/$target.yaml"
+          fi
+          if [ "$md" = yes ]; then emit "https://github.com/$holder/blob/$t/docs/specs/$folder/$target.md"; fi
         done
         refuse "no tag of $holder holds docs/specs/$folder/$target.md, and an Implements line names a tag; tag it, or name one with tag"
       - link-resolve
@@ -204,7 +219,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: ResolveRefused, condition: "no repository holds the document, or no tag of the team's scrum repository does", message_shape: '<holder> holds no <kind> <path> at <ref>', state_after_failure: nothing was written}
+      - {signal: ResolveRefused, condition: "no repository holds the document, no tag of the team's scrum repository does, or one holds it both as Markdown and as YAML", message_shape: '<holder> holds no <kind> <path> at <ref>', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, gh, git, or jq cannot start', message_shape: 'link_resolve: <error>', state_after_failure: nothing was written}
 
   - name: link_body

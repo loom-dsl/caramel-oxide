@@ -85,3 +85,45 @@ tools:
           issue: $from(target).issue
           commit: $from(targets).commit
           report_complete: $from(target).report
+
+  - name: closings_refused
+    type: exec
+    binary: jq
+    args:
+      - --null-input
+      - --raw-output
+      - |-
+        # Each target that did not close and the close word's reason in
+        # full, and what closed before it (GH-272): the join's line in the
+        # run's log is cut, and a child's reason is its output.
+        ($ARGS.positional[0] | fromjson) as $j
+        | def cite: "\(.input.project)#\(.input.issue)";
+          def reason: [(.result.output // ""), (.result.error // "")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | join("\n");
+          [$j.items[] | select(.result.signal == "ToolDone") | cite] as $closed
+        | [$j.items[] | select(.result.signal != "ToolDone")
+            | "\(cite) did not close: " + (reason | if . == "" then "the close word gave no reason (\(.result.signal))" else . end)] as $failed
+        | ($failed + (if ($closed | length) > 0 then ["closed first: " + ($closed | join(", "))] else [] end)
+           + ["a re-run with the same commit closes the rest"]) | join("\n")
+      - --args
+    dir: /
+    argv:
+      - {field: closings, positional: true, position: 1, source: $from(closings).$}
+    visibility: internal
+    category: word
+    description: 'Why the closes did not all land: each target that did not close with the close word''s reason in full, and the targets closed before it (GH-272).'
+    signature:
+      input: builtin.Message<sdlc-manager-close-delivered-declarations-types.ClosingsInput>
+      emits:
+        - {signal: Explained, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Explained}
+      - {default: CommandError}
+    output:
+      description: One line a target that did not close, naming it and the close word's reason, then those closed first.
+    side_effects:
+      - {kind: none, target: command_state, description: Says what the closes did.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A report changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or the join''s output is not JSON', message_shape: 'closings_refused: <error>', state_after_failure: the targets before it are closed}

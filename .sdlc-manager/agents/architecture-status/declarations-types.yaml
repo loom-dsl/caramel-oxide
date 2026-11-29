@@ -19,7 +19,7 @@ types:
           description: The latest release's tag, the baseline the actual state is measured from; absent before any release.
           type: string
         components:
-          description: Each component docs/ARCHITECTURE.yaml declares, in its order.
+          description: Each component ARCHITECTURE declares, in its order.
           type: array
           items:
             type: object

@@ -7,7 +7,24 @@ purpose: |-
   Deliver an issue by the one merge that closes it (srd013 R5): the gates,
   the --no-ff merge pushed to the default branch, and the closes, each a
   word. Use when a person asks to merge or deliver a popped issue whose work
-  is committed and pushed.
+  is committed.
+
+  The merge pushes the branch's local head to origin before it merges,
+  fast-forward only and never forced, so the pull request shows the work; a
+  branch diverged from origin's is refused with nothing merged (GH-238).
+  Under the policy's require_approval it pushes nothing: push the branch for
+  its reviewer first, since the approval covers the head on origin.
+
+  Run it straight after the commit, with no check or backlog-check run by
+  hand first (GH-236): its gate runs the backlog check wherever docs/
+  changed, then the policy's audit and merge checks, and a failure ends the
+  merge in Refused with the reason, before anything merges.
+
+  Where control/policy.yaml names this repository under
+  admission.merge_checks, the gate runs those checks on the branch merged
+  with the default branch, so the tests and the audit are not rerun by hand
+  before the merge (GH-248). Where it names none, run the repository's
+  tests before the merge, as before.
 
   This machine has no model state and no sdlc-manager binary (design.md
   D10, D14; st011, ARCHITECTURE decision 8): the gates and merge-branch are
@@ -47,13 +64,14 @@ lifecycle: |-
   5. Deliver → Close (Merged): close-delivered, a child, closes the issue and
      each closes on the merge commit and reports complete each closed Sprint
      Goal
-  6. Close → Record (ToolDone): backlog-record, a child, writes the close
-     into the story's issues record and pushes it (srd045 R4.4); a record
-     that fails never blocks the delivery
-  7. Record → Skills: merge_skills_back copies the worktree's installed
-     skills into the main checkout when the merge changed .sdlc-manager
-     (GH-158), so the check there reads no drift
-  7a. Skills → Cleanup: clean-up, a child, removes the issue's worktree and its
+  6. Close → Skills (ToolDone): merge_skills_back copies the worktree's
+     installed skills into the main checkout when the merge changed
+     .sdlc-manager (GH-158), so the check there reads no drift, and removes
+     the ones the release dropped, so the record finds it clean (GH-174, GH-176)
+  7. Skills → Record: backlog-record, a child, reads the control the gates
+     read and writes the close into the story's issues record and pushes it
+     (srd045 R4.4; GH-176); a record that fails never blocks the delivery
+  7a. Record → Cleanup: clean-up, a child, removes the issue's worktree and its
      branch, here and on origin (GH-2796), unless clean_up is false
   8. Cleanup → Report → Done: merge_report writes the delivery's report
   9. Close → PartiallyDelivered (ToolFailed): merged but not closed; re-run
@@ -89,17 +107,18 @@ states:
     (srd038 R2.2).
 - name: Partial
   meaning: merge_partial says what merged and what a re-run of close-delivered finishes.
-- name: Record
-  meaning: |
-    The close reaches the story: backlog-record, run as a child with push,
-    writes who worked on each issue and when into its issues record, on the
-    default branch of the main checkout, and pushes it. A failure never
-    blocks the delivery (srd045 R4.4).
 - name: Skills
   meaning: |
     merge_skills_back copies the worktree's installed skills into the main
-    checkout when the merge changed .sdlc-manager (GH-158). A failure never
-    blocks the delivery.
+    checkout when the merge changed .sdlc-manager (GH-158), before the
+    record, which writes there. A failure never blocks the delivery.
+- name: Record
+  meaning: |
+    The close reaches the story: backlog-record, run as a child with push
+    and the control, ref, and system the gates read, writes who worked on
+    each issue and when into its issues record, on the default branch of the
+    main checkout, and pushes it. A failure never blocks the delivery
+    (srd045 R4.4; GH-176).
 - name: CleanUpAsked
   meaning: merge_clean_up_wanted asks whether the run removes what pop opened.
 - name: Cleanup
@@ -118,7 +137,10 @@ states:
   meaning: |
     Terminal. The merge commit, the issues it closed, and what clean-up
     removed are the run's report (srd013 R5); on a dry run, the gates'
-    report of what would merge and close, nothing written.
+    report of what would merge and close, nothing written. When the
+    context-size hook reports the session over 300k tokens after the merge,
+    the issue's session ends here, and the next issue starts in a fresh
+    session (GH-225).
 - name: Refused
   run_status: failed
   meaning: |
@@ -158,16 +180,16 @@ transitions:
 - {state: DryRun, signal: DryRunAsked, next: Done}
 - {state: DryRun, signal: NotDryRun, next: DeliverNeeded, action: deliver_needed}
 - {state: DryRun, signal: CommandError, next: Failed}
-- {state: Close, signal: ToolDone, next: Record, action: backlog_record, label: recorded}
+- {state: Close, signal: ToolDone, next: Skills, action: merge_skills_back, label: refreshed}
 - {state: Close, signal: ToolFailed, next: Partial, action: merge_partial, label: partial, summary: true}
 - {state: Close, signal: CommandError, next: Failed}
 - {state: Partial, signal: Explained, next: PartiallyDelivered}
 - {state: Partial, signal: CommandError, next: Failed}
-- {state: Record, signal: ToolDone, next: Skills, action: merge_skills_back, label: refreshed}
-- {state: Record, signal: ToolFailed, next: Skills, action: merge_skills_back, label: refreshed}
-- {state: Record, signal: CommandError, next: Skills, action: merge_skills_back, label: refreshed}
-- {state: Skills, signal: SkillsRefreshed, next: CleanUpAsked, action: merge_clean_up_wanted}
-- {state: Skills, signal: CommandError, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Skills, signal: SkillsRefreshed, next: Record, action: backlog_record, label: recorded}
+- {state: Skills, signal: CommandError, next: Record, action: backlog_record, label: recorded}
+- {state: Record, signal: ToolDone, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Record, signal: ToolFailed, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Record, signal: CommandError, next: CleanUpAsked, action: merge_clean_up_wanted}
 - {state: CleanUpAsked, signal: CleanUp, next: Cleanup, action: clean_up, label: cleaned}
 - {state: CleanUpAsked, signal: KeepWorktree, next: Kept, action: merge_kept, label: cleaned}
 - {state: CleanUpAsked, signal: CommandError, next: Failed}

@@ -14,7 +14,7 @@ purpose: |-
   This machine has no model state and no sdlc-manager binary (st015, tpm
   ARCHITECTURE decision 8): push_plan reads the release from
   docs/road-map.yaml, its initiatives, and the subsystem SRDs with yq and
-  jq; then the milestone, sprint-issue, sprint-ends, and events templates
+  jq, Markdown ones through the corpus unit's view; then the milestone, sprint-issue, sprint-ends, and events templates
   each read what GitHub holds with gh and make the writes it lacks through
   the GitHub rest unit, filing a new issue with the issue-file profile so
   admission lints it. Each finds its issue by marker and its event by its
@@ -118,7 +118,7 @@ signals:
 - {name: ControlRead, trigger: The control files and subsystem SRDs are read.}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
 - {name: CorpusRead, trigger: The corpus is read.}
-- {name: CorpusRefused, trigger: 'A document is still Markdown or does not parse.'}
+- {name: CorpusRefused, trigger: 'The road map is Markdown, or a document is held in both forms or does not parse.'}
 - {name: Planned, trigger: The push's plan is read.}
 - {name: PlanRefused, trigger: 'The road map holds no such release, or none with a milestone and tag, or the request lacks what the push needs.'}
 - {name: Reported, trigger: The push is reported.}

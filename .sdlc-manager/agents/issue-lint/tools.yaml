@@ -10,6 +10,7 @@ tools:
   - read_control
   - github_get_issue
   - lint_subject
+  - implements_held
   - admission_lint
   - github_list_comments
   - lint_plan

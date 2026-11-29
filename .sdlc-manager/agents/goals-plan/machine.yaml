@@ -12,7 +12,8 @@ purpose: |-
   This machine has no model state and no sdlc-manager binary (st015, tpm
   ARCHITECTURE decision 8): goals_sources reads the release from the
   system checkout's road map, and its initiatives, the subsystem SRDs, and
-  the agreed epics at the release tag with git and yq; goals_forge reads
+  the agreed epics at the release tag with git and yq, Markdown ones
+  through the corpus unit's view; goals_forge reads
   each team repository's open Sprint Goals with gh; and goals_plan
   recommends each item's team from its outcome's delivered_by, else the
   components its agreed epics name, else the only team, and asks nothing.

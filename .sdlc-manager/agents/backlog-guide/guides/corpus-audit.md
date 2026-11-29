@@ -24,9 +24,10 @@ each tag's `agent` is published for darwin and linux on amd64 and arm64
 with `SHA256SUMS`, verified and kept in the user cache.
 
 The spec tool behind `mage fmt` and `mage specCheck` is this
-repository's own (`magefiles/spec.go`): it lists the tracked documents, reads
-initiatives as SRDs, and formats each with the sibling Markdown library,
-built beside the agent.
+repository's own (`magefiles/tooling/canonical`): it holds the tracking
+database's YAML, `control/`, `status/`, and `docs/road-map.yaml`, to the
+canonical form mage convert and mage markdown write, and builds nothing from a
+release (GH-119). `mage markdownCheck` keeps the Markdown corpus.
 
 ## Running the audit
 

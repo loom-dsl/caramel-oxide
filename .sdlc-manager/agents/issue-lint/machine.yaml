@@ -35,7 +35,8 @@ lifecycle: |-
   4. Edit → Control (GitHubWritten): read_control reads the label axes, policy, and subsystem SRDs
   5. Control → Issue (ControlRead): github_get_issue reads the issue
   6. Issue → Subject (GitHubRead): lint_subject reads it as admission does, its component added when it has none
-  7. Subject → Lint (SubjectRead): admission_lint checks it
+  7. Subject → Held (SubjectRead): implements_held reads whether the document the Implements line names is there (GH-278)
+  7a. Held → Lint (HeldRead): admission_lint checks it
   8. Lint → Comments (Linted): github_list_comments reads its comments
   9. Comments → Plan (GitHubRead): lint_plan decides the writes
   10. Plan → Adding → Add (AddNeeded): github_add_labels adds the component or needs-triage
@@ -48,7 +49,7 @@ external_labels:
 initial_state: Idle
 budget:
   command_timeout: 2m
-  max_iterations: 20
+  max_iterations: 22
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Request, meaning: read_request reads the run's request.}
@@ -57,6 +58,7 @@ states:
 - {name: Control, meaning: read_control reads the program's control files and subsystem SRDs.}
 - {name: Issue, meaning: github_get_issue reads the issue.}
 - {name: Subject, meaning: lint_subject reads the issue as admission does.}
+- {name: Held, meaning: 'implements_held reads whether the document the Implements line names is there (GH-278).'}
 - {name: Lint, meaning: admission_lint checks the issue.}
 - {name: Comments, meaning: github_list_comments reads the issue's comments.}
 - {name: Plan, meaning: lint_plan decides the writes the verdict asks for.}
@@ -84,6 +86,8 @@ terminal_states:
 - Refused
 - Failed
 signals:
+- {name: HeldRead, trigger: 'implements_held read the document the Implements line names, or there is none.'}
+- {name: HeldUnread, trigger: GitHub did not answer the read.}
 - {name: Seed, trigger: Loop initialization.}
 - {name: RequestRead, trigger: The request names a repository and an issue.}
 - {name: RequestRefused, trigger: The request names no repository or no issue.}
@@ -139,7 +143,10 @@ transitions:
 - {state: Issue, signal: GitHubUnavailable, next: Failed}
 - {state: Issue, signal: GitHubRefused, next: Failed}
 - {state: Issue, signal: CommandError, next: Failed}
-- {state: Subject, signal: SubjectRead, next: Lint, action: admission_lint, label: lint}
+- {state: Subject, signal: SubjectRead, next: Held, action: implements_held, label: held, summary: true}
+- {state: Held, signal: HeldRead, next: Lint, action: admission_lint, label: lint}
+- {state: Held, signal: HeldUnread, next: Refused}
+- {state: Held, signal: CommandError, next: Failed}
 - {state: Subject, signal: CommandError, next: Failed}
 - {state: Lint, signal: Linted, next: Comments, action: github_list_comments, label: comments}
 - {state: Lint, signal: CommandError, next: Failed}

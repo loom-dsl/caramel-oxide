@@ -9,6 +9,7 @@ unit: sdlc-manager-onboard-declarations
 imports:
   - ../../units/install.yaml
   - ../../units/scaffold.yaml
+  - ../../units/lint-filed.yaml
 tools:
   - name: release_milestone
     type: builtin

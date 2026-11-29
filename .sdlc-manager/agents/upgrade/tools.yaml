@@ -25,5 +25,6 @@ tools:
   - doctor_site
   - scaffold_request_doctor
   - scaffold_plan
+  - doctor_skills_file
   - doctor_plan
   - doctor_apply

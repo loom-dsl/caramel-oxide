@@ -30,3 +30,11 @@ types:
         dir:
           description: 'The repository the document goes in, which names an epic''s owner; empty is the run''s directory.'
           type: string
+  - name: DraftCheckInput
+    schema:
+      type: object
+      required: [path]
+      properties:
+        path:
+          description: 'The document''s path from the repository''s root, such as docs/specs/stories/st001-score-trajectories, with or without its extension.'
+          type: string

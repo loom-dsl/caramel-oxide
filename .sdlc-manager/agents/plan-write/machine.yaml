@@ -13,7 +13,7 @@ purpose: |-
   This machine has no model state and no sdlc-manager binary (st015, tpm
   ARCHITECTURE decision 8): the plan-candidates template ranks the
   candidates as plan candidates does; plan_gaps refuses a plan whose
-  documents cite a component docs/ARCHITECTURE.yaml does not declare, or
+  documents cite a component docs/ARCHITECTURE does not declare, or
   move one only documents not yet agreed plan; plan_put writes the release
   into docs/road-map.yaml with yq; and the GitHub rest unit's
   create_comment names the items it returned on the planning issue. The

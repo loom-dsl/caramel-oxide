@@ -57,6 +57,8 @@ types:
         release: {type: string}
         done: {type: string}
         project: {type: string}
+        summary: {type: string, description: 'The summary''s prose; given, the word writes the whole summary.'}
+        title: {type: string, description: 'The summary''s heading, written with its prose; empty is none.'}
   - name: StoriesRecord
     schema:
       type: object

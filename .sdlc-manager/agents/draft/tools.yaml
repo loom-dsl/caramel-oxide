@@ -10,6 +10,7 @@ tools:
   - backlog_list
   - backlog_check
   - backlog_template
+  - draft_check
 
   # File words
   - read

@@ -67,7 +67,10 @@ states:
     component from the paths. When admission did not admit it, the reasons
     come back: fix issue.md and run issue_lint with --body-file issue.md,
     which puts the fixed body on the issue before it lints it (#149), then
-    call done.
+    call done. When the person asks to file and take the issue at once, add
+    --take true: the word runs pop on the filed issue, and its report names
+    the worktree pop opened, or why pop refused, the issue filed either way
+    and pop runnable on it again (GH-237).
 - name: Parse
   meaning: |
     The model's response is parsed into one tool call. A parse failure is

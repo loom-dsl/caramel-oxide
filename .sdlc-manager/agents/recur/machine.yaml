@@ -38,8 +38,8 @@ external_labels:
 - seed
 initial_state: Idle
 budget:
-  command_timeout: 2m
-  max_iterations: 16
+  command_timeout: 12m
+  max_iterations: 20
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Request, meaning: read_request reads the run's request.}
@@ -52,6 +52,9 @@ states:
 - {name: Note, meaning: github_create_comment posts the run summary.}
 - {name: Close, meaning: github_close_issue closes the instance.}
 - {name: Create, meaning: github_create_issue opens the next instance.}
+- {name: LintTargets, meaning: 'recur_lint_targets names each issue the run filed, to lint (GH-39).'}
+- {name: Lint, meaning: 'lint_filed runs issue-lint as a child on each issue the run filed, as issue-file does (GH-39).'}
+- {name: LintReport, meaning: 'lint_report adds admission''s verdict on each filed issue to the report.'}
 - name: Done
   run_status: succeeded
   meaning: |
@@ -68,6 +71,12 @@ terminal_states:
 - Refused
 - Failed
 signals:
+- {name: TargetsRead, trigger: The issues the run filed are named.}
+- {name: ToolDone, trigger: issue-lint linted the issue.}
+- {name: ToolFailed, trigger: issue-lint refused or failed the issue.}
+- {name: LintsDone, trigger: Every filed issue is linted.}
+- {name: LintsFailed, trigger: 'A lint did not finish; the others ran.'}
+- {name: Reported, trigger: The report is composed.}
 - {name: Seed, trigger: Loop initialization.}
 - {name: RequestRead, trigger: The request names a repository and an issue.}
 - {name: RequestRefused, trigger: The request names no repository or no issue.}
@@ -134,7 +143,7 @@ transitions:
 - {state: Close, signal: GitHubUnavailable, next: Failed}
 - {state: Close, signal: GitHubRefused, next: Failed}
 - {state: Close, signal: CommandError, next: Failed}
-- {state: Create, signal: GitHubCreated, next: Done}
+- {state: Create, signal: GitHubCreated, next: LintTargets, action: recur_lint_targets, label: lint_targets}
 - {state: Create, signal: GitHubMissing, next: Refused}
 - {state: Create, signal: GitHubRejected, next: Refused}
 - {state: Create, signal: GitHubUnauthorized, next: Refused}
@@ -142,3 +151,25 @@ transitions:
 - {state: Create, signal: GitHubUnavailable, next: Failed}
 - {state: Create, signal: GitHubRefused, next: Failed}
 - {state: Create, signal: CommandError, next: Failed}
+- state: LintTargets
+  signal: TargetsRead
+  next: Lint
+  action: lint_filed
+  for_each:
+    items: $from(lint_targets).filed
+    as: filed
+    mode: sequential
+    failure: collect_all
+    continue_on: [ToolDone]
+    fail_on: [ToolFailed]
+    abort_on: [CommandError]
+    join:
+      next: Lint
+      label: linted
+      signals: {all_success: LintsDone, partial: LintsFailed, failed: LintsFailed, empty: LintsDone}
+- {state: LintTargets, signal: CommandError, next: Failed}
+- {state: Lint, signal: LintsDone, next: LintReport, action: lint_report, summary: true}
+- {state: Lint, signal: LintsFailed, next: LintReport, action: lint_report, summary: true}
+- {state: Lint, signal: CommandError, next: Failed}
+- {state: LintReport, signal: Reported, next: Done}
+- {state: LintReport, signal: CommandError, next: Failed}

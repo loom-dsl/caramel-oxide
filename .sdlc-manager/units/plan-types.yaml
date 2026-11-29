@@ -119,18 +119,21 @@ types:
           type: string
   - name: Corpus
     schema:
-      description: The run's checkout as plan reads it, each YAML document as yq reads it.
+      description: The run's checkout as plan reads it, each document as its tree, a Markdown one as the corpus unit's view reads it and a YAML one as yq reads it.
       type: object
       required: [root, road_map, hierarchy, architecture, team, sprint_ends, rollup, aggregate, system_road_map]
       properties:
         root: {type: string}
+        form:
+          description: The form the checkout's corpus holds, md when any of its documents is Markdown, else yaml (st007).
+          type: string
         road_map:
           description: docs/road-map.yaml, or null when the checkout has none.
         hierarchy:
-          description: The hierarchy documents in level order and then by path, each {path, kind, data}.
+          description: The hierarchy documents in level order and then by path, each {path, kind, data}, path its Markdown or YAML file.
           type: array
         architecture:
-          description: docs/ARCHITECTURE.yaml's components, or null when it has none.
+          description: docs/ARCHITECTURE's components, or null when it has none.
         team:
           description: Whether the checkout is a team's repository, by the subsystem SRD onboard writes there.
           type: boolean
@@ -258,6 +261,9 @@ types:
         web_base: {type: string}
         control: {type: string}
         ref: {type: string}
+        summary:
+          description: Where the sprint-end issue asks the summary to be committed, in the form the corpus holds (st007).
+          type: string
   - name: PushOp
     schema:
       description: One write a push or backlog word names, dispatched on op.

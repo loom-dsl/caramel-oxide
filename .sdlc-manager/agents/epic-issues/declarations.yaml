@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 # The epic-issues machine's word (st010, sdlc-manager#17): one GitHub issue per
 # open epic, filed, found again, updated, and closed with gh, and recorded in
-# the epic with yq, committed with git on request, which the stock agent-kernel
-# runs (tpm ARCHITECTURE decisions 8 and 9). Its parameters come from the
-# run's request.
+# the epic's record with yq, committed with git on request, which the stock
+# agent-kernel runs (tpm ARCHITECTURE decisions 8 and 9). The epics, stories,
+# SRDs, and summaries it reads in Markdown read through the corpus unit's
+# view (st009, decision 17). Its parameters come from the run's request.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-epic-issues-declarations
@@ -19,11 +20,12 @@ tools:
       - |
         set -eu
         # backlog epic-issues: give each open epic one issue mirroring it on GitHub,
-        # and close it when the epic is done or retired (srd045 R2.7); the epic
-        # records its issue in its context, issue and issue_url after its owner,
-        # with yq, and with --commit the epics that record one are committed on the
-        # current branch. The people on an epic, from the system repository's
+        # and close it when the epic is done or retired (srd045 R2.7); the epic's
+        # record, status/issues/<id>.yaml (st011, eng06), holds its issue and
+        # issue_url, written with yq, and with --commit the records written are
+        # committed on the current branch. The people on an epic, from the system repository's
         # control/people.yaml, are its issue's assignees.
+        start=$(pwd -P)
         dir=. commit=no
         while [ $# -gt 0 ]; do
           case $1 in
@@ -47,11 +49,64 @@ tools:
           echo "backlog epic-issues: $root has no origin naming its project, so its epics' issues cannot be found"
           exit 2
         fi
+        # A corpus document is Markdown with marker tags, else YAML (st009,
+        # ARCHITECTURE decision 17): a Markdown one reads through the corpus
+        # unit's view (st003), the profiles at SDLC_MANAGER_AGENTS, else
+        # vendored here, with agent-kernel from PATH, run only when a document
+        # this word reads is Markdown. control/ and status/ stay YAML.
+        agents=$(printenv SDLC_MANAGER_AGENTS || true)
+        if [ -z "$agents" ]; then
+          for d in "$start/.sdlc-manager/agents" "$start/plugin/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+            if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+          done
+        fi
+        # markdown <root> <own>: whether a document this word reads under the
+        # root is Markdown; the checkout's own SRDs are read too.
+        markdown() {
+          for f in "$1"/docs/specs/themes/th[0-9]*.md "$1"/docs/specs/initiatives/in[0-9]*.md "$1"/docs/specs/objectives/obj[0-9]*.md \
+            "$1"/docs/specs/epics/ep[0-9]*.md "$1"/docs/specs/features/ft[0-9]*.md "$1"/docs/specs/stories/st[0-9]*.md "$1"/docs/sprint-ends/[0-9]*.md; do
+            [ -f "$f" ] && return 0
+          done
+          if [ "$2" = yes ]; then
+            for f in "$1"/docs/specs/software-requirements/srd[0-9]*.md; do [ -f "$f" ] && return 0; done
+          fi
+          return 1
+        }
+        # corpus <root> <own>: the directory the root's documents are read from,
+        # the root itself, or with a Markdown one the corpus unit's view, each
+        # document's tree at its path as .yaml and .paths naming the document
+        # each holds. A refused document fails the checkout's own read; a team
+        # checkout's is read without it.
+        corpus() {
+          if ! markdown "$1" "$2"; then printf '%s\n' "$1"; return 0; fi
+          [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || { echo "backlog epic-issues: $1 holds Markdown, and no corpus-view profile is vendored here to read it; take the release that reads Markdown with the upgrade"; return 1; }
+          command -v agent-kernel > /dev/null || { echo "backlog epic-issues: $1 holds Markdown, and agent-kernel is not on PATH to read it"; return 1; }
+          v=$(mktemp -d "$work/view.XXXXXX")
+          jq -n -c --arg dir "$(cd "$1" && pwd -P)" --arg out "$v" --arg agents "$agents" --arg own "$2" \
+            '{dir: $dir, paths: (["docs/specs/themes", "docs/specs/initiatives", "docs/specs/objectives", "docs/specs/epics", "docs/specs/features", "docs/specs/stories", "docs/sprint-ends"]
+              + (if $own == "yes" then ["docs/specs/software-requirements"] else [] end)), out: $out, profiles: $agents}' > "$v.json"
+          st=0
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$start" --request "$v.json" > "$v.out" 2> "$v.err" || st=1
+          jq -r '.documents[]? | "\(.view)\t\(.path)"' "$v.out" > "$v/.paths" 2> /dev/null || true
+          if [ "$st" -ne 0 ] && [ "$2" = yes ]; then
+            echo "backlog epic-issues: the corpus does not read: $(jq -r '.refused // [] | join("; ")' "$v.out" 2> /dev/null || head -c 400 "$v.out")"
+            return 1
+          fi
+          printf '%s\n' "$v"
+        }
+        # hierarchy <base> <name>: the hierarchy documents read from base as JSON
+        # lines, in level order and then by name, each with its document's path
+        # and the source it came from.
         hierarchy() {
           (cd "$1" && for d in docs/specs/themes/th docs/specs/initiatives/in docs/specs/objectives/obj docs/specs/epics/ep docs/specs/features/ft docs/specs/stories/st; do
             for f in "$d"[0-9]*.yaml; do
               [ -f "$f" ] || continue
-              yq -o=json -I=0 '{"data": .}' "$f" 2>/dev/null | jq -c --arg path "$f" --arg src "$2" '. + {path: $path, source: $src}' || true
+              p=$f
+              if [ -f .paths ]; then
+                p=$(awk -F '\t' -v v="$f" '$1 == v { print $2; exit }' .paths)
+                [ -n "$p" ] || p=$f
+              fi
+              yq -o=json -I=0 '{"data": .}' "$f" 2>/dev/null | jq -c --arg path "$p" --arg src "$2" '. + {path: $path, source: $src}' || true
             done
           done)
         }
@@ -59,13 +114,10 @@ tools:
           for f in "$1"/docs/sprint-ends/*.yaml; do
             [ -f "$f" ] && yq -o=json -I=0 '.stories_done // []' "$f" 2>/dev/null || true
           done | jq -c '.[]? | sub(".*#"; "")'
-          for f in "$1"/docs/sprint-ends/*.md; do
-            [ -f "$f" ] || continue
-            awk '/^## Stories done$/ { on = 1; next } on && /^## / { on = 0 } on && /^- / { sub(/^- /, ""); sub(/.*#/, ""); print }' "$f" | jq -Rc 'select(test("^[a-z]+[0-9]"))'
-          done
         }
-        hierarchy . "" > "$work/docs.ndjson"
-        done_stories . > "$work/done.ndjson"
+        base=$(corpus . yes) || { printf '%s\n' "$base"; exit 2; }
+        hierarchy "$base" "" > "$work/docs.ndjson"
+        done_stories "$base" > "$work/done.ndjson"
 
         # The system repository: this one, or the sibling holding control/trackers.
         # Outside it, a team's epics go by name/id in control/people.yaml.
@@ -98,7 +150,7 @@ tools:
         : > "$work/sources.ndjson"
         teams_read=yes
         if [ -n "$system" ] && [ "$system" = "$(pwd)" ]; then
-          for f in docs/specs/software-requirements/*.yaml; do
+          for f in "$base"/docs/specs/software-requirements/*.yaml; do
             [ -f "$f" ] && yq -o=json -I=0 '{"owner": (.context.owner // ""), "scrum": (.context.scrum_repository // ""), "targets": [(.implementation_targets // [])[] | .repository // ""]}' "$f" 2>/dev/null || true
           done | jq -rs --arg system "$own" '
             def project: sub("/$"; "") | sub("\\.git$"; "") | if test("://") then sub("^[^:]+://[^/]+/"; "") elif test("^[^/]+:.") then sub("^[^:]+:"; "") else . end | ltrimstr("/") | rtrimstr("/");
@@ -121,8 +173,9 @@ tools:
               [ "$sib" = "$(pwd -P)" ] && continue
               name=$(basename "$sib")
               repo=$(git -C "$sib" config --get remote.origin.url 2>/dev/null || true)
-              hierarchy "$sib" "$name" >> "$work/teams.ndjson"
-              done_stories "$sib" | jq -sc --arg name "$name" --arg repo "$repo" '{name: $name, repository: $repo, done: .}' >> "$work/sources.ndjson"
+              from=$(corpus "$sib" no) || { printf '%s\n' "$from"; exit 2; }
+              hierarchy "$from" "$name" >> "$work/teams.ndjson"
+              done_stories "$from" | jq -sc --arg name "$name" --arg repo "$repo" '{name: $name, repository: $repo, done: .}' >> "$work/sources.ndjson"
             done
           fi
         fi
@@ -173,10 +226,31 @@ tools:
           exit 2
         fi
         marker() { printf '<!-- sdlc-manager epic: %s -->' "$1"; }
-        # record <path> <ref> <url>: the epic's issue items after its owner.
+        # record <path> <ref> <url> <id>: the epic's issue and its URL in its
+        # record, status/issues/<id>.yaml, after its id (st011, eng06); a YAML
+        # epic's context issue and issue_url move into it.
         record() {
-          REF=$2 URL=$3 yq -i '.context = ((.context | pick(["owner"])) + {"issue": strenv(REF)} + (if strenv(URL) == "" then {} else {"issue_url": strenv(URL)} end)) * .context' "$1"
-          printf '%s\n' "$1" >> "$work/changed"
+          rec=status/issues/$4.yaml
+          if [ ! -f "$rec" ]; then
+            mkdir -p status/issues
+            { case "$1" in
+                *.md) sed -n -E 's/^<!-- ((Copyright |SPDX-License-Identifier:).*) -->[[:space:]]*$/# \1/p' "$1" ;;
+                *) grep -E '^# (Copyright |SPDX-License-Identifier:)' "$1" || true ;;
+              esac
+            } > "$work/head"
+            { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi; printf 'id: %s\n' "$4"; } > "$rec"
+          fi
+          REF=$2 URL=$3 yq -i '.issue = strenv(REF) | (if strenv(URL) == "" then del(.issue_url) else .issue_url = strenv(URL) end)
+            | . = (pick(["id", "issue", "issue_url"]) + (del(.id) | del(.issue) | del(.issue_url)))' "$rec"
+          printf '%s\n' "$rec" >> "$work/changed"
+          case "$1" in
+            *.yaml)
+              if [ "$(yq -r '.context.issue // .context.issue_url // ""' "$1")" != "" ]; then
+                yq -i 'del(.context.issue) | del(.context.issue_url)' "$1"
+                printf '%s\n' "$1" >> "$work/changed"
+              fi
+              ;;
+          esac
         }
         : > "$work/changed"
         : > "$work/results.ndjson"
@@ -189,6 +263,11 @@ tools:
           title=$(printf '%s' "$epic" | jq -r .title)
           rel=$(printf '%s' "$epic" | jq -r .path)
           issue=$(printf '%s' "$epic" | jq -r .issue)
+          # The record's issue, else a YAML epic's context's (st011).
+          if [ -f "status/issues/$id.yaml" ]; then
+            held=$(yq -r '.issue // ""' "status/issues/$id.yaml" 2>/dev/null || true)
+            [ -z "$held" ] || issue=$held
+          fi
           on=$(jq -r --arg name "$prefix$id" '[.[] | select(.epics | index($name)) | .username] | join(",")' "$work/people")
           open=no
           if [ "$(printf '%s' "$epic" | jq -r '.status == "agreed" and (.done | not)')" = true ]; then open=yes; fi
@@ -205,7 +284,7 @@ tools:
             if [ -n "$found" ]; then
               iid=$(printf '%s' "$found" | cut -d' ' -f1)
               issue="$own#$iid"
-              record "$rel" "$issue" "$(printf '%s' "$found" | cut -d' ' -f2-)"
+              record "$rel" "$issue" "$(printf '%s' "$found" | cut -d' ' -f2-)" "$id"
               note="found the issue an earlier run filed"
             elif [ "$open" = yes ]; then
               if ! out=$(gh api "repos/$own/issues" -f title="Epic: $title" -f body="$body" -f 'labels[]=plane::management' -f 'labels[]=type::tracking' 2>&1); then
@@ -213,7 +292,7 @@ tools:
               fi
               iid=$(printf '%s' "$out" | jq -r .number)
               issue="$own#$iid"
-              record "$rel" "$issue" "$(printf '%s' "$out" | jq -r .html_url)"
+              record "$rel" "$issue" "$(printf '%s' "$out" | jq -r .html_url)" "$id"
               action=filed
               if [ -n "$on" ] && ! out=$(gh issue edit "$iid" -R "$own" --add-assignee "$on" 2>&1); then
                 note="could not assign $on: $out"

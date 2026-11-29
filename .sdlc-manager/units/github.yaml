@@ -346,6 +346,7 @@ rest:
             output:
               number: $.number
               state: $.state
+              state_reason: $.state_reason
           side_effects:
             - {kind: external_api, target: github.issue, state: issue_closed}
           reversibility: {classification: irreversible, undo: noop, requires_confirmation: true}

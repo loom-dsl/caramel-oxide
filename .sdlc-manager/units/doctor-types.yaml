@@ -29,6 +29,12 @@ types:
       type: object
       properties:
         level: {type: string}
+  - name: SkillsFile
+    schema:
+      type: object
+      required: [path]
+      properties:
+        path: {type: string, description: "The temporary file holding install_skills_plan's plan, which doctor_apply removes (GH-269)."}
   - name: PlanInput
     schema:
       type: object
@@ -38,7 +44,7 @@ types:
         schemas: {type: string}
         vendored: {type: string}
         pinned: {type: string}
-        skills: {type: string}
+        skills: {description: "The file doctor_skills_file wrote install_skills_plan's plan to (GH-269).", type: string}
   - name: DoctorPlan
     schema:
       type: object
@@ -58,7 +64,7 @@ types:
       type: object
       properties:
         dry_run: {description: '"true" writes nothing; read from the request.'}
-        skills_plan: {description: "install_skills_plan's plan, whose writes are the skills that differ from the release (GH-158).", type: string}
+        skills_plan: {description: "The file doctor_skills_file wrote install_skills_plan's plan to, whose writes are the skills that differ from the release (GH-158, GH-269).", type: string}
   - name: Report
     schema:
       type: object

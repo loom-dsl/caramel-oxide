@@ -10,6 +10,7 @@ unit: sdlc-manager-aggregate-declarations
 imports:
   - ../../units/reports.yaml
   - ../../units/control.yaml
+  - ../../units/lint-filed.yaml
 tools:
   - name: reports_fields
     type: exec

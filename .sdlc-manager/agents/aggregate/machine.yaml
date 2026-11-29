@@ -44,7 +44,7 @@ external_labels:
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 14
+  max_iterations: 18
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
@@ -57,6 +57,9 @@ states:
 - {name: Aggregate, meaning: 'reports_aggregate computes the aggregate.'}
 - {name: AggregateToPush, meaning: 'reports_aggregate computes the aggregate the push files.'}
 - {name: Push, meaning: 'reports_push files each actionable signal once.'}
+- {name: LintTargets, meaning: 'push_lint_targets names each issue the run filed, to lint (GH-39).'}
+- {name: Lint, meaning: 'lint_filed runs issue-lint as a child on each issue the run filed, as issue-file does (GH-39).'}
+- {name: LintReport, meaning: 'lint_report adds admission''s verdict on each filed issue to the report.'}
 - name: Done
   run_status: succeeded
   meaning: |
@@ -74,6 +77,11 @@ terminal_states:
 - Refused
 - Failed
 signals:
+- {name: TargetsRead, trigger: The issues the run filed are named.}
+- {name: ToolDone, trigger: issue-lint linted the issue.}
+- {name: LintsDone, trigger: Every filed issue is linted.}
+- {name: LintsFailed, trigger: 'A lint did not finish; the others ran.'}
+- {name: Reported, trigger: The report is composed.}
 - {name: Seed, trigger: 'Loop initialization.'}
 - {name: FieldsRead, trigger: 'The parameters are read.'}
 - {name: RequestRead, trigger: 'The request is read.'}
@@ -101,7 +109,7 @@ transitions:
 - {state: Facts, signal: FactsRead, next: Ask, action: reports_push_asked}
 - {state: Ask, signal: PushAsked, next: AggregateToPush, action: reports_aggregate, label: aggregation, summary: true}
 - {state: Ask, signal: NoPush, next: Aggregate, action: reports_aggregate, label: aggregation, summary: true}
-- {state: AggregateToPush, signal: Aggregated, next: Push, action: reports_push, summary: true}
+- {state: AggregateToPush, signal: Aggregated, next: Push, action: reports_push, label: filing, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
@@ -118,7 +126,29 @@ transitions:
 - {state: Aggregate, signal: Aggregated, next: Done}
 - {state: Aggregate, signal: CommandError, next: Failed}
 - {state: AggregateToPush, signal: CommandError, next: Failed}
-- {state: Push, signal: Pushed, next: Done}
+- {state: Push, signal: Pushed, next: LintTargets, action: push_lint_targets, label: lint_targets}
 - {state: Push, signal: ToolFailed, next: Failed}
 - {state: Push, signal: CommandError, next: Failed}
 - {state: Idle, signal: CommandError, next: Failed}
+- state: LintTargets
+  signal: TargetsRead
+  next: Lint
+  action: lint_filed
+  for_each:
+    items: $from(lint_targets).filed
+    as: filed
+    mode: sequential
+    failure: collect_all
+    continue_on: [ToolDone]
+    fail_on: [ToolFailed]
+    abort_on: [CommandError]
+    join:
+      next: Lint
+      label: linted
+      signals: {all_success: LintsDone, partial: LintsFailed, failed: LintsFailed, empty: LintsDone}
+- {state: LintTargets, signal: CommandError, next: Failed}
+- {state: Lint, signal: LintsDone, next: LintReport, action: lint_report, summary: true}
+- {state: Lint, signal: LintsFailed, next: LintReport, action: lint_report, summary: true}
+- {state: Lint, signal: CommandError, next: Failed}
+- {state: LintReport, signal: Reported, next: Done}
+- {state: LintReport, signal: CommandError, next: Failed}

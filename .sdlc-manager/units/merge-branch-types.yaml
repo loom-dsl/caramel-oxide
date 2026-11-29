@@ -20,6 +20,8 @@ types:
         ref: {type: string, description: The ref the branch is read at.}
         message: {type: string, description: The merge commit's message.}
         base: {type: string, description: The default branch.}
+        branch: {type: string, description: "The issue's branch, pushed to origin first when ref is its local head."}
+        require_approval: {type: string, description: 'The policy''s require_approval; true pushes nothing of the branch.'}
   - name: PushInput
     schema:
       type: object

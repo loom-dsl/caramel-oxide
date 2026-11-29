@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: MIT
 # plan write as declarations (st015 R1.2; srd031 R4.1, R4.4, R5.3; tpm
 # ARCHITECTURE decisions 8 and 9): the design gaps and architecture moves
-# read with git, yq, and jq, and the chosen release written into
-# docs/road-map.yaml with yq. They replace internal/plan's WriteRelease and
-# DesignGaps, which edited the Markdown road map.
+# read with git, yq, and jq, the baseline's Markdown documents through the
+# corpus unit's view at its tag (st007, ARCHITECTURE decision 17), and the
+# chosen release written into docs/road-map.yaml with yq, which stays YAML.
+# They replace internal/plan's WriteRelease and DesignGaps, which edited the
+# Markdown road map.
 #
 # A machine labels plan_put's step written; it reads the steps labelled
 # request (plan_request), corpus (plan_corpus), and ranked (plan_rank).
@@ -56,33 +58,91 @@ tools:
             tag=$t
           done < "$work/released.tsv"
         fi
+        # ARCHITECTURE is docs/ARCHITECTURE.md, else docs/ARCHITECTURE.yaml
+        # (st007, ARCHITECTURE decision 17).
+        arch=docs/ARCHITECTURE.yaml
+        [ ! -f docs/ARCHITECTURE.md ] || arch=docs/ARCHITECTURE.md
+        # What the baseline held of the documents the corpus holds in
+        # Markdown, read at the tag through the corpus unit's view: ARCHITECTURE
+        # when it is Markdown there too, and each hierarchy document the tag
+        # holds in YAML, which the move back converted.
+        jq -r '.hierarchy[].path' "$work/corpus.json" > "$work/paths"
+        : > "$work/reformed"
+        : > "$work/baseline.paths"
+        mkdir -p "$work/baseline"
+        if [ -n "$tag" ]; then
+          while IFS= read -r p; do
+            case "$p" in *.md) ;; *) continue ;; esac
+            stem=$(printf '%s' "$p" | sed 's/[.]md$//')
+            if ! git cat-file -e "$tag:$p" 2> /dev/null && git cat-file -e "$tag:$stem.yaml" 2> /dev/null; then
+              printf '%s\t%s\n' "$p" "$stem" >> "$work/reformed"
+              printf '%s\n' "$stem" >> "$work/baseline.paths"
+            fi
+          done < "$work/paths"
+          if [ "$arch" = docs/ARCHITECTURE.md ] && git cat-file -e "$tag:docs/ARCHITECTURE.md" 2> /dev/null; then echo docs/ARCHITECTURE >> "$work/baseline.paths"; fi
+        fi
+        if [ -s "$work/baseline.paths" ]; then
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          if [ -z "$agents" ]; then
+            for d in "$(pwd -P)/.sdlc-manager/agents" "$(pwd -P)/plugin/agents"; do
+              if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+            done
+          fi
+          [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the corpus holds Markdown, and no corpus-view profile is vendored here to read it; take the release that reads Markdown with the upgrade"
+          command -v agent-kernel > /dev/null || refuse "the corpus holds Markdown, and agent-kernel is not on PATH to read it"
+          jq -R . "$work/baseline.paths" | jq -s -c --arg dir "$(pwd -P)" --arg ref "$tag" --arg out "$work/baseline" --arg agents "$agents" \
+            '{dir: $dir, ref: $ref, paths: ., out: $out, profiles: $agents}' > "$work/view.json"
+          # A document that does not read at the tag is left out of the view,
+          # and read as below.
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(pwd -P)" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err" || true
+        fi
+        # What ARCHITECTURE held at the baseline, by component. A Markdown
+        # ARCHITECTURE there that is not read, as one from before the switch to
+        # YAML under a YAML one, counts its components as shipped as they are,
+        # since the conversion changed their form, not their intent.
         echo '{}' > "$work/shipped"
         if [ -n "$tag" ]; then
-          if git cat-file -e "$tag:docs/ARCHITECTURE.yaml" 2> /dev/null; then
+          if [ -f "$work/baseline/docs/ARCHITECTURE.yaml" ]; then
+            jq -c '[.components[]? | select(.name | type == "string")] | map({key: .name, value: .}) | from_entries' "$work/baseline/docs/ARCHITECTURE.yaml" > "$work/shipped" || echo '{}' > "$work/shipped"
+          elif git cat-file -e "$tag:docs/ARCHITECTURE.yaml" 2> /dev/null; then
             git show "$tag:docs/ARCHITECTURE.yaml" | yq -o=json -I=0 '[.components[]? | select(.name | tag == "!!str")]' 2> /dev/null \
-              | jq -c 'map({key: .name, value: tojson}) | from_entries' > "$work/shipped" || echo '{}' > "$work/shipped"
+              | jq -c 'map({key: .name, value: .}) | from_entries' > "$work/shipped" || echo '{}' > "$work/shipped"
           elif git cat-file -e "$tag:docs/ARCHITECTURE.md" 2> /dev/null; then
             git show "$tag:docs/ARCHITECTURE.md" | sed -n 's/^<!-- component: \([a-z0-9_-]*\) -->$/\1/p' \
               | jq -Rsc 'split("\n") | map(select(. != "") | {key: ., value: "unchanged"}) | from_entries' > "$work/shipped"
           fi
         fi
+        # Across the forms, a tree reads its links to corpus documents without
+        # their extension, which the conversion rewrites: ARCHITECTURE when the
+        # tag held it in YAML and the checkout holds it in Markdown, and each
+        # converted hierarchy document.
+        cross=false
+        if [ -n "$tag" ] && [ "$arch" = docs/ARCHITECTURE.md ] && ! git cat-file -e "$tag:docs/ARCHITECTURE.md" 2> /dev/null; then cross=true; fi
         # Each document added or changed since the baseline; every one is,
-        # before any release.
-        jq -r '.hierarchy[].path' "$work/corpus.json" > "$work/paths"
+        # before any release. A converted one is changed when its tree is.
         : > "$work/changed.ndjson"
         while IFS= read -r p; do
           changed=true
           if [ -n "$tag" ] && git cat-file -e "$tag:$p" 2> /dev/null && git diff --quiet "$tag" -- "$p"; then
             changed=false
           fi
+          stem=$(awk -F '\t' -v p="$p" '$1 == p { print $2; exit }' "$work/reformed")
+          if [ -n "$stem" ] && [ -f "$work/baseline/$stem.yaml" ]; then
+            changed=$(jq -n --slurpfile then "$work/baseline/$stem.yaml" --slurpfile c "$work/corpus.json" --arg p "$p" '
+              def bare: walk(if type == "string" then gsub("(?<d>docs/[^ ()#\"]*)[.](md|yaml)"; "\(.d)") else . end);
+              ($then[0] | bare) != (first($c[0].hierarchy[] | select(.path == $p) | .data) | bare)')
+          fi
           jq -n -c --arg p "$p" --argjson c "$changed" '{key: $p, value: $c}' >> "$work/changed.ndjson"
         done < "$work/paths"
         jq -n -c --slurpfile corpus "$work/corpus.json" --slurpfile request "$work/request.json" --slurpfile shipped "$work/shipped" \
-          --slurpfile changed "$work/changed.ndjson" --arg tag "$tag" '
+          --slurpfile changed "$work/changed.ndjson" --arg tag "$tag" --arg arch "$arch" --argjson cross "$cross" '
           def text: if . == null then "" else tostring end;
           def trim: gsub("^\\s+|\\s+$"; "");
           def list: if . == null then [] elif type == "array" then map(tostring) else [tostring] end;
           def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
+          # A component compared across the forms reads its links to corpus
+          # documents without their extension, which the conversion rewrites.
+          def bare: if $cross then walk(if type == "string" then gsub("(?<d>docs/[^ ()#\"]*)[.](md|yaml)"; "\(.d)") else . end) else . end;
           $corpus[0] as $c | $shipped[0] as $shipped | ($changed | from_entries) as $changed
           | ($request[0].items | split(",") | map(trim | split("#")[0] | {key: ., value: true}) | from_entries) as $named
           | [$c.hierarchy[] | {id: (.data.id | text), parent: (.data.context.parent | text | trim), status: (.data.status | text),
@@ -99,21 +159,31 @@ tools:
           | ([$planned[] | . as $d | .architecture[] | select((contains("://") | not) and ($components[.] | not)) | . + " (cited by " + $d.id + ")"] | uniq) as $gaps
           | if ($gaps | length) > 0 then
               {refused: ("this needs a design decision: " + ($gaps | join(", ")) + (if ($gaps | length) == 1 then " is" else " are" end)
-                + " not in docs/ARCHITECTURE.yaml; run the design skill to add " + (if ($gaps | length) == 1 then "it" else "them" end)
+                + " not in " + $arch + "; run the design skill to add " + (if ($gaps | length) == 1 then "it" else "them" end)
                 + " before planning the release")}
             else
               # The components the working ARCHITECTURE adds or changes since the
               # baseline, deferred ones aside, each with whether an agreed document
-              # changed since then plans it (srd045 R6.3, GH-100).
-              ([$docs[] | select(.status == "agreed" and ($changed[.path] // true)) | .architecture[]] | map({key: ., value: true}) | from_entries) as $plans
+              # changed since then, or one the baseline lacks, plans it (srd045
+              # R6.3, GH-100). Not $changed[.path] // true: the jq // reads false
+              # as missing, and counted every unchanged document as changed (GH-249).
+              ([$docs[] | select(.status == "agreed" and ($changed[.path] != false)) | .architecture[]] | map({key: ., value: true}) | from_entries) as $plans
               | ([$now[] | select((.status | text | trim | ascii_downcase | startswith("deferred")) | not)
-                  | (tojson) as $text | .name as $id | ($shipped[$id]) as $before
-                  | select(($before != null and ($before == "unchanged" or $before == $text)) | not)
+                  | (bare) as $now_component | .name as $id | ($shipped[$id]) as $before
+                  | select(($before != null and ($before == "unchanged" or ($before | bare) == $now_component)) | not)
                   | {key: $id, value: ($plans[$id] // false)}] | from_entries) as $moves
-              | ([$planned[] | select(.status != "agreed") | . as $d | .architecture[]
-                  | select($moves[.] == false) | . + " (cited by " + $d.id + ", " + $d.status + ")"] | uniq) as $drafts
+              # Each draft that cites a move no agreed document plans, with the
+              # moves it cites and the two remedies: agree the draft, or put the
+              # architecture in docs/ARCHITECTURE and plan it in an agreed
+              # document (srd031 R5.3, srd045 R6.3; GH-208).
+              | ([$planned[] | select(.status != "agreed")
+                  | {id, status, moves: ([.architecture[] | select($moves[.] == false)] | uniq)}
+                  | select(.moves | length > 0)]) as $drafts
               | if ($drafts | length) > 0 then
-                  {refused: ("this plan moves " + ($drafts | join(", ")) + ", which no agreed document plans; agree the citing documents before planning the release")}
+                  {refused: ("this plan moves components no agreed document plans (srd031 R5.3, srd045 R6.3), and each draft citing them needs one of two fixes."
+                    + ($drafts | map(" " + .id + " (" + .status + ") cites " + (.moves | join(", ")) + ": agree " + .id + ", or add "
+                        + (if (.moves | length) == 1 then "its architecture to docs/ARCHITECTURE and have an agreed document plan it."
+                           else "their architecture to docs/ARCHITECTURE and have an agreed document plan each." end)) | join("")))}
                 else {baseline: $tag, moves: $moves} end
             end' > "$work/gaps.json"
         if jq -e 'has("refused")' "$work/gaps.json" > /dev/null; then
@@ -126,7 +196,7 @@ tools:
       - {field: request, positional: true, position: 1, source: $from(request).$}
     visibility: internal
     category: word
-    description: Refuse a plan whose items' documents, or the documents under them, cite a component docs/ARCHITECTURE.yaml does not declare, or move one since the latest release that only documents not yet agreed plan (srd031 R5.3, srd047; GH-58, GH-90, GH-100).
+    description: Refuse a plan whose items' documents, or the documents under them, cite a component docs/ARCHITECTURE does not declare, or move one since the latest release that only documents not yet agreed plan (srd031 R5.3, srd047; GH-58, GH-90, GH-100).
     signature:
       input: builtin.Message<sdlc-manager-plan-types.GapsInput>
       emits:

@@ -42,6 +42,14 @@ properties:
       audit_command:
         description: The corpus gate issue merge runs before merging a docs/ change.
         $ref: common.schema.yaml#/$defs/name
+      audit_commands:
+        description: >-
+          Each repository's own audit command, by owner/name, in place of
+          audit_command for that repository; an empty one runs no audit after
+          the backlog check (GH-179).
+        type: object
+        additionalProperties:
+          type: string
       merge_checks:
         description: >-
           The checks the merge gates run on a branch that changes anything

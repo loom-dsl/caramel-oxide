@@ -150,7 +150,7 @@ tools:
     init: self_invoke
     visibility: external
     category: boundary
-    description: 'List the component ids docs/ARCHITECTURE.yaml declares, so planning checks a component exists before naming it (srd045 R8.6, GH-58).'
+    description: 'List the component ids docs/ARCHITECTURE declares, in Markdown or YAML, so planning checks a component exists before naming it (srd045 R8.6, GH-58).'
     signature:
       input: builtin.Message<sdlc-manager-tasks-declarations-types.BacklogComponentsInput>
       emits:

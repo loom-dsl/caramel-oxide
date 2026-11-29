@@ -35,6 +35,7 @@ tools:
             branch: $branch,
             branch_ref: "refs/heads/\($branch)",
             grep: "--grep=\($cite | quote_meta)([^0-9]|$)",
+            own_grep: "--grep=(\($cite | quote_meta)|GH-\($request.issue))([^0-9]|$)",
             not_branch_ref: "^refs/heads/\($branch)",
             since: (if $commit == "" and (.body.created_at // "") != "" then "--since=\(.body.created_at)" else "--since=1970-01-01T00:00:00Z" end),
             commit: $commit,
@@ -57,7 +58,7 @@ tools:
       - {exit: 0, signal: Planned, parse: json}
       - {default: CommandError}
     output:
-      description: cite, branch, branch_ref, grep, since, and commit.
+      description: cite, branch, branch_ref, grep, own_grep, since, and commit.
     side_effects:
       - {kind: none, target: command_state, description: Reads the issue and the request.}
     reversibility: {classification: reversible}
@@ -189,6 +190,57 @@ tools:
       - {signal: ToolFailed, condition: git cannot read the history, message_shape: '<git''s output>', state_after_failure: nothing was written}
       - {signal: CommandError, condition: git cannot start, message_shape: 'merges_since_opened: <error>', state_after_failure: nothing was written}
 
+  - name: brought_citing
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        # The commits the merge the request names brings in that cite the
+        # issue (GH-272): as project#number, or as GH-number when the issue
+        # is this checkout's own. A merge delivered under another issue's
+        # name, as #230's merge delivered #231 with its commits naming
+        # (GH-230, GH-231), delivers each issue its own commits cite. With no
+        # merge named, or a commit that is no merge, nothing.
+        commit=$1 cite=$2 grep=$3 own=$4
+        [ -n "$commit" ] || exit 0
+        git rev-parse -q --verify "$commit^2" > /dev/null 2>&1 || exit 0
+        project=$(printf '%s' "$cite" | sed 's/#[0-9]*$//')
+        url=$(git remote get-url origin 2> /dev/null || true)
+        case "$url" in
+          *[/:]"$project" | *[/:]"$project".git | *[/:]"$project"/) git rev-list -E "$own" "$commit^1..$commit" ;;
+          *) git rev-list -E "$grep" "$commit^1..$commit" ;;
+        esac
+      - brought_citing
+    precondition: git_repo
+    argv:
+      - {field: commit, positional: true, position: 1, source: $from(plan).commit}
+      - {field: cite, positional: true, position: 2, source: $from(plan).cite}
+      - {field: grep, positional: true, position: 3, source: $from(plan).grep}
+      - {field: own_grep, positional: true, position: 4, source: $from(plan).own_grep}
+    visibility: internal
+    category: word
+    description: The commits the merge the request names brings in that cite the issue, so a merge delivered under another issue's name delivers each issue its own commits cite (GH-272).
+    signature:
+      input: builtin.Message<sdlc-manager-close-declarations-types.BroughtInput>
+      emits:
+        - {signal: BroughtRead, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: BroughtRead}
+      - {exit: [1, 128, 129], signal: ToolFailed}
+      - {default: CommandError}
+    output:
+      description: The citing commits, one a line, or nothing.
+    side_effects:
+      - {kind: none, target: git_checkout, description: Reads history.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: ToolFailed, condition: git cannot read the merge's history, message_shape: '<git''s output>', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: sh or git cannot start, message_shape: 'brought_citing: <error>', state_after_failure: nothing was written}
+
   - name: delivered_by
     type: exec
     binary: jq
@@ -200,9 +252,11 @@ tools:
         ($ARGS.positional[0] | split("\n") | map(gsub("\\s"; "")) | map(select(. != ""))) as $merges
         | $ARGS.positional[1] as $base
         | ($ARGS.positional[2] | test("^[0-9a-f]{7,}")) as $here
+        | (($ARGS.positional[3] // "") | split("\n") | map(gsub("\\s"; "")) | map(select(. != ""))) as $brought
         | .commit as $commit
         | if $commit != "" then
-            (if ($merges | index($commit)) == null then refuse("the merge \($commit) does not deliver \(.cite) on \($base)") else $commit end)
+            (if ($merges | index($commit)) != null or ($brought | length) > 0 then $commit
+             else refuse("the merge \($commit) does not deliver \(.cite) on \($base): neither its message nor a commit it brings in cites it") end)
           elif ($merges | length) > 0 then $merges[0]
           elif $here then refuse("\(.branch) is not merged into \($base) by a merge commit citing \(.cite) (git merge --no-ff)")
           else refuse("no merge commit on \($base) cites \(.cite), and it has no pop branch") end
@@ -213,9 +267,10 @@ tools:
       - {field: merges, positional: true, position: 1, source: $from(merges).$, optional: true, default: " "}
       - {field: base, positional: true, position: 2, source: $from(base).base}
       - {field: here, positional: true, position: 3, source: $from(here).$, optional: true, default: " "}
+      - {field: brought, positional: true, position: 4, source: $from(brought).$, optional: true, default: " "}
     visibility: internal
     category: word
-    description: The merge that delivered the issue, the one the request names when it is among them or else the first, refusing when none does (srd042 R2.3).
+    description: 'The merge that delivered the issue: the one the request names when it is among them, or when a commit it brings in cites the issue, or else the first, refusing when none does and saying why (srd042 R2.3, GH-272).'
     signature:
       input: builtin.Message<sdlc-manager-close-declarations-types.DeliveryInput>
       emits:
@@ -233,7 +288,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: NotDelivered, condition: 'no merge commit on the default branch cites the issue, or the one the request names is not among them', message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: NotDelivered, condition: 'no merge commit on the default branch cites the issue, or the one the request names neither cites it nor brings in a commit that does', message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: jq cannot start, message_shape: 'delivered_by: <error>', state_after_failure: nothing was written}
 
   - name: reports_complete

@@ -6,13 +6,52 @@
 # agent-kernel runs (tpm ARCHITECTURE decisions 8 and 9). With program, it is
 # backlog record-program: the system repository and each team's scrum
 # repository checked out beside it. Its parameters come from the run's
-# request.
+# request; the program's system checkout and registry come from read_control
+# (control.yaml), the one lookup every word shares (GH-176).
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-backlog-record-declarations
 imports:
   - declarations-types.yaml
+  - ../../units/control.yaml
 tools:
+  - name: record_request
+    type: exec
+    binary: jq
+    args:
+      - --compact-output
+      - |-
+        def str($k): (.[$k] // "") | tostring;
+        def on($k): .[$k] == true or .[$k] == "true";
+        (if type == "object" then (.parameters // .) else {} end) as $q
+        # The request at the top level or under parameters, each flag "true"
+        # or empty, as a bool_flag reads it from a source (GH-230).
+        | {control: ($q | str("control")), ref: ($q | str("ref")), system: ($q | str("system")),
+           dir: ($q | str("dir")), story: ($q | str("story")),
+           commit: (if ($q.commit == false or $q.commit == "false") then "" else "true" end),
+           push: (if ($q | on("push")) then "true" else "" end),
+           program: (if ($q | on("program")) then "true" else "" end)}
+    stdin_source: $from(seed).$
+    visibility: internal
+    category: word
+    description: "Read the run's request, at the top level or under parameters: the control, ref, and system read_control reads, empty finding the system checkout as read_control does (GH-176), and the record's dir, story, and its commit, push, and program flags (GH-230)."
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: RequestRead, message: builtin.Message<sdlc-manager-backlog-record-declarations-types.RecordRequest>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RequestRead, parse: json}
+      - {default: CommandError}
+    output:
+      description: The request's control, ref, system, dir, story, and flags.
+    side_effects:
+      - {kind: none, target: request, description: "Reads the run's request; nothing is written."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'record_request: <error>', state_after_failure: nothing was read}
+
   - name: backlog_record
     type: exec
     binary: sh
@@ -22,15 +61,17 @@ tools:
         set -eu
         # backlog record: reconcile each story's and epic's issues record with
         # GitHub (srd045 R4.4), who worked its issues and when they opened and
-        # closed, written into the documents with yq. --story keeps one; --commit
+        # closed, written with yq into its record, status/issues/<id>.yaml, a
+        # file of its own beside the Markdown or YAML document (st011, eng06). --story keeps one; --commit
         # commits the documents it changed on the current branch; --push lands the
         # record on the default branch of the main checkout and pushes it, and what
         # stops that is a note; --program refreshes the system repository and each
         # team's scrum repository checked out beside it, and pushes each
         # (record-program).
-        dir=. story= commit=no push=no program=no
+        dir=. story= commit=no push=no program=no control=
         while [ $# -gt 0 ]; do
           case $1 in
+            --control-json) control=$2; shift 2 ;;
             --dir) dir=$2; shift 2 ;;
             --story) story=$2; shift 2 ;;
             --commit) commit=yes; shift ;;
@@ -49,27 +90,30 @@ tools:
         project() {
           printf '%s' "$1" | jq -Rr 'sub("/$"; "") | sub("\\.git$"; "") | if test("://") then sub("^[^:]+://[^/]+/"; "") elif test("^[^/]+:.") then sub("^[^:]+:"; "") else "" end | ltrimstr("/") | rtrimstr("/")'
         }
-        # system <top>: the system repository's checkout, the one holding
-        # control/trackers: this one, or the one sibling that does.
+        # The program's system checkout and registry, as read_control read them
+        # from the request's control and ref, else .sdlc-manager.yaml's, else
+        # beside the run's checkout, Markdown control refused (GH-176): no
+        # search of its own, so a merge's record reads the control the merge
+        # names. An empty control is none found: the defaults, and only the
+        # repository's own issues.
+        printf '%s' "$control" > "$work/control.json"
+        if [ -z "$control" ] || ! jq -e 'type == "object"' "$work/control.json" > /dev/null 2>&1; then printf '{}' > "$work/control.json"; fi
+        control_dir=$(jq -r '.control // ""' "$work/control.json")
+        if [ -n "$control_dir" ]; then control_dir=$(cd "$control_dir" && pwd); fi
+        control_system=$(jq -r '.system // ""' "$work/control.json")
+        # system <top>: the system repository's checkout read_control found.
         system_of() {
-          if [ -f "$1/control/trackers.md" ] || [ -f "$1/control/trackers.yaml" ]; then (cd "$1" && pwd); return 0; fi
-          found=
-          for t in "$1"/../*/control/trackers.md "$1"/../*/control/trackers.yaml; do
-            [ -f "$t" ] || continue
-            s=$(cd "$(dirname "$t")/.." && pwd)
-            case " $found " in *" $s "*) ;; *) found="$found $s" ;; esac
-          done
-          set -- $found
-          if [ $# -eq 1 ]; then printf '%s\n' "$1"; fi
+          if [ -n "$control_dir" ]; then printf '%s\n' "$control_dir"; fi
         }
-        # subsystems <system>: the program's registry, each subsystem SRD that names
-        # an owner and its components, with its scrum and code repositories.
+        # subsystems: the program's registry, each subsystem SRD that names
+        # an owner and its components, with its scrum and code repositories,
+        # as read_control read them at the control's ref.
         subsystems() {
-          sysorigin=$(git -C "$1" config --get remote.origin.url 2>/dev/null || true)
-          [ -n "$sysorigin" ] || sysorigin=$(basename "$1")
-          for f in "$1"/docs/specs/software-requirements/*.yaml; do
-            [ -f "$f" ] && yq -o=json -I=0 '{"owner": (.context.owner // ""), "scrum": (.context.scrum_repository // ""), "targets": [(.implementation_targets // [])[] | .repository // ""]}' "$f" 2>/dev/null || true
-          done | jq -sc --arg system "$sysorigin" '
+          sysorigin=$control_system
+          [ -n "$sysorigin" ] || sysorigin=$(git -C "$control_dir" config --get remote.origin.url 2>/dev/null || true)
+          [ -n "$sysorigin" ] || sysorigin=$(basename "$control_dir")
+          jq -c '(.subsystems // [])[] | {owner: (.owner // ""), scrum: (.scrum // ""), targets: [(.components // [])[] | .repository // ""]}' "$work/control.json" \
+          | jq -sc --arg system "$sysorigin" '
             def project: sub("/$"; "") | sub("\\.git$"; "") | if test("://") then sub("^[^:]+://[^/]+/"; "") elif test("^[^/]+:.") then sub("^[^:]+:"; "") else . end | ltrimstr("/") | rtrimstr("/");
             def base: sub(".*/"; "");
             ($system | project) as $sys
@@ -104,9 +148,9 @@ tools:
           projects=$own
           system=$(system_of "$root")
           if [ -n "$system" ] && [ "$system" = "$(cd "$root" && pwd)" ]; then
-            projects=$(subsystems "$system" | jq -r --arg own "$own" '[$own] + map(.repositories[]) | reduce .[] as $r ([]; if index($r) then . else . + [$r] end) | .[]')
+            projects=$(subsystems | jq -r --arg own "$own" '[$own] + map(.repositories[]) | reduce .[] as $r ([]; if index($r) then . else . + [$r] end) | .[]')
           elif [ -n "$system" ]; then
-            subsystems "$system" > "$work/subs"
+            subsystems > "$work/subs"
             if jq -e --arg own "$own" 'any(.[]; .scrum_project == $own or (.repositories | index($own)))' "$work/subs" >/dev/null; then
               scrum=$(jq -r --arg own "$own" 'map(select(.scrum_project == $own or (.repositories | index($own))))[0].scrum_project' "$work/subs")
               projects=$(jq -r --arg own "$own" 'map(select(.scrum_project == $own or (.repositories | index($own))))[0].repositories | (if index($own) then . else [$own] + . end) | .[]' "$work/subs")
@@ -117,7 +161,7 @@ tools:
               note "no subsystem SRD names $own among its repositories, so only its own issues are recorded"
             fi
           else
-            note "no checkout beside this one holds the trackers document, so only this repository's own issues are recorded"
+            note "no system checkout holds the program's control, so only this repository's own issues are recorded; name its checkout as control in the request"
           fi
           branch=
           if [ "$4" = yes ]; then
@@ -171,15 +215,36 @@ tools:
           : > "$work/stories.ndjson"
           : > "$work/changed"
           cd "$root"
-          for f in docs/specs/stories/st[0-9]*.yaml docs/specs/epics/ep[0-9]*.yaml; do
+          : > "$work/seen"
+          for f in docs/specs/stories/st[0-9]*.md docs/specs/stories/st[0-9]*.yaml docs/specs/epics/ep[0-9]*.md docs/specs/epics/ep[0-9]*.yaml; do
             [ -f "$f" ] || continue
-            id=$(basename "$f" .yaml)
+            id=$(basename "$f" | sed -E 's/[.](md|yaml)$//')
             if [ -n "$2" ] && [ "$id" != "$2" ]; then continue; fi
-            rel=$f
-            if ! held=$(yq -o=json -I=0 '.issues // {}' "$f" 2>&1); then
-              note "$id: its issues field does not parse, so it is left as written: $held"
+            if grep -qxF "$id" "$work/seen"; then
+              note "$id: held both as Markdown and as YAML, so its record is left as written; keep one of the two"
               continue
             fi
+            printf '%s\n' "$id" >> "$work/seen"
+            # The record is a file of its own, status/issues/<id>.yaml (st011,
+            # eng06). It holds what the record held, else what a document
+            # still in YAML holds in its issues field, which moves into it.
+            rec=status/issues/$id.yaml
+            rel=$rec
+            held='{}'
+            if [ -f "$rec" ] && ! held=$(yq -o=json -I=0 '.issues // {}' "$rec" 2>&1); then
+              note "$id: its record does not parse, so it is left as written: $held"
+              continue
+            fi
+            field='{}'
+            case "$f" in
+              *.yaml)
+                if ! field=$(yq -o=json -I=0 '.issues // {}' "$f" 2>&1); then
+                  note "$id: its issues field does not parse, so it is left as written: $field"
+                  continue
+                fi
+                ;;
+            esac
+            if [ "$held" = '{}' ]; then held=$field; fi
             # The tracker's entries, and what the document holds of a project the
             # sweep did not read (withUnswept), in ref order.
             want=$(jq -cn --argjson held "$held" --slurpfile read "$work/read" --slurpfile swept "$work/swept" --arg id "$id" '
@@ -187,21 +252,45 @@ tools:
                 | select((.ref | split("#")[0]) as $p | $swept[0] | has($p) | not)
                 | if .who then .who = (.who | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) else . end]
               | sort_by(.ref)')
-            cp "$f" "$work/before"
+            before=none
+            [ ! -f "$rec" ] || before=$(git hash-object "$rec")
             # The record as the conversion writes it: each issue by its ref, its
             # who joined, its days quoted.
             record=$(printf '%s' "$want" | jq -c 'map({key: .ref, value: (del(.ref) | if .who then .who |= join(", ") else . end
               | [to_entries[] | select(.key == "url", .key == "title", .key == "who", .key == "reviewer", .key == "opened", .key == "closed", .key == "state")] | sort_by(["url", "title", "who", "reviewer", "opened", "closed", "state"] as $o | .key as $k | $o | index($k)) | from_entries)}) | from_entries')
             if [ "$record" = "{}" ]; then
-              yq -i 'del(.issues)' "$f"
+              if [ -f "$rec" ]; then
+                yq -i 'del(.issues)' "$rec"
+                # A record that holds nothing but its id goes.
+                if [ "$(yq -r 'keys | join(",")' "$rec")" = id ]; then rm "$rec"; fi
+              fi
             else
+              if [ ! -f "$rec" ]; then
+                mkdir -p status/issues
+                # Headed by its document's license comments, as mage markdown
+                # writes a record.
+                { case "$f" in
+                    *.md) sed -n -E 's/^<!-- ((Copyright |SPDX-License-Identifier:).*) -->[[:space:]]*$/# \1/p' "$f" ;;
+                    *) grep -E '^# (Copyright |SPDX-License-Identifier:)' "$f" || true ;;
+                  esac
+                } > "$work/head"
+                { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi; printf 'id: %s\n' "$id"; } > "$rec"
+              fi
               RECORD=$record yq -i '.issues = env(RECORD) | (.issues | ..) style = "" | (.issues | .. | select(tag == "!!map") | .[] | key) style = ""
-                | (.issues[] | .[] | select(key == "opened" or key == "closed")) style = "double"' "$f"
+                | (.issues[] | .[] | select(key == "opened" or key == "closed")) style = "double"' "$rec"
             fi
+            after=none
+            [ ! -f "$rec" ] || after=$(git hash-object "$rec")
             action=unchanged
-            if ! cmp -s "$work/before" "$f"; then
+            if [ "$before" != "$after" ]; then
               action=recorded
-              printf '%s\n' "$rel" >> "$work/changed"
+              printf '%s\n' "$rec" >> "$work/changed"
+            fi
+            # A YAML document's issues field has moved into the record.
+            if [ "$field" != '{}' ]; then
+              yq -i 'del(.issues)' "$f"
+              action=recorded
+              printf '%s\n' "$f" >> "$work/changed"
             fi
             printf '%s' "$want" | jq -c --arg story "$id" --arg path "$rel" --arg action "$action" '{story: $story, path: $path, action: $action, issues: (map(.ref) | sort)} | if .issues == [] then del(.issues) else . end' >> "$work/stories.ndjson"
           done
@@ -245,12 +334,12 @@ tools:
         top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || (cd "$dir" && pwd))
         system=$(system_of "$top")
         if [ -z "$system" ]; then
-          echo "backlog record: no system repository's checkout at or beside $dir holds control/trackers"
+          echo "backlog record: no system repository's checkout holds the program's control; name its checkout as control in the request"
           exit 2
         fi
         : > "$work/program-notes"
         dirs=$system
-        for scrum in $(subsystems "$system" | jq -r 'map(select(.team) | .scrum_project) | unique | .[]'); do
+        for scrum in $(subsystems | jq -r 'map(select(.team) | .scrum_project) | unique | .[]'); do
           if found=$(locate "$system" "$scrum"); then
             case " $dirs " in *" $found "*) ;; *) dirs="$dirs $found" ;; esac
           else
@@ -312,21 +401,33 @@ tools:
         message_shape: 'backlog record: <reason>'
         state_after_failure: the documents are as the record left them; nothing is pushed
     argv:
+      - field: program_control
+        flag: --control-json
+        source: $from(control).$
+        optional: true
       - field: dir
         flag: --dir
-        source: $from(seed).dir
+        source: $from(request).dir
         optional: true
       - field: story
         flag: --story
-        source: $from(seed).story
+        source: $from(request).story
         optional: true
+      # The request's flags, as record_request read them: the word's input is
+      # read_control's output since GH-176, which holds none of them, so a
+      # flag read from the input never saw a merge's push (GH-230).
       - field: commit
         flag: --commit
         bool_flag: true
-        default: "true"
+        source: $from(request).commit
+        optional: true
       - field: push
         flag: --push
         bool_flag: true
+        source: $from(request).push
+        optional: true
       - field: program
         flag: --program
         bool_flag: true
+        source: $from(request).program
+        optional: true

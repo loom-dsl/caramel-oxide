@@ -57,10 +57,12 @@ tools:
         Run sprint_end_facts first. Draft the period's summary from the
         reports and those facts. Ask the owner what to change in the summary, the
         Sprint Goals, or the release, which Sprint Goals are complete, and which
-        stories each Sprint Goal lists are done; apply the answers. Write the
-        summary at docs/sprint-ends/<release>.yaml (summary, then stories_done),
-        run sprint_end_stories with the done stories, and commit (stage_all,
-        commit). Ask the owner to confirm the release and its version (facts
+        stories each Sprint Goal lists are done; apply the answers. Run
+        sprint_end_stories with the done stories and the summary's prose as
+        summary (its heading as title, or empty): it writes the summary at
+        docs/sprint-ends/<release>, in the form the repository's corpus holds,
+        and reads it back. Commit (stage_all, commit). Ask the owner to
+        confirm the release and its version (facts
         recommends one); with no confirmation, or nothing to release, there is
         no release.
 

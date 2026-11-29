@@ -45,9 +45,17 @@ types:
         release:
           description: The release whose summary records them.
           type: string
+        summary:
+          description: The summary's prose, which the word writes as the whole summary, in the form the repository's corpus holds; empty keeps the summary written in the worktree.
+          type: string
+        title:
+          description: The summary's heading, written with its prose; empty is none.
+          type: string
       required:
         - dir
         - release
         - done
         - project
+        - summary
+        - title
       type: object

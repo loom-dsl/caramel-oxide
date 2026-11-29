@@ -5,7 +5,9 @@
 # period's repositories with its ledger, read with gh; the period's facts
 # composed from the reports unit's aggregate, the ledgers, and the release
 # unit's recommendation; and the stories the owner reports done written
-# into the YAML summary with yq. None is an sdlc-manager binary.
+# into the summary, its Markdown Stories done section through the corpus
+# unit's read-back or a YAML one's stories_done with yq (st009). None is an
+# sdlc-manager binary.
 #
 # A machine labels the steps request (reports_request), program
 # (reports_program), aggregation (reports_aggregate), goals
@@ -217,11 +219,16 @@ tools:
         # stderr, and only a failure prints it. No brace parameter expansion.
         exec 2> "$work/log"
         refuse() { echo "$*"; exit 1; }
-        arg() { if [ "$1" = "-" ]; then echo ""; else echo "$1"; fi; }
+        arg() { if [ "$1" = "-" ]; then echo ""; else printf '%s' "$1"; fi; }
+        here=$(pwd -P)
         dir=$(arg "$1")
         release=$(arg "$2")
         done=$(arg "$3")
         project=$(arg "$4")
+        summary=
+        title=
+        if [ $# -ge 5 ]; then summary=$(arg "$5"); fi
+        if [ $# -ge 6 ]; then title=$(arg "$6"); fi
         [ -n "$dir" ] || dir=.
         [ -n "$release" ] || refuse "stories needs the release whose summary records them"
         # Each done story as project#story: a bare id is the project's.
@@ -229,15 +236,118 @@ tools:
           [split(",")[] | gsub("^\\s+|\\s+$"; "") | select(. != "")
             | if contains("#") then . elif $project == "" then ("story \(tojson) names no project; give project#story or the project\n" | halt_error(1))
               else "\($project)#\(.)" end]' > "$work/ids" 2> "$work/err" || refuse "$(cat "$work/err")"
-        path=docs/sprint-ends/$release.yaml
-        # The summary must exist: the owner's summary comes first, the record
-        # of what was done with it.
-        [ -f "$dir/$path" ] || refuse "$dir/$path does not exist: write the period's summary first"
-        cp "$dir/$path" "$work/before"
         ids=$(cat "$work/ids")
-        IDS=$ids yq -i '.stories_done = env(IDS) | .stories_done style="" | .stories_done[] style=""' "$dir/$path"
+        # The summary is docs/sprint-ends/<release>.md, else .yaml, never both
+        # (st009, ARCHITECTURE decision 17); a new one takes the form the
+        # repository's corpus holds, Markdown once any corpus document is.
+        markdown_corpus() {
+          for f in "$dir"/docs/VISION.md "$dir"/docs/ARCHITECTURE.md "$dir"/docs/SPECIFICATIONS.md "$dir"/docs/engineering/eng[0-9]*.md \
+            "$dir"/docs/specs/software-requirements/srd[0-9]*.md "$dir"/docs/specs/use-cases/*-uc[0-9]*.md "$dir"/docs/specs/test-suites/test-*.md \
+            "$dir"/docs/specs/themes/th[0-9]*.md "$dir"/docs/specs/initiatives/in[0-9]*.md "$dir"/docs/specs/objectives/obj[0-9]*.md \
+            "$dir"/docs/specs/epics/ep[0-9]*.md "$dir"/docs/specs/features/ft[0-9]*.md "$dir"/docs/specs/stories/st[0-9]*.md "$dir"/docs/sprint-ends/[0-9]*.md; do
+            [ -f "$f" ] && return 0
+          done
+          return 1
+        }
+        stem=docs/sprint-ends/$release
+        if [ -f "$dir/$stem.md" ] && [ -f "$dir/$stem.yaml" ]; then
+          refuse "$dir/$stem.md and $dir/$stem.yaml both hold the summary; keep one of the two"
+        fi
+        if [ -f "$dir/$stem.md" ]; then path=$stem.md
+        elif [ -f "$dir/$stem.yaml" ]; then path=$stem.yaml
+        elif markdown_corpus; then path=$stem.md
+        else path=$stem.yaml; fi
+        # The summary must exist, or be given: the owner's summary comes first,
+        # the record of what was done with it.
+        existed=no
+        if [ -f "$dir/$path" ]; then existed=yes; cp "$dir/$path" "$work/before"; fi
+        [ "$existed" = yes ] || [ -n "$summary" ] || refuse "$dir/$path does not exist: write the period's summary first, or give it as summary"
+        restore() { if [ "$existed" = yes ]; then cp "$work/before" "$dir/$path"; else rm -f "$dir/$path"; fi; }
+        # The Markdown Stories done section: each story, or None.
+        { printf '## Stories done\n\n'; jq -r 'if length == 0 then "None." else .[] | "- " + . end' "$work/ids"; } > "$work/stories"
+        mkdir -p "$(dirname "$dir/$path")"
+        case "$path" in
+          *.md)
+            if [ -n "$summary" ]; then
+              # The whole summary in the Markdown summary format: the license
+              # comments it held, its title, its prose, and its Stories done.
+              : > "$work/head"
+              if [ "$existed" = yes ]; then
+                awk '/^<!-- (Copyright |SPDX-License-Identifier:).*-->[ \t]*$/ { print; next } NF == 0 { next } { exit }' "$work/before" > "$work/head"
+              fi
+              { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi
+                if [ -n "$title" ]; then printf '# %s\n\n' "$title"; fi
+                printf '%s\n\n' "$summary"
+                cat "$work/stories"
+              } > "$work/after"
+            else
+              # Only its Stories done section, from its heading to the next
+              # heading of the same or a higher level, else appended.
+              awk -v repl="$work/stories" '
+                { line[NR] = $0 }
+                END {
+                  start = 0
+                  for (i = 1; i <= NR; i++) if (line[i] ~ /^## Stories done[ \t]*$/) { start = i; break }
+                  if (start == 0) {
+                    last = NR
+                    while (last > 0 && line[last] ~ /^[ \t]*$/) last--
+                    for (i = 1; i <= last; i++) print line[i]
+                    print ""
+                    while ((getline r < repl) > 0) print r
+                    exit 0
+                  }
+                  stop = NR + 1
+                  for (i = start + 1; i <= NR; i++) if (line[i] ~ /^##? /) { stop = i; break }
+                  for (i = 1; i < start; i++) print line[i]
+                  while ((getline r < repl) > 0) print r
+                  if (stop <= NR) print ""
+                  for (i = stop; i <= NR; i++) print line[i]
+                }' "$work/before" > "$work/after"
+            fi
+            cp "$work/after" "$dir/$path"
+            # Read back through the corpus unit's view, within the summary's
+            # schema, holding the stories recorded; restored when it does not.
+            agents=$(printenv SDLC_MANAGER_AGENTS || true)
+            if [ -z "$agents" ]; then
+              for d in "$here/.sdlc-manager/agents" "$here/plugin/agents"; do
+                if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+              done
+            fi
+            if [ -z "$agents" ] || [ ! -f "$agents/corpus-view/profile.yaml" ] || ! command -v agent-kernel > /dev/null; then
+              restore
+              refuse "$dir/$path is Markdown, and no corpus-view profile is vendored here, or no agent-kernel is on PATH, to read it back; take the release that reads Markdown with the upgrade"
+            fi
+            schemas=$(dirname "$agents")/schemas
+            jq -n -c --arg dir "$(cd "$dir" && pwd -P)" --arg stem "$stem" --arg out "$work/view" --arg agents "$agents" --arg schemas "$schemas" \
+              '{dir: $dir, paths: [$stem], out: $out, check: true, profiles: $agents} + (if ($schemas | length) > 0 then {schemas: $schemas} else {} end)' > "$work/view.json"
+            if ! agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$here" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err"; then
+              restore
+              refuse "$dir/$path does not read back, so it is restored: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+            fi
+            if ! jq -e --argjson ids "$ids" '.stories_done == $ids' "$work/view/$stem.yaml" > /dev/null 2>&1; then
+              restore
+              refuse "$dir/$path does not read back the stories recorded, so it is restored"
+            fi
+            ;;
+          *)
+            if [ -n "$summary" ]; then
+              # The whole summary as YAML: the comments it was headed with, its
+              # title, its prose, and its stories_done.
+              : > "$work/head"
+              if [ "$existed" = yes ]; then
+                awk '/^#/ { print; next } { exit }' "$work/before" > "$work/head"
+              fi
+              jq -n --arg title "$title" --arg summary "$summary" --argjson ids "$ids" \
+                '(if $title != "" then {title: $title} else {} end) + {summary: $summary, stories_done: $ids}' \
+                | yq -p=json -o=yaml '(.. | select(tag == "!!str")) style="" | .summary style="literal" | .stories_done style=""' > "$work/body"
+              { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi; cat "$work/body"; } > "$dir/$path"
+            else
+              IDS=$ids yq -i '.stories_done = env(IDS) | .stories_done style="" | .stories_done[] style=""' "$dir/$path"
+            fi
+            ;;
+        esac
         changed=true
-        if cmp -s "$work/before" "$dir/$path"; then changed=false; fi
+        if [ "$existed" = yes ] && cmp -s "$work/before" "$dir/$path"; then changed=false; fi
         jq -n -c --arg path "$dir/$path" --argjson done "$ids" --argjson changed "$changed" '{path: $path, done: $done, changed: $changed}'
       - sprint-end-stories
     argv:
@@ -245,9 +355,11 @@ tools:
       - {field: release, positional: true, position: 2, source: $from(fields).release, optional: true, default: "-"}
       - {field: done, positional: true, position: 3, source: $from(fields).done, optional: true, default: "-"}
       - {field: project, positional: true, position: 4, source: $from(fields).project, optional: true, default: "-"}
+      - {field: summary, positional: true, position: 5, source: $from(fields).summary, optional: true, default: "-"}
+      - {field: title, positional: true, position: 6, source: $from(fields).title, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: Record the stories the owner reports done in the release's sprint-end summary (srd038 R2.4), docs/sprint-ends/<release>.yaml, as its stories_done, each project#story, replacing any earlier record, with yq.
+    description: "Record the stories the owner reports done in the release's sprint-end summary (srd038 R2.4), docs/sprint-ends/<release>.md, else .yaml, each project#story, replacing any earlier record: a Markdown summary's Stories done section, read back through the corpus unit within its schema, or a YAML one's stories_done, with yq (st009). Given the summary's prose, it writes the whole summary, a new one in the form the repository's corpus holds."
     signature:
       input: builtin.Message<sdlc-manager-sprint-end-types.StoriesInput>
       emits:
@@ -261,9 +373,9 @@ tools:
     output:
       description: The summary's path, the stories recorded, and whether the file changed.
     side_effects:
-      - {kind: filesystem_write, target: 'docs/sprint-ends/<release>.yaml in the worktree', description: Writes the summary's stories_done.}
+      - {kind: filesystem_write, target: 'docs/sprint-ends/<release>.md or .yaml in the worktree', description: 'Writes the summary''s stories done, and given its prose, the whole summary.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: 'A person records the stories again, or undoes the worktree''s change with git before it is committed.'}
     errors:
-      - {signal: StoriesRefused, condition: 'no release is named, a bare story id has no project, or the summary is not written yet', message_shape: <the reason>, state_after_failure: nothing was written}
-      - {signal: CommandError, condition: 'sh, yq, or jq cannot run', message_shape: 'sprint_end_stories: <error>', state_after_failure: the summary may be part written}
+      - {signal: StoriesRefused, condition: 'no release is named, a bare story id has no project, the summary is not written yet nor given, it is held both as Markdown and as YAML, or its Markdown does not read back', message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh, yq, jq, or agent-kernel cannot run', message_shape: 'sprint_end_stories: <error>', state_after_failure: the summary may be part written}

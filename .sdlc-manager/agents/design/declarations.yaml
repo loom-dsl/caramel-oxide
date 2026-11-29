@@ -133,7 +133,7 @@ tools:
     init: self_invoke
     visibility: external
     category: boundary
-    description: List the component ids docs/ARCHITECTURE declares, so the design names what it adds and what it changes (srd045 R8.6, GH-58).
+    description: List the component ids docs/ARCHITECTURE declares, Markdown or YAML, so the design names what it adds and what it changes (srd045 R8.6, GH-58, st005).
     signature:
       input: builtin.Message<sdlc-manager-design-declarations-types.BacklogComponentsInput>
       emits:
@@ -143,7 +143,7 @@ tools:
     output:
       description: The backlog-components child's output, its report the last JSON line.
     side_effects:
-      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the backlog-components machine, which reads ARCHITECTURE and writes nothing.'}
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the backlog-components machine, which reads ARCHITECTURE, a Markdown one through the corpus view, and writes nothing.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: The child reads ARCHITECTURE and writes nothing; the run reverses nothing.}
     errors:

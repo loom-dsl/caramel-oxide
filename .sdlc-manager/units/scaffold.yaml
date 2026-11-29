@@ -128,11 +128,18 @@ tools:
         while IFS= read -r f; do mkdir -p "$work/want/$(dirname "$f")" && cp "$templates/corpus/$f" "$work/want/$f" || exit 1; done < "$work/corpus"
         while IFS= read -r f; do mkdir -p "$work/want/$(dirname "$f")" && cp "$templates/$level/$f" "$work/want/$f" || exit 1; done < "$work/level"
 
-        # AGENTS.md names the skills the release installs, from their descriptions
-        # (srd043 R1.6), so it cannot drift from them.
-        if [ -f "$work/want/AGENTS.md" ]; then
-          jq -r '.skills[] | "- \(.name): \(.description | split(" Use when")[0])"' "$work/skills.json" > "$work/skill-lines" || exit 1
-          awk -v list="$work/skill-lines" '$0 == "{{skills}}" { while ((getline l < list) > 0) print l; next } { print }' "$work/want/AGENTS.md" > "$work/agents" || exit 1
+        # AGENTS.md no longer lists the skills (GH-227): the agent loads each
+        # installed skill's description itself, so the list repeated it on every
+        # request. The rendered skills still arrive on stdin, read above.
+        # A template from a release before GH-227 still holds the Skills
+        # section and its {{skills}} line; it is dropped with the blank lines
+        # before it, so the block is the same over an older vendored release.
+        if [ -f "$work/want/AGENTS.md" ] && grep -qx '{{skills}}' "$work/want/AGENTS.md"; then
+          awk 'skip { if ($0 == "{{skills}}") skip = 0; next }
+            $0 == "" { held = held "\n"; next }
+            $0 == "## Skills" { skip = 1; held = ""; next }
+            { printf "%s", held; held = ""; print }
+            END { printf "%s", held }' "$work/want/AGENTS.md" > "$work/agents" || exit 1
           mv "$work/agents" "$work/want/AGENTS.md"
         fi
 
@@ -159,10 +166,20 @@ tools:
         group_reason=
         if [ "$level" = system ]; then
           origin=$(git config --get remote.origin.url || true)
-          srd=$work/want/docs/specs/software-requirements/srd001-system.yaml
-          if [ -n "$origin" ] && [ -f "$srd" ]; then
+          srd=$work/want/docs/specs/software-requirements/srd001-system
+          if [ -n "$origin" ] && [ -f "$srd.yaml" ]; then
             name=$(printf '%s' "$origin" | sed -E 's|\.git$||; s|/+$||; s|.*[/:]||')
-            url=$origin name=$name yq -i '.implementation_targets = [{"name": strenv(name), "repository": strenv(url), "path": "/"}]' "$srd" || exit 1
+            url=$origin name=$name yq -i '.implementation_targets = [{"name": strenv(name), "repository": strenv(url), "path": "/"}]' "$srd.yaml" || exit 1
+          elif [ -n "$origin" ] && [ -f "$srd.md" ]; then
+            # The Markdown template ends in its empty implementation targets
+            # section, which becomes the table of this one (tpm ep001, GH-257).
+            name=$(printf '%s' "$origin" | sed -E 's|\.git$||; s|/+$||; s|.*[/:]||')
+            awk -v name="$name" -v url="$origin" '
+              /^<!-- field: implementation_targets/ { print "<!-- field: implementation_targets -->"; print "## Implementation targets"; print ""
+                print "| name | repository | path |"; print "| --- | --- | --- |"; print "| " name " | " url " | / |"; done = 1; exit }
+              { print }
+              END { if (!done) exit 1 }' "$srd.md" > "$work/srd.md" || exit 1
+            mv "$work/srd.md" "$srd.md" || exit 1
           fi
           # The program's tracking system, when init knows it: the tracker it is
           # given, else the one the settings name (srd042, srd043 R1.5).
@@ -180,14 +197,41 @@ tools:
           fi
         fi
 
+        # .sdlc-manager.yaml holds this host's settings - the home, the control
+        # checkout and its ref - so the repository's .gitignore keeps it out of
+        # git (GH-169), every other line kept; one the repository already tracks
+        # is never untracked silently.
+        if git ls-files --error-unmatch -- .sdlc-manager.yaml > /dev/null 2>&1; then
+          jq -cn '{path: ".gitignore", action: "refused", reason: "the repository tracks .sdlc-manager.yaml, which holds this host'"'"'s settings; run git rm --cached .sdlc-manager.yaml, commit it, and rerun"}' > "$work/ignore.json" || exit 1
+        elif [ -f .gitignore ] && grep -qxE '[[:space:]]*/?\.sdlc-manager\.yaml[[:space:]]*' .gitignore; then
+          jq -cn '{path: ".gitignore", action: "kept", reason: "unchanged; it ignores .sdlc-manager.yaml"}' > "$work/ignore.json" || exit 1
+        else
+          { if [ -f .gitignore ]; then cat .gitignore && { [ -z "$(tail -c 1 .gitignore)" ] || echo; }; fi
+            printf '%s\n%s\n' "# This host's sdlc-manager settings: its home, and the control checkout and ref" .sdlc-manager.yaml; } > "$work/gitignore" || exit 1
+          if [ -f .gitignore ]; then
+            jq -cn --rawfile c "$work/gitignore" '{path: ".gitignore", action: "appended", reason: "the .sdlc-manager.yaml line added after your lines", content: $c}' > "$work/ignore.json" || exit 1
+          else
+            jq -cn --rawfile c "$work/gitignore" '{path: ".gitignore", action: "created", content: $c}' > "$work/ignore.json" || exit 1
+          fi
+        fi
+
         # What each file holds now and what the release lays down there.
         (cd "$work/want" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$work/paths" || exit 1
+        # A document the repository holds in its other form, Markdown for a
+        # YAML template or YAML for a Markdown one, is the template's document:
+        # it is kept, never laid beside (st004, ARCHITECTURE decision 17).
         while IFS= read -r f; do
-          jq -n --arg path "$f" --rawfile want "$work/want/$f" \
-            --argjson cur "$(if [ -f "$f" ]; then jq -Rs . "$f"; else echo null; fi)" '{path: $path, want: $want, cur: $cur}'
+          other=
+          case "$f" in
+            docs/*.yaml) other=$(printf '%s' "$f" | sed 's/[.]yaml$/.md/') ;;
+            docs/*.md) other=$(printf '%s' "$f" | sed 's/[.]md$/.yaml/') ;;
+          esac
+          if [ -n "$other" ] && { [ -f "$f" ] || [ ! -f "$other" ]; }; then other=; fi
+          jq -n --arg path "$f" --rawfile want "$work/want/$f" --arg other "$other" \
+            --argjson cur "$(if [ -f "$f" ]; then jq -Rs . "$f"; else echo null; fi)" '{path: $path, want: $want, cur: $cur, other: $other}'
         done < "$work/paths" | jq -s . > "$work/files.json" || exit 1
         parent=$(yq -r '.pins | keys | .[0] // ""' "$work/want/docs/external-pins.yaml" 2>/dev/null || true)
-        jq -c -n --slurpfile files "$work/files.json" --arg force "$force" --arg mode "$mode" --arg level "$level" \
+        jq -c -n --slurpfile files "$work/files.json" --slurpfile ignore "$work/ignore.json" --arg force "$force" --arg mode "$mode" --arg level "$level" \
           --arg parent "$parent" --arg group "$group" --arg group_reason "$group_reason" '
           def trim: sub("^[ \t\r\n]+"; "") | sub("[ \t\r\n]+$"; "");
           def isbegin: trim | startswith("<!-- managed:begin") or startswith("<!-- tpm:begin");
@@ -208,8 +252,9 @@ tools:
           def repin($now): [lines[] | if test("^\\s*" + ($parent | gsub("\\."; "\\.")) + ":\\s*\\S+\\s*$") then sub("(?<k>^\\s*[^:]*:\\s*)\\S+"; "\(.k)" + $now) else . end] | join("");
           ($force == "true") as $force
           | ("edited; " + (if $mode == "doctor" then "doctor" else "init" end) + " keeps it") as $edited
-          | [$files[0][] | .path as $p
-             | if .cur == null then {path: $p, action: "created", content: .want}
+          | ([$files[0][] | .path as $p
+             | if .other != "" then {path: $p, action: "kept", reason: ("the repository holds it as " + .other)}
+               elif .cur == null then {path: $p, action: "created", content: .want}
                elif .cur == .want then {path: $p, action: "kept", reason: "unchanged"}
                elif $force then {path: $p, action: "overwritten", content: .want}
                elif $p == "docs/external-pins.yaml" and (.cur | pin) != "" and (.want | pin) != "" and (.cur | pin) != (.want | pin) then
@@ -220,7 +265,7 @@ tools:
                    elif $m.text == .cur then {path: $p, action: "kept", reason: "unchanged; text outside the sdlc-manager block is yours"}
                    elif $m.how == "appended" then {path: $p, action: "appended", reason: "sdlc-manager block added after your text", content: $m.text}
                    else {path: $p, action: "refreshed", reason: "sdlc-manager block replaced; text outside it kept", content: $m.text} end
-               end] as $all
+               end] + $ignore) as $all
           | {refusal: "", level: $level,
              files: [$all[] | {path, action} + (if .reason then {reason} else {} end)],
              writes: [$all[] | select(.content != null) | {path, content}]}
@@ -238,7 +283,7 @@ tools:
       - {field: tracker_branch, positional: true, position: 7, source: $from(scaffold_request).tracker_branch, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Plan the repository's files (srd043 R1, R2, R3.5; st017 R1.1): the release's templates for the level - the YAML documents and control files, the orientation files with their managed blocks, the constitution, charter, and format pin - with AGENTS.md naming the skills, the README's Getting started in the private or the public form by the repository's visibility on its forge (st036), the system SRD declaring this repository at its origin, and control/trackers.yaml when the tracking system is known. Each file is created, kept unchanged or because a person edited it, refreshed or appended where its managed block differs, repinned, or overwritten with force. It writes nothing."
+    description: "Plan the repository's files (srd043 R1, R2, R3.5; st017 R1.1): the release's templates for the level - the corpus documents in Markdown with marker tags and the YAML control files and road map, a document the repository holds in its other form kept as it is (tpm ep001, GH-257), the orientation files with their managed blocks, the constitution, charter, and format pin - the README's Getting started in the private or the public form by the repository's visibility on its forge (st036), the system SRD declaring this repository at its origin, control/trackers.yaml when the tracking system is known, and the .gitignore line that keeps .sdlc-manager.yaml, this host's settings, out of git (GH-169). Each file is created, kept unchanged or because a person edited it, refreshed or appended where its managed block differs, repinned, or overwritten with force; the .gitignore is refused, naming git rm --cached, where the repository tracks the settings. It writes nothing."
     signature:
       input: builtin.Message<sdlc-manager-scaffold-types.PlanInput>
       emits:
@@ -442,13 +487,31 @@ tools:
         fi
         jq -r '.[] | select(.type == "file") | .path' "$work/listing" > "$work/paths" || exit 1
         : > "$work/srds.ndjson"
+        srd_tree='{"id": (.id // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "")}]}'
         while IFS= read -r p; do
           case $p in
             */srd*.yaml)
               gh api -H "Accept: application/vnd.github.raw" "repos/$system/contents/$p$q" > "$work/srd" || exit 1
-              yq -o=json -I=0 '{"id": (.id // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "")}]}' "$work/srd" >> "$work/srds.ndjson" || true ;;
+              yq -o=json -I=0 "$srd_tree" "$work/srd" >> "$work/srds.ndjson" || true ;;
+            */srd*.md)
+              # A Markdown SRD reads through the corpus unit's view (st004).
+              mkdir -p "$work/remote/$srds"
+              gh api -H "Accept: application/vnd.github.raw" "repos/$system/contents/$p$q" > "$work/remote/$p" || exit 1 ;;
           esac
         done < "$work/paths"
+        ext=yaml
+        if [ -d "$work/remote/$srds" ]; then
+          ext=md
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          [ -n "$agents" ] || agents=$(dirname "$templates")/agents
+          [ -f "$agents/corpus-view/profile.yaml" ] && command -v agent-kernel > /dev/null || plan "$system's SRDs are Markdown, and no corpus-view profile at $agents, or no agent-kernel on PATH, reads them; nothing was written"
+          jq -n -c --arg dir "$work/remote" --arg out "$work/view" --arg agents "$agents" --arg srds "$srds" '{dir: $dir, paths: [$srds], out: $out, profiles: $agents}' > "$work/view.json" || exit 1
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(pwd)" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err" \
+            || plan "$system's SRDs do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null); nothing was written"
+          for v in "$work/view/$srds"/srd*.yaml; do
+            [ -f "$v" ] && yq -o=json -I=0 "$srd_tree" "$v" >> "$work/srds.ndjson" || true
+          done
+        fi
         audit=
         if gh api -H "Accept: application/vnd.github.raw" "repos/$system/contents/control/policy.yaml$q" > "$work/policy" 2> /dev/null; then
           audit=$(yq -r '.admission.audit_command // ""' "$work/policy") || audit=
@@ -458,10 +521,30 @@ tools:
         jq -s 'add // [] | map(select(.pull_request == null) | {number, body: (.body // "")})' "$work/issues" > "$work/open.json" || exit 1
         # A new subsystem SRD, from the subsystem template: its id, owner, scrum
         # repository or initiative, and a row per component.
-        yq -o=json -I=0 . "$templates/subsystem/$srds/srd001-subsystem.yaml" > "$work/template.json" || exit 1
+        # A Markdown template reads through the corpus unit's view (tpm ep001,
+        # GH-257); a release that ships the YAML one reads it as it is.
+        tpl=$templates/subsystem/$srds/srd001-subsystem
+        if [ -f "$tpl.yaml" ]; then
+          yq -o=json -I=0 . "$tpl.yaml" > "$work/template.json" || exit 1
+        else
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          [ -n "$agents" ] || agents=$(dirname "$templates")/agents
+          [ -f "$agents/corpus-view/profile.yaml" ] && command -v agent-kernel > /dev/null || plan "the subsystem SRD template is Markdown, and no corpus-view profile at $agents, or no agent-kernel on PATH, reads it; nothing was written"
+          mkdir -p "$work/tsrc/$srds" || exit 1
+          cp "$tpl.md" "$work/tsrc/$srds/" || exit 1
+          jq -n -c --arg dir "$work/tsrc" --arg out "$work/tview" --arg agents "$agents" --arg srds "$srds" '{dir: $dir, paths: [$srds], out: $out, profiles: $agents}' > "$work/tview.json" || exit 1
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(pwd)" --request "$work/tview.json" > "$work/tview.out" 2> "$work/tview.err" \
+            || plan "the subsystem SRD template does not read: $(jq -r '.refused // [] | join("; ")' "$work/tview.out" 2> /dev/null); nothing was written"
+          # The view writes keys in order of name; the SRD's own order is the
+          # schema's, as the YAML template held it.
+          yq -o=json -I=0 . "$work/tview/$srds/srd001-subsystem.yaml" \
+            | jq -c '{id, title} + (if has("context") then {context} else {} end)
+                + {problem, goals, requirements: ((.requirements // {}) | map_values({title} + .)), non_goals,
+                   acceptance_criteria: ((.acceptance_criteria // []) | map({id, criterion} + .))} + .' > "$work/template.json" || exit 1
+        fi
         jq -c -n --slurpfile srds "$work/srds.ndjson" --slurpfile open "$work/open.json" --slurpfile template "$work/template.json" \
           --arg system "$system" --arg subsystem "$subsystem" --arg repository "$repository" --arg path "$path" --arg role "$role" \
-          --arg initiative "$initiative" --arg owner "$owner" --arg components "$components" --arg audit "$audit" --arg srd_dir "$srds" \
+          --arg initiative "$initiative" --arg owner "$owner" --arg components "$components" --arg audit "$audit" --arg srd_dir "$srds" --arg ext "$ext" \
           --argjson listed "$(jq -c '[.[] | .name]' "$work/listing")" '
           def project_path:
             sub("/$"; "") | sub("\\.git$"; "")
@@ -479,7 +562,7 @@ tools:
           | ($subsystem | if startswith("srd") and test("-") then sub("^[^-]*-"; "") else . end) as $short
           | component_for($repository) as $found
           | ([$open[0][] | select(.body | contains($marker))] | first) as $asked
-          | ($listed | index([$subsystem + ".yaml"]) == null) as $missing
+          | ($listed | index([$subsystem + ".yaml"]) == null and index([$subsystem + ".md"]) == null) as $missing
           | (component_for($system).component.name // "") as $system_component
           | (if $found != null then
                if $role == "initiative" and $found.sub.initiative != $initiative then null
@@ -500,20 +583,20 @@ tools:
              | .implementation_targets = [$names[] | {name: ., repository: $repository, path: $path}]) as $srd
           | (if $missing then
                {title: "Create \($subsystem) with \($repo)",
-                body: ("\($repo) joins the program, and its subsystem \($subsystem) has no SRD yet (design.md D7: membership is declared, not inferred).\n\n## Requirements\n\n1. Create \($srd_dir)/\($subsystem).yaml as below, "
+                body: ("\($repo) joins the program, and its subsystem \($subsystem) has no SRD yet (design.md D7: membership is declared, not inferred).\n\n## Requirements\n\n1. Create \($srd_dir)/\($subsystem).\($ext) as below" + (if $ext == "md" then ", as Markdown with marker tags" else "" end) + ", "
                   + (if $owner == "" then "naming its owner where it says \($who)" else "owned by \($owner)" end)
                   + ", then write its problem, goals, requirements, and acceptance criteria.\n\n```yaml\n@@SRD@@```\n\n## Acceptance Criteria\n\n- \($subsystem) exists, "
                   + (if $role == "scrum" then "names \($repo) as its scrum repository" elif $role == "initiative" then "names \($initiative) as its initiative, whose epics and features \($repo) holds" else "lists \($repo)" end)
                   + ", and the corpus audit passes (test: \($audit); environment: local)")}
              elif $role == "initiative" then
                {title: "Register \($repo) in \($subsystem)",
-                body: "\($repo) joins the program as \($initiative)'"'"'s initiative repository: it holds the initiative'"'"'s epics and features, which the site draws under \($initiative) (design.md subsystem_srd, GH-2811).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).yaml, set the context item initiative to \($initiative), and, where implementation_targets does not list it yet, add {name: <component name>, repository: \($repository), path: /}.\n\n## Acceptance Criteria\n\n- \($subsystem) names \($initiative) as its initiative and lists \($repo), and the corpus audit passes (test: \($audit); environment: local)"}
+                body: "\($repo) joins the program as \($initiative)'"'"'s initiative repository: it holds the initiative'"'"'s epics and features, which the site draws under \($initiative) (design.md subsystem_srd, GH-2811).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), set the context item initiative to \($initiative), and, where implementation_targets does not list it yet, add {name: <component name>, repository: \($repository), path: /}.\n\n## Acceptance Criteria\n\n- \($subsystem) names \($initiative) as its initiative and lists \($repo), and the corpus audit passes (test: \($audit); environment: local)"}
              elif $role == "scrum" then
                {title: "Register \($repo) in \($subsystem)",
-                body: "\($repo) joins the program as the scrum repository of \($subsystem), where the team plans and journals (design.md subsystem_srd, GH-2738).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).yaml, set the context item scrum_repository to \($repository).\n\n## Acceptance Criteria\n\n- \($subsystem) names \($repo) as its scrum repository, and the corpus audit passes (test: \($audit); environment: local)"}
+                body: "\($repo) joins the program as the scrum repository of \($subsystem), where the team plans and journals (design.md subsystem_srd, GH-2738).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), set the context item scrum_repository to \($repository).\n\n## Acceptance Criteria\n\n- \($subsystem) names \($repo) as its scrum repository, and the corpus audit passes (test: \($audit); environment: local)"}
              else
                {title: "Register \($repo) in \($subsystem)",
-                body: "\($repo) joins the program and asks to be listed in \($subsystem) (design.md D7: membership is declared, not inferred).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).yaml, add {name: <component name>, repository: \($repository), path: \($path)} to implementation_targets, naming the component.\n\n## Acceptance Criteria\n\n- \($subsystem) lists \($repo), and the corpus audit passes (test: \($audit); environment: local)"}
+                body: "\($repo) joins the program and asks to be listed in \($subsystem) (design.md D7: membership is declared, not inferred).\n\n## Requirements\n\n1. In \($srd_dir)/\($subsystem).\($ext), add {name: <component name>, repository: \($repository), path: \($path)} to implementation_targets, naming the component.\n\n## Acceptance Criteria\n\n- \($subsystem) lists \($repo), and the corpus audit passes (test: \($audit); environment: local)"}
              end) as $issue
           | {refusal: "", reason: $reason, needed: ($reason == ""), system: $system, repository: $repo, missing: $missing, srd: $srd,
              title: $issue.title, body: ($issue.body + "\n\n" + $marker + "\n"),
@@ -681,7 +764,10 @@ tools:
     args:
       - -cn
       - |-
-        $ARGS.positional as [$scaffold, $tracker, $vendored, $skills]
+        # The vendored files come on stdin: one per file of the release, more
+        # than the OS should be trusted to take as an argument (GH-280).
+        input as $vendored
+        | $ARGS.positional as [$scaffold, $tracker, $skills]
         | {level: $scaffold.level, dry_run: $scaffold.dry_run, files: $scaffold.files}
           + (if $scaffold.group then {group: $scaffold.group} else {} end)
           + (if $scaffold.group_reason then {group_reason: $scaffold.group_reason} else {} end)
@@ -692,11 +778,12 @@ tools:
                + ([$scaffold.files[] | .action] | group_by(.) | map("\(length) \(.[0])") | join(", "))
                + "; " + $vendored.summary)}
       - --jsonargs
+    stdin_source: $from(vendored).$
+    stdin_max_bytes: 67108864
     argv:
       - {field: scaffold, positional: true, position: 1, source: $from(scaffold).$}
       - {field: tracker, positional: true, position: 2, source: $from(tracker).$}
-      - {field: vendored, positional: true, position: 3, source: $from(vendored).$}
-      - {field: skills, positional: true, position: 4, source: $from(skills).$}
+      - {field: skills, positional: true, position: 3, source: $from(skills).$}
     visibility: internal
     category: word
     description: "init's report: each file laid down, the tracker seeded or why not, the group recorded, the vendoring, and the skills that changed."
@@ -723,7 +810,10 @@ tools:
     args:
       - -cn
       - |-
-        $ARGS.positional as [$scaffold, $registration, $vendored, $skills]
+        # The vendored files come on stdin: one per file of the release, more
+        # than the OS should be trusted to take as an argument (GH-280).
+        input as $vendored
+        | $ARGS.positional as [$scaffold, $registration, $skills]
         | {level: $scaffold.level, dry_run: $scaffold.dry_run, files: $scaffold.files, registration: $registration,
            vendored: {release: $vendored.release, summary: $vendored.summary, files: $vendored.files},
            skills: {agents: $skills.agents, exclude: $skills.exclude, results: [$skills.results[] | select(.action != "unchanged")]},
@@ -732,11 +822,12 @@ tools:
              + "; " + (if $registration.filed then "filed \($registration.issue.project)#\($registration.issue.iid)" else $registration.reason end)
              + "; " + $vendored.summary)}
       - --jsonargs
+    stdin_source: $from(vendored).$
+    stdin_max_bytes: 67108864
     argv:
       - {field: scaffold, positional: true, position: 1, source: $from(scaffold).$}
       - {field: registration, positional: true, position: 2, source: $from(registration).$}
-      - {field: vendored, positional: true, position: 3, source: $from(vendored).$}
-      - {field: skills, positional: true, position: 4, source: $from(skills).$}
+      - {field: skills, positional: true, position: 3, source: $from(skills).$}
     visibility: internal
     category: word
     description: "onboard's report: each file laid down, the registration filed or why not, the vendoring, and the skills that changed."

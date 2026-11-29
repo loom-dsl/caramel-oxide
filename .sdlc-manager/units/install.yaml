@@ -50,7 +50,10 @@ tools:
         $ARGS.positional as $v
         | def field($i; $default): ($v[$i] // "-") | if . == "-" or . == "" then $default else . end;
         {agent: field(0; $default_agent), if_any: field(1; $default_if_any), force: field(2; "false"),
-         dry_run: field(3; "false"), release_dir: field(4; "")}
+         dry_run: field(3; "false"),
+         # The release the request names, else the home install.sh installed
+         # into, which it names as home (GH-192).
+         release_dir: (field(4; "") | if . == "" then field(5; "") else . end)}
       - --args
     argv:
       - {field: agent, positional: true, position: 1, source: $from(seed).agent, optional: true, default: "-"}
@@ -58,9 +61,10 @@ tools:
       - {field: force, positional: true, position: 3, source: $from(seed).force, optional: true, default: "-"}
       - {field: dry_run, positional: true, position: 4, source: $from(seed).dry_run, optional: true, default: "-"}
       - {field: release_dir, positional: true, position: 5, source: $from(seed).release_dir, optional: true, default: "-"}
+      - {field: home, positional: true, position: 6, source: $from(seed).home, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the install request (st017 R1.3) - the agents whose skills install (cursor, claude, copilot, all, or detect, the default, the agents the repository already uses), whether a repository using none passes (if_any), force, dry_run, and release_dir, the release to vendor - filling in the defaults."
+    description: "Read the install request (st017 R1.3) - the agents whose skills install (cursor, claude, copilot, all, or detect, the default, the agents the repository already uses), whether a repository using none passes (if_any), force, dry_run, and release_dir, the release to vendor, else home, the directory install.sh installed it into (GH-192) - filling in the defaults."
     signature:
       input: builtin.Message<sdlc-manager-install-types.RequestInput>
       emits:
@@ -93,7 +97,10 @@ tools:
         $ARGS.positional as $v
         | def field($i; $default): ($v[$i] // "-") | if . == "-" or . == "" then $default else . end;
         {agent: field(0; $default_agent), if_any: field(1; $default_if_any), force: field(2; "false"),
-         dry_run: field(3; "false"), release_dir: field(4; "")}
+         dry_run: field(3; "false"),
+         # The release the request names, else the home install.sh installed
+         # into, which it names as home (GH-192).
+         release_dir: (field(4; "") | if . == "" then field(5; "") else . end)}
       - --args
     argv:
       - {field: agent, positional: true, position: 1, source: $from(seed).agent, optional: true, default: "-"}
@@ -101,6 +108,7 @@ tools:
       - {field: force, positional: true, position: 3, source: $from(seed).force, optional: true, default: "-"}
       - {field: dry_run, positional: true, position: 4, source: $from(seed).dry_run, optional: true, default: "-"}
       - {field: release_dir, positional: true, position: 5, source: $from(seed).release_dir, optional: true, default: "-"}
+      - {field: home, positional: true, position: 6, source: $from(seed).home, optional: true, default: "-"}
     visibility: internal
     category: word
     description: "Read the install request as the upgrade does (srd043 R5) - the agents the repository already uses by default, and a repository using none passes with no skills written."
@@ -136,7 +144,10 @@ tools:
         $ARGS.positional as $v
         | def field($i; $default): ($v[$i] // "-") | if . == "-" or . == "" then $default else . end;
         {agent: field(0; $default_agent), if_any: field(1; $default_if_any), force: field(2; "false"),
-         dry_run: field(3; "false"), release_dir: field(4; "")}
+         dry_run: field(3; "false"),
+         # The release the request names, else the home install.sh installed
+         # into, which it names as home (GH-192).
+         release_dir: (field(4; "") | if . == "" then field(5; "") else . end)}
       - --args
     argv:
       - {field: agent, positional: true, position: 1, source: $from(seed).agent, optional: true, default: "-"}
@@ -144,6 +155,7 @@ tools:
       - {field: force, positional: true, position: 3, source: $from(seed).force, optional: true, default: "-"}
       - {field: dry_run, positional: true, position: 4, source: $from(seed).dry_run, optional: true, default: "-"}
       - {field: release_dir, positional: true, position: 5, source: $from(seed).release_dir, optional: true, default: "-"}
+      - {field: home, positional: true, position: 6, source: $from(seed).home, optional: true, default: "-"}
     visibility: internal
     category: word
     description: "Read the install request as setup does (srd043) - every agent's skills by default, for a fresh clone that has none."
@@ -381,7 +393,8 @@ tools:
         trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
         exec 2> "$work/log"
         agents=$(cd "$1" && pwd) && units=$(cd "$2" && pwd) || exit 1
-        roster=$3
+        roster=$3 templates=$4
+        [ "$templates" != - ] || templates=
         find "$agents" "$units" -type f -name '*.yaml' | LC_ALL=C sort > "$work/files"
         yq -o=json ea '[select(di == 0) | {"file": filename, "doc": .}]' "$agents"/*/profile.yaml > "$work/profiles.json" || exit 1
         jq -r '.[] | (.file | sub("/[^/]*$"; "")) + "/" + .doc.machine' "$work/profiles.json" > "$work/machine-files" || exit 1
@@ -411,6 +424,7 @@ tools:
         def dir: sub("/[^/]*$"; "");
         def run($n): "agent-kernel --profile .sdlc-manager/agents/\($n)/profile.yaml --core-root .sdlc-manager/agent-core --directory .";
         def outside: startswith("/") or startswith("..") or test("^[a-z][a-z0-9-]*:");
+        def record: "\nIts report is the run's record (GH-235): read what it printed, and don't look up\nagain with gh or git what the report already says, such as an issue's number,\nlabels and admission, a merge's commit and closes, or a check's findings.\n";
         def runsection($name; $params; $model; $steps):
           "\n## Run\n\n"
           + (if $model then "The agent runs this workflow with a model, from the repository's root:\n\n"
@@ -421,6 +435,7 @@ tools:
                + (if any($params[]; . == "project" or . == "issue") then " Left unset, the project is the one the checkout's origin names, and the issue the number the branch is named for." else "" end)
                + "\n"
              else "" end)
+          + record
           + (if $model then
                "\nWithout a model configured for the agent, do the model's part yourself:\nwrite what it would write, and run each of its words through the\nmodel-free profile named for it, the word's parameters as top-level\nfields of the request (agent-kernel --request request.json):\n\n"
                + ($steps | join("\n")) + "\n"
@@ -482,7 +497,7 @@ tools:
         | ([$in.roster.workflows[] | $byname[.] // error("the roster's workflow \(.) has no profile")]
            + [$in.roster.groups[] as $g
               | {name: $g.name, description: $g.description,
-                 body: ("# \($g.name)\n\n\($g.intro)\n\nEach runs a model-free profile the repository vendored, with the agent, from the\nrepository's root; a word's parameters go in the request as its top-level\nfields (agent-kernel --request request.json), and the profile's own skill text is its machine,\n.sdlc-manager/agents/<name>/machine.yaml.\n"
+                 body: ("# \($g.name)\n\n\($g.intro)\n\nEach runs a model-free profile the repository vendored, with the agent, from the\nrepository's root; a word's parameters go in the request as its top-level\nfields (agent-kernel --request request.json), and the profile's own skill text is its machine,\n.sdlc-manager/agents/<name>/machine.yaml.\n" + record
                    + ([$g.profiles[] as $p | ($byname[$p] // error("the \($g.name) group's \($p) has no profile")) as $s
                        | "\n## \($p)\n\n\($s.description)\n\n    \(run($p)) --request request.json\n"
                          + (if ($params[$p] | length) > 0 then "\nIts request may set \($params[$p] | join(", ")).\n" else "" end)] | join("")))}])
@@ -503,15 +518,37 @@ tools:
         done || exit 1
         (cd "$work/skills" && if command -v sha256sum >/dev/null 2>&1; then sha256sum -- *; else shasum -a 256 -- *; fi) > "$work/digests" || exit 1
         jq -R 'capture("^(?<d>[0-9a-f]+) [ *](?<n>.*)$") | {key: .n, value: .d}' "$work/digests" | jq -s 'from_entries' > "$work/digests.json" || exit 1
-        jq -c --slurpfile d "$work/digests.json" '{skills: [.[] | {name, description, head, body, digest: $d[0][.name]}]}' "$work/headed.json"
+        # The claude agent's hooks, from the release's templates/claude/hooks
+        # (GH-224): each script with the checksum its stamp records, and the
+        # settings.json entry its "# claude-hook:" line names - the event, the
+        # matcher, and the timeout - each run as sh on the script in the project.
+        echo '[]' > "$work/hooks.json"
+        if [ -n "$templates" ] && [ -d "$templates/claude/hooks" ]; then
+          for f in "$templates"/claude/hooks/*; do
+            [ -f "$f" ] || continue
+            d=$( (if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi) < "$f" | cut -d' ' -f1) || exit 1
+            meta=$(sed -n 's/^# claude-hook: //p' "$f" | head -n 1)
+            jq -Rs --arg n "$(basename "$f")" --arg d "$d" --arg meta "$meta" '
+              ($meta | [splits(" +")] | map(select(contains("=")) | capture("^(?<k>[^=]+)=(?<v>.*)$")) | map({(.k): .v}) | add // {}) as $m
+              | {agent: "claude", name: $n, body: ., digest: $d,
+                 event: ($m.event // "PostToolUse"), matcher: ($m.matcher // "*"), timeout: (($m.timeout // "10") | tonumber)}' "$f" || exit 1
+          done | jq -s . > "$work/hooks.json" || exit 1
+        fi
+        jq -c 'if length == 0 then null else
+            {hooks: (group_by(.event) | map({key: .[0].event, value: [.[] | {matcher, hooks: [{type: "command",
+              command: ("sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/" + .name + "\""), timeout}]}]}) | from_entries)} end' \
+          "$work/hooks.json" > "$work/settings.json" || exit 1
+        jq -c --slurpfile d "$work/digests.json" --slurpfile hooks "$work/hooks.json" --slurpfile settings "$work/settings.json" \
+          '{skills: [.[] | {name, description, head, body, digest: $d[0][.name]}], hooks: $hooks[0], settings: $settings[0]}' "$work/headed.json"
       - install_skills_render
     argv:
       - {field: agents, positional: true, position: 1, source: $from(source).agents, optional: true, default: "-"}
       - {field: units, positional: true, position: 2, source: $from(source).units, optional: true, default: "-"}
       - {field: roster, positional: true, position: 3, source: $from(source).roster, optional: true, default: "-"}
+      - {field: templates, positional: true, position: 4, source: $from(source).templates, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Render the release's skills (srd037; GH-2749) - each workflow of plugin/roster.yaml from its profile's machine, its purpose, request parameters, steps, and terminal states, and each group listing its members' run commands - with each skill's checksum for its stamp. It writes nothing."
+    description: "Render the release's skills (srd037; GH-2749) - each workflow of plugin/roster.yaml from its profile's machine, its purpose, request parameters, steps, and terminal states, and each group listing its members' run commands - with each skill's checksum for its stamp; and the claude agent's hook scripts from the release's templates/claude/hooks, with the settings.json entry each one's claude-hook line names (GH-224). It writes nothing."
     signature:
       input: builtin.Message<sdlc-manager-install-types.RenderInput>
       emits:
@@ -555,6 +592,15 @@ tools:
           actual=$(sed "$n"d "$1" | sum | cut -d' ' -f1)
           if [ "$recorded" = "$actual" ]; then echo "true false"; else echo "true true"; fi
         }
+        # hstamp FILE: "ours edited" for a hook script, whose stamp is a shell
+        # comment (GH-224).
+        hstamp() {
+          n=$(grep -n -m1 -E '^# sdlc-manager install version=[^ ]+ sha256=[0-9a-f]{64}$' "$1" | cut -d: -f1)
+          if [ -z "$n" ]; then echo "false false"; return; fi
+          recorded=$(sed -n "$n"p "$1" | sed -E 's/^.* sha256=([0-9a-f]{64})$/\1/')
+          actual=$(sed "$n"d "$1" | sum | cut -d' ' -f1)
+          if [ "$recorded" = "$actual" ]; then echo "true false"; else echo "true true"; fi
+        }
         plan() { jq -cn --arg refusal "$1" --arg agents "$2" '{refusal: $refusal, agents: ($agents | split(" ") | map(select(. != ""))), results: [], writes: [], removes: [], skills: {}, exclude: null}'; }
 
         exclude=$(git rev-parse --path-format=absolute --git-path info/exclude) || { plan "$(pwd) is not a git repository; install writes into a clone" ""; exit 0; }
@@ -574,6 +620,12 @@ tools:
             [ "$1" = true ] || continue
             printf '%s\t%s\t%s\t%s\t%s\n' "$a" "$name" "$f" "$layout" "$2" >> "$work/stamped"
           done
+        done
+        for f in .claude/hooks/*; do
+          [ -f "$f" ] || continue
+          set -- $(hstamp "$f")
+          [ "$1" = true ] || continue
+          printf 'claude\thook:%s\t%s\thooks\t%s\n' "$(basename "$f")" "$f" "$2" >> "$work/stamped"
         done
 
         values=$(printf '%s' "$agent" | tr ',' ' ')
@@ -621,6 +673,14 @@ tools:
           jq -j --arg n "$name" --arg v "$release" '.skills[] | select(.name == $n)
             | "---\n" + .head + "\n---\n" + "<!-- skill install version=\($v) sha256=\(.digest) -->\n" + .body' "$work/render.json" > "$work/want/$name" || exit 1
         done < "$work/names"
+        # The claude agent's hook scripts (GH-224): each with its stamp on the line
+        # after its first, recording the checksum of the rest.
+        jq -r '(.hooks // [])[].name' "$work/render.json" > "$work/hooknames" || exit 1
+        sed 's/^/hook:/' "$work/hooknames" > "$work/hookkeys" || exit 1
+        while IFS= read -r name; do
+          jq -j --arg n "$name" --arg v "$release" '.hooks[] | select(.name == $n) | (.body | split("\n")) as $l
+            | $l[0] + "\n# sdlc-manager install version=\($v) sha256=\(.digest)\n" + ($l[1:] | join("\n"))' "$work/render.json" > "$work/want/hook:$name" || exit 1
+        done < "$work/hooknames"
 
         # What install does to each file: agent, skill, path, action, reason.
         : > "$work/results"
@@ -639,9 +699,25 @@ tools:
             fi
             printf '%s\t%s\t%s\t%s\t%s\n' "$a" "$name" "$path" "$action" "$reason" >> "$work/results"
           done < "$work/names"
+          if [ "$a" = claude ]; then
+            while IFS= read -r name; do
+              path=.claude/hooks/$name reason=
+              if [ ! -f "$path" ]; then action=created
+              elif cmp -s "$path" "$work/want/hook:$name"; then action=unchanged
+              else
+                set -- $(hstamp "$path")
+                if [ "$1" = true ] && [ "$2" = false ]; then action=updated
+                elif [ "$force" = true ]; then action=replaced
+                elif [ "$1" = true ]; then action=kept reason="edited since sdlc-manager wrote it; kept"
+                else action=kept reason="not written by sdlc-manager; kept"; fi
+              fi
+              printf '%s\thook:%s\t%s\t%s\t%s\n' "$a" "$name" "$path" "$action" "$reason" >> "$work/results"
+            done < "$work/hooknames"
+          fi
           while IFS="$(printf '\t')" read -r sa name path layout edited; do
             [ "$sa" = "$a" ] || continue
             if [ "$layout" = skills ] && grep -qxF "$name" "$work/names"; then continue; fi
+            if [ "$layout" = hooks ] && grep -qxF "$name" "$work/hookkeys"; then continue; fi
             if [ "$edited" = true ]; then
               reason="no longer shipped but edited; remove it by hand"
               [ "$layout" = legacy ] && reason="an earlier release's command file, edited since; remove it by hand"
@@ -652,10 +728,46 @@ tools:
           done < "$work/stamped"
         done
 
+        # The claude agent's hook entries in the project's .claude/settings.json
+        # (GH-224): every other key and hook kept, and sdlc-manager's own entries,
+        # those running a .claude/hooks/sdlc-manager- script, replaced by the
+        # release's. A file git tracks, or one that is not JSON, is kept as it is.
+        # The person's own ~/.claude/settings.json is never read or written.
+        case " $agents " in *" claude "*)
+          sp=.claude/settings.json
+          jq -c '.settings // null' "$work/render.json" > "$work/settings-want.json" || exit 1
+          if git ls-files --error-unmatch -- "$sp" > /dev/null 2>&1; then
+            if [ "$(cat "$work/settings-want.json")" != null ]; then
+              printf 'claude\tsettings:claude\t%s\tkept\t%s\n' "$sp" "tracked by git; add the release's hook entries to it in a commit" >> "$work/results"
+            fi
+          elif [ -f "$sp" ] && ! jq -e . "$sp" > /dev/null 2>&1; then
+            printf 'claude\tsettings:claude\t%s\tkept\t%s\n' "$sp" "not JSON; kept" >> "$work/results"
+          else
+            if [ -f "$sp" ]; then jq -c . "$sp" > "$work/settings-have.json" || exit 1; else echo null > "$work/settings-have.json"; fi
+            jq -n --slurpfile have "$work/settings-have.json" --slurpfile want "$work/settings-want.json" '
+              def ours: (.command // "") | tostring | contains(".claude/hooks/sdlc-manager-");
+              ($have[0] // {}) as $h | ($want[0] // {}) as $w
+              | (($h.hooks // {}) | with_entries(.value |= [.[] | .hooks |= [(. // [])[] | select(ours | not)] | select((.hooks | length) > 0)])) as $kept
+              | (reduce (($w.hooks // {}) | to_entries[]) as $e ($kept; .[$e.key] = ((.[$e.key] // []) + $e.value))
+                 | with_entries(select((.value | length) > 0))) as $hooks
+              | (if ($hooks | length) > 0 then $h + {hooks: $hooks} else $h | del(.hooks) end) as $new
+              | {have: $have[0], new: $new}' > "$work/settings-plan.json" || exit 1
+            if jq -e '.have == null and .new == {}' "$work/settings-plan.json" > /dev/null; then :
+            elif jq -e '.have == .new' "$work/settings-plan.json" > /dev/null; then
+              printf 'claude\tsettings:claude\t%s\tunchanged\t\n' "$sp" >> "$work/results"
+            else
+              jq --indent 2 '.new' "$work/settings-plan.json" > "$work/want/settings:claude" || exit 1
+              action=updated
+              jq -e '.have == null' "$work/settings-plan.json" > /dev/null && action=created
+              printf 'claude\tsettings:claude\t%s\t%s\t\n' "$sp" "$action" >> "$work/results"
+            fi
+          fi ;;
+        esac
+
         lines=null exists=false
         if [ -f "$exclude" ]; then exists=true lines=$(jq -Rs 'sub("\n$"; "") | split("\n")' "$exclude") || exit 1; fi
         jq -R . "$work/names" | jq -s . > "$work/names.json" || exit 1
-        for n in $(cat "$work/names"); do jq -Rs --arg n "$n" '{key: $n, value: .}' "$work/want/$n"; done | jq -s 'from_entries' > "$work/skills.json" || exit 1
+        (cd "$work/want" && for n in *; do [ -f "$n" ] && jq -Rs --arg n "$n" '{key: $n, value: .}' "$n"; done) | jq -s 'from_entries' > "$work/skills.json" || exit 1
         jq -R 'split("\t") | {path: .[2]}' "$work/stamped" | jq -s . > "$work/stamped.json" || exit 1
         jq -R 'split("\t") | {agent: .[0], skill: .[1], path: .[2], action: .[3], reason: (.[4] // "")}' "$work/results" | jq -s . > "$work/results.json" || exit 1
         jq -cn --slurpfile results "$work/results.json" --slurpfile stamped "$work/stamped.json" --slurpfile skills "$work/skills.json" \
@@ -692,7 +804,7 @@ tools:
       - {field: release, positional: true, position: 4, source: $from(source).release, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Plan the skills install (srd037 R2, R3, R6) - for each agent named or detected, each skill created, updated, unchanged, kept when a person edited it, or replaced with force; each stamped skill the release no longer ships removed unless edited; and the block in the clone's .git/info/exclude listing the files install owns - refusing a repository that is no clone or names no agent. It writes nothing."
+    description: "Plan the skills install (srd037 R2, R3, R6) - for each agent named or detected, each skill created, updated, unchanged, kept when a person edited it, or replaced with force; for the claude agent its hook scripts the same way and its hook entries merged into the project's .claude/settings.json, every other setting kept (GH-224); each stamped skill or hook the release no longer ships removed unless edited; and the block in the clone's .git/info/exclude listing the files install owns - refusing a repository that is no clone or names no agent. It writes nothing."
     signature:
       input: builtin.Message<sdlc-manager-install-types.SkillsPlanInput>
       emits:
@@ -903,7 +1015,10 @@ tools:
     args:
       - -cn
       - |-
-        $ARGS.positional as [$vendored, $skills]
+        # The vendored files come on stdin: one per file of the release, more
+        # than the OS should be trusted to take as an argument (GH-280).
+        input as $vendored
+        | $ARGS.positional as [$skills]
         | {release: $vendored.release, dry_run: $vendored.dry_run,
            vendored: {summary: $vendored.summary, files: $vendored.files},
            skills: {agents: $skills.agents, exclude: $skills.exclude,
@@ -912,9 +1027,10 @@ tools:
            summary: ($vendored.summary + "; skills for " + (if ($skills.agents | length) > 0 then ($skills.agents | join(", ")) else "no agent" end)
              + ": " + ([$skills.results[] | .action] | group_by(.) | map("\(length) \(.[0])") | join(", ")))}
       - --jsonargs
+    stdin_source: $from(vendored).$
+    stdin_max_bytes: 67108864
     argv:
-      - {field: vendored, positional: true, position: 1, source: $from(vendored).$}
-      - {field: skills, positional: true, position: 2, source: $from(skills).$}
+      - {field: skills, positional: true, position: 1, source: $from(skills).$}
     visibility: internal
     category: word
     description: "The install's report - the vendoring's summary and the files it changed, and each skill file not unchanged - as one run's output."

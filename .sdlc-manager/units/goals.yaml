@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
 # goals plan and push as declarations (st015 R1.4; srd022 R2-R5; srd034
-# R3; tpm ARCHITECTURE decisions 8 and 9): the release, its initiatives, the
-# subsystem SRDs, and the epics read with git and yq from the system
-# checkout at the release tag; the teams' open Sprint Goals and their
+# R3; tpm ARCHITECTURE decisions 8 and 9): the release read with yq from the
+# YAML road map, and its initiatives, the subsystem SRDs, and the epics read
+# from the system checkout at the release tag, Markdown ones through the
+# corpus unit's view (st007 R1.1); the teams' open Sprint Goals and their
 # comments read with gh; and the plan, each team's Sprint Goal, and its
 # planned event computed with jq as writes the machine applies through
 # st008's GitHub rest unit and, for a new Sprint Goal, the issue-file
@@ -64,31 +65,67 @@ tools:
         if jq -e 'has("refused")' "$work/release.json" > /dev/null; then refuse "$(jq -r '.refused' "$work/release.json")"; fi
         tag=$(jq -r '.tag' "$work/release.json")
         git -C "$dir" rev-parse --verify -q "$tag^{commit}" > /dev/null || refuse "the release tag $tag is not in $dir; fetch the system repository's tags"
-        : > "$work/documents.ndjson"
+        # Each initiative, the subsystem SRDs, and the epics at the tag: a
+        # document is X.md, else X.yaml, never both (st007, ARCHITECTURE
+        # decision 17). When one of them is Markdown there, all are read at the
+        # tag through the corpus unit's view, the engine's format parser, which
+        # mirrors the checkout with each document's tree at its path as .yaml;
+        # else with git show, as they are.
         jq -r '.objectives[] | split("#")[0]' "$work/release.json" | awk '!seen[$0]++' > "$work/docs"
+        : > "$work/stems"
+        : > "$work/found.tsv"
         while IFS= read -r doc; do
-          case "$doc" in obj*) path=docs/specs/objectives/$doc.yaml ;; *) path=docs/specs/initiatives/$doc.yaml ;; esac
-          if ! git -C "$dir" show "$tag:$path" > "$work/doc.yaml" 2> /dev/null; then
-            md=$(echo "$path" | sed 's/\.yaml$/.md/')
-            if git -C "$dir" cat-file -e "$tag:$md" 2> /dev/null; then refuse "$md at $tag is Markdown; tasks pins Cites lines to YAML documents, so plan a tag cut after the corpus was converted"; fi
-            refuse "$path at $tag: not found"
+          case "$doc" in obj*) stem=docs/specs/objectives/$doc ;; *) stem=docs/specs/initiatives/$doc ;; esac
+          if git -C "$dir" cat-file -e "$tag:$stem.md" 2> /dev/null; then path=$stem.md
+          elif git -C "$dir" cat-file -e "$tag:$stem.yaml" 2> /dev/null; then path=$stem.yaml
+          else refuse "$stem.yaml at $tag: not found"; fi
+          printf '%s\t%s\t%s\n' "$doc" "$stem" "$path" >> "$work/found.tsv"
+          printf '%s\n' "$stem" >> "$work/stems"
+        done < "$work/docs"
+        git -C "$dir" ls-tree --name-only "$tag" docs/specs/software-requirements/ 2> /dev/null | LC_ALL=C sort > "$work/srds" || true
+        git -C "$dir" ls-tree --name-only "$tag" docs/specs/epics/ 2> /dev/null | LC_ALL=C sort > "$work/epics" || true
+        at=
+        if cut -f3 "$work/found.tsv" | grep -q '[.]md$' || grep -q '/srd[^/]*[.]md$' "$work/srds" || grep -q '/ep[0-9][^/]*[.]md$' "$work/epics"; then
+          agents=$(printenv SDLC_MANAGER_AGENTS || true)
+          if [ -z "$agents" ]; then
+            for d in "$(pwd -P)/.sdlc-manager/agents" "$(pwd -P)/plugin/agents" "$dir/.sdlc-manager/agents"; do
+              if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
+            done
           fi
+          [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "$dir holds Markdown at $tag, and no corpus-view profile is vendored here to read it; take the release that reads Markdown with the upgrade"
+          command -v agent-kernel > /dev/null || refuse "$dir holds Markdown at $tag, and agent-kernel is not on PATH to read it"
+          printf '%s\n' docs/specs/software-requirements docs/specs/epics >> "$work/stems"
+          jq -R . "$work/stems" | jq -s -c --arg dir "$(cd "$dir" && pwd -P)" --arg ref "$tag" --arg out "$work/view" --arg agents "$agents" \
+            '{dir: $dir, ref: $ref, paths: ., out: $out, profiles: $agents}' > "$work/view.json"
+          if ! agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(pwd -P)" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err"; then
+            refuse "$dir does not read at $tag: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out")"
+          fi
+          at=$work/view
+        fi
+        # show prints a document at the tag: its tree in the view, else its
+        # YAML as git holds it.
+        show() {
+          if [ -n "$at" ]; then cat "$at/$(printf '%s' "$1" | sed -E 's/[.](md|yaml)$//').yaml"; else git -C "$dir" show "$tag:$1"; fi
+        }
+        : > "$work/documents.ndjson"
+        while IFS="$(printf '\t')" read -r doc stem path; do
+          show "$path" > "$work/doc.yaml" 2> /dev/null || refuse "$path at $tag: not found"
           yq -o=json -I=0 '.' "$work/doc.yaml" > "$work/doc.json" || refuse "$path at $tag does not parse as YAML"
           status=$(jq -r '.status // ""' "$work/doc.json")
           [ "$status" = agreed ] || refuse "$path at $tag has status $status; only an agreed document is pushed (srd034 R1.3)"
           jq -c --arg id "$doc" --arg path "$path" '{id: $id, path: $path, data: .}' "$work/doc.json" >> "$work/documents.ndjson"
-        done < "$work/docs"
+        done < "$work/found.tsv"
         : > "$work/subsystems.ndjson"
-        git -C "$dir" ls-tree --name-only "$tag" docs/specs/software-requirements/ 2> /dev/null | LC_ALL=C sort > "$work/srds" || true
         while IFS= read -r p; do
-          case "$p" in */srd*.yaml) ;; *) continue ;; esac
-          git -C "$dir" show "$tag:$p" | yq -o=json -I=0 '{"id": (.id // ""), "owner": (.context.owner // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "")}]}' >> "$work/subsystems.ndjson" 2> /dev/null || true
+          case "$p" in */srd*.yaml | */srd*.md) ;; *) continue ;; esac
+          show "$p" | yq -o=json -I=0 '{"id": (.id // ""), "owner": (.context.owner // ""), "scrum": (.context.scrum_repository // ""), "initiative": (.context.initiative // ""), "components": [(.implementation_targets // [])[] | {"name": (.name // ""), "repository": (.repository // ""), "path": (.path // "")}]}' >> "$work/subsystems.ndjson" 2> /dev/null || true
         done < "$work/srds"
+        # An epic's architecture is a list, whose items yq tests by their tag,
+        # as jq's type names none of yq's.
         : > "$work/epics.ndjson"
-        git -C "$dir" ls-tree --name-only "$tag" docs/specs/epics/ 2> /dev/null | LC_ALL=C sort > "$work/epics" || true
         while IFS= read -r p; do
-          case "$p" in */ep[0-9]*.yaml) ;; *) continue ;; esac
-          git -C "$dir" show "$tag:$p" | yq -o=json -I=0 '{"id": (.id // ""), "status": (.status // ""), "parent": (.context.parent // "" | tostring), "cites": [(.context.cites // [])[] | tostring], "architecture": ((.context.architecture // []) | if type == "array" then map(tostring) else [tostring] end)}' >> "$work/epics.ndjson" 2> /dev/null || true
+          case "$p" in */ep[0-9]*.yaml | */ep[0-9]*.md) ;; *) continue ;; esac
+          show "$p" | yq -o=json -I=0 '{"id": (.id // ""), "status": (.status // ""), "parent": (.context.parent // "" | tostring), "cites": [(.context.cites // [])[] | tostring], "architecture": ((.context.architecture // []) | if tag == "!!seq" then map(tostring) else [tostring] end)}' >> "$work/epics.ndjson" 2> /dev/null || true
         done < "$work/epics"
         system=$(jq -r 'if .system != "" then .system else "" end' "$work/request.json")
         [ -n "$system" ] || system=$(jq -r '.system' "$work/control.json")
@@ -117,7 +154,7 @@ tools:
       - {field: control, positional: true, position: 2, source: $from(control).$}
     visibility: internal
     category: word
-    description: Read the release from the system checkout's road map, and its initiatives, the subsystem SRDs, and the agreed epics at the release tag with git and yq (srd034 R3.1), refusing a release with no tag or items, a document not agreed there, or one still in Markdown.
+    description: Read the release from the system checkout's road map with yq, and its initiatives, the subsystem SRDs, and the agreed epics at the release tag, in Markdown through the corpus unit's view or in YAML with git and yq (srd034 R3.1, st007 R1.1), refusing a release with no tag or items, a document not agreed there, held in both forms, or that does not parse.
     signature:
       input: builtin.Message<sdlc-manager-plan-types.PushPlanInput>
       emits:
@@ -135,7 +172,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: SourcesRefused, condition: 'the release is not in the road map, has no tag or items, its tag is not in the checkout, or a document is missing, Markdown, or not agreed there', message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: SourcesRefused, condition: 'the release is not in the road map, has no tag or items, its tag is not in the checkout, or a document is missing, held in both forms, does not parse, or is not agreed there', message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, git, yq, or jq cannot run', message_shape: 'goals_sources: <error>', state_after_failure: nothing was written}
 
   - name: goals_forge
@@ -692,7 +729,8 @@ tools:
           | (reduce $events.teams[] as $t ($results;
               reduce $t.members[] as $i (.;
                 .[$i] = ({key: $goals_plan.objectives[$i].key,
-                          action: (if $t.iid != 0 and $t.admitted == false then "refused" else $t.action end),
+                          # The action the push took, admitted or not (GH-168).
+                          action: $t.action,
                           project: $t.repo}
                   + (if $t.iid != 0 then {iid: $t.iid, admitted: ($t.admitted != false)} else {} end)
                   + (if $t.iid != 0 and $t.admitted == false then {reasons: ($t.reasons // [])} else {} end)

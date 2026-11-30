@@ -4,13 +4,11 @@ kind: machine
 schema_version: 1
 name: site
 purpose: |-
-  Write the program's generated site into its reports repository
-  (srd048): plain Markdown pages a forge renders as they are, one family
-  of pages per word, each in its own folder under site/. Use when a person
-  asks for the program's status, timeline, or requirement history as pages
-  anyone with access to the reports repository can read.
+  Write the program's site, Markdown pages in its reports repository. Use
+  when asked for the program's status, timeline, or requirement history as
+  pages.
 
-  This machine has no model state and no sdlc-manager binary (st018; the
+  This machine has no model state and no sdlc-manager binary (srd048; st018; the
   program's ARCHITECTURE decisions 8 and 9): one word per output family, run in
   order, each rendering its pages from the documents, a Markdown one read
   through the corpus unit's view (st010), the reports, and GitHub with sh,

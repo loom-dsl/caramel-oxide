@@ -4,15 +4,12 @@ kind: machine
 schema_version: 1
 name: checkouts
 purpose: |-
-  Lay the program's checkouts down from the system checkout (GH-2812):
-  clone every repository the registry names at its group path beside the
-  system checkout, and fetch and fast-forward the ones already there. Use
-  when a program's repositories are missing beside the system checkout, or
-  before words that read the whole program, the site and the roll-up among
-  them.
+  Clone the program's repositories beside the system checkout, or
+  fast-forward them. Use when they are missing, or before reading the
+  whole program.
 
   This machine has no model state: words on the stock agent-kernel, with no
-  sdlc-manager binary (design.md D10, D14; st017). registry_read reads the
+  sdlc-manager binary (GH-2812; design.md D10, D14; st017). registry_read reads the
   subsystem SRDs, Markdown ones through the corpus unit's view, and
   control/program.yaml in the system checkout the run
   starts in; checkouts_apply clones each registered repository missing at its

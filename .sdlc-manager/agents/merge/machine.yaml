@@ -4,10 +4,9 @@ kind: machine
 schema_version: 1
 name: merge
 purpose: |-
-  Deliver an issue by the one merge that closes it (srd013 R5): the gates,
-  the --no-ff merge pushed to the default branch, and the closes, each a
-  word. Use when a person asks to merge or deliver a popped issue whose work
-  is committed.
+  Deliver a popped issue by the one merge that closes it, behind its
+  gates. Use when asked to merge or deliver an issue whose work is
+  committed.
 
   The merge pushes the branch's local head to origin before it merges,
   fast-forward only and never forced, so the pull request shows the work; a
@@ -26,8 +25,8 @@ purpose: |-
   before the merge (GH-248). Where it names none, run the repository's
   tests before the merge, as before.
 
-  This machine has no model state and no sdlc-manager binary (design.md
-  D10, D14; st011, ARCHITECTURE decision 8): the gates and merge-branch are
+  This machine has no model state and no sdlc-manager binary (srd013 R5;
+  design.md D10, D14; st011, ARCHITECTURE decision 8): the gates and merge-branch are
   machine templates it composes, declarations over git, gh, and the GitHub
   rest unit, GH_TOKEN holding gh's credential, and the stock agent-kernel
   runs close-delivered, backlog-record, and clean-up as its children. The

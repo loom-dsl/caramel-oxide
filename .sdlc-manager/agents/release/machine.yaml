@@ -4,11 +4,10 @@ kind: machine
 schema_version: 1
 name: release
 purpose: |-
-  Release an artifact at the version its commits call for (srd015): the
-  next version, its gate, and its tag. Use when a person asks to release
-  or tag an artifact.
+  Release an artifact at the version its commits call for, through its
+  gate to its tag. Use when asked to release or tag an artifact.
 
-  This machine has no model state (st013, the program's ARCHITECTURE decision 8):
+  This machine has no model state (srd015; st013, the program's ARCHITECTURE decision 8):
   the release facts read the request and control/policy.yaml with jq and
   yq; release next reads the checkout's and origin's tags and the commits
   since the latest and recommends the version, or takes the one the

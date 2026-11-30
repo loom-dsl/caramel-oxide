@@ -40,18 +40,18 @@ workflows:
 # person runs now and then, each by its own command line.
 groups:
   - name: issue
-    description: File, list, lint, link, comment on, close, clean up after, admit, approve, assign, give back, name a reviewer for, and recur the program's issues, and keep its labels, each with the model-free profile that runs one sdlc-manager word.
+    description: Run one operation on the program's issues or labels. Use for a single step, such as filing or closing an issue, outside the pop-to-merge loop.
     intro: Use these for one issue operation; to work an issue from pop to merge, use the pop and merge skills, and implement for the whole loop.
     profiles: [issue-file, issue-list, issue-lint, issue-link, comment, close, close-delivered, close-unplanned, close-completed, close-released, clean-up, recur, admit, milestone, release-milestone, approve, assign, unassign, reviewer, labels]
   - name: backlog
-    description: List and check the planning hierarchy, print a document's template or the components ARCHITECTURE declares, route a guide, render the architecture status, and record each story's issues, each with the model-free profile that runs one sdlc-manager word.
+    description: Read and check the planning hierarchy and architecture status. Use to list or check the backlog; to write a document, use draft.
     intro: Use these to read or check the backlog; to write a document, use the draft skill, and design for the architecture.
     profiles: [backlog-list, backlog-check, backlog-template, backlog-components, backlog-guide, backlog-record, backlog-author, backlog-reviewer, epic-issues, architecture-status]
   - name: reports
-    description: File the week's status and rollup issues, lay down a reports repository, and collect, aggregate, validate, or read back weekly reports, each with the model-free profile that runs one sdlc-manager word.
+    description: File the week's status and rollup issues and collect or check the reports. Use for one reporting step; to write one, use status-report or status-rollup.
     intro: Use these for one reporting operation; to write your weekly report, use status-report, and status-rollup for a team's or the program's rollup.
     profiles: [status-issues, reports-init, reports-collect, aggregate, reports-validate, reports-previous, reports-path, status]
   - name: people
-    description: Name who is on which scrum and epic and who signs off on which scrum in control/people.yaml, take them off, or list them, each with the model-free profile that runs one sdlc-manager word.
+    description: Name who is on which scrum and epic and who signs off on each scrum, or list them. Use to change or read who is on a scrum or epic.
     intro: Use these to change or read who the site shows on a scrum or epic, or who signs off; being on one assigns no issue, and being its reviewer holds its merges to their approval.
     profiles: [people-allocate, people-release, people-list, people-review, people-unreview]

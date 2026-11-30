@@ -4,15 +4,11 @@ kind: machine
 schema_version: 1
 name: roll
 purpose: |-
-  Roll the installed sdlc-manager release across the program from the system
-  checkout (GH-2813): for every registered repository behind it, an upgrade
-  issue and a pull request taking the release — the upgrade profile's steps
-  committed on a branch — never a push to a default branch. Use when a new
-  sdlc-manager release should land in every repository the registry names,
-  rather than each taking it on its own.
+  Open an upgrade pull request for the installed sdlc-manager release in
+  each repository behind it. Use to roll a new release across the program.
 
   This machine has no model state: words on the stock agent-kernel, with no
-  sdlc-manager binary (design.md D10, D14; st017). install_source finds the
+  sdlc-manager binary (GH-2813; design.md D10, D14; st017). install_source finds the
   release installed on this host; registry_read reads the registry;
   roll_apply, for each registered repository behind the release, files its
   upgrade issue, runs the release's upgrade profile on agent-kernel in a

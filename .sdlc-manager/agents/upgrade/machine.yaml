@@ -4,12 +4,10 @@ kind: machine
 schema_version: 1
 name: upgrade
 purpose: |-
-  Bring a program repository to the sdlc-manager release installed on this
-  host (srd043 R5): the profiles vendored, the repository repaired, and the
-  skills refreshed. Use when a person has installed a new release with
-  install.sh and asks to upgrade or update the repository.
+  Bring a repository to the sdlc-manager release installed on this host.
+  Use when asked to upgrade or update it after installing a release.
 
-  This machine has no model state (design.md D10, D14; GH-2719; st017). It
+  This machine has no model state (srd043 R5; design.md D10, D14; GH-2719; st017). It
   serves a system, a subsystem, and a site repository alike, though a site
   repository has nothing to repair, and it seeds no tracker and files no
   issue, as a rerun of the init or onboard profile may. install's two

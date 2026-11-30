@@ -4,13 +4,11 @@ kind: machine
 schema_version: 1
 name: init
 purpose: |-
-  Lay down a program's system repository and install its skills (srd034,
-  srd037): the corpus, the control files, the orientation, and the skills,
-  then the profiles they run, vendored. Run it once with the agent to start
-  a program; rerun it to check the repository and take a new release.
+  Lay down a program's system repository and its skills. Use once to start
+  a program; rerun to check it or take a new release.
 
   This machine has no model state: words on the stock agent-kernel, with
-  no sdlc-manager binary (design.md D10, D14; the program's ARCHITECTURE decision 8;
+  no sdlc-manager binary (srd034, srd037; design.md D10, D14; the program's ARCHITECTURE decision 8;
   st017). install's plan finds the release and plans the vendoring and the
   skills; the scaffold plan decides each file the release's templates lay
   down - the corpus documents in Markdown with marker tags and the YAML

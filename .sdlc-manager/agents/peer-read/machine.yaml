@@ -4,11 +4,10 @@ kind: machine
 schema_version: 1
 name: peer-read
 purpose: |-
-  Record a reviewer's peer read of a release (srd015): the gate's peer-
-  read check passes once a person other than the releaser has read the
-  release issue. Use when a reviewer asks to approve a release.
+  Record a reviewer's peer read of a release, which the release gate
+  needs. Use when a reviewer asks to approve a release.
 
-  This machine has no model state and no sdlc-manager binary (st013, the
+  This machine has no model state and no sdlc-manager binary (srd015; st013, the
   program's ARCHITECTURE decision 8): release approve reads the release issue and the
   caller with the GitHub rest unit, GH_TOKEN holding gh's credential,
   refuses the issue's author as a value predicate, reads the issue's

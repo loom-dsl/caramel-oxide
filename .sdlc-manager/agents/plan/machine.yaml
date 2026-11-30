@@ -4,16 +4,12 @@ kind: machine
 schema_version: 1
 name: plan
 purpose: |-
-  Plan the next release in the system repository, choosing its initiative
-  items, publishing the plan as a tag, dating the period, and filing its
-  sprint-end issues; or, in a team's repository, run Sprint Planning from the
-  ranked stories (srd031, srd034 R3.1, srd045 R5). Use when the technical
-  program manager asks to plan the next period or release, or a Product Owner
-  asks to plan the team's sprint.
+  Plan the next release in the system repository, or a team's sprint in
+  its own. Use when asked to plan the next release, period, or sprint.
 
   Invoking this profile is the decision to plan the next release. Every step
   is a word; the model asks only the items, the version, and the end
-  date (design.md D10, srd031 R3). Each word runs a ported profile as its
+  date (design.md D10; srd031 R3, srd034 R3.1, srd045 R5). Each word runs a ported profile as its
   child on the same agent-kernel — plan-candidates, plan-write, and
   plan-backlog — so no step names an sdlc-manager binary (st015 R1.5). The
   input is the system repository, whose latest program rollup plan reads, or

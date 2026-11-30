@@ -4,12 +4,9 @@ kind: machine
 schema_version: 1
 name: draft
 purpose: |-
-  Draft one planning document, a theme, initiative, epic, feature, or story,
-  or an engineering document, from a description, in conversation with its
-  owner, then check it and offer its children (srd046). Use when a person has
-  notes or a description and asks to write, draft, or plan a theme,
-  initiative, epic, feature, or story, or to describe how a system or
-  subsystem is built.
+  Draft a theme, initiative, epic, feature, story, or engineering document
+  with its owner. Use when asked to write or plan one, or describe how a
+  system is built.
 
   Invoking this profile starts the conversation. The words read and check
   the hierarchy, each a ported profile run as its child; the model writes

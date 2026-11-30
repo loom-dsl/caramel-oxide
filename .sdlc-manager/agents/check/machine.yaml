@@ -4,14 +4,11 @@ kind: machine
 schema_version: 1
 name: check
 purpose: |-
-  Check a program repository the way CI does (srd045, srd043): the corpus
-  gate, the specification critic's graph checks, the vendored profiles
-  against their manifest, and the drift doctor reports, each a word,
-  writing nothing. Use when a CI job or a person asks whether the
-  repository is in order.
+  Check a program repository the way CI does, writing nothing. Use when a
+  CI job or a person asks whether the repository is in order.
 
   This machine has no model state: words on the stock agent-kernel, with
-  no sdlc-manager binary (design.md D10, D14; GH-35; st017). backlog_check
+  no sdlc-manager binary (srd045, srd043; design.md D10, D14; GH-35; st017). backlog_check
   runs the corpus gate, each YAML document against its schema; a finding
   ends the run in GateFailed. corpus_audit then runs agent-core's
   specification critic, the corpus-audit profile, as a child over the

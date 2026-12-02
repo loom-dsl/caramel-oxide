@@ -44,7 +44,7 @@ tools:
           | (if $r.to == "" then $from else $r.to end) as $to
           | if ($from | week_ok | not) then refuse("week \($from | @json) is not YYYY-Www")
             elif ($to | week_ok | not) then refuse("week \($to | @json) is not YYYY-Www")
-            elif ($to | week_start) < ($from | week_start) then refuse("the range ends at \($to) before it starts at \($from)")
+            elif $r.from != "" and ($to | week_start) < ($from | week_start) then refuse("the range ends at \($to) before it starts at \($from)")
             else $r + {date: $date, week: $this, from: $from, to: $to, push: (if $r.push == "true" then "true" else "false" end)} end
           end
     stdin_source: $from(fields).$
@@ -70,6 +70,54 @@ tools:
     errors:
       - {signal: RequestRefused, condition: 'a week is not YYYY-Www, the day is not YYYY-MM-DD, or the range ends before it starts', message_shape: '<field> <value> is not <form>', state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: jq cannot start, message_shape: 'reports_request: <error>', state_after_failure: nothing was read or written}
+
+  - name: reports_weeks
+    type: exec
+    binary: jq
+    args:
+      - -n
+      - --exit-status
+      - --compact-output
+      - |-
+        # The program's week (GH-351): it starts on the weekday its sprint
+        # does, offset days after the ISO week's Monday, and is named for the
+        # ISO week its first day is in, so a day's week is the ISO week of the
+        # day that many days before it.
+        def day_seconds: . + "T00:00:00Z" | fromdateiso8601;
+        ($ARGS.positional | map(fromjson)) as [$fields, $r, $control]
+        | ($control.sprint.start_offset // 0) as $offset
+        | ($r.date | day_seconds - $offset * 86400 | strftime("%G-W%V")) as $this
+        | (if ($fields.from // "" | tostring) == "" then $this else $r.from end) as $from
+        | (if ($fields.to // "" | tostring) == "" then $from else $r.to end) as $to
+        | if $to < $from then ("the range ends at \($to) before it starts at \($from)\n" | halt_error(1))
+          else $r + {week: $this, from: $from, to: $to, week_offset: $offset} end
+      - --args
+    argv:
+      - {field: fields, positional: true, position: 1, source: $from(fields).$}
+      - {field: request, positional: true, position: 2, source: $from(request).$}
+      - {field: control, positional: true, position: 3, source: $from(control).$}
+    visibility: internal
+    category: word
+    description: Date the request by the program's week (GH-351), which starts on the weekday control/policy.yaml's sprint does, or on Monday without one, and is named for the ISO week its first day is in; the weeks the request leaves empty default to it.
+    signature:
+      input: builtin.Message<sdlc-manager-reports-types.WeeksInput>
+      emits:
+        - {signal: WeeksRead, message: builtin.Message<sdlc-manager-reports-types.ReportsRequest>}
+        - {signal: WeeksRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: WeeksRead, parse: json}
+      - {exit: 1, signal: WeeksRefused}
+      - {default: CommandError}
+    output:
+      description: The request, its week, from, and to the program's, and week_offset, the days from an ISO week's Monday to the first day of the program's week of that name.
+    side_effects:
+      - {kind: none, target: request, description: Reads the request and the control files as read; nothing is written.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: WeeksRefused, condition: the range ends before it starts, message_shape: 'the range ends at <week> before it starts at <week>', state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'reports_weeks: <error>', state_after_failure: nothing was read or written}
 
   - name: reports_program
     type: exec
@@ -415,7 +463,8 @@ tools:
           def day_seconds: . + "T00:00:00Z" | fromdateiso8601;
           def monday: (gmtime | .[6]) as $wd | . - ((($wd + 6) % 7) * 86400);
           def quarter: (. + 259200 | gmtime) as $t | "\($t[0])-Q\(($t[1] / 3 | floor) + 1)";
-          (.date | day_seconds | monday) as $start
+          # The Monday of the ISO week the program'"'"'s week is named for (GH-351).
+          ((.week_offset // 0) as $offset | .date | day_seconds - $offset * 86400 | monday) as $start
           | ($start | gmtime) as $g
           | ([$g[0], $g[1] - 3, $g[2], 0, 0, 0, 0, 0] | mktime) as $earlier
           | ($earlier | quarter), ($start | quarter)' "$work/request.json" > "$work/quarters"
@@ -496,7 +545,8 @@ tools:
           def quarter: (. + 259200 | gmtime) as $t | "\($t[0])-Q\(($t[1] / 3 | floor) + 1)";
           if .user == "" and .level == "" then "path needs a user, or a level: program or the team'"'"'s subsystem SRD id\n" | halt_error(1)
           else
-            (.date | day_seconds | monday) as $start
+            # The Monday of the ISO week the program'"'"'s week is named for (GH-351).
+            ((.week_offset // 0) as $offset | .date | day_seconds - $offset * 86400 | monday) as $start
             | ($start | strftime("%G-W%V")) as $week
             | ($start | quarter) as $quarter
             | if .level != "" then {path: "status/rollups/\($quarter)/\($week)-\(.level).yaml", week: $week, quarter: $quarter}
@@ -703,9 +753,12 @@ tools:
           | if test("://") then (sub("^[^:]*://"; "") | if test("/") then sub("^[^/]*/"; "") else "" end)
             elif test("^[^/:]+:.") then sub("^[^/:]+:"; "") else . end | gsub("^/+|/+$"; "")'; }
         control=$(jq -r '.control' "$work/program.json")
-        start=$(jq -r '.from | capture("^(?<y>[0-9]{4})-W(?<w>[0-9]{2})$") as $m
+        # A site's dry run reads each checkout as it stands (GH-366).
+        dry_run=$(jq -r '.dry_run // ""' "$work/request.json")
+        offset=$(jq -r '(.week_offset // 0) * 86400' "$work/request.json")
+        start=$(jq -r --argjson offset "$offset" '.from | capture("^(?<y>[0-9]{4})-W(?<w>[0-9]{2})$") as $m
           | ("\($m.y)-01-04T00:00:00Z" | fromdateiso8601) as $j | ($j | gmtime | .[6]) as $wd
-          | $j - ((($wd + 6) % 7) * 86400) + ((($m.w | tonumber) - 1) * 604800)' "$work/collection.json")
+          | $j - ((($wd + 6) % 7) * 86400) + ((($m.w | tonumber) - 1) * 604800) + $offset' "$work/collection.json")
         since=$(jq -rn --argjson s "$start" '$s | strftime("%Y-%m-%dT%H:%M:%SZ")')
         # locate: the checkout of a repository, the system checkout itself or
         # one beside it, by its origin; an origin that is a local path names
@@ -742,7 +795,7 @@ tools:
             checkout=true
             base=$(git -C "$c" symbolic-ref --short refs/remotes/origin/HEAD 2> /dev/null | sed 's|^origin/||' || true)
             [ -n "$base" ] || base=main
-            git -C "$c" fetch -q origin "$base" 2> /dev/null || true
+            [ "$dry_run" = true ] || git -C "$c" fetch -q origin "$base" 2> /dev/null || true
             ref=refs/heads/$base
             if ! git -C "$c" rev-parse --verify -q "$ref" > /dev/null; then
               ref=refs/remotes/origin/$base
@@ -796,9 +849,9 @@ tools:
         for ref in $(jq -r '[.reports[] | (.document // {}) | objects | (.work // []) | arrays | .[] | objects | .sprint_goal // empty | tostring] | unique[]' "$work/collection.json"); do
           fetch "$ref" yes
         done
-        end=$(jq -r '.to | capture("^(?<y>[0-9]{4})-W(?<w>[0-9]{2})$") as $m
+        end=$(jq -r --argjson offset "$offset" '.to | capture("^(?<y>[0-9]{4})-W(?<w>[0-9]{2})$") as $m
           | ("\($m.y)-01-04T00:00:00Z" | fromdateiso8601) as $j | ($j | gmtime | .[6]) as $wd
-          | ($j - ((($wd + 6) % 7) * 86400) + ((($m.w | tonumber) - 1) * 604800) + 518400) | strftime("%Y-%m-%d")' "$work/collection.json")
+          | ($j - ((($wd + 6) % 7) * 86400) + ((($m.w | tonumber) - 1) * 604800) + 518400 + $offset) | strftime("%Y-%m-%d")' "$work/collection.json")
         jq -r --arg end "$end" 'to_entries[] | .key as $p | .value.merges[] | select(.merged_at <= $end) | .description
           | [match("(?i)closes\\s+(\\S*#\\d+)"; "g") | .captures[0].string | if startswith("#") then $p + . else . end][]' "$work/repos.json" > "$work/closes.all"
         LC_ALL=C sort -u "$work/closes.all" > "$work/closes"
@@ -845,7 +898,7 @@ tools:
       description: "The file holding the facts: the collection, the program, and the request, beside the issues and repositories' facts (GH-283)."
     side_effects:
       - {kind: external_api, target: github.issues, state: read_only, description: Reads issues and their comments; writes nothing.}
-      - {kind: child_process, target: git, state: read_only, description: 'Fetches and reads the default branch''s history in each checkout beside the system checkout.'}
+      - {kind: child_process, target: git, state: read_only, description: 'Fetches and reads the default branch''s history in each checkout beside the system checkout; a request with dry_run fetches nothing.'}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing a person keeps.}
     errors:
@@ -874,11 +927,15 @@ tools:
             else . end
           | gsub("^/+|/+$"; "");
         def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
-        def day_seconds: . + "T00:00:00Z" | fromdateiso8601;
+        # The days from an ISO week's Monday to the first day of the program's
+        # week of that name (GH-351).
+        ((.request.week_offset // 0) * 86400) as $offset
+        | def day_seconds: . + "T00:00:00Z" | fromdateiso8601;
         def monday: (gmtime | .[6]) as $wd | . - ((($wd + 6) % 7) * 86400);
         def week_start: capture("^(?<y>[0-9]{4})-W(?<w>[0-9]{2})$") as $m
-          | ("\($m.y)-01-04" | day_seconds | monday) + ((($m.w | tonumber) - 1) * 604800);
-        def weeks($from; $to): [range($from | week_start; ($to | week_start) + 1; 604800) | strftime("%G-W%V")];
+          | ("\($m.y)-01-04" | day_seconds | monday) + ((($m.w | tonumber) - 1) * 604800) + $offset;
+        def week_name: . - $offset | strftime("%G-W%V");
+        def weeks($from; $to): [range($from | week_start; ($to | week_start) + 1; 604800) | week_name];
         def s($k): (.[$k] // "") | tostring;
         def key: (.kind + "/" + .component + "/" + .subject) | gsub("[^A-Za-z0-9._/#-]+"; "-") | gsub("^-+|-+$"; "");
         def is_goal: contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective=");
@@ -994,7 +1051,7 @@ tools:
                      or any($i.body | links | select(.kind == "Relates-to" or .kind == "Blocked-by" or .kind == "Blocks" or .kind == "Depends-on")
                          | .target | if startswith("#") then $i.project + . else . end;
                          ($issues[.] // {}) as $l | $l.found == true and ($l.body | implements($l.project; $backlog))))) | not)
-            | {kind: "unreported-merged-work", component: $project, subject: "\($project)@\(.commit)", week: (.merged_at | day_seconds | strftime("%G-W%V")),
+            | {kind: "unreported-merged-work", component: $project, subject: "\($project)@\(.commit)", week: (.merged_at | day_seconds | week_name),
                detail: "\($project)@\(.commit) \(.title | tojson) merged on \(.merged_at) and closes no reported Sprint Goal, nor an issue that implements, or links to one that implements, a story on one's Sprint Backlog",
                actionable: false}] as $unreported
         | ([$p.config.team[]] | length) as $reporters
@@ -1158,7 +1215,10 @@ tools:
         if [ -z "$user" ]; then
           user=$(gh api user --jq .login) || refuse "the caller is not known to GitHub"
         fi
-        start=$(jq -r '.date + "T00:00:00Z" | fromdateiso8601 | . as $t | ($t | gmtime | .[6]) as $wd | $t - ((($wd + 6) % 7) * 86400)' "$work/request.json")
+        # The first day of the program's week, offset days after the Monday of
+        # the ISO week it is named for (GH-351).
+        offset=$(jq -r '(.week_offset // 0) * 86400' "$work/request.json")
+        start=$(jq -r --argjson offset "$offset" '.date + "T00:00:00Z" | fromdateiso8601 | . - $offset | . as $t | ($t | gmtime | .[6]) as $wd | $t - ((($wd + 6) % 7) * 86400) + $offset' "$work/request.json")
         since=$(jq -rn --argjson s "$start" '$s | strftime("%Y-%m-%d")')
         issues() {
           gh api --paginate "repos/$1/issues?state=open&per_page=100" \
@@ -1209,7 +1269,7 @@ tools:
             git -C "$c" log --first-parent --merges --reverse --format='%h%x1f%an%x1f%ct%x1f%B%x1e' "$ref" > "$work/merges"
           fi
         fi
-        jq -n -c --arg project "$project" --arg user "$user" --arg base "$base" --argjson start "$start" \
+        jq -n -c --arg project "$project" --arg user "$user" --arg base "$base" --argjson start "$start" --argjson offset "$offset" \
           --slurpfile own "$work/own" --slurpfile teams "$work/teams" --rawfile log "$work/merges" '
           def is_goal: contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective=");
           def instant: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
@@ -1242,7 +1302,7 @@ tools:
           | {
               project: $project,
               user: $user,
-              week: ($start | strftime("%G-W%V")),
+              week: ($start - $offset | strftime("%G-W%V")),
               since: ($start | strftime("%Y-%m-%d")),
               sprint_goals: [$open[] | select(.body | is_goal) | goal($project)],
               merged: $merged,
@@ -1255,7 +1315,7 @@ tools:
       - {field: control, positional: true, position: 2, source: $from(control).$}
     visibility: internal
     category: boundary
-    description: The open Sprint Goals of the repository a person reports in and the person's activity since the ISO week began (srd018 R8.1) — the merges they made on its default branch since the period's first Sprint Goal, and the issues closed assigned to them or by those merges — read with gh and git; a repository with no issue of its own takes the period from the teams' Sprint Goals.
+    description: The open Sprint Goals of the repository a person reports in and the person's activity since the program's week began (srd018 R8.1) — the merges they made on its default branch since the period's first Sprint Goal, and the issues closed assigned to them or by those merges — read with gh and git; a repository with no issue of its own takes the period from the teams' Sprint Goals.
     signature:
       input: builtin.Message<sdlc-manager-reports-types.WeekInput>
       emits:
@@ -1322,13 +1382,16 @@ tools:
           | ($programs | split("\n") | map(select(. != ""))) as $programs
           | ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as $names
           | ($names | index($cfg.reminder_weekday)) as $reminder
-          | (if $reminder == 0 then 7 else $reminder end) as $day
+          # The program'"'"'s week starts offset days after the Monday of the ISO
+          # week it is named for (GH-351); day counts the reminder in it, from 1.
+          | ($q.week_offset // 0) as $offset
+          | (if $reminder == null then error("reminder_weekday \($cfg.reminder_weekday) is not a weekday") else ($reminder + 13 - $offset) % 7 + 1 end) as $day
           | (($cfg.reminder_weekday | .[:1] | ascii_upcase) + ($cfg.reminder_weekday | .[1:])) as $Reminder
           | ($q.date | day_seconds) as $now
-          | ($now | monday) as $this
+          | (($now - $offset * 86400 | monday) + $offset * 86400) as $this
           | (if $now > $this + $day * 86400 then $this + 604800 else $this end) as $start
-          | ($start | strftime("%G-W%V")) as $week
-          | ($start | quarter) as $q4
+          | ($start - $offset * 86400 | strftime("%G-W%V")) as $week
+          | ($start - $offset * 86400 | quarter) as $q4
           | ($start + $day * 86400 + ($cfg.report_due_days - 1) * 86400) as $report_due
           | ($report_due | add_working($cfg.team_rollup_due_days)) as $team_due
           | ($team_due | add_working($cfg.program_rollup_due_days)) as $program_due

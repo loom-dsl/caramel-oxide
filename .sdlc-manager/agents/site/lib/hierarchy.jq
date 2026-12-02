@@ -78,11 +78,12 @@ def tree_page($nodes):
 
 # sprints(facts): the program's sprints, one per release with a sprint
 # (sprintsOf).
-def iso_week_of: day_seconds | [strftime("%G"), strftime("%V")];
-def sprint_weeks($start; $end):
-  ($start | iso_week_of) as $s | ($end | iso_week_of) as $e
-  | if $s[0] == $e[0] then "W\($s[1])–\($e[1])" else "\($s[0])-W\($s[1])–\($e[0])-W\($e[1])" end;
-def sprints($f): [$f.releases[] | select(.sprint != null and (.sprint.start // "") != "" and (.sprint.end // "") != "") | {release: ., page: ("sprints/" + .version + ".md"), title: ("Sprint " + sprint_weeks(.sprint.start; .sprint.end) + ", release " + .version)}];
+def sprint_weeks($start; $end; $sprint):
+  ({start: $start, end: $end} | period_weeks($sprint)) as $w
+  | ($w.from | split("-W")) as $s | ($w.to | split("-W")) as $e
+  | if $sprint.set and $s == $e then "W\($s[1])"
+    elif $s[0] == $e[0] then "W\($s[1])–\($e[1])" else "\($s[0])-W\($s[1])–\($e[0])-W\($e[1])" end;
+def sprints($f): [$f.releases[] | select(.sprint != null and (.sprint.start // "") != "" and (.sprint.end // "") != "") | {release: ., page: ("sprints/" + .version + ".md"), title: ("Sprint " + sprint_weeks(.sprint.start; .sprint.end; $f | program_sprint) + ", release " + .version)}];
 
 def points_cell: if .points == 0 then "" else "\(.points_done) of \(.points)" end;
 def span_cell: if . == null then "" else "\(.start) to \(.end // "")" end;
@@ -93,8 +94,10 @@ def sprint_pages($f; $nodes):
   generated("hierarchy"; "the timeline facts") as $head
   | sprints($f) as $sps
   | ($nodes | sorted_ids) as $order
+  | ($f | program_sprint | .length_days / 7) as $weeks
+  | (["one week", "two weeks", "three weeks"][$weeks - 1] // "\($weeks) weeks") as $length
   | def link: "[\(.title)](../\(.page))";
-  {"site/sprints/index.md": ($head + "# Sprints\n\nEach sprint of the program, three weeks ending in a release, with the epics and stories planned into it and the Sprint Goals committed for its release.\n\n"
+  {"site/sprints/index.md": ($head + "# Sprints\n\nEach sprint of the program, \($length) ending in a release, with the epics and stories planned into it and the Sprint Goals committed for its release.\n\n"
       + (if ($sps | length) == 0 then "No release has a sprint yet.\n" else "| sprint | days | release | status |\n| --- | --- | --- | --- |\n" end)
       + ([$sps[] | .release as $r | "| [\(.title)](\($r.version).md) | \($r.sprint.start) to \($r.sprint.end) | \($r.version) | \($r.status) |\n"] | join("")))}
   + ([$sps[] | . as $sp | .release as $r

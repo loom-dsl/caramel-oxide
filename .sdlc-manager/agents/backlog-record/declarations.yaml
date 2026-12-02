@@ -30,11 +30,12 @@ tools:
            dir: ($q | str("dir")), story: ($q | str("story")),
            commit: (if ($q.commit == false or $q.commit == "false") then "" else "true" end),
            push: (if ($q | on("push")) then "true" else "" end),
-           program: (if ($q | on("program")) then "true" else "" end)}
+           program: (if ($q | on("program")) then "true" else "" end),
+           dry_run: (if ($q | on("dry_run")) then "true" else "" end)}
     stdin_source: $from(seed).$
     visibility: internal
     category: word
-    description: "Read the run's request, at the top level or under parameters: the control, ref, and system read_control reads, empty finding the system checkout as read_control does (GH-176), and the record's dir, story, and its commit, push, and program flags (GH-230)."
+    description: "Read the run's request, at the top level or under parameters: the control, ref, and system read_control reads, empty finding the system checkout as read_control does (GH-176), and the record's dir, story, and its commit, push, program, and dry_run flags (GH-230, GH-366)."
     signature:
       input: builtin.Message
       emits:
@@ -67,8 +68,11 @@ tools:
         # record on the default branch of the main checkout and pushes it, and what
         # stops that is a note; --program refreshes the system repository and each
         # team's scrum repository checked out beside it, and pushes each
-        # (record-program).
-        dir=. story= commit=no push=no program=no control=
+        # (record-program). --dry-run reports the same record and writes none of it:
+        # the documents are read from each checkout as it stands and recorded in a
+        # copy, so no file, commit, or branch changes, and nothing is fetched or
+        # pushed (GH-366).
+        dir=. story= commit=no push=no program=no dry=false control=
         while [ $# -gt 0 ]; do
           case $1 in
             --control-json) control=$2; shift 2 ;;
@@ -77,6 +81,7 @@ tools:
             --commit) commit=yes; shift ;;
             --push) push=yes; shift ;;
             --program) program=yes; shift ;;
+            --dry-run) dry=true; shift ;;
             *) echo "backlog record: no flag $1"; exit 2 ;;
           esac
         done
@@ -175,13 +180,14 @@ tools:
             current=$(git -C "$root" branch --show-current 2>/dev/null || true)
             if [ -n "$(git -C "$root" status --porcelain 2>/dev/null)" ]; then why="its checkout holds changes"
             elif [ "$current" != "$branch" ]; then why="its checkout is on $current, not $branch"
+            elif [ "$dry" = true ]; then :
             elif ! out=$(git -C "$root" fetch -q origin "$branch" 2>&1); then why="fetch: $out"
             elif ! out=$(git -C "$root" merge -q --ff-only FETCH_HEAD 2>&1); then why="fast-forward: $out"
             fi
             if [ -n "$why" ]; then
               note "$scrum: the record is not written: $why"
-              jq -cn --arg scrum "$scrum" --rawfile notes "$work/notes" --arg projects "$projects" \
-                '{scrum: $scrum, projects: ($projects | split("\n") | map(select(. != ""))), stories: [], notes: ($notes | split("\n") | map(select(. != ""))), dry_run: false}'
+              jq -cn --arg scrum "$scrum" --rawfile notes "$work/notes" --arg projects "$projects" --argjson dry "$dry" \
+                '{scrum: $scrum, projects: ($projects | split("\n") | map(select(. != ""))), stories: [], notes: ($notes | split("\n") | map(select(. != ""))), dry_run: $dry}'
               return 0
             fi
           fi
@@ -215,6 +221,16 @@ tools:
           : > "$work/stories.ndjson"
           : > "$work/changed"
           cd "$root"
+          if [ "$dry" = true ]; then
+            # The documents and their records, copied, so the record is written
+            # there and the checkout stays as it is.
+            rm -rf "$work/copy"
+            for d in docs/specs/stories docs/specs/epics status/issues; do
+              mkdir -p "$work/copy/$d"
+              [ ! -d "$d" ] || cp -R "$d/." "$work/copy/$d/"
+            done
+            cd "$work/copy"
+          fi
           : > "$work/seen"
           for f in docs/specs/stories/st[0-9]*.md docs/specs/stories/st[0-9]*.yaml docs/specs/epics/ep[0-9]*.md docs/specs/epics/ep[0-9]*.yaml; do
             [ -f "$f" ] || continue
@@ -296,7 +312,7 @@ tools:
           done
           if [ -n "$2" ] && [ ! -s "$work/stories.ndjson" ]; then fail "$scrum has no story or epic $2 under docs/specs"; return 0; fi
           sha= pushed=false
-          if { [ "$3" = yes ] || [ "$4" = yes ]; } && [ -s "$work/changed" ]; then
+          if [ "$dry" = false ] && { [ "$3" = yes ] || [ "$4" = yes ]; } && [ -s "$work/changed" ]; then
             (cd "$root" && xargs git add -- < "$work/changed")
             git -C "$root" commit -q -m "The stories record their issues (the backlog-record profile)"
             sha=$(git -C "$root" rev-parse HEAD)
@@ -313,9 +329,9 @@ tools:
               fi
             fi
           fi
-          jq -cn --arg scrum "$scrum" --arg projects "$projects" --slurpfile stories "$work/stories.ndjson" --arg sha "$sha" --argjson pushed "$pushed" --rawfile notes "$work/notes" \
+          jq -cn --arg scrum "$scrum" --arg projects "$projects" --slurpfile stories "$work/stories.ndjson" --arg sha "$sha" --argjson pushed "$pushed" --argjson dry "$dry" --rawfile notes "$work/notes" \
             '{scrum: $scrum, projects: ($projects | split("\n") | map(select(. != ""))), stories: $stories, commit: $sha, pushed: $pushed,
-              notes: ($notes | split("\n") | map(select(. != ""))), dry_run: false}
+              notes: ($notes | split("\n") | map(select(. != ""))), dry_run: $dry}
              | if .commit == "" then del(.commit) else . end | if .pushed then . else del(.pushed) end | if .notes == [] then del(.notes) else . end'
         }
 
@@ -361,7 +377,7 @@ tools:
           '{results: $results, notes: ($notes | split("\n") | map(select(. != "")))} | if .notes == [] then del(.notes) else . end'
       - backlog-record
     visibility: internal
-    description: 'Reconcile each story''s and epic''s issues record with GitHub, written into the documents and committed; with push, landed and pushed on the default branch; with program, across the program (srd045 R4.4).'
+    description: 'Reconcile each story''s and epic''s issues record with GitHub, written into the documents and committed; with push, landed and pushed on the default branch; with program, across the program; with dry_run, reported and not written (srd045 R4.4).'
     category: boundary
     signature:
       input: builtin.Message<sdlc-manager-backlog-record-declarations-types.BacklogRecordInput>
@@ -381,10 +397,10 @@ tools:
         description: Lists the issues of the projects the stories gather.
       - kind: filesystem_write
         target: the stories and epics
-        description: Writes each one's issues record and commits the ones it changed.
+        description: Writes each one's issues record and commits the ones it changed; with dry_run, writes none.
       - kind: child_process
         target: git
-        description: With push or program, fast-forwards the main checkout's default branch, commits the record there, and pushes it.
+        description: With push or program, fast-forwards the main checkout's default branch, commits the record there, and pushes it; with dry_run, none of these.
     reversibility:
       classification: irreversible
       requires_confirmation: false
@@ -430,4 +446,9 @@ tools:
         flag: --program
         bool_flag: true
         source: $from(request).program
+        optional: true
+      - field: dry_run
+        flag: --dry-run
+        bool_flag: true
+        source: $from(request).dry_run
         optional: true

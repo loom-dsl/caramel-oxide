@@ -4,9 +4,10 @@ kind: machine
 schema_version: 1
 name: status-rollup
 purpose: |-
-  Work a rollup issue: collect a team's or the program's period from the repositories where it was written, aggregate it into signals, ask the lead only for judgment on each, write the rollup they approve, and merge it (srd018 R13, R15, R17; GH-2725). Use when a lead takes a team or program rollup issue or asks to roll up the week.
+  Write and merge a team's or the program's weekly rollup with its lead.
+  Use when a lead takes a rollup issue or asks to roll up the week.
 
-  Its level comes from the repository it runs in: in a team's repository the team rollup, collecting the merged reports of the subsystem's repositories; in the system repository the program rollup, collecting the teams' rollups and the system repository's own reports and opening a raw report only to cite a signal. Every fact comes from sdlc-manager and every claim cites its report or rollup by repository and commit; the model proposes and the lead decides (design.md D10). The project parameter names the repository, the issue parameter the rollup issue. A question the skill allows is asked in the conversation that invoked it.
+  Its level comes from the repository it runs in: in a team's repository the team rollup, collecting the merged reports of the subsystem's repositories; in the system repository the program rollup, collecting the teams' rollups and the system repository's own reports and opening a raw report only to cite a signal. Every fact comes from sdlc-manager and every claim cites its report or rollup by repository and commit; the model proposes and the lead decides (srd018 R13, R15, R17; GH-2725; design.md D10). The project parameter names the repository, the issue parameter the rollup issue. A question the skill allows is asked in the conversation that invoked it.
 
   Once the run ends in Done, the branch is pushed; finish with the merge
   profile, run from the issue's worktree as its own top-level run with the

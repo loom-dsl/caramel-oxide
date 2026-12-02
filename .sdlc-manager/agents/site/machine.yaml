@@ -4,13 +4,11 @@ kind: machine
 schema_version: 1
 name: site
 purpose: |-
-  Write the program's generated site into its reports repository
-  (srd048): plain Markdown pages a forge renders as they are, one family
-  of pages per word, each in its own folder under site/. Use when a person
-  asks for the program's status, timeline, or requirement history as pages
-  anyone with access to the reports repository can read.
+  Write the program's site, Markdown pages in its reports repository. Use
+  when asked for the program's status, timeline, or requirement history as
+  pages.
 
-  This machine has no model state and no sdlc-manager binary (st018; the
+  This machine has no model state and no sdlc-manager binary (srd048; st018; the
   program's ARCHITECTURE decisions 8 and 9): one word per output family, run in
   order, each rendering its pages from the documents, a Markdown one read
   through the corpus unit's view (st010), the reports, and GitHub with sh,
@@ -65,7 +63,7 @@ states:
     The program's repositories laid down and level with origin, so the site reads what they hold now. One that cannot be reached is left out, and the words say so.
 - name: RecordProgram
   meaning: |
-    The issues records refreshed from GitHub and pushed, so the backlog is current wherever the issue was closed. What could not be written is a note.
+    The issues records refreshed from GitHub and pushed, so the backlog is current wherever the issue was closed; in a dry run, reported and not written. What could not be written is a note.
 - name: Sources
   meaning: |
     What the site's words draw from, read once into a directory they read.
@@ -138,6 +136,9 @@ states:
 - name: Control
   meaning: |
     The program's control files and registry, as the reports words read them.
+- name: Weeks
+  meaning: |
+    The request dated by the program's week, which starts on its sprint's weekday.
 - name: Program
   meaning: |
     The program's roster and teams.
@@ -188,6 +189,10 @@ signals:
   trigger: The control files are read.
 - name: ControlRefused
   trigger: The control files cannot be read.
+- name: WeeksRead
+  trigger: The request is dated by the program's week.
+- name: WeeksRefused
+  trigger: The range of weeks ends before it starts.
 - name: FactsRead
   trigger: The aggregate's facts are read.
 - name: FieldsRead
@@ -292,7 +297,10 @@ transitions:
 - {state: ReportsRequest, signal: RequestRead, next: Control, action: read_control, label: control}
 - {state: ReportsRequest, signal: RequestRefused, next: NoAggregate, action: site_none, label: aggregation}
 - {state: ReportsRequest, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Program, action: reports_program, label: program}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Weeks, signal: WeeksRead, next: Program, action: reports_program, label: program}
+- {state: Weeks, signal: WeeksRefused, next: NoAggregate, action: site_none, label: aggregation}
+- {state: Weeks, signal: CommandError, next: Failed}
 - {state: Control, signal: ControlRefused, next: NoAggregate, action: site_none, label: aggregation}
 - {state: Control, signal: CommandError, next: Failed}
 - {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection}

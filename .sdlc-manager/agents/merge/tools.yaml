@@ -25,6 +25,7 @@ tools:
   - merge_unmerged
   - merge_docs_changed
   - merge_check
+  - merge_corpus_audit
   - merge_approved
   - merge_checks_wanted
   - merge_code_checks

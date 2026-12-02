@@ -37,7 +37,7 @@ Table 2: The Scrum events.
 
 | Scrum Guide | Here | Fit |
 |---|---|---|
-| The Sprint: fixed length, one month or less | A three-week period ending in a road-map release: a group milestone and one type::sprint issue holding the exit checklist (srd001 R7) | Aligned |
+| The Sprint: fixed length, one month or less | A period ending in a road-map release, three weeks by default and of the length the program sets: a group milestone and one type::sprint issue holding the exit checklist (srd001 R7) | Aligned |
 | Sprint Planning: why, what, and how for the Sprint | tasks (srd022) files each team's Sprint Goal; plan (srd031 R6) lists the ranked Product Backlog with velocity and writes the stories the Product Owner chooses onto the Sprint Goal; tasks turns each story into issues | Aligned |
 | Daily Scrum: Developers inspect progress toward the Sprint Goal and adapt the Sprint Backlog | daily-scrum (srd020): the facts are shown, and only blockers and interrupts are asked; until it is built, sdlc-manager standup (srd010) | Aligned, with status recitation removed |
 | Sprint Review: inspect the Increment with stakeholders and adapt the Product Backlog | sprint-review (srd032): each Sprint Goal's ledger and evidence shown, the Product Owner's verdict recorded, follow-up items pushed; until it is built, the sprint-end issue (srd038), which also records which stories are done | Aligned |

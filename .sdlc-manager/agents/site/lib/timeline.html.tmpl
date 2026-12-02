@@ -217,10 +217,10 @@ svg text { font-family: system-ui, sans-serif; }
     return over && !state.all ? all.slice(0, LIMIT) : all;
   }
 
-  // The scale: Week, Sprint (three weeks from the earliest release
+  // The scale: Week, Sprint ({{.SprintLength}} from the earliest release
   // sprint), or Quarter, starting on a boundary before the earliest day
   // drawn.
-  var MODES = { Week: { px: 140 / 7 }, Sprint: { px: 120 / 21 }, Quarter: { px: 120 / 91 } };
+  var MODES = { Week: { px: 140 / 7 }, Sprint: { px: 120 / {{.SprintDays}} }, Quarter: { px: 120 / 91 } };
   // The sprints a reader clips the chart to: the releases' sprints, in
   // sprint order, picked by version in the Sprints selects (GH-2841).
   var sprints = D.releases.filter(function (r) { return r.sprint && r.sprint.start && r.sprint.end; })
@@ -260,13 +260,13 @@ svg text { font-family: system-ui, sans-serif; }
     // full span keeps a step of room either side.
     var pad = ranged() ? 0 : 1, start, step;
     if (state.mode === "Week") {
-      start = addDays(lo, -((lo.getDay() + 6) % 7) - 7 * pad);
+      start = addDays(lo, -((lo.getDay() + {{.WeekBack}}) % 7) - 7 * pad);
       step = function (d) { return addDays(d, 7); };
     } else if (state.mode === "Sprint") {
-      var o = D.origin ? day(D.origin) : addDays(lo, -((lo.getDay() + 6) % 7));
-      var off = ((Math.round((lo - o) / DAY) % 21) + 21) % 21;
-      start = addDays(lo, -off - 21 * pad);
-      step = function (d) { return addDays(d, 21); };
+      var o = D.origin ? day(D.origin) : addDays(lo, -((lo.getDay() + {{.WeekBack}}) % 7));
+      var off = ((Math.round((lo - o) / DAY) % {{.SprintDays}}) + {{.SprintDays}}) % {{.SprintDays}};
+      start = addDays(lo, -off - {{.SprintDays}} * pad);
+      step = function (d) { return addDays(d, {{.SprintDays}}); };
     } else {
       start = new Date(lo.getFullYear(), Math.floor(lo.getMonth() / 3) * 3 - 3 * pad, 1);
       step = function (d) { return new Date(d.getFullYear(), d.getMonth() + 3, 1); };
@@ -277,7 +277,7 @@ svg text { font-family: system-ui, sans-serif; }
   }
   function lowerLabel(d) {
     if (state.mode === "Week") return "W" + isoWeek(d);
-    if (state.mode === "Sprint") return "W" + isoWeek(d) + "–" + isoWeek(addDays(d, 14));
+    if (state.mode === "Sprint") return {{.ColumnWeeks}};
     return "Q" + (Math.floor(d.getMonth() / 3) + 1);
   }
   function upperLabel(d, prev) {
@@ -539,7 +539,7 @@ svg text { font-family: system-ui, sans-serif; }
   // full span; ?from= and ?to= open the page clipped (GH-2841).
   var fromSel = document.getElementById("from"), toSel = document.getElementById("to");
   sprints.forEach(function (r) {
-    var s = day(r.sprint.start), label = "W" + isoWeek(s) + "–" + isoWeek(addDays(s, 14)) + " · " + r.version;
+    var s = day(r.sprint.start), label = {{.SprintWeeks}} + " · " + r.version;
     [fromSel, toSel].forEach(function (sel) {
       var o = document.createElement("option");
       o.value = r.version; o.textContent = label;

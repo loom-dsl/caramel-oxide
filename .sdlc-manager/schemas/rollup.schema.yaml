@@ -22,7 +22,7 @@ properties:
     description: The tracker username of the lead who wrote it, the subsystem's owner or the technical program manager.
     $ref: common.schema.yaml#/$defs/name
   period:
-    description: The ISO weeks it covers, one week or first..last; its last week names the file.
+    description: The weeks it covers, each named for the ISO week its first day is in, one week or first..last; its last week names the file.
     type: string
     pattern: '^[0-9]{4}-W[0-9]{2}(\.\.[0-9]{4}-W[0-9]{2})?$'
   headlines:

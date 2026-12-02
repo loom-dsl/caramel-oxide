@@ -14,6 +14,9 @@ types:
         schemas:
           description: The planning schemas' directory; by default the vendored .sdlc-manager/schemas, else this repository's plugin/schemas.
           type: string
+        ref:
+          description: The commit to read; by default what the checkout holds.
+          type: string
       type: object
   - name: BacklogCheckReport
     schema:

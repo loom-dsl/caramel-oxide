@@ -30,18 +30,18 @@ properties:
     description: The weekday the status issue's reminder arrives; it is due report_due_days after.
     enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
   status_issue_title:
-    description: The status issue's title, {week} the ISO week.
+    description: The status issue's title, {week} the program's week, named for the ISO week its first day is in.
     type: string
     pattern: '\{week\}'
   system:
     description: The system repository's project path; None when the roster is read from the system repository's control/.
     $ref: common.schema.yaml#/$defs/setting
   team_rollup_title:
-    description: A team rollup issue's title, {subsystem} the subsystem SRD's id and {week} the ISO week (srd018 R16.1).
+    description: A team rollup issue's title, {subsystem} the subsystem SRD's id and {week} the program's week (srd018 R16.1).
     type: string
     pattern: '\{week\}'
   program_rollup_title:
-    description: The program rollup issue's title, {week} the ISO week.
+    description: The program rollup issue's title, {week} the program's week, named for the ISO week its first day is in.
     type: string
     pattern: '\{week\}'
   program_lead:

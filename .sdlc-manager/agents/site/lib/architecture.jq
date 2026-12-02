@@ -9,12 +9,14 @@
 # backlog.ArchitectureFrom computes it.
 include "site";
 
-# view($a): the view from {now, shipped, tag, docs, done, releases, copies,
+# view($a): the view from {sprint, now, shipped, tag, docs, done, releases, copies,
 # sources}: now the working ARCHITECTURE's components, shipped the texts at
 # the baseline tag ("unchanged" each where the tag holds Markdown), docs
 # the system's documents (as timeline.jq's doc reads them), done the
 # system's done stories, copies the team sources' documents (each with its
-# team as .team), and sources the team sources with their done stories.
+# team as .team), and sources the team sources with their done stories;
+# sprint the program's, as program_sprint reads it, whose start weekday the
+# horizon's weeks start on.
 def architecture_view($a):
   def day($d): ($d + "T00:00:00Z") | fromdateiso8601;
   def last_week:
@@ -22,7 +24,7 @@ def architecture_view($a):
     | (capture("^(?<y>[0-9]{4})-W(?<w>[0-9]{1,2})$") // null)
     | if . == null then null else (.w | tonumber) as $w | if $w < 1 or $w > 53 then null
       else day(.y + "-01-04") as $jan4 | ($jan4 | gmtime[6]) as $wday
-      | $jan4 - ((($wday + 6) % 7) * 86400) + 7 * ($w - 1) * 86400 end end;
+      | $jan4 - ((($wday + 6) % 7) * 86400) + (7 * ($w - 1) + ($a.sprint.start_offset // 0)) * 86400 end end;
   ($a.now // []) as $now | ($a.shipped // {}) as $shipped | ($a.tag // "") as $tag
   | ($a.docs | map(. + {points: ((.points | tonumber? // 0) | if . == floor then . else 0 end), due_map: ((.due // []) | map({key: .group, value: .date}) | from_entries)})) as $docs
   | ($docs | map({key: .id, value: .}) | from_entries) as $by

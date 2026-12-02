@@ -30,32 +30,34 @@ lifecycle: |-
   2. Fields → Request (FieldsRead): reports_request
   3. Request → Release (RequestRead): release_request
   4. Release → Control (ReleaseRead): read_control
-  5. Control → Policy (ControlRead): release_policy
-  6. Policy → Program (PolicyRead): reports_program
-  7. Program → Collect (ProgramRead): reports_collect
-  8. Collect → Facts (Collected): reports_facts
-  9. Facts → Aggregate (FactsRead): reports_aggregate
-  10. Aggregate → Goals (Aggregated): sprint_end_goals
-  11. Goals → Local (GoalsRead): local_tags
-  12. Local → Remote (TagsRead): remote_tags
-  13. Remote → Latest (ToolDone): release_latest
-  14. Latest → Commits (LatestRead): release_commits
-  15. Commits → Recommend (CommitsRead): release_recommend
-  16. Recommend → Compose (Recommended): sprint_end_compose
-  17. Recommend → Compose (NothingToRelease): sprint_end_compose
-  18. Compose → Done (FactsComposed)
+  5. Control → Weeks (ControlRead): reports_weeks
+  6. Weeks → Policy (WeeksRead): release_policy
+  7. Policy → Program (PolicyRead): reports_program
+  8. Program → Collect (ProgramRead): reports_collect
+  9. Collect → Facts (Collected): reports_facts
+  10. Facts → Aggregate (FactsRead): reports_aggregate
+  11. Aggregate → Goals (Aggregated): sprint_end_goals
+  12. Goals → Local (GoalsRead): local_tags
+  13. Local → Remote (TagsRead): remote_tags
+  14. Remote → Latest (ToolDone): release_latest
+  15. Latest → Commits (LatestRead): release_commits
+  16. Commits → Recommend (CommitsRead): release_recommend
+  17. Recommend → Compose (Recommended): sprint_end_compose
+  18. Recommend → Compose (NothingToRelease): sprint_end_compose
+  19. Compose → Done (FactsComposed)
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 21
+  max_iterations: 23
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
 - {name: Request, meaning: 'reports_request reads the run''s request.'}
 - {name: Release, meaning: 'release_request reads the artifact.'}
 - {name: Control, meaning: 'read_control reads the system checkout''s control files and subsystem SRDs.'}
+- {name: Weeks, meaning: 'reports_weeks dates the request by the program''s week.'}
 - {name: Policy, meaning: 'release_policy reads how the artifact''s tags are written and classified.'}
 - {name: Program, meaning: 'reports_program reads the roster and the teams.'}
 - {name: Collect, meaning: 'reports_collect reads the period''s reports where they were written.'}
@@ -93,6 +95,8 @@ signals:
 - {name: ReleaseRefused, trigger: 'The request names no artifact, or one with a space.'}
 - {name: ControlRead, trigger: 'The control files are read.'}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or Markdown.'}
+- {name: WeeksRead, trigger: 'The request is dated by the program''s week.'}
+- {name: WeeksRefused, trigger: 'The range of weeks ends before it starts.'}
 - {name: PolicyRead, trigger: 'The policy is read.'}
 - {name: PolicyRefused, trigger: 'control/policy.yaml does not parse, or holds a value its schema does not admit.'}
 - {name: ProgramRead, trigger: 'The roster and teams are read.'}
@@ -118,7 +122,8 @@ transitions:
 - {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
 - {state: Request, signal: RequestRead, next: Release, action: release_request, label: release}
 - {state: Release, signal: ReleaseRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Policy, action: release_policy, label: policy}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Weeks, signal: WeeksRead, next: Policy, action: release_policy, label: policy}
 - {state: Policy, signal: PolicyRead, next: Program, action: reports_program, label: program}
 - {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection}
 - {state: Collect, signal: Collected, next: Facts, action: reports_facts, label: facts}
@@ -138,6 +143,8 @@ transitions:
 - {state: Release, signal: CommandError, next: Failed}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
+- {state: Weeks, signal: WeeksRefused, next: Refused}
+- {state: Weeks, signal: CommandError, next: Failed}
 - {state: Policy, signal: PolicyRefused, next: Refused}
 - {state: Policy, signal: CommandError, next: Failed}
 - {state: Program, signal: ProgramRefused, next: Refused}

@@ -28,20 +28,22 @@ lifecycle: |-
   1. Idle → Fields (Seed): reports_fields
   2. Fields → Request (FieldsRead): reports_request
   3. Request → Control (RequestRead): read_control
-  4. Control → Program (ControlRead): reports_program
-  5. Program → Issues (ProgramRead): reports_status_issues
-  6. Issues → Done (StatusIssuesLeft)
+  4. Control → Weeks (ControlRead): reports_weeks
+  5. Weeks → Program (WeeksRead): reports_program
+  6. Program → Issues (ProgramRead): reports_status_issues
+  7. Issues → Done (StatusIssuesLeft)
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 13
+  max_iterations: 15
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
 - {name: Request, meaning: 'reports_request reads the run''s request.'}
 - {name: Control, meaning: 'read_control reads the system checkout''s control files and subsystem SRDs.'}
+- {name: Weeks, meaning: 'reports_weeks dates the request by the program''s week.'}
 - {name: Program, meaning: 'reports_program reads the roster and the teams.'}
 - {name: Issues, meaning: 'reports_status_issues leaves the week''s issues.'}
 - {name: LintTargets, meaning: 'status_lint_targets names each issue the run filed, to lint (GH-39).'}
@@ -76,6 +78,8 @@ signals:
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 - {name: ControlRead, trigger: 'The control files are read.'}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or Markdown.'}
+- {name: WeeksRead, trigger: 'The request is dated by the program''s week.'}
+- {name: WeeksRefused, trigger: 'The range of weeks ends before it starts.'}
 - {name: ProgramRead, trigger: 'The roster and teams are read.'}
 - {name: ProgramRefused, trigger: 'No system checkout, or its roster is Markdown or unreadable.'}
 - {name: StatusIssuesLeft, trigger: 'The week''s issues are left.'}
@@ -85,13 +89,16 @@ transitions:
 - {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
 - {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
 - {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Program, action: reports_program, label: program}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Weeks, signal: WeeksRead, next: Program, action: reports_program, label: program}
 - {state: Program, signal: ProgramRead, next: Issues, action: reports_status_issues, label: filing, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
+- {state: Weeks, signal: WeeksRefused, next: Refused}
+- {state: Weeks, signal: CommandError, next: Failed}
 - {state: Program, signal: ProgramRefused, next: Refused}
 - {state: Program, signal: CommandError, next: Failed}
 - {state: Issues, signal: StatusIssuesLeft, next: LintTargets, action: status_lint_targets, label: lint_targets}

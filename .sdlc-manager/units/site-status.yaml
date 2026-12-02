@@ -30,15 +30,17 @@ tools:
         # agent-kernel expands each dollar-brace reference first.
         exec 2> "$work/log"
         export LC_ALL=C
-        src=$1 lib=$2 today=$3 control=$4 ref=$5
+        src=$1 lib=$2 today=$3 control=$4 ref=$5 dry_run=$6
         [ "$ref" != - ] || ref=
         # The reports words read the control site_request resolved, at its
-        # ref, never a checkout search of their own (GH-284).
-        jq -n -c -L "$lib" --arg today "$today" --arg control "$control" --arg ref "$ref" --slurpfile road "$src/road.json" --slurpfile ms "$src/milestones.json" --slurpfile reg "$src/registry.json" '
-          include "timeline"; include "status";
-          ($road[0] // {} | releases($ms[0])) as $releases
-          | period($releases; $today) as $p
-          | {project: ($reg[0].system // ""), artifact: "corpus", from: $p.from, to: $p.to, date: $today, control: $control, ref: $ref}'
+        # ref, never a checkout search of their own (GH-284), and fetch
+        # nothing in a dry run (GH-366).
+        jq -n -c -L "$lib" --arg today "$today" --arg control "$control" --arg ref "$ref" --arg dry_run "$dry_run" --slurpfile road "$src/road.json" --slurpfile ms "$src/milestones.json" --slurpfile reg "$src/registry.json" --slurpfile policy "$src/policy.json" '
+          include "site"; include "timeline"; include "status";
+          ($policy[0] | program_sprint) as $sprint
+          | ($road[0] // {} | releases($ms[0]; $sprint)) as $releases
+          | period($releases; $today; $sprint) as $p
+          | {project: ($reg[0].system // ""), artifact: "corpus", from: $p.from, to: $p.to, date: $today, control: $control, ref: $ref, dry_run: $dry_run}'
       - site-period
     argv:
       - {field: src, positional: true, position: 1, source: $from(sources).dir}
@@ -46,9 +48,10 @@ tools:
       - {field: today, positional: true, position: 3, source: $from(site).today}
       - {field: system, positional: true, position: 4, source: $from(site).system}
       - {field: ref, positional: true, position: 5, source: $from(site).ref, optional: true, default: "-"}
+      - {field: dry_run, positional: true, position: 6, source: $from(site).dry_run}
     visibility: internal
     category: word
-    description: "Name the sprint the status pages report on (srd048 R4): the release's whose sprint holds today, else the latest begun, as ISO weeks, this week alone when no release has a sprint, with the system repository as the project, as the weekly reports' words read their request."
+    description: "Name the sprint the status pages report on (srd048 R4): the release's whose sprint holds today, else the latest begun, as the program's weeks, this week alone when no release has a sprint, with the system repository as the project, as the weekly reports' words read their request."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteInput>
       emits:
@@ -58,7 +61,7 @@ tools:
       - {exit: 0, signal: PeriodRead, parse: json}
       - {default: CommandError}
     output:
-      description: "The reports words' request: project, artifact, from, to, date, and the control and ref site_request resolved (GH-284)."
+      description: "The reports words' request: project, artifact, from, to, date, the control and ref site_request resolved (GH-284), and dry_run."
     side_effects:
       - {kind: none, target: sources, description: Reads the site's sources; nothing is written.}
     reversibility: {classification: reversible}
@@ -87,9 +90,10 @@ tools:
         # The weekly reports' words refuse a period they cannot read; the
         # status pages then list no signal and no Sprint Goal, and say so.
         if [ "$aggregation" = - ]; then
-          jq -n -c -L "$lib" --arg today "$today" --slurpfile road "$src/road.json" --slurpfile ms "$src/milestones.json" '
-            include "timeline"; include "status";
-            period(($road[0] // {} | releases($ms[0])); $today) as $p | {from: $p.from, to: $p.to, reports: 0, by_component: {}, signals: [], progress: []}' > "$work/aggregation.json"
+          jq -n -c -L "$lib" --arg today "$today" --slurpfile road "$src/road.json" --slurpfile ms "$src/milestones.json" --slurpfile policy "$src/policy.json" '
+            include "site"; include "timeline"; include "status";
+            ($policy[0] | program_sprint) as $sprint
+            | period(($road[0] // {} | releases($ms[0]; $sprint)); $today; $sprint) as $p | {from: $p.from, to: $p.to, reports: 0, by_component: {}, signals: [], progress: []}' > "$work/aggregation.json"
           jq -n -c '"status: the weekly reports were not read, so the signals page lists none"' >> "$work/notes"
         else printf '%s' "$aggregation" > "$work/aggregation.json"; fi
         if [ "$goals" = - ]; then
@@ -118,9 +122,9 @@ tools:
           --slurpfile siblings "$src/siblings" --slurpfile sibdocs "$src/sibling-docs" --slurpfile sibends "$src/sibling-ends" \
           --slurpfile issues "$src/issues" --slurpfile registry "$src/registry.json" --slurpfile archnow "$src/arch-now.json" \
           --slurpfile archshipped "$src/arch-shipped.json" --arg archtag "$(cat "$src/arch-tag")" --arg origin "$(cat "$src/origin")" \
-          --slurpfile held "$work/held.json" --slurpfile rollup "$work/rollup.json" --slurpfile agg "$work/aggregation.json" --slurpfile goals "$work/goals.json" '
+          --slurpfile policy "$src/policy.json" --slurpfile held "$work/held.json" --slurpfile rollup "$work/rollup.json" --slurpfile agg "$work/aggregation.json" --slurpfile goals "$work/goals.json" '
           include "status";
-          status_pages({today: $today, web_base: $web_base, withheld: ($withheld == "true"), rollup_path: $rollup_path, road_map: $road[0], milestones: $ms[0],
+          status_pages({today: $today, web_base: $web_base, withheld: ($withheld == "true"), rollup_path: $rollup_path, road_map: $road[0], milestones: $ms[0], policy: $policy[0],
             docs: $docs, ends: $ends, team_docs: $teamdocs, teams: $teams, team_ends: $teamends, siblings: $siblings, sibling_docs: $sibdocs, sibling_ends: $sibends,
             issues: $issues, registry: $registry[0], arch_now: $archnow[0], arch_shipped: $archshipped[0], arch_tag: $archtag, origin: $origin,
             held: $held[0], rollup: $rollup[0], aggregation: $agg[0], goals: $goals[0]})' > "$work/pages.json"

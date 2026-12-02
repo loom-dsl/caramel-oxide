@@ -133,15 +133,14 @@ def issues_page($open; $today):
           | "| \(if $i.web_url != "" then "[\($ref)](\($i.web_url))" else $ref end) | \($i.title) | \(axis($i; "plane::")) | \(axis($i; "kind::")) | \(axis($i; "status::") | if . == "" then "open" else . end) | \(axis($i; "op::")) | \($i.milestone // "") |\n"] | join(""))
     end;
 
-# period(releases; today): the sprint the status pages report on, as ISO
-# weeks: the release's whose sprint holds today, else the latest begun;
-# this week alone when no release has a sprint (period).
-def period($releases; $today):
-  def week: day_seconds | strftime("%G-W%V");
+# period(releases; today; sprint): the sprint the status pages report on, as
+# the program's weeks: the release's whose sprint holds today, else the latest
+# begun; this week alone when no release has a sprint (period).
+def period($releases; $today; $sprint):
   (reduce $releases[] as $r ({current: null, stop: false};
      if .stop or $r.sprint == null or $r.sprint.start > $today then .
      else .current = $r.sprint | (if $today <= $r.sprint.end then .stop = true else . end) end) | .current) as $c
-  | if $c == null then {from: ($today | week), to: ($today | week)} else {from: ($c.start | week), to: ($c.end | week)} end;
+  | if $c == null then {from: ($today | week_name($sprint)), to: ($today | week_name($sprint))} else $c | period_weeks($sprint) end;
 
 # sprint_goals(aggregate; goals): each Sprint Goal with its ledger, reported
 # status, and outcome, met only when its ledger says so (srd038 R2.2), as
@@ -176,15 +175,16 @@ def rollup_page($r; $path):
 # status_pages(s): every status page and its facts, keyed by their paths
 # under the reports checkout, and the notes (StatusPages).
 def status_pages($s):
-  ($s.road_map // {} | releases($s.milestones // {})) as $releases
-  | period($releases; $s.today) as $period
+  ($s.policy | program_sprint) as $sprint
+  | ($s.road_map // {} | releases($s.milestones // {}; $sprint)) as $releases
+  | period($releases; $s.today; $sprint) as $period
   | ($s.docs | map(doc)) as $docs
   | ([$s.ends[] | .stories_done[]? | if contains("#") then split("#")[1:] | join("#") else . end] | map({key: ., value: true}) | from_entries) as $done
   | def team_done($ends): reduce $ends[] as $e ({}; reduce ($e.stories_done // [])[] as $x (.; .[$e.team][$x | if contains("#") then split("#")[1:] | join("#") else . end] = true));
     def by_project($sources): $sources | map(select((.repository // "") != "") | {key: (.repository | project_path), value: .name}) | from_entries;
   roll_up($docs; $done; ($s.team_docs | map(doc | .raw_parent = .parent)); team_done($s.team_ends); by_project($s.teams)) as $roll
   | (if $s.arch_now != null then
-       architecture_view({now: $s.arch_now, shipped: $s.arch_shipped, tag: $s.arch_tag, docs: $docs, done: ($done | keys),
+       architecture_view({sprint: $sprint, now: $s.arch_now, shipped: $s.arch_shipped, tag: $s.arch_tag, docs: $docs, done: ($done | keys),
          releases: ($s.road_map.releases // []), copies: ($s.sibling_docs | map(doc | .raw_parent = .parent)),
          sources: ($s.siblings | map(.name as $n | {name, repository: (.repository // ""),
            done: [$s.sibling_ends[] | select(.team == $n) | .stories_done[]? | if contains("#") then split("#")[1:] | join("#") else . end]}))})

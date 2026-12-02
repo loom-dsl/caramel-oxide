@@ -76,6 +76,21 @@ types:
           type: array
           items: {type: string}
         triage_label: {type: string}
+        sprint:
+          description: |-
+            The program's sprint (control/policy.yaml's sprint, GH-351): its
+            length in days, a whole number of weeks, and the weekday it starts
+            on, 21 and monday where the policy names none. start_offset is the
+            days from Monday to that weekday: a program's week named for an
+            ISO week starts that many days after the ISO week's Monday. set is
+            false when the policy has no sprint.
+          type: object
+          required: [set, length_days, start_weekday, start_offset]
+          properties:
+            set: {type: boolean}
+            length_days: {type: integer}
+            start_weekday: {type: string}
+            start_offset: {type: integer}
         components_read:
           description: Whether the subsystem SRDs were read; read and empty, the program declares no component yet.
           type: boolean

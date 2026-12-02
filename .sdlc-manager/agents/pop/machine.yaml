@@ -4,9 +4,8 @@ kind: machine
 schema_version: 1
 name: pop
 purpose: |-
-  Claim an issue and open its own branch and worktree (srd013 R7): the
-  claim, the branch, the worktree, and the skills install, each a word.
-  Use when a person asks to take or pop one issue into its own worktree.
+  Claim an issue and open its own branch and worktree. Use when a person
+  asks to take or pop one issue into its own worktree.
 
   This machine has no model state: a pop is deterministic, words all
   the way down (design.md D10, D14; GH-201, GH-204). Each word is a

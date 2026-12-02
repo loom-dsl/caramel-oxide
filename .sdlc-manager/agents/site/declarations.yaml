@@ -120,7 +120,7 @@ tools:
     init: self_invoke
     visibility: internal
     category: boundary
-    description: "Run backlog-record with program and push (srd045 R4.4, srd048 R10.4): refresh the issues records in the system repository and each team's scrum repository from GitHub, commit them, and push each, so the backlog is current wherever an issue closed."
+    description: "Run backlog-record with program and push (srd045 R4.4, srd048 R10.4): refresh the issues records in the system repository and each team's scrum repository from GitHub, commit them, and push each, so the backlog is current wherever an issue closed; with the request's dry_run, report the records and write none (GH-366)."
     signature:
       input: builtin.Message
       emits:
@@ -130,7 +130,7 @@ tools:
     output:
       description: "backlog-record's report: each story swept, the refs its record holds, and the commit that recorded it."
     side_effects:
-      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the backlog-record machine, which commits the recorded documents and pushes them.'}
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the backlog-record machine, which commits the recorded documents and pushes them; with the request''s dry_run it writes nothing (GH-366).'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: The record follows the tracker; the next run writes it again.}
     errors:
@@ -142,3 +142,4 @@ tools:
         parameters:
           program: "true"
           push: "true"
+          dry_run: $from(site).dry_run

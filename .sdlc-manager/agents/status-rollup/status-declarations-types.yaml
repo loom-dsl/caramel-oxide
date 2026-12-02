@@ -16,8 +16,8 @@ types:
         level: {type: string, description: 'team or program.'}
         subsystem: {type: string, description: 'The team''s subsystem SRD id; empty is the one naming project.'}
         project: {type: string, description: 'The repository the rollup is written in.'}
-        from: {type: string, description: 'The first ISO week, YYYY-Www; empty is this week.'}
-        to: {type: string, description: 'The last ISO week; empty is from.'}
+        from: {type: string, description: 'The first of the program''s weeks, YYYY-Www; empty is this week.'}
+        to: {type: string, description: 'The last of the program''s weeks; empty is from.'}
   - name: ReportsAggregateInput
     schema:
       type: object
@@ -27,18 +27,19 @@ types:
         level: {type: string, description: 'team or program.'}
         subsystem: {type: string, description: 'The team''s subsystem SRD id; empty is the one naming project.'}
         project: {type: string, description: 'The repository the rollup is written in.'}
-        from: {type: string, description: 'The first ISO week, YYYY-Www; empty is this week.'}
-        to: {type: string, description: 'The last ISO week; empty is from.'}
+        from: {type: string, description: 'The first of the program''s weeks, YYYY-Www; empty is this week.'}
+        to: {type: string, description: 'The last of the program''s weeks; empty is from.'}
         push: {type: string, description: 'true files each actionable signal once as an issue in the system repository; empty files none.'}
   - name: ReportsPathInput
     schema:
       type: object
-      required: [user, level, date, dir]
+      required: [user, level, date, dir, control]
       properties:
         user: {type: string, description: 'The person whose report it is; empty with a level.'}
         level: {type: string, description: 'A rollup''s level instead: program, or the team''s subsystem SRD id; empty for a report.'}
         date: {type: string, description: 'A day of the week, YYYY-MM-DD; empty is today.'}
         dir: {type: string, description: 'The worktree the file is written in.'}
+        control: {type: string, description: 'The system checkout, whose sprint says which weekday a week starts on; empty finds it beside the worktree.'}
   - name: ReportsValidateInput
     schema:
       type: object

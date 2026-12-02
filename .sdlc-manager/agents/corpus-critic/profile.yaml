@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Nokia
+# SPDX-License-Identifier: BSD-3-Clause
+# agent-core's specification critic over one corpus, the docs/ in the run's
+# directory (st013; tpm ep001 R6): air-apparent's applications/catalog/agents/
+# specification-critic corpus-audit profile, ported. Its corpus load binds the
+# corpus's own docs/corpus-charter.yaml, and the stock agent-kernel's builtins
+# are the critic, with no code added. The corpus-audit profile finds a
+# repository's corpora and runs this one in the directory that holds each, so
+# it is no word a person or the check runs by itself (sdlc-manager#335).
+kind: agent-profile
+schema_version: 1
+name: corpus-critic
+packages: [agent-core-tools]
+machine: machine.yaml
+tools:
+  - tools.yaml
+tool_declarations:
+  - corpus-load.yaml
+  - agent-core-tools:builtin/validate-specs.yaml
+  - agent-core-tools:builtin/format-report.yaml
+  - agent-core-tools:builtin/spec-validation/reduce-grep-checks.yaml
+  - agent-core-tools:builtin/spec-validation/reduce-ref-checks.yaml
+  - agent-core-tools:builtin/spec-validation/reduce-consistency-checks.yaml
+  - ripgrep.yaml
+  - ref-scan.yaml
+  - consistency-scan.yaml

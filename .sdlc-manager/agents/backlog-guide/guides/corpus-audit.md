@@ -2,26 +2,34 @@
 <!-- SPDX-License-Identifier: BSD-3-Clause -->
 # Corpus Audit
 
-We audit this corpus with the specification-corpus audit this repository
-ships: the `specification-critic` corpus-audit profile, run by the agent
-built from the sibling `agent-core` (GH-190). The profile binds
-`docs/corpus-charter.yaml` relative to the directory it audits, so the
-charter here decides which checks gate this corpus.
+We audit every corpus of a repository with the specification-corpus audit
+this repository ships: the corpus-audit profile, which runs agent-core's
+specification critic on the stock agent-kernel. It is part of the corpus
+gate (st013, eng06): the check runs it after the backlog check, and the
+merge runs it, after the backlog check too, on each corpus a branch changes
+(srd045 R6.8).
+
+A corpus is a `docs/` directory that holds a Markdown corpus document: the
+top-level one, and each one below the root, such as `applications/docs/`. A
+`docs/` below `.git`, `.sdlc-manager`, `worktrees`, `testdata`, `templates`,
+`vendor`, `third_party`, or `node_modules` is none. Each corpus is gated
+alone. Its own `corpus-charter.yaml` names the checks, and its references
+resolve within it. A corpus below the root with no charter fails the audit;
+a top-level `docs/` with none is skipped.
 
 ## Where things live
 
 | What | Where |
 |---|---|
-| Checks that gate this corpus | `docs/corpus-charter.yaml` |
-| The agent and the spec tool | built from the sibling `agent-core` into `agent-core/bin` |
+| Checks that gate a corpus | the `corpus-charter.yaml` in its `docs/` |
+| The agent | the stock agent-kernel on PATH, which runs the check, the corpus-audit profile, and the corpus-critic profile over each corpus |
 | Format requirements this corpus derives from | `derived_from` entries in the SRDs, resolved against this repository |
 
-`mage audit` builds the agent from the sibling `agent-core` with the Go
-toolchain — no pin and no download — and resolves `derived_from` entries
-against this repository's own tree. A program repository, which has no
-sibling, fetches the release its `docs/external-pins.yaml` pins instead:
-each tag's `agent` is published for darwin and linux on amd64 and arm64
-with `SHA256SUMS`, verified and kept in the user cache.
+The check builds nothing and downloads nothing: the critic is builtins
+the stock agent-kernel ships, declared in the corpus-critic profile, and it
+resolves `derived_from` entries against the checkouts beside this one,
+which the checkouts skill lays down. A program repository runs the same
+profiles from the release it vendored in `.sdlc-manager`.
 
 The spec tool behind `mage fmt` and `mage specCheck` is this
 repository's own (`magefiles/tooling/canonical`): it holds the tracking
@@ -31,21 +39,33 @@ release (GH-119). `mage markdownCheck` keeps the Markdown corpus.
 
 ## Running the audit
 
-The entry point is `mage audit`. It runs the repository gate tests
-(`go test ./magefiles/...`: gofmt, the 50-line skill limit, the
-hierarchy gate, the help pages, and the rest), then agent-core's gates
-that hold this application's files to the monorepo's rules (declaration and
-Go size, package shape, and the Markdown corpus's canonical form), then runs
-the sibling agent over the application root. For that run it writes
-`docs/external-checkouts.yaml`, pointing the format source at this
-repository, and removes it afterwards. The file is ignored by git; a checkouts file a person
-wrote is left as it is and used instead.
+The entry point is the check:
 
-The run exits zero and ends in the `Passed` state when no check in the
-charter reports an error. A malformed SRD (an acceptance criterion tracing a
-requirement item that does not exist, for example) fails at load with exit
-2. After the first download the audit is offline: every `derived_from`
-entry resolves through local git calls against the cached source.
+```bash
+agent-kernel --profile .sdlc-manager/agents/check/profile.yaml --core-root .sdlc-manager/agent-core --directory .
+```
+
+It runs sdlc-manager's backlog check, then the corpus audit as its child
+over every corpus the repository holds, then holds `.sdlc-manager` to its
+manifest and runs the doctor dry. The repository's gate tests (gofmt, the
+50-line skill limit, the hierarchy gate, the help pages, and the rest) are
+code gates, not the audit: they run in the magefile tests,
+`go test -tags mage -timeout=90m ./magefiles`, which with
+`go test -timeout=90m ./...` are the merge checks tpm's
+`control/policy.yaml` names for sdlc-manager.
+
+The corpus-audit profile runs alone too, over every corpus or the ones its
+request names, such as `{"corpora": "applications/docs/"}`:
+
+```bash
+agent-kernel --profile .sdlc-manager/agents/corpus-audit/profile.yaml --core-root .sdlc-manager/agent-core --directory .
+```
+
+Its report starts with each corpus's verdict. The run exits zero and ends in
+the `Passed` state when no check in any charter reports an error. A malformed SRD (an acceptance criterion tracing a
+requirement item that does not exist, for example) fails at load with exit 2.
+The audit is offline: every `derived_from` entry resolves through local
+git calls against the checkouts beside this one.
 
 The parent audit reads structured citations (traces, touchpoints,
 `derived_from`). Citations written inside requirement prose, such as
@@ -56,5 +76,7 @@ local check until the parent covers them.
 
 The format library, the audit, and this corpus are siblings at one tag
 (GH-190): a format change and the corpus that satisfies it land in one
-change, gated by this same audit. Program repositories move by editing the
-pin in their `docs/external-pins.yaml`; `sdlc-manager doctor` repairs at it.
+change, gated by this same audit. Program repositories move by taking a
+release with the upgrade, which moves the pin in their
+`docs/external-pins.yaml` and refreshes the constitution and the charter
+where nobody has edited them (srd043 R4.2).

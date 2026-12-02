@@ -45,7 +45,24 @@ tools:
         origin=
         if [ -n "$control" ]; then origin=$(git -C "$control" config --get remote.origin.url 2> /dev/null || true); fi
         own=$(git config --get remote.origin.url 2> /dev/null || true)
-        jq -n -c --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" --slurpfile corpus "$work/corpus.json" \
+        # With neither a start nor an end named, a program that sets its
+        # sprint starts the period after the previous release's, whose
+        # milestone in the system repository says when it ended (GH-351).
+        echo null > "$work/previous.json"
+        before=$(jq -r --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" '
+          $q[0] as $q
+          | if ($c[0].sprint.set // false) and $q.version != "" and ($q.start // "") == "" and $q.end == "" then
+              [.road_map.releases[]?] as $r
+              | ([range(0; $r | length) | select(($r[.].version // "" | tostring) == $q.version)] | first // 0) as $i
+              | if $i > 0 then $r[$i - 1].release.publication.milestone // "" | tostring else "" end
+            else "" end' "$work/corpus.json")
+        system=$(jq -r --slurpfile c "$work/control.json" 'if .system != "" then .system else $c[0].system // "" end' "$work/request.json")
+        if [ -n "$before" ] && echo "$system" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+          gh api --paginate "repos/$system/milestones?state=all&per_page=100" --jq '.[] | {title, due_on} | tojson' > "$work/milestones" 2> "$work/err" \
+            || refuse "the milestones of $system, which say when the previous release ended, could not be read: $(cat "$work/err")"
+          jq -s -c --arg name "$before" '{milestone: $name, due: ([.[] | select(.title == $name) | .due_on // "" | .[0:10]] | first // "")}' "$work/milestones" > "$work/previous.json"
+        fi
+        jq -n -c --slurpfile previous "$work/previous.json" --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" --slurpfile corpus "$work/corpus.json" \
           --arg origin "$origin" --arg own "$own" '
           def text: if . == null then "" else tostring end;
           def trim: gsub("^\\s+|\\s+$"; "");
@@ -66,11 +83,36 @@ tools:
             else "" end;
           def day: strptime("%Y-%m-%d") | mktime;
           def wday: gmtime | .[6];
+          def ymd: strftime("%Y-%m-%d");
+          # The program'"'"'s sprint: its length in days, a whole number of weeks,
+          # and the days from Monday to the weekday it starts on (GH-351).
+          ($c[0].sprint // {set: false, length_days: 21, start_offset: 0}) as $sprint
+          | def week_start: . - ((wday + 13 - $sprint.start_offset) % 7) * 86400;
+          # A period closes on its last day, or on the Friday before when that
+          # is a weekend'"'"'s.
+          def last_workday: ((wday + 6) % 7) as $d | if $d > 4 then . - ($d - 4) * 86400 else . end;
+          def period_end: . + ($sprint.length_days - 1) * 86400 | last_workday;
+          # The program'"'"'s week a day is in, named for the ISO week its first
+          # day is in.
+          def week_name: . - $sprint.start_offset * 86400 | strftime("%G-W%V");
+          # The period, from the request'"'"'s start and end, else the one derived
+          # from the other, else the one after the previous release'"'"'s.
+          def period($q; $previous):
+            def first_day: . + 6 * 86400 | week_start;
+            if ($q.start // "") != "" and $q.end != "" then {start: ($q.start | day), end: ($q.end | day)}
+              | if .end < .start then {refused: "the period ends at \($q.end) before it starts at \($q.start)"} else . end
+            elif $q.end != "" then ($q.end | day) | {start: (week_start - ($sprint.length_days - 7) * 86400), end: .}
+            elif ($q.start // "") != "" then ($q.start | day)
+              | if . == week_start then {start: ., end: period_end}
+                else {refused: "a sprint starts on \($sprint.start_weekday // "monday"), which \($q.start) is not; name the end with it for a period of another length"} end
+            elif $previous == null then {refused: "release \($q.version) follows no release with a milestone; name the period'"'"'s start or end"}
+            elif $previous.due == "" then {refused: "milestone \($previous.milestone), of the release before \($q.version), has no due date to start from; name the period'"'"'s start or end"}
+            else ($previous.due | day) + 86400 | first_day | {start: ., end: period_end} end;
           $q[0] as $q | $c[0] as $c | $corpus[0] as $corpus
           | (if $q.system != "" then $q.system else ($c.system // "") end) as $system
           | (first($corpus.road_map.releases[]? | select((.version | text) == $q.version)) // null) as $r
           | (if $q.web_base != "" then $q.web_base | sub("/+$"; "") else ($own | web_root) end) as $web
-          | if $q.version == "" or $q.end == "" then {refused: "plan push needs version and end"}
+          | if $q.version == "" or ($q.end == "" and ($q.start // "") == "" and ($sprint.set | not)) then {refused: "plan push needs version and end"}
             elif ($system | owner_name | not) then
               {refused: "plan push needs the system repository as owner/name, not \($system | @json): name it as system, or run in a checkout whose origin names it"}
             elif $r == null then {refused: "docs/road-map.yaml names no release \($q.version); write it with plan write first"}
@@ -78,10 +120,9 @@ tools:
               {refused: "release \($q.version) has no milestone or tag in release.publication"}
             elif $web == "" then
               {refused: "no web base for citations: set web_base to the web root repositories are cited under, or run from a checkout whose origin is an https or ssh URL"}
-            else
+            else period($q; $previous[0]) as $period | if $period.refused != null then $period else
               ($r.deliverables | list) as $items
-              | ($q.end | day) as $end
-              | ($end - (((($end | wday) + 6) % 7) + 14) * 86400) as $start
+              | $period.start as $start | $period.end as $end
               | ([$corpus.hierarchy[] | select(.kind == "initiative")] | map({key: (.data.id | text), value: .}) | from_entries) as $by
               # One group per outcome the release serves, with the items it places
               # and the environment its first criterion names, else dev.
@@ -120,16 +161,20 @@ tools:
                   {refused: "no repository of \($none.group) is known to this program: run from its system repository'"'"'s checkout, name one as \($none.group)/REPO, or route them in control/trackers.yaml"}
                 else
                   {version: $q.version, items: $items, milestone: ($r.release.publication.milestone | text), tag: ($r.release.publication.tag | text),
-                   end: $q.end, start: ($start | strftime("%Y-%m-%d")), system: $system, group: $group, groups: $groups,
+                   end: ($end | ymd), start: ($start | ymd), system: $system, group: $group, groups: $groups,
                    repos: ($repos | uniq), ends: [$classified[] | .end // empty],
                    skipped: ([$classified[] | .skip // empty]
                      + (if ($repos | index([$system])) then [] else ["\($system): no subsystem SRD declares it as a component, so it has no sprint-end issue"] end)),
-                   milestone_spec: {title: ($r.release.publication.milestone | text), start: ($start | strftime("%Y-%m-%d")), due: $q.end,
-                     description: "Release \($q.version), \($start | strftime("%G-W%V")) to \($end | strftime("%G-W%V"))."},
+                   milestone_spec: {title: ($r.release.publication.milestone | text), start: ($start | ymd), due: ($end | ymd),
+                     description: (($end | week_name) as $last
+                       # The weeks that start in the period, where the program sets its sprint.
+                       | if $sprint.set then ([($start + 6 * 86400 | week_name), $last] | min) as $first
+                           | "Release \($q.version), \($start | ymd) to \($end | ymd) (\(if $first == $last then $first else "\($first) to \($last)" end))."
+                         else "Release \($q.version), \($start | week_name) to \($last)." end)},
                    milestone_targets: $targets, web_base: $web, control: ($c.control // ""), ref: ($c.ref // ""),
                    summary: "docs/sprint-ends/\($q.version).\(if ($corpus.form // "yaml") == "md" then "md" else "yaml" end)"}
                 end
-            end' > "$work/plan.json"
+            end end' > "$work/plan.json"
         if jq -e 'has("refused")' "$work/plan.json" > /dev/null; then
           refuse "$(jq -r '.refused' "$work/plan.json")"
         fi
@@ -141,7 +186,7 @@ tools:
       - {field: control, positional: true, position: 2, source: $from(control).$}
     visibility: internal
     category: word
-    description: Read the push's plan from the road map's release, its initiatives, and the subsystem SRDs (srd031 R4.2, R4.7), refusing a release the road map does not hold or holds without a milestone or tag.
+    description: Read the push's plan from the road map's release, its initiatives, and the subsystem SRDs (srd031 R4.2, R4.7), dating its period from the request and the program's sprint (GH-351), and refusing a release the road map does not hold or holds without a milestone or tag.
     signature:
       input: builtin.Message<sdlc-manager-plan-types.PushPlanInput>
       emits:
@@ -155,11 +200,11 @@ tools:
     output:
       description: The release, its outcomes, the releasing repositories, the milestone and the repositories it is written into, and what is skipped.
     side_effects:
-      - {kind: none, target: corpus, description: Reads the corpus and the control files; nothing is written.}
+      - {kind: external_api, target: github.milestones, state: read_only, description: 'Reads the corpus and the control files, and, when the request names no start or end, the previous release''s milestone with gh; nothing is written.'}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: PlanRefused, condition: 'the request names no version or end, the system is no owner/name, the road map holds no such release or none with a milestone and tag, or no web base or repository of the group is known', message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: PlanRefused, condition: 'the request names no version, or names no start or end and no previous release dates one, the start is not the sprint''s weekday, the system is no owner/name, the road map holds no such release or none with a milestone and tag, or no web base or repository of the group is known', message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, git, or jq cannot run', message_shape: 'push_plan: <error>', state_after_failure: nothing was written}
 
   - name: push_milestones

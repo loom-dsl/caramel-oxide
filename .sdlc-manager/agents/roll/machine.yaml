@@ -4,23 +4,22 @@ kind: machine
 schema_version: 1
 name: roll
 purpose: |-
-  Roll the installed sdlc-manager release across the program from the system
-  checkout (GH-2813): for every registered repository behind it, an upgrade
-  issue and a pull request taking the release — the upgrade profile's steps
-  committed on a branch — never a push to a default branch. Use when a new
-  sdlc-manager release should land in every repository the registry names,
-  rather than each taking it on its own.
+  Open an upgrade pull request for the installed sdlc-manager release in
+  each repository behind it. Use to roll a new release across the program.
 
   This machine has no model state: words on the stock agent-kernel, with no
-  sdlc-manager binary (design.md D10, D14; st017). install_source finds the
+  sdlc-manager binary (GH-2813; design.md D10, D14; st017). install_source finds the
   release installed on this host; registry_read reads the registry;
-  roll_apply, for each registered repository behind the release, files its
-  upgrade issue, runs the release's upgrade profile on agent-kernel in a
-  worktree on the branch sdlc-manager-upgrade-<release> from the origin's
-  default branch, commits and pushes that branch alone, and opens its pull
-  request. A repository at the release or ahead of it is skipped, and a
-  branch already open is reported. With dry_run it files and pushes
-  nothing.
+  roll_apply, for the system repository and each registered repository
+  behind the release, files its upgrade issue, runs the release's upgrade
+  profile on agent-kernel in a worktree on the branch
+  sdlc-manager-upgrade-<release> from the origin's default branch, commits
+  and pushes that branch alone, and opens its pull request. A repository at
+  the release or ahead of it is skipped, as is one control/program.yaml holds
+  at a release and one with no .sdlc-manager, and a branch already open is
+  reported. repositories names the ones to roll, and leave_out the ones to
+  leave out, each owner/name or a name alone, comma-separated. With dry_run
+  it files and pushes nothing.
 configuration:
   machine: plugin/agents/roll/machine.yaml
   tools: plugin/agents/roll/tools.yaml
@@ -51,7 +50,7 @@ states:
 - {name: Roll, meaning: "roll_apply files each repository's upgrade issue and opens its pull request."}
 - name: Done
   run_status: succeeded
-  meaning: "Terminal. Each registered repository behind the release has its upgrade issue and pull request, or was skipped or failed with its reason."
+  meaning: "Terminal. Each repository of the program behind the release has its upgrade issue and pull request, or was skipped or failed with its reason."
 - name: Refused
   run_status: failed
   meaning: "Terminal. No release is installed on this host, or the run is in no system checkout with subsystem SRDs; nothing was filed or pushed."

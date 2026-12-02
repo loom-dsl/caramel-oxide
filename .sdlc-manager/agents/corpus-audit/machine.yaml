@@ -1,331 +1,97 @@
-# Copyright (c) 2026 Nokia
-# SPDX-License-Identifier: BSD-3-Clause
-# air-apparent's specification-critic machine (applications/catalog/agents/
-# specification-critic/machine.yaml), ported as sdlc-manager's corpus audit
-# (st013): a probe before the load that skips a repository with nothing for
-# the critic to read, and the report as the run's summary, so the check
-# that runs this profile as its child prints the critic's findings.
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
 kind: machine
 schema_version: 1
 name: corpus-audit
 purpose: |-
-  Run agent-core's specification critic over the repository's Markdown
-  corpus (st013; tpm ep001 R6): the graph checks and charter checks that
-  mage audit ran, gated on the ones docs/corpus-charter.yaml names. Use when
-  the check profile audits a repository after its corpus gate passes, or a
-  person asks what the critic finds.
+  Run agent-core's specification critic over every Markdown corpus of the
+  repository (st013; tpm ep001 R6; sdlc-manager#335): its graph checks and
+  each corpus's charter's. Use when the check profile audits a repository
+  after its corpus gate passes, when the merge gates audit the corpora a
+  branch changes, or when a person asks what the critic finds.
 
-  This machine has no model state: the critic's builtins on the stock
-  agent-kernel - load_corpus, validate_specs, its scans and reducers, and
-  format_report - with no sdlc-manager binary and no code added (eng06).
-  corpus_audit_probe runs first: a repository whose docs/ holds no Markdown
-  corpus document, or that has no docs/corpus-charter.yaml, ends the run in
-  Skipped, a success, since the critic has nothing there to read. Otherwise
-  the critic loads the corpus, builds its graph, runs the charter's checks,
-  and reports: an error-level finding ends the run in Failed with the
-  report, and a corpus with none ends it in Passed.
+  A corpus is rooted at a docs/ directory: the top-level one, and each one
+  below the root, such as applications/docs/, the first docs/ on a path
+  rooting what is under it (GH-153). Directories that hold no corpus of the
+  repository's are skipped: .git, .sdlc-manager, worktrees, testdata,
+  templates, vendor, third_party, and node_modules, with what git ignores. A
+  docs/ with no Markdown corpus document is no corpus. Each corpus is gated
+  alone, on the checks its own corpus-charter.yaml names, its references
+  resolved within it. One below the root with no charter is a finding; a
+  top-level docs/ with none is skipped.
+
+  This machine has no model state: one word on the stock agent-kernel, with
+  no sdlc-manager binary, which runs the corpus-critic profile for each
+  corpus, calling agent-kernel from PATH, since agent-core's self_invoke
+  fixes a child's directory when the profile loads. The run starts in the
+  repository's root, and the request's corpora names the ones to audit,
+  comma-separated; it audits them all by default. Its ref names the commit to
+  audit, in place of what the checkout holds, as the merge gates name the
+  branch's tip.
 configuration:
   machine: plugin/agents/corpus-audit/machine.yaml
   tools: plugin/agents/corpus-audit/tools.yaml
 invariants:
-- The audit never calls an LLM
-- Both pass and fail outcomes produce a formatted report, the run's summary
-- The corpus is loaded from the filesystem; no network calls
-- The graph is immutable once built; validation is read-only
-- Nothing in the checkout is written
+- Every step is a word; no model acts anywhere in this machine
+- The report names each corpus and its verdict, and one that fails fails the run
+- Nothing in the checkout is written, and nothing is read from the network
 lifecycle: |-
-  1. Idle → Probe (Seed): corpus_audit_probe looks for a Markdown corpus
-     document under docs/ and docs/corpus-charter.yaml; Probe → Skipped
-     (Skip) without either
-  2. Probe → Loading (Audit): load_corpus from the run's directory, the
-     charter its suite
-  3. Loading → Validating (ToolDone): validate_specs
-  4. Validating → RefSearching: externally scan one ref_check at a time
-  5. RefSearching → RefReducing: reduce reference evidence
-  6. RefReducing → ConsistencySearching: externally scan consistency evidence
-  7. ConsistencySearching → ConsistencyReducing: evaluate YAML and path rules
-  8. ConsistencyReducing → Searching: run one declared jurist_rg word per grep_check
-  9. Searching → Reducing (GrepSearched): reduce_grep_checks
-  10. Reducing → Reporting (ValidationPassed/ValidationFailed): format_report
-  11. Reporting → Passed/Failed: validation completed with a formatted report
-  12. Any active step → Failed (CommandError): infrastructure error
-
-  Search iteration is deterministic and sequential, with no LLM calls.
+  1. Idle → Audit (Seed): corpora_audit finds the corpora and runs the critic
+     over each
+  2. Audit → Passed (Passed), Audit → Failed (Findings), or Audit → Skipped
+     (Skipped) when no corpus is there to audit
+external_labels:
+- seed
 initial_state: Idle
 budget:
   command_timeout: 15m
-  max_iterations: 100
+  max_iterations: 10
 states:
 - name: Idle
-  meaning: Initial state before the probe.
-- name: Probe
+  meaning: Initial state before the first word.
+- name: Audit
   meaning: |
-    The probe word: corpus_audit_probe looks under docs/ for a Markdown
-    corpus document and for docs/corpus-charter.yaml, the charter naming
-    the checks the critic gates on.
-- name: Loading
-  meaning: |
-    Loading the specification corpus from the run's directory: SRDs, use
-    cases, test suites, the indexes, and their cross-references, with the
-    charter as the critic's suite.
-- name: Validating
-  meaning: |
-    Running consistency checks on the specification graph:
-    orphan detection, missing references, duplicate IDs, cycle
-    detection, and coverage gap analysis.
-- name: Searching
-  meaning: Running declared ripgrep searches for each grep_check plan.
-- name: RefSearching
-  meaning: Running declared target and inventory scans for each ref_check plan.
-- name: RefReducing
-  meaning: Resolving extracted references against externally loaded inventories.
-- name: ConsistencySearching
-  meaning: Externally loading YAML documents and path inventories for consistency checks.
-- name: ConsistencyReducing
-  meaning: Evaluating YAML rules and provenance over externally loaded evidence.
-- name: Reducing
-  meaning: Shaping ripgrep events into match or missing findings with provenance.
-- name: Reporting
-  meaning: Formatting the validation results into a human-readable report.
+    The audit's word: corpora_audit lists the repository's corpora and runs
+    the specification critic, the corpus-critic profile, over each.
 - name: Passed
   run_status: succeeded
-  meaning: Terminal. All validation checks passed; the report is the run's last output.
+  meaning: |
+    Terminal. The critic found no error in any corpus; the report, each
+    corpus's verdict and the critic's report on it, is the run's last output.
 - name: Skipped
   run_status: succeeded
   meaning: |
-    Terminal. The repository holds no Markdown corpus document or no
-    docs/corpus-charter.yaml, so the critic has nothing to check; the
-    probe's reason is the run's last output.
+    Terminal. No corpus is there to audit: the repository holds no Markdown
+    corpus document, or only a top-level docs/ with no corpus-charter.yaml,
+    or the request's corpora hold none. The reason is the run's last output.
 - name: Failed
   run_status: failed
   meaning: |
-    Terminal. The critic found an error-level problem, its report the run's
-    last output, or an infrastructure error occurred.
+    Terminal. The critic found an error in a corpus or could not load it or
+    its charter, or a corpus below the root has no charter. The report is the
+    run's last output.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. The audit could not run: the corpus-critic profile or
+    agent-kernel was not found, and its reason is the run's last output.
 terminal_states:
 - Passed
 - Skipped
 - Failed
+- Refused
 signals:
-- name: Seed
-  trigger: Loop initialization.
-- name: Audit
-  trigger: The repository holds a Markdown corpus document and the charter.
-- name: Skip
-  trigger: It holds no Markdown corpus document or no charter.
-- name: ToolDone
-  trigger: A tool completed successfully.
-- name: ToolFailed
-  trigger: A tool completed with errors.
-- name: CommandError
-  trigger: Infrastructure-level error.
-- name: ValidationPassed
-  trigger: All consistency checks passed.
-- name: ValidationFailed
-  trigger: One or more consistency checks failed.
-- name: GrepSearched
-  trigger: All grep_check searches completed, including no-match outcomes.
-- name: RefSearched
-  trigger: All ref_check scans completed.
-- name: ConsistencySearched
-  trigger: All consistency_check file scans completed.
+- {name: Seed, trigger: Loop initialization.}
+- {name: Passed, trigger: The critic passed every corpus.}
+- {name: Findings, trigger: 'It found an error in one, or one has no charter.'}
+- {name: Skipped, trigger: There was no corpus to audit.}
+- {name: ToolFailed, trigger: 'The audit could not run, a refusal with its reason.'}
+- {name: CommandError, trigger: Infrastructure-level error.}
 transitions:
-- state: Idle
-  signal: Seed
-  next: Probe
-  action: corpus_audit_probe
-  summary: true
-- state: Probe
-  signal: Audit
-  next: Loading
-  action: load_corpus
-  label: loaded_corpus
-  summary: true
-- state: Probe
-  signal: Skip
-  next: Skipped
-- state: Probe
-  signal: ToolFailed
-  next: Failed
-- state: Probe
-  signal: CommandError
-  next: Failed
-- state: Loading
-  signal: ToolDone
-  next: Validating
-  action: validate_specs
-  summary: true
-- state: Loading
-  signal: CommandError
-  next: Failed
-- state: Validating
-  signal: ValidationPassed
-  next: RefSearching
-  action: jurist_ref_scan
-  label: ref_result
-  for_each:
-    items: $from(loaded_corpus).body.ref_checks
-    as: ref_check
-    mode: sequential
-    failure: collect_all
-    continue_on: [ToolDone]
-    abort_on: [ToolFailed, CommandError]
-    join:
-      next: RefSearching
-      label: ref_results
-      signals:
-        all_success: RefSearched
-        partial: CommandError
-        failed: CommandError
-        empty: RefSearched
-- state: Validating
-  signal: ValidationFailed
-  next: RefSearching
-  action: jurist_ref_scan
-  label: ref_result
-  for_each:
-    items: $from(loaded_corpus).body.ref_checks
-    as: ref_check
-    mode: sequential
-    failure: collect_all
-    continue_on: [ToolDone]
-    abort_on: [ToolFailed, CommandError]
-    join:
-      next: RefSearching
-      label: ref_results
-      signals:
-        all_success: RefSearched
-        partial: CommandError
-        failed: CommandError
-        empty: RefSearched
-- state: Validating
-  signal: CommandError
-  next: Failed
-- state: RefSearching
-  signal: RefSearched
-  next: RefReducing
-  action: reduce_ref_checks
-- state: RefSearching
-  signal: CommandError
-  next: Failed
-- state: RefReducing
-  signal: ValidationPassed
-  next: ConsistencySearching
-  action: jurist_consistency_scan
-  label: consistency_result
-  for_each:
-    items: $from(loaded_corpus).body.consistency_checks
-    as: consistency_check
-    mode: sequential
-    failure: collect_all
-    continue_on: [ToolDone]
-    abort_on: [ToolFailed, CommandError]
-    join:
-      next: ConsistencySearching
-      label: consistency_results
-      signals:
-        all_success: ConsistencySearched
-        partial: CommandError
-        failed: CommandError
-        empty: ConsistencySearched
-- state: RefReducing
-  signal: ValidationFailed
-  next: ConsistencySearching
-  action: jurist_consistency_scan
-  label: consistency_result
-  for_each:
-    items: $from(loaded_corpus).body.consistency_checks
-    as: consistency_check
-    mode: sequential
-    failure: collect_all
-    continue_on: [ToolDone]
-    abort_on: [ToolFailed, CommandError]
-    join:
-      next: ConsistencySearching
-      label: consistency_results
-      signals:
-        all_success: ConsistencySearched
-        partial: CommandError
-        failed: CommandError
-        empty: ConsistencySearched
-- state: RefReducing
-  signal: CommandError
-  next: Failed
-- state: ConsistencySearching
-  signal: ConsistencySearched
-  next: ConsistencyReducing
-  action: reduce_consistency_checks
-- state: ConsistencySearching
-  signal: CommandError
-  next: Failed
-- state: ConsistencyReducing
-  signal: ValidationPassed
-  next: Searching
-  action: jurist_rg
-  label: grep_result
-  for_each:
-    items: $from(loaded_corpus).body.grep_checks
-    as: grep_check
-    mode: sequential
-    failure: collect_all
-    continue_on: [ToolDone, ToolFailed]
-    abort_on: [CommandError]
-    join:
-      next: Searching
-      label: grep_results
-      signals:
-        all_success: GrepSearched
-        partial: CommandError
-        failed: CommandError
-        empty: GrepSearched
-- state: ConsistencyReducing
-  signal: ValidationFailed
-  next: Searching
-  action: jurist_rg
-  label: grep_result
-  for_each:
-    items: $from(loaded_corpus).body.grep_checks
-    as: grep_check
-    mode: sequential
-    failure: collect_all
-    continue_on: [ToolDone, ToolFailed]
-    abort_on: [CommandError]
-    join:
-      next: Searching
-      label: grep_results
-      signals:
-        all_success: GrepSearched
-        partial: CommandError
-        failed: CommandError
-        empty: GrepSearched
-- state: ConsistencyReducing
-  signal: CommandError
-  next: Failed
-- state: Searching
-  signal: GrepSearched
-  next: Reducing
-  action: reduce_grep_checks
-- state: Searching
-  signal: CommandError
-  next: Failed
-- state: Reducing
-  signal: ValidationPassed
-  next: Reporting
-  action: format_report
-  summary: true
-- state: Reducing
-  signal: ValidationFailed
-  next: Reporting
-  action: format_report
-  summary: true
-- state: Reducing
-  signal: CommandError
-  next: Failed
-- state: Reporting
-  signal: ToolDone
-  next: Passed
-- state: Reporting
-  signal: ToolFailed
-  next: Failed
-- state: Reporting
-  signal: CommandError
-  next: Failed
+- {state: Idle, signal: Seed, next: Audit, action: corpora_audit, summary: true}
+- {state: Idle, signal: CommandError, next: Refused}
+- {state: Audit, signal: Passed, next: Passed}
+- {state: Audit, signal: Findings, next: Failed}
+- {state: Audit, signal: Skipped, next: Skipped}
+- {state: Audit, signal: ToolFailed, next: Refused}
+- {state: Audit, signal: CommandError, next: Refused}

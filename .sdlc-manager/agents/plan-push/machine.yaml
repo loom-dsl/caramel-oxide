@@ -20,8 +20,12 @@ purpose: |-
   admission lints it. Each finds its issue by marker and its event by its
   keys, so a second run writes nothing. The run starts in the system
   repository's checkout holding the written road map; each request field is
-  a string. The version and end parameters name the release and its end
-  date, YYYY-MM-DD; the system parameter the system repository, owner/name,
+  a string. The version parameter names the release; the start and end
+  parameters its period's first and last days, YYYY-MM-DD, either derived
+  from the other by the length and start weekday control/policy.yaml's
+  sprint sets, three weeks from Monday by default. With neither, a program
+  that sets its sprint starts the period after the previous release's
+  (GH-351). The system parameter names the system repository, owner/name,
   when the checkout's origin does not; the group parameter the program
   group, when control/trackers.yaml names none; the web_base parameter the
   web root Cites lines are pinned under, when the origin is no https or ssh
@@ -114,7 +118,7 @@ terminal_states:
 signals:
 - {name: Seed, trigger: Loop initialization.}
 - {name: RequestRead, trigger: The request is read.}
-- {name: RequestRefused, trigger: 'The request names a malformed velocity, day, end date, or artifact.'}
+- {name: RequestRefused, trigger: 'The request names a malformed velocity, day, start or end date, or artifact.'}
 - {name: ControlRead, trigger: The control files and subsystem SRDs are read.}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
 - {name: CorpusRead, trigger: The corpus is read.}

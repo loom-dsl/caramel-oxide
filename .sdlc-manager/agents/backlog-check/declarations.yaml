@@ -23,19 +23,47 @@ tools:
       - |
         set -eu
         work=$(mktemp -d)
-        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        tree=
+        trap 'status=$?; if [ -n "$tree" ]; then git -C "$main" worktree remove --force "$tree" || true; rm -rf "$tree"; fi; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
         trap 'exit 2' HUP INT TERM
         exec 2> "$work/log"
         # $1 is the checkout, by default the run's directory, and $2 the planning
         # schemas' directory, by default the release's (vendored, else this
-        # repository's own): the request's dir and schemas. The script writes no
+        # repository's own): the request's dir and schemas. $3 is the commit to
+        # read, by default what the checkout holds. The script writes no
         # brace parameter expansion: agent-kernel expands each dollar-brace
         # reference in a declaration before the shell reads it, and no shipped
         # profile reads the environment.
         dir=.
         schemas=
+        ref=
         if [ $# -ge 1 ] && [ -n "$1" ]; then dir=$1; fi
-        if [ $# -ge 2 ]; then schemas=$2; fi
+        if [ $# -ge 2 ] && [ "$2" != - ]; then schemas=$2; fi
+        if [ $# -ge 3 ] && [ "$3" != - ]; then ref=$3; fi
+        # The commit a ref names is read where the checkout holds it and nothing
+        # else, else in a worktree of its own beside the main checkout, where
+        # siblings are found as from it, removed when the check ends: a merge may
+        # run from the main checkout and name its branch (sdlc-manager#331).
+        # corpora_audit opens one the same way: a change to one is a change to
+        # both.
+        if [ -n "$ref" ]; then
+          if [ -n "$schemas" ] && [ -d "$schemas" ]; then schemas=$(cd "$schemas" && pwd); fi
+          cd "$dir" 2>/dev/null || { echo "backlog check: $dir is no directory" >&2; exit 2; }
+          dir=.
+          at=$(git rev-parse --verify -q "$ref^{commit}") || { echo "backlog check: $ref is no commit of $(pwd)" >&2; exit 2; }
+          if [ "$at" != "$(git rev-parse HEAD)" ] || [ -n "$(git --no-optional-locks status --porcelain)" ]; then
+            common=$(git rev-parse --path-format=absolute --git-common-dir)
+            main=$(printf '%s' "$common" | sed 's|/[.]git$||')
+            tree=$(mktemp -d "$main-merge-docs.XXXXXX")
+            git -C "$main" worktree add -q --no-checkout --detach "$tree" "$at"
+            if [ -d "$common/git-crypt" ]; then
+              own=$(git -C "$tree" rev-parse --path-format=absolute --git-dir)
+              [ -e "$own/git-crypt" ] || ln -s "$common/git-crypt" "$own/git-crypt"
+            fi
+            git -C "$tree" checkout -q
+            cd "$tree"
+          fi
+        fi
         if [ -z "$schemas" ]; then
           for s in .sdlc-manager/schemas plugin/schemas; do
             if [ -d "$s" ]; then schemas=$s; break; fi
@@ -519,3 +547,10 @@ tools:
         position: 2
         source: $from(seed).schemas
         optional: true
+        default: "-"
+      - field: ref
+        positional: true
+        position: 3
+        source: $from(seed).ref
+        optional: true
+        default: "-"

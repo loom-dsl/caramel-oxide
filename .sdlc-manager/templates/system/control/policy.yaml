@@ -31,14 +31,17 @@ escalation:
   slip_releases: 2
   evidence_age_days: 7
 releases:
+  # semver takes the bump the commits since the latest tag call for; date
+  # numbers a release 0.YYYYMMDD.N, its UTC day and a count from 0.
   scheme: semver
   breaking: major-and-minor-before-1.0
   tag_format: '{artifact}/v{version}'
-  # An artifact whose consumers pin another form of tag takes its own, with
-  # {version}, and without {artifact} only when its repository releases no
-  # other artifact:
+  # An artifact numbered or tagged in its own way takes its own scheme,
+  # tag_format, or both, the format with {version}, and without {artifact}
+  # only when its repository releases no other artifact:
   # artifacts:
   #   <artifact>:
+  #     scheme: date
   #     tag_format: 'v{version}'
 architecture_checks: warn
 area_checks: warn

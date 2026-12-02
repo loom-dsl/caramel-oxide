@@ -8,7 +8,7 @@
 # critic's find -printf runs on GNU find alone.
 kind: tool-declaration
 schema_version: 1
-unit: sdlc-manager-corpus-audit-ref-scan
+unit: sdlc-manager-corpus-critic-ref-scan
 imports:
   - ref-scan-types.yaml
 tools:
@@ -53,9 +53,9 @@ tools:
       - jurist-ref-scan
     visibility: internal
     signature:
-      input: builtin.Message<sdlc-manager-corpus-audit-ref-scan-types.JuristRefScanInput>
+      input: builtin.Message<sdlc-manager-corpus-critic-ref-scan-types.JuristRefScanInput>
       emits:
-        - {signal: ToolDone, message: builtin.Message<sdlc-manager-corpus-audit-ref-scan-types.JuristRefScanOutput>}
+        - {signal: ToolDone, message: builtin.Message<sdlc-manager-corpus-critic-ref-scan-types.JuristRefScanOutput>}
         - {signal: ToolFailed, message: builtin.Message<builtin.ExecResult>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     description: Externally scan one ref_check target and its declared inventories.

@@ -1,7 +1,9 @@
-# The checks the parent's specification-corpus audit gates this corpus on.
-# The audit binds docs/corpus-charter.yaml relative to the directory it
-# audits, so this file decides what gates here. The init profile wrote it with the
-# checks a new corpus passes; add a check here as the corpus grows into it.
+# The checks the corpus audit gates this corpus on. The check profile, which is
+# the corpus gate, runs the audit over every docs/ the repository holds, and the
+# merge runs it over each one a branch changes. Each docs/ has its own
+# corpus-charter.yaml, so this file decides what gates here. The init profile
+# wrote it with the checks a new corpus passes; add a check here as the corpus
+# grows into it. The doctor refreshes it while nobody has edited it.
 id: program-corpus-charter
 title: Program Specification Corpus Checks
 checks:

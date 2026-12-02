@@ -21,7 +21,7 @@ Specifications lead implementation. A new skill or a change to one starts with a
 <!-- article: D2 -->
 ### D2 - Every file is Markdown with tags
 
-Every file is Markdown with marker tags. Structured artifacts use the format the pinned declarative-agents release declares (its eng10): VISION, ARCHITECTURE, SPECIFICATIONS, road-map, SRDs, use cases, test suites, semantic models, config formats, constitutions including this one, engineering guidelines, and a program's hierarchy documents (themes, initiatives, epics, features, and stories), which are SRDs in that format. A document holds only the fields the pinned release declares, in its order; data the process needs that no field is named for goes in the declared field the schema below names for it. scrum-master's configuration files are config documents (D11). Prose a person reads start to finish is Markdown under docs/guides, except a program repository's orientation files, which the init and onboard profiles write where a first-time reader looks: README.md and AGENTS.md at the root and a README.md in each hierarchy folder and in docs/engineering/ (srd043 R1.6, R2.4). Four files are not Markdown because a consumer outside this corpus requires their format: docs/external-checkouts.yaml, which mage audit writes for one run and git ignores; docs/corpus-charter.yaml, which the corpus audit executes; plugin/plugin.json, which the Agent Plugins 1.0 standard names; and .golangci.yml, which the repository's lint gate reads by path. A program repository the init profile lays down also keeps docs/external-pins.yaml, pinning the release of this repository its corpus follows (srd043 R3.3); this corpus needs none while the format library and the audit are siblings in this repository (GH-190), and keeps one, read by path, when it builds against a pinned runtime release instead (GH-2754, GH-2763). The declarative-agents profiles under plugin/agents/ are YAML for the same reason: the pinned runtime reads them (D14).
+Every file is Markdown with marker tags. Structured artifacts use the format the pinned declarative-agents release declares (its eng10): VISION, ARCHITECTURE, SPECIFICATIONS, road-map, SRDs, use cases, test suites, semantic models, config formats, constitutions including this one, engineering guidelines, and a program's hierarchy documents (themes, initiatives, epics, features, and stories), which are SRDs in that format. A document holds only the fields the pinned release declares, in its order; data the process needs that no field is named for goes in the declared field the schema below names for it. sdlc-manager's configuration files are config documents (D11). Prose a person reads start to finish is Markdown under docs/guides, except a program repository's orientation files, which the init and onboard profiles write where a first-time reader looks: README.md and AGENTS.md at the root and a README.md in each hierarchy folder and in docs/engineering/ (srd043 R1.6, R2.4). Four files are not Markdown because a consumer outside this corpus requires their format: docs/external-checkouts.yaml, which a person writes to name where this host holds another repository and git ignores; docs/corpus-charter.yaml, whose checks the check's corpus audit gates on; plugin/plugin.json, which the Agent Plugins 1.0 standard names; and .golangci.yml, which the repository's lint gate reads by path. A program repository the init profile lays down also keeps docs/external-pins.yaml, pinning the release of this repository its corpus follows (srd043 R3.3); this corpus needs none while the format library and the audit are siblings in this repository (GH-190), and keeps one, read by path, when it builds against a pinned runtime release instead (GH-2754, GH-2763). The declarative-agents profiles under plugin/agents/ are YAML for the same reason: the pinned runtime reads them (D14).
 
 <!-- article: D3 -->
 ### D3 - Traceability
@@ -46,7 +46,7 @@ No document names a person, an organization, a product, or a project. Examples u
 <!-- article: D7 -->
 ### D7 - Same corpus at every level
 
-Every repository of a program, at system, subsystem, component, or test-subsystem level, carries the same docs/ corpus: SRDs, a road-map, and this constitution, checked by the same audit. Levels differ only by which SRDs their owner writes. Repository layout is declared, not inferred: a subsystem SRD names its components by repository URL and path, and an environment is an SRD in the test-subsystem repository.
+Every repository of a program, at system, subsystem, component, or test-subsystem level, carries the same docs/ corpus: SRDs, a road-map, and this constitution, checked by the same gate: the check profile, which runs the backlog check and then the corpus audit, the specification critic over every corpus the repository holds (docs/guides/corpus-audit.md). The merge runs both on a change to a corpus. Levels differ only by which SRDs their owner writes. Repository layout is declared, not inferred: a subsystem SRD names its components by repository URL and path, and an environment is an SRD in the test-subsystem repository.
 
 <!-- article: D8 -->
 ### D8 - Acceptance criteria name their evidence
@@ -66,7 +66,7 @@ Every step a program can do is a word: fetching facts, deriving state, filing an
 <!-- article: D11 -->
 ### D11 - Configuration is Markdown with tags
 
-A configuration file scrum-master reads is a config document: Markdown with frontmatter (id, title) and marker tags, read by internal/corpus and decoded into the settings it holds. Each setting is a field, a field marker above a heading; a level 2 field is a top-level setting, and a field one level below another is a setting inside it. A field whose children are fields holds a mapping. A field whose children are records, a kind marker with an id above a heading, holds a list: each record is a mapping of its child fields with its id as name. A field with no children holds a value: a table is a list of mappings, one per row keyed by the header; a bullet list is a list of values; any other text is one value. Values read as integers, true or false, or text, and None is empty. The parent declares no type for these files, so a gate test in mage audit reads every config document in the repository, and each config format names its fields (schema.config_document).
+A configuration file sdlc-manager reads is a config document: Markdown with frontmatter (id, title) and marker tags, read by internal/corpus and decoded into the settings it holds. Each setting is a field, a field marker above a heading; a level 2 field is a top-level setting, and a field one level below another is a setting inside it. A field whose children are fields holds a mapping. A field whose children are records, a kind marker with an id above a heading, holds a list: each record is a mapping of its child fields with its id as name. A field with no children holds a value: a table is a list of mappings, one per row keyed by the header; a bullet list is a list of values; any other text is one value. Values read as integers, true or false, or text, and None is empty. The parent declares no type for these files, so a magefile test, which the merge checks run, reads every config document in the repository, and each config format names its fields (schema.config_document).
 
 <!-- article: D12 -->
 ### D12 - Future releases hold direction
@@ -76,17 +76,17 @@ An SRD whose release is not the next one holds its problem, goals, non-goals, an
 <!-- article: D13 -->
 ### D13 - The trunk is the monorepo
 
-Decided 2026-10-22 (GH-189) and landed with GH-190: scrum-master is an application of this repository, applications/scrum-master, imported with its history. There is no parent to track from outside — the format library, the runtime, and this corpus are siblings at one tag, mage audit runs the sibling agent built from agent-core, and a document problem the format cannot express is solved by changing the format here. Program repositories remain satellites by design: each pins this repository's release in its docs/external-pins.yaml and vendors that release's profiles in .scrum-master, which install.sh's agent runs (GH-34); inside this repository the sibling is the release and nothing downloads.
+Decided 2026-10-22 (GH-189) and landed with GH-190: sdlc-manager is an application of this repository, applications/scrum-master, imported with its history. There is no parent to track from outside — the format library, the runtime, and this corpus are siblings at one tag, the corpus audit runs the sibling agent built from agent-core, and a document problem the format cannot express is solved by changing the format here. Program repositories remain satellites by design: each pins this repository's release in its docs/external-pins.yaml and vendors that release's profiles in .sdlc-manager, which install.sh's agent runs (GH-34); inside this repository the sibling is the release and nothing downloads.
 
 <!-- article: D14 -->
 ### D14 - A skill is a profile
 
-A skill's workflow is a declarative-agents profile under plugin/agents/<name>/: the machine's states are the skill's steps, its tools are the words the skill runs with --json, which the agent serves in its own process (GH-27), a word's refusal is a terminal state carrying the word's reason, and the model acts only in the machine's work state, extending D10 from instruction to enforcement. The profile is the source of truth: mage audit validates every shipped profile with the pinned runtime's --validate-config, and the skill install renders such a skill's SKILL.md from its machine, so an agent that does not run the runtime follows the same steps the runtime executes. D10's 50-line limit binds authored skill scripts; a rendered SKILL.md is generated data, bounded by its machine. implement was the pilot (GH-135); the remaining five converted on its evidence (GH-198). Every word a model profile runs also has a model-free profile of its own, which the model skill names, so a coding agent without a model does the model's part and runs each word through the agent (GH-48). Every profile ships and is vendored, but install writes a roster, not a skill per profile: the workflows a person starts and four group skills naming the single-word profiles a person runs now and then, so the agent's context carries a few skills a request can find rather than every step (srd037 R1.5, GH-2749). The agent serves the words to any profile that names their binary: that is intended, and a program may vendor profiles of its own beside the shipped ones. A profile routes a guide into its model's context with a word as the state before the model's first step: scrum-master backlog guide --with-request reads the run's request from command state ($from(seed), which the agent publishes for a command-line request as for a served one) and prints the guide then the request, the model's first message, so the guide is current with the release and the wiring is visible in the machine; specify and tasks route plan-vs-architecture this way (GH-59). Pasting a guide into a system prompt was rejected because the copy goes stale, and a profile-schema field because it would change agent-core's profile contract for one consumer.
+A skill's workflow is a declarative-agents profile under plugin/agents/<name>/: the machine's states are the skill's steps, its tools are the words the skill runs with --json, which the agent serves in its own process (GH-27), a word's refusal is a terminal state carrying the word's reason, and the model acts only in the machine's work state, extending D10 from instruction to enforcement. The profile is the source of truth: the magefile tests, a merge check, hold every shipped profile to the pinned runtime's --validate-config, and the skill install renders such a skill's SKILL.md from its machine, so an agent that does not run the runtime follows the same steps the runtime executes. D10's 50-line limit binds authored skill scripts; a rendered SKILL.md is generated data, bounded by its machine. implement was the pilot (GH-135); the remaining five converted on its evidence (GH-198). Every word a model profile runs also has a model-free profile of its own, which the model skill names, so a coding agent without a model does the model's part and runs each word through the agent (GH-48). Every profile ships and is vendored, but install writes a roster, not a skill per profile: the workflows a person starts and four group skills naming the single-word profiles a person runs now and then, so the agent's context carries a few skills a request can find rather than every step (srd037 R1.5, GH-2749). The agent serves the words to any profile that names their binary: that is intended, and a program may vendor profiles of its own beside the shipped ones. A profile routes a guide into its model's context with a word as the state before the model's first step: sdlc-manager backlog guide --with-request reads the run's request from command state ($from(seed), which the agent publishes for a command-line request as for a served one) and prints the guide then the request, the model's first message, so the guide is current with the release and the wiring is visible in the machine; specify and tasks route plan-vs-architecture this way (GH-59). Pasting a guide into a system prompt was rejected because the copy goes stale, and a profile-schema field because it would change agent-core's profile contract for one consumer.
 
 <!-- article: D15 -->
 ### D15 - The architecture names a subsystem before its plan
 
-ARCHITECTURE declares the intended state and release tags hold the actual state, so the plan is the difference between them, and each hierarchy document names the components it moves in its architecture context item (GH-55, docs/guides/plan-vs-architecture.md). A parent repository's ARCHITECTURE therefore names a subsystem before any hierarchy document exists in that subsystem's repository: a plan cannot transition what the architecture has not declared. scrum-master doctor enforces the order where it can read the system repository beside a subsystem one (srd045 R6.4, GH-56). A component declared ahead of any plan on purpose writes its status field beginning Deferred, with the reason after it, and the gate treats it as intended, drawing no warning however its text changes, and never as built (srd045 R6.3).
+ARCHITECTURE declares the intended state and release tags hold the actual state, so the plan is the difference between them, and each hierarchy document names the components it moves in its architecture context item (GH-55, docs/guides/plan-vs-architecture.md). A parent repository's ARCHITECTURE therefore names a subsystem before any hierarchy document exists in that subsystem's repository: a plan cannot transition what the architecture has not declared. sdlc-manager doctor enforces the order where it can read the system repository beside a subsystem one (srd045 R6.4, GH-56). A component declared ahead of any plan on purpose writes its status field beginning Deferred, with the reason after it, and the gate treats it as intended, drawing no warning however its text changes, and never as built (srd045 R6.3).
 
 <!-- field: schema | form: "tree" -->
 ## Schema
@@ -131,6 +131,23 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
     1. use_case_index
     1. test_suite_index
     1. coverage_gaps
+  - use_case_index_columns:
+    1. id
+    1. title
+    1. release
+    1. summary (optional)
+    1. status
+    1. test_suite (the test suite that validates it)
+    1. path
+  - test_suite_index_columns:
+    1. id
+    1. title
+    1. release
+    1. summary (optional)
+    1. test_case_count
+    1. traces (the use cases it validates)
+    1. status (optional)
+    1. path
   - purpose: Indexes the corpus and records known coverage gaps.
 - sprint_end_summary:
   - location: docs/sprint-ends/RELEASE.md in each repository whose sprint-end issue closes the period
@@ -145,8 +162,17 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
   - program_release_fields:
     - deliverables: the initiative items the release proves, inNNN-short-name#Rn.m (objNNN-short-name#Rn.m for an objective document), listed before release
     - release.publication: tag (the release tag Cites lines pin) and milestone, as tree items
+  - release_fields:
+    1. deliverables (program_release_fields)
+    1. srds (the SRDs the release assigns)
+    1. semantic_models (the semantic models it assigns)
+    1. config_formats (the config formats it assigns)
+    1. use_cases (the use cases it assigns, each an id or a record of its id, summary, status, and priority)
+    1. release (program_release_fields)
+    1. test_suites (the test suites that prove it, each an id or a record of its id, summary, and status)
+    1. proof (the commands that prove it, its gate and its test suites' targets)
   - release_statuses: specified (planned), implemented (built and proven by its test suite), released (tagged and handed off); the corpus gate refuses any other (srd045 R8.2)
-  - purpose: Assigns SRDs and use cases to releases and status values. In a program's system repository a release also names the initiative items it proves and its tag and milestone, in program_release_fields (srd034 R3.1).
+  - purpose: Assigns SRDs, semantic models, config formats, use cases, and the test suites that prove them to releases and status values, in release_fields, the order a release lists them in. In a program's system repository a release also names the initiative items it proves and its tag and milestone, in program_release_fields (srd034 R3.1).
 - srd:
   - location: docs/specs/software-requirements/srdNNN-short-name.md
   - required_fields:
@@ -185,13 +211,14 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
   - context_items:
     1. owner
     1. scrum_repository (optional)
+    1. initiative (optional)
   - implementation_targets_columns:
     1. name
     1. repository
     1. path
   - implementation_targets_empty: an SRD whose repositories are not registered yet writes the field as None under the field marker's form "empty list", the format's empty table; an empty table with only its header is not canonical, and doctor rewrites it to that form
   - numbering: same as srd
-  - purpose: Declares one subsystem, its owner (a Product Owner, the owner item of context), and its components, each a row of implementation_targets by repository URL and path. Component label values (component::<name>) come from these rows. The optional scrum_repository context item names the team's planning repository, apart from its code, where its features, stories, Sprint Goals, sprint-end summaries, status reports, and team rollup live, and whose issues carry its first component's label; without it the team plans in its first component's repository, beside its code (GH-2738). A team with a scrum repository and no code repository yet lists its components with the scrum repository as their repository, until a code repository takes each row (GH-2745). The system SRD the init profile writes has the same two fields, declaring the system repository a component of the program owned by the technical program manager.
+  - purpose: Declares one subsystem, its owner (a Product Owner, the owner item of context), and its components, each a row of implementation_targets by repository URL and path. Component label values (component::<name>) come from these rows. The optional scrum_repository context item names the team's planning repository, apart from its code, where its features, stories, Sprint Goals, sprint-end summaries, status reports, and team rollup live, and whose issues carry its first component's label; without it the team plans in its first component's repository, beside its code (GH-2738). A team with a scrum repository and no code repository yet lists its components with the scrum repository as their repository, until a code repository takes each row (GH-2745). The optional initiative context item names the initiative document a repository of the initiative role holds the epics and features of, inNNN-short-name, which onboard writes and the program registry reads; such a repository releases nothing, so plan files it no sprint-end issue (GH-2824). The system SRD the init profile writes has the same two fields, declaring the system repository a component of the program owned by the technical program manager.
 - component_srd:
   - location: docs/specs/software-requirements/srdNNN-short-name.md in the repository the component's implementation_targets row names, named for the component
   - required_fields:
@@ -240,7 +267,7 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
   - purpose: The vertical and horizontal links of the planning hierarchy, written as context items of each hierarchy document; an issue carries the same links as body lines (srd007). Progress rolls up through parent, never through anchors.
 - theme:
   - location: docs/specs/themes/thNNN-short-name.md in the system repository; the folder's README.md, which the init and onboard profiles write, explains the level and is not itself a hierarchy document
-  - format: an SRD in the pinned release's Markdown format (D2), as every hierarchy document is; scrum-master's format tools read it with the release's SRD declaration
+  - format: an SRD in the pinned release's Markdown format (D2), as every hierarchy document is; sdlc-manager's format tools read it with the release's SRD declaration
   - required_fields:
     1. id
     1. title
@@ -319,6 +346,8 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
     1. retired
   - context_items:
     1. owner
+    1. issue (optional)
+    1. issue_url (optional)
     1. horizon
     1. parent
     1. blocked_by
@@ -328,7 +357,7 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
     1. architecture
   - numbering: same as srd; each requirement group is one capability
   - acceptance_criteria_fields: same as srd
-  - purpose: A large body of work spanning several sprints, typically one to three months, owned by a Product Owner. Its parent is an initiative; features and stories name it as theirs, and its progress is the share of its descendants' story points done (srd045). Not a unit of work (D4) and not a tracker object.
+  - purpose: A large body of work spanning several sprints, typically one to three months, owned by a Product Owner. Its parent is an initiative; features and stories name it as theirs, and its progress is the share of its descendants' story points done (srd045). While it is open, its mirror in the tracker is recorded in the optional issue context item, the issue as project#iid, and issue_url, its web address, which sdlc-manager backlog epic-issues writes (srd045 R2.7). Not a unit of work (D4) and not a tracker object.
 - feature:
   - location: docs/specs/features/ftNNN-short-name.md in the owning team's repository; the folder's README.md, which the init and onboard profiles write, explains the level and is not itself a hierarchy document
   - format: an SRD in the pinned release's Markdown format (D2)
@@ -466,14 +495,14 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
   - required_fields:
     1. id
     1. title
-  - purpose: A configuration file scrum-master reads, in the form D11 states; each config format names its settings.
+  - purpose: A configuration file sdlc-manager reads, in the form D11 states; each config format names its settings.
 - corpus_charter:
   - location: docs/corpus-charter.yaml
   - required_fields:
     1. id
     1. title
     1. checks
-  - purpose: Names the specification-corpus checks the parent's corpus audit gates on in this repository (docs/guides/corpus-audit.md).
+  - purpose: Names the specification-corpus checks the check's corpus audit gates the corpus on (docs/guides/corpus-audit.md). Every docs/ the repository holds, one below the root too, has its own.
 - external_pins:
   - location: docs/external-pins.yaml
   - required_fields:
@@ -483,7 +512,7 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
   - location: docs/external-checkouts.yaml
   - required_fields:
     1. checkouts
-  - purpose: Points each parent repository at the downloaded release's source for one audit run; written and removed by mage audit and ignored by git, or written by a person to override the location.
+  - purpose: Points each parent repository at the checkout of it on this host, where the corpus audit finds none beside this repository; written by a person and ignored by git.
 - engineering_guideline:
   - location: docs/engineering/engNN-short-name.md
   - required_fields:

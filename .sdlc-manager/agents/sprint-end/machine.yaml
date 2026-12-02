@@ -4,18 +4,19 @@ kind: machine
 schema_version: 1
 name: sprint-end
 purpose: |-
-  Work the period's sprint-end issue, summarizing the period, asking the
-  owner what to change, merging the summary, and releasing on confirmation
-  (srd038 R1, R6). Use when the owner takes a sprint-end issue or asks to
-  close the period.
+  Work the sprint-end issue, summarizing the period with the owner and
+  releasing on confirmation. Use when the owner takes it or asks to close
+  the period.
 
   The sprint-end issue's Requirements are the steps; this profile names the
   word for each. The model writes only the summary; every fact comes from
-  sdlc-manager (design.md D10, srd038 R1). The input is the project path, the
+  sdlc-manager (design.md D10, srd038 R1, R6). The input is the project path, the
   sprint-end issue, the program's system repository, a central reports
   checkout where the program still keeps one, the
-  period's first and last ISO weeks, and the artifact the repository
-  releases. A question the skill allows is asked in the conversation that
+  period's first and last weeks, and the artifact the repository
+  releases. The weeks are those that start in the period its milestone
+  dates, each on the weekday the program's sprint starts on, named for the
+  ISO week of its first day (GH-351); a one-week sprint's first is its last. A question the skill allows is asked in the conversation that
   invoked it.
 
   Once the run ends in Done, the summary's branch is pushed. Finish with

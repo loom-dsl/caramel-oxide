@@ -8,6 +8,8 @@ tools:
   - release_request
   - read_control
   - release_policy
+  - read_code
+  - release_checks
   - local_tags
   - remote_tags
   - release_latest

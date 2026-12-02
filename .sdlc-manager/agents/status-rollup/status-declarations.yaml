@@ -102,6 +102,7 @@ tools:
           level: $from(call).parameters.level
           date: $from(call).parameters.date
           dir: $from(call).parameters.dir
+          control: $from(call).parameters.control
   - name: reports_validate
     type: builtin
     init: self_invoke

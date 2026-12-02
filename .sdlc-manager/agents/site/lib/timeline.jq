@@ -65,9 +65,10 @@ def deps:
 def span_obj: if . == null then null else {start: .start} + opt("end"; .end) end;
 
 # make: the timeline (timeline.Make) from {as_of, today, docs, releases,
-# done, landed, goals, issues}.
+# done, landed, goals, issues, sprint}, the sprint as program_sprint reads it.
 def make:
   . as $in
+  | ($in.sprint // ({} | program_sprint)) as $sprint
   | ($in.releases // []) as $releases
   | ($releases | map({key: .version, value: .}) | from_entries) as $by_version
   | ($in.docs | map({key: .id, value: .}) | from_entries) as $by_id
@@ -76,7 +77,7 @@ def make:
   | def horizon($id):
       (reduce range(0; 64) as $_ ({id: $id, seen: {}, found: null};
         if .found != null or .id == null or .id == "" or $by_id[.id] == null or .seen[.id] then .
-        else ($by_id[.id].horizon | week_range) as $w
+        else ($by_id[.id].horizon | week_range($sprint)) as $w
           | .seen[.id] = true
           | if $w != null then .found = $w else .id = $by_id[.id].parent end
         end) | .found);
@@ -106,7 +107,7 @@ def make:
           | del(.release_pick)
           | (if .planned == null then .planned = horizon($d.id) else . end)
         else
-          ($d.horizon | week_range) as $own
+          ($d.horizon | week_range($sprint)) as $own
           | ($children[$d.id] // []) as $kids
           | reduce $kids[] as $k ({it: ., under: null, done: 0, agreed: 0};
               item($k; $seen + {($id): true}) as $c
@@ -153,13 +154,15 @@ def item_out:
 
 def release_out: {version, status} + opt("tag"; .tag) + opt("milestone"; .milestone) + opt("items"; .items) + opt("sprint"; .sprint | span_obj);
 
-# releases(road_map; milestones): the road map's releases on the sprint
+# releases(milestones; sprint): the road map's releases on the sprint
 # axis, each sprint from the ISO weeks its milestone names, else the dates
-# of the program's milestone of that title (Releases).
-def releases($milestones):
+# of the program's milestone of that title (Releases). Where the program sets
+# its sprint, the milestone's own dates come first (GH-351), so a period
+# dated under another setting keeps its days.
+def releases($milestones; $sprint):
   [(.releases // [])[]
    | {version: (.version | str), status: (.status | str), tag: (.release.publication.tag | str), milestone: (.release.publication.milestone | str), items: ((.deliverables // []) | map(str))}
-   | . + {sprint: ((.milestone | week_range) // ($milestones[.milestone] // null))}];
+   | . + {sprint: (($milestones[.milestone] // null) as $dated | (.milestone | week_range($sprint)) as $named | if $sprint.set then $dated // $named else $named // $dated end)}];
 
 # implemented(target; own; system; name): the story an issue's Implements
 # line names, as the facts name it (implemented).
@@ -239,7 +242,7 @@ def facts($s):
   | ($own | map({key: .id, value: true}) | from_entries) as $ours
   | (if $s.as_of == "" then ($s.team_docs | map(doc) | team_graph($s.teams; $ours)) else [] end) as $team
   | (if $s.as_of == "" and $s.arch_now != null then
-       architecture_view({now: $s.arch_now, shipped: $s.arch_shipped, tag: $s.arch_tag, docs: $own,
+       architecture_view({sprint: ($s.policy | program_sprint), now: $s.arch_now, shipped: $s.arch_shipped, tag: $s.arch_tag, docs: $own,
          done: ([$s.ends[] | .stories_done[]? | if contains("#") then split("#")[1:] | join("#") else . end]),
          releases: ($s.road_map.releases // []),
          copies: ($s.team_docs | map(doc | .raw_parent = .parent)),
@@ -248,14 +251,15 @@ def facts($s):
      else null end) as $view
   | ($own + $team) as $docs
   | ($s.issues | {issues: ., group: ($reg.group // ""), projects: ($reg.projects // [""]), scrums: ($reg.teams // [])} | tracker) as $t
-  | ($s.road_map // {} | releases($s.milestones // {})) as $releases
+  | ($s.policy | program_sprint) as $sprint
+  | ($s.road_map // {} | releases($s.milestones // {}; $sprint)) as $releases
   | (reduce $docs[] as $d ({sources: {}, paths: {}};
        if $d.root == "" then .
        else .paths[$d.id] = $d.rel | ($d.origin | blob_base($s.web_base)) as $b | if $b != "" then .sources[$d.id] = $b + $d.rel else . end end)) as $where
   | {as_of: $s.as_of, today: $s.today, docs: $docs, releases: $releases,
      done: (if $s.as_of == "" then done($s.ends; $s.team_ends) else done($s.ends; []) end),
      landed: ($s.ends | map({key: .release, value: .landed}) | map(select(.value != "")) | from_entries),
-     goals: $t.goals, issues: $t.issues, sources: $where.sources, paths: $where.paths}
+     goals: $t.goals, issues: $t.issues, sources: $where.sources, paths: $where.paths, sprint: $sprint}
   | make as $items
   | ($docs | map(select(.kind == "story" or .kind == "epic") | {key: .id, value: .issues}) | from_entries) as $records
   | ($items | map(. + (if ($records[.id] // {}) | length > 0 then {ledger: ($records[.id] | to_entries | sort_by(.key) | map(
@@ -369,7 +373,8 @@ def facts($s):
       | ($pf.rows + [$rf.named | keys[] | . as $u | select([$pf.rows[] | .username] | index([$u]) | not) | {username: .}]) as $rows
       | ($rows | map(.reviews = ((.reviews // []) + ($rf.reviews[.username] // [])) | .wrote = ($rf.wrote[.username] // []))
          | sort_by(.username) | map({username} + opt("scrums"; .scrums) + opt("epics"; .epics) + opt("reviews"; .reviews) + opt("wrote"; .wrote))) as $person_rows
-      | {today: $s.today, releases: ($releases | map(release_out)), items: ($rf.items | map(item_out))}
+      | {today: $s.today} + (if $sprint.set then {sprint: {length_days: $sprint.length_days, start_weekday: $sprint.start_weekday}} else {} end)
+        + {releases: ($releases | map(release_out)), items: ($rf.items | map(item_out))}
         + opt("unread"; $s.unread // [])
         + opt("teams"; $teams | map({name, subsystem, owner, components, repositories, scrum} + (if .apart then {apart} else {} end) + opt("initiative"; .initiative) + opt("url"; .url) + (if .vision then {vision} else {} end) + (if .form == "md" then {form} else {} end)))
         + (if $people == null and $pf.rows == [] and $person_rows == [] then {} else opt("people"; $person_rows) end)

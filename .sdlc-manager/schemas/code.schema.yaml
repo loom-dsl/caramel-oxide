@@ -1,0 +1,64 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# control/code as YAML (sdlc-manager#371): a config document's id and title
+# (design.md config_document), then the settings config format code names, in
+# its order. A directory's keys, and a language's, follow the order of
+# properties here, which is the order the gates run the commands in.
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Code
+description: The directories of each repository that hold code, each with its language and the commands that build, test, and validate it.
+type: object
+required: [id, title, version]
+properties:
+  id: {const: code}
+  title: {$ref: common.schema.yaml#/$defs/name}
+  version: {$ref: common.schema.yaml#/$defs/config_version}
+  languages:
+    description: >-
+      The program's own languages, by name, and its changes to those the
+      release ships in templates/languages.yaml, of which it replaces the
+      commands it sets.
+    type: object
+    propertyNames: {pattern: '^[a-z0-9][a-z0-9+._-]*$'}
+    additionalProperties:
+      type: object
+      minProperties: 1
+      properties:
+        build: {$ref: '#/$defs/command'}
+        test: {$ref: '#/$defs/command'}
+        validate: {$ref: '#/$defs/command'}
+      additionalProperties: false
+  repositories:
+    description: Each repository's directories, by its owner/name.
+    type: object
+    propertyNames: {pattern: '^[^/\s]+(/[^/\s]+)+$'}
+    additionalProperties:
+      type: array
+      minItems: 1
+      items: {$ref: '#/$defs/directory'}
+additionalProperties: false
+$defs:
+  command:
+    description: What sh runs in the directory; empty runs nothing, dropping the language's command.
+    type: string
+  path:
+    description: A path inside the repository, from its root, without a slash at either end; . is the root.
+    type: string
+    pattern: '^(\.|([^/.][^/]*|\.[^/.][^/]*|\.\.[^/]+)(/([^/.][^/]*|\.[^/.][^/]*|\.\.[^/]+))*)$'
+  directory:
+    description: One directory, its language, and the commands it sets itself in place of the language's.
+    type: object
+    required: [directory, language]
+    properties:
+      directory: {$ref: '#/$defs/path'}
+      language: {$ref: common.schema.yaml#/$defs/name}
+      build: {$ref: '#/$defs/command'}
+      test: {$ref: '#/$defs/command'}
+      validate: {$ref: '#/$defs/command'}
+      watches:
+        description: Other paths of the repository whose change runs the directory's checks too, such as docs where its tests read the documents.
+        type: array
+        minItems: 1
+        items: {$ref: '#/$defs/path'}
+    additionalProperties: false

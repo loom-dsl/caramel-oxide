@@ -58,6 +58,7 @@ types:
         pinned: {type: string}
         drift: {type: array, items: {type: string}, description: What a run would change.}
         drifted: {type: string, description: '"true" when there is drift.'}
+        advice: {type: array, items: {type: string}, description: 'What a person may move, such as merge checks into control/code.yaml; it is no drift, and nothing writes it.'}
         writes: {type: array, items: {type: object}}
   - name: ApplyInput
     schema:
@@ -78,4 +79,5 @@ types:
         pinned: {type: string}
         drift: {type: array, items: {type: string}}
         drifted: {type: string}
+        advice: {type: array, items: {type: string}}
         dry_run: {type: boolean}

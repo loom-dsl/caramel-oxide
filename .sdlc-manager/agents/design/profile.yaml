@@ -3,7 +3,8 @@
 # The design skill as a declarative-agents profile (GH-58, design.md D14,
 # srd047): the machine around the one model step, words as its tools, the
 # model acting only in the Design state. sdlc-manager install renders the SKILL.md from this
-# machine, and mage audit validates the profile at the pin.
+# machine, and the
+# magefile tests validate the profile on agent-kernel.
 kind: agent-profile
 schema_version: 1
 name: design

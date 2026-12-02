@@ -4,10 +4,9 @@ kind: machine
 schema_version: 1
 name: tasks
 purpose: |-
-  Break a level into the units below it (srd022), a release into one Sprint
-  Goal per team or a story chosen at Sprint Planning into the issues that
-  execute it. Use when the technical program manager pushes agreed
-  initiatives downstream, or a Developer turns a chosen story into issues.
+  Break a release into a Sprint Goal per team, or a chosen story into its
+  issues. Use to push agreed initiatives downstream or file a story's
+  issues.
 
   Invoking this profile is the decision to file the units below. Filing is a
   word; the model writes only what the words cannot compute, and nothing is

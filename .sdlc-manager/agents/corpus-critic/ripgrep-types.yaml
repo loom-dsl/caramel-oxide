@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The types of consistency-scan.yaml's tools (srd065).
+# The types of ripgrep.yaml's tools (srd065).
 kind: tool-declaration
 schema_version: 1
-unit: sdlc-manager-corpus-audit-consistency-scan-types
+unit: sdlc-manager-corpus-critic-ripgrep-types
 types:
-  - name: JuristConsistencyScanInput
+  - name: JuristRgInput
     schema:
       properties:
         exclude_glob:
@@ -14,12 +14,13 @@ types:
           type: string
         path:
           type: string
-        source_glob:
+        query:
           type: string
       required:
+        - query
         - path
       type: object
-  - name: JuristConsistencyScanOutput
+  - name: JuristRgOutput
     schema:
       properties:
         exit_code:

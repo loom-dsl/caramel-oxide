@@ -68,7 +68,7 @@ terminal_states:
 signals:
 - {name: Seed, trigger: Loop initialization.}
 - {name: RequestRead, trigger: The request is read.}
-- {name: RequestRefused, trigger: 'The request names a malformed velocity, day, end date, or artifact.'}
+- {name: RequestRefused, trigger: 'The request names a malformed velocity, day, start or end date, or artifact.'}
 - {name: ControlRead, trigger: The control files are read.}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
 - {name: SourcesRead, trigger: 'The release, its initiatives, the subsystem SRDs, and the epics are read at the tag.'}

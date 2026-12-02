@@ -9,10 +9,12 @@ purpose: |-
   report answers. Use when a status-report skill drafts the week's report.
 
   This machine has no model state and no sdlc-manager binary (st016,
-  sdlc-manager#43): one declaration over sh, gh, yq, and jq, which reads
-  the repository's status/reports/ of this quarter and the last on GitHub.
-  The request names the repository the person reports in (project), the
-  person (user; the caller when empty), and a day of this week (date).
+  sdlc-manager#43): declarations over sh, gh, yq, and jq, which read the
+  repository's status/reports/ of this quarter and the last on GitHub. The
+  request names the repository the person reports in (project), the person
+  (user; the caller when empty), a day of this week (date), and the system
+  checkout (control) and its ref, whose sprint says which weekday a week
+  starts on (GH-351).
 configuration:
   machine: plugin/agents/reports-previous/machine.yaml
   tools: plugin/agents/reports-previous/tools.yaml
@@ -22,18 +24,22 @@ invariants:
 lifecycle: |-
   1. Idle → Fields (Seed): reports_fields
   2. Fields → Request (FieldsRead): reports_request
-  3. Request → Previous (RequestRead): reports_previous
-  4. Previous → Done (PreviousRead)
+  3. Request → Control (RequestRead): read_control
+  4. Control → Weeks (ControlRead): reports_weeks
+  5. Weeks → Previous (WeeksRead): reports_previous
+  6. Previous → Done (PreviousRead)
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 2m
-  max_iterations: 7
+  max_iterations: 11
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
 - {name: Request, meaning: 'reports_request reads the run''s request.'}
+- {name: Control, meaning: 'read_control reads the program''s sprint from the system checkout''s control files.'}
+- {name: Weeks, meaning: 'reports_weeks dates the request by the program''s week.'}
 - {name: Previous, meaning: 'reports_previous reads the last report.'}
 - name: Done
   run_status: succeeded
@@ -42,7 +48,7 @@ states:
 - name: Refused
   run_status: failed
   meaning: |
-    Terminal. The request names no project, the caller is unknown, or GitHub cannot read the reports.
+    Terminal. The request names no project, the caller is unknown, or GitHub cannot read the reports, or the program's control files do not read.
 - name: Failed
   run_status: failed
   meaning: |
@@ -56,16 +62,26 @@ signals:
 - {name: FieldsRead, trigger: 'The parameters are read.'}
 - {name: RequestRead, trigger: 'The request is read.'}
 - {name: RequestRefused, trigger: 'A week or day in the request does not read.'}
+- {name: ControlRead, trigger: 'The control files are read.'}
+- {name: ControlRefused, trigger: 'The system checkout is missing or ambiguous, or a control file does not read.'}
+- {name: WeeksRead, trigger: 'The request is dated by the program''s week.'}
+- {name: WeeksRefused, trigger: 'The range of weeks ends before it starts.'}
 - {name: PreviousRead, trigger: 'The last report is read, or there is none.'}
 - {name: PreviousRefused, trigger: 'The report cannot be read, with its reason.'}
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 transitions:
 - {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
 - {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
-- {state: Request, signal: RequestRead, next: Previous, action: reports_previous, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Weeks, signal: WeeksRead, next: Previous, action: reports_previous, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
+- {state: Control, signal: ControlRefused, next: Refused}
+- {state: Control, signal: CommandError, next: Failed}
+- {state: Weeks, signal: WeeksRefused, next: Refused}
+- {state: Weeks, signal: CommandError, next: Failed}
 - {state: Previous, signal: PreviousRead, next: Done}
 - {state: Previous, signal: PreviousRefused, next: Refused}
 - {state: Previous, signal: CommandError, next: Failed}

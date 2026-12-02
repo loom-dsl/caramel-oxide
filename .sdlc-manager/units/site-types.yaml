@@ -50,11 +50,12 @@ types:
       properties:
         project: {type: string, description: 'The system repository, owner/name.'}
         artifact: {type: string, description: 'The artifact the period serves, corpus.'}
-        from: {type: string, description: 'The sprint''s first ISO week.'}
-        to: {type: string, description: 'The sprint''s last ISO week.'}
+        from: {type: string, description: 'The sprint''s first week, YYYY-Www, named for the ISO week its first day is in.'}
+        to: {type: string, description: 'The sprint''s last week, named the same way.'}
         date: {type: string, description: 'The day the site is drawn on.'}
         control: {type: string, description: 'The system checkout site_request resolved, which read_control reads (GH-284).'}
         ref: {type: string, description: 'The ref it is read at, or empty.'}
+        dry_run: {type: string, description: 'true reads each checkout as it stands and fetches nothing (GH-366).'}
   - name: SiteRender
     schema:
       description: A site word's rendered pages, for site_publish.

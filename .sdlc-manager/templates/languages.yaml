@@ -1,0 +1,39 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# Each language's commands, for a directory control/code.yaml declares in it
+# (sdlc-manager#353, #371): build, test, and validate, in the order the gates
+# run them, each what sh runs in the directory. read_code
+# (plugin/units/code.yaml) reads this file, and no word names a language, so
+# a language is added here, or for one program under languages in its
+# control/code.yaml, as these are written. An entry there replaces each
+# command it sets, and a language without a command runs none for that step.
+#
+# A gate that runs in the checkout, as the release's does, needs what a
+# command writes there ignored by git: target/, build/, a paper's PDF.
+languages:
+  go:
+    build: go build ./...
+    test: go test ./...
+    validate: go vet ./...
+  rust:
+    build: cargo build --workspace --all-targets
+    test: cargo test --workspace
+    validate: cargo clippy --workspace --all-targets -- -D warnings
+  # C and C++ build with cmake where the directory has a CMakeLists.txt, and
+  # with its makefile otherwise, whose test target runs the tests.
+  c:
+    build: if [ -f CMakeLists.txt ]; then cmake -S . -B build && cmake --build build; else make; fi
+    test: if [ -f CMakeLists.txt ]; then ctest --test-dir build --output-on-failure; else make test; fi
+  c++:
+    build: if [ -f CMakeLists.txt ]; then cmake -S . -B build && cmake --build build; else make; fi
+    test: if [ -f CMakeLists.txt ]; then ctest --test-dir build --output-on-failure; else make test; fi
+  # Python has nothing to build; its validation compiles each tracked module.
+  python:
+    test: python3 -m pytest
+    validate: git ls-files -z '*.py' | xargs -0 python3 -m py_compile
+  # The build of a document fails on an error, and its validation on a
+  # reference or citation that is not there.
+  latex:
+    build: latexmk -pdf -interaction=nonstopmode -halt-on-error
+    validate: latexmk -pdf -interaction=nonstopmode -halt-on-error -Werror -g

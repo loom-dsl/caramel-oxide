@@ -15,7 +15,8 @@
 # a release's tags are the artifact's tag_format, its own in the policy or
 # the program's, {artifact}/v{version} by default (GH-163), chosen by semantic
 # version among the checkout's and origin's tags of that form, so
-# release_latest reads them in their place.
+# release_latest reads them in their place. It does so under the policy's
+# date scheme too, whose 0.YYYYMMDD.N is a version of that form (GH-352).
 kind: machine
 schema_version: 1
 unit: sdlc-manager-release-next-machine
@@ -23,7 +24,7 @@ purpose: |-
   release next: the artifact's latest version among the checkout's and
   origin's tags, the next patch, minor, and major with their class, and
   the one the commits since the latest tag call for, or the candidate the
-  request chose.
+  request chose; under the date scheme, today's next 0.YYYYMMDD.N alone.
 params:
   - name: next_action
     type: string

@@ -93,7 +93,7 @@ types:
     schema:
       description: What git says of the branch, read before anything merges.
       type: object
-      required: [main, base, upstream, branch, ref, tip, is_base, merged, commit, has_work, docs, code, audit_reason, sdlc_manager_changed, why]
+      required: [main, base, upstream, branch, ref, tip, is_base, merged, commit, has_work, docs, code, corpora, audit_reason, sdlc_manager_changed, why]
       properties:
         main:
           description: The main checkout, the one the repository's common git dir belongs to.
@@ -129,7 +129,10 @@ types:
           description: Whether the branch changes a corpus, the top-level docs/ or one below the root, beyond the format pin, true or false.
           type: string
         code:
-          description: Whether the branch changes anything outside docs/, which the policy's merge checks test, true or false.
+          description: Whether the branch changes anything outside every corpus, which the policy's merge checks test, true or false; a docs/ below testdata, templates, or a vendored tree is no corpus.
+          type: string
+        corpora:
+          description: The corpora the branch changes, each its docs/ directory from the root with a closing slash, comma-separated, which the corpus audit reads (sdlc-manager#335); empty when it changes none.
           type: string
         audit_reason:
           description: Why the check runs or does not, as srd013 R5.3 words it.
@@ -144,7 +147,7 @@ types:
     schema:
       description: What control/policy.yaml and control/people.yaml say of a merge, each the default where absent.
       type: object
-      required: [require_approval, default_reviewer, scrum, scrum_reviewer, merge_checks, warnings]
+      required: [require_approval, default_reviewer, scrum, scrum_reviewer, merge_checks]
       properties:
         require_approval:
           description: Whether a merge needs another person's approval of the tip, true or false.
@@ -167,10 +170,6 @@ types:
             properties:
               name: {type: string}
               command: {type: string}
-        warnings:
-          description: 'One for each setting the policy holds that the merge ignores, audit_command and audit_commands, which the check replaced as the corpus gate (sdlc-manager#321).'
-          type: array
-          items: {type: string}
   - name: Reviews
     schema:
       description: The branch's open pull request and its reviews, oldest first.
@@ -236,7 +235,7 @@ types:
         merged: {type: string, description: 'Whether the base already held the branch, true or false.'}
         commit: {type: string, description: "The merge that delivered it, when merged is true."}
         audit_run: {type: boolean}
-        corpus_gate: {type: string, description: 'The corpus gate the merge ran on a docs/ change, the backlog check; empty when it ran none.'}
+        corpus_gate: {type: string, description: 'The corpus gate the merge ran on a docs/ change, the backlog check and the corpus audit; empty when it ran none.'}
         audit_reason: {type: string}
         checks: {type: array, items: {type: string}, description: 'The merge checks that ran and passed, by name.'}
         approved_by: {type: array, items: {type: string}}
@@ -244,7 +243,6 @@ types:
         already_closed: {type: array, items: {type: string}}
         message: {type: string, description: The merge commit's message.}
         require_approval: {type: string, description: "The policy's require_approval, true or false: under it the merge pushes nothing of the branch (GH-238)."}
-        warnings: {type: array, items: {type: string}, description: "The policy's warnings, each a setting the merge ignores."}
         dry_run: {type: boolean}
   - name: ReviewsInput
     schema:

@@ -15,8 +15,9 @@ unit: sdlc-manager-doctor-machine
 purpose: |-
   The doctor's plan: it reads the repository's level and the release it
   vendored, and plans the repair - the files the release lays down that are
-  missing, the managed blocks refreshed, the control files extended, and
-  each document in its schema's order - and the skills that differ, writing
+  missing, the managed blocks refreshed, the constitution and the charter
+  refreshed where nobody edited them, the control files extended, and each
+  document in its schema's order - and the skills that differ, writing
   nothing.
 params:
   - name: next_action

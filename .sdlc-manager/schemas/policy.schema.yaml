@@ -39,23 +39,6 @@ properties:
       default_reviewer:
         description: Who signs off on what no one is named to review (srd013 R11); None is no one.
         $ref: common.schema.yaml#/$defs/setting
-      audit_command:
-        description: >-
-          Ignored (sdlc-manager#321): the check is the corpus gate issue merge
-          runs on a docs/ change, and a code gate is one of merge_checks. It is
-          accepted for one release, with a warning, so a policy that sets it
-          keeps parsing.
-        deprecated: true
-        type: string
-      audit_commands:
-        description: >-
-          Ignored (sdlc-manager#321), as audit_command is: once each
-          repository's own audit command, by owner/name (GH-179). It is
-          accepted for one release, with a warning.
-        deprecated: true
-        type: object
-        additionalProperties:
-          type: string
       merge_checks:
         description: >-
           The checks the merge gates run on a branch that changes anything
@@ -124,11 +107,32 @@ properties:
       slip_releases: {$ref: common.schema.yaml#/$defs/count}
       evidence_age_days: {$ref: common.schema.yaml#/$defs/count}
     additionalProperties: false
+  sprint:
+    description: >-
+      The program's sprint (GH-351): its length, and the weekday it and each
+      report week start on. Absent, three weeks from Monday.
+    type: object
+    properties:
+      length_days:
+        description: A sprint's length in days, a whole number of weeks, so every sprint starts on the same weekday; 21 when absent.
+        type: integer
+        minimum: 7
+        multipleOf: 7
+      start_weekday:
+        description: The weekday a sprint and a report week start on; monday when absent.
+        enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+    additionalProperties: false
   releases:
     description: How a release's version is classified and tagged.
     type: object
     properties:
-      scheme: {enum: [semver]}
+      scheme:
+        description: >-
+          How releases are numbered. semver, the default, takes the bump the
+          commits since the latest tag call for; date takes 0.YYYYMMDD.N, the
+          release's UTC day and the count of the artifact's releases before
+          it that day (GH-352).
+        enum: [semver, date]
       breaking: {enum: [major, major-and-minor-before-1.0]}
       tag_format:
         description: The tag's pattern, with {artifact} and {version}.
@@ -136,17 +140,21 @@ properties:
         pattern: '\{version\}'
       artifacts:
         description: >-
-          For an artifact whose consumers pin another form of tag, by the
-          name definition_of_done gives it, its own tag_format in place of the
-          program's (GH-163). A format without {artifact} tells one artifact's
-          tags apart only in a repository that releases no other, so the
-          release words refuse it for an artifact whose repository another
-          implementation target names.
+          For an artifact numbered or tagged in its own way, by the name
+          definition_of_done gives it, its own scheme, its own tag_format, or
+          both, each in place of the program's (GH-163, GH-352). A format
+          without {artifact} tells one artifact's tags apart only in a
+          repository that releases no other, so the release words refuse it
+          for an artifact whose repository another implementation target
+          names.
         type: object
         additionalProperties:
           type: object
-          required: [tag_format]
+          minProperties: 1
           properties:
+            scheme:
+              description: How the artifact's releases are numbered.
+              enum: [semver, date]
             tag_format:
               description: The artifact's tag pattern, with {version}.
               type: string

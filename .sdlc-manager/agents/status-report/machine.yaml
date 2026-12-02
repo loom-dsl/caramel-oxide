@@ -4,9 +4,10 @@ kind: machine
 schema_version: 1
 name: status-report
 purpose: |-
-  Work a person's weekly status issue in the repository they worked in: gather the week, ask only what the tracker cannot know, write the report the person approves, and merge it (srd018 R12, R14; GH-2725). Use when a person takes their status issue or asks to write their weekly status.
+  Write and merge a person's weekly status report with them. Use when a
+  person takes their status issue or asks to write their status.
 
-  Invoking this profile takes the status issue. Every fact comes from sdlc-manager: the week's Sprint Goals and merges, last week's commitments, and where the report goes; the model asks the person only for judgment and writes only the report's words (design.md D10). The project parameter names the repository, the issue parameter the status issue. A refusal from sdlc-manager ends the run in the Refused state with the word's reason. A question the skill allows is asked in the conversation that invoked it.
+  Invoking this profile takes the status issue. Every fact comes from sdlc-manager: the week's Sprint Goals and merges, last week's commitments, and where the report goes; the model asks the person only for judgment and writes only the report's words (srd018 R12, R14; GH-2725; design.md D10). The project parameter names the repository, the issue parameter the status issue. A refusal from sdlc-manager ends the run in the Refused state with the word's reason. A question the skill allows is asked in the conversation that invoked it.
 
   Once the run ends in Done, the branch is pushed; finish with the merge
   profile, run from the issue's worktree as its own top-level run with the

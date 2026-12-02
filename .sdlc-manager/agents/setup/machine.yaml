@@ -4,13 +4,12 @@ kind: machine
 schema_version: 1
 name: setup
 purpose: |-
-  Get a fresh clone of any of a program's repositories ready to work in
-  (srd043): the program's other repositories laid down beside it, the system
-  repository among them, and the skills installed. Use when a person has just
-  cloned a repository, or asks how to get started.
+  Get a fresh clone ready to work in, with the program's other
+  repositories beside it and its skills. Use right after cloning, or when
+  asked how to get started.
 
   This machine has no model state: words on the stock agent-kernel, with no
-  sdlc-manager binary (design.md D10, D14; st017). system_checkout finds the
+  sdlc-manager binary (srd043; design.md D10, D14; st017). system_checkout finds the
   system checkout - this one when it holds control/trackers.yaml, else the
   system repository the request or the settings name, cloned beside this
   checkout - and registry_read_system and checkouts_apply lay the program's

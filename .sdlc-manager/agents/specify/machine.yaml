@@ -4,9 +4,9 @@ kind: machine
 schema_version: 1
 name: specify
 purpose: |-
-  Turn one request into one admitted issue in this repository (srd035). Use
-  when a person describes work, a bug, or a requirements change and asks to
-  file, push, or open an issue for it.
+  Turn one request into one admitted issue in this repository. Use when a
+  person describes work, a bug, or a requirements change to file as an
+  issue.
 
   Invoking this profile files the issue. The words pick the labels, file,
   and lint; the one model step is writing the body (design.md D10, srd035).

@@ -8,6 +8,7 @@ tools:
   - reports_request
   - release_request
   - read_control
+  - reports_weeks
   - release_policy
   - reports_program
   - reports_collect

@@ -9,7 +9,7 @@
 # load failure; the charter's checks still run over what is there.
 kind: tool-declaration
 schema_version: 1
-unit: sdlc-manager-corpus-audit-corpus-load
+unit: sdlc-manager-corpus-critic-corpus-load
 imports:
   - agent-core-tools:units/types-spec-validation.yaml
 tools:
@@ -45,4 +45,4 @@ tools:
         message_shape: 'load_corpus: <error>'
         state_after_failure: no additional workflow step is executed by this tool
     output:
-      description: Loaded corpus summary and the declared search plans consumed by the corpus-audit machine.
+      description: Loaded corpus summary and the declared search plans consumed by the corpus-critic machine.

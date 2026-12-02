@@ -58,7 +58,7 @@ terminal_states:
 - Failed
 signals:
 - {name: RequestRead, trigger: The request is read.}
-- {name: RequestRefused, trigger: 'The request names a malformed velocity, day, end date, or artifact.'}
+- {name: RequestRefused, trigger: 'The request names a malformed velocity, day, start or end date, or artifact.'}
 - {name: ControlRead, trigger: 'The control checkout is found, or none is and the defaults apply.'}
 - {name: ControlRefused, trigger: 'The control checkout is no directory, is ambiguous, or holds Markdown control files.'}
 - {name: ReleaseRead, trigger: The artifact is named.}

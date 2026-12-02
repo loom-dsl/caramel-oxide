@@ -108,7 +108,7 @@ tools:
         }
         top=$(cat "$src/top")
         origin=$(cat "$src/origin")
-        group=$(cat "$src/group")
+        dated=$(jq -r '.system // ""' "$src/registry.json")
         arch_tag=$(cat "$src/arch-tag")
         # facts ROOT AS_OF TOP OUT TEAM BASE: the timeline of the corpus at
         # ROOT, read from BASE, its view where it holds Markdown, the working
@@ -120,11 +120,12 @@ tools:
           echo null > "$work/road.json"
           if [ -f "$f_base/docs/road-map.yaml" ]; then yq -o=json -I=0 '.' "$f_base/docs/road-map.yaml" > "$work/road.json" || refuse "$f_root/docs/road-map.yaml does not parse as YAML"; fi
           # A milestone named by title, not by its weeks, is dated by the
-          # program's milestone of that title.
+          # program's milestone of that title; where the program sets its
+          # sprint, every one is, before its name (GH-351).
           echo '{}' > "$work/milestones.json"
-          tl -r 'include "site"; [(.releases // [])[] | .release.publication.milestone // "" | tostring | select(. != "" and week_range == null)] | unique[]' "$work/road.json" > "$work/titles" || true
-          if [ -n "$group" ] && [ -s "$work/titles" ]; then
-            gh api --method GET "repos/$group/milestones?state=all&per_page=100&page=1" > "$work/ms.json" 2> /dev/null || echo '[]' > "$work/ms.json"
+          tl -r --slurpfile policy "$src/policy.json" 'include "site"; milestone_titles($policy[0])' "$work/road.json" > "$work/titles" || true
+          if [ -n "$dated" ] && [ -s "$work/titles" ]; then
+            gh api --method GET "repos/$dated/milestones?state=all&per_page=100&page=1" > "$work/ms.json" 2> /dev/null || echo '[]' > "$work/ms.json"
             jq -c '[.[]? | {key: .title, value: {start: ((.description // "") | capture("(?m)^Start: (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d // ""), end: ((.due_on // "")[:10])}} | select(.value.start != "" and .value.end != "")] | from_entries' "$work/ms.json" > "$work/milestones.json" || echo '{}' > "$work/milestones.json"
           fi
           tl -n --indent 2 --arg asof "$f_asof" --arg today "$today" --arg web_base "$web_base" \

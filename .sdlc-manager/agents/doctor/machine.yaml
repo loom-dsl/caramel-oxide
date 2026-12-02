@@ -14,7 +14,8 @@ purpose: |-
   (doctor-machine.yaml) reads the repository's level and the release it
   vendored, and builds the repaired repository in a mirror: the files the
   release lays down that are missing, the managed blocks refreshed around
-  the owner's notes, the system's control files and SRD extended with what
+  the owner's notes, the constitution and the charter refreshed where
+  nobody edited them, the system's control files and SRD extended with what
   the release now writes there, and every YAML document's keys in its
   schema's order, keeping each value and comment a person wrote. Then
   doctor_apply writes it, or, with dry_run, reports the drift and writes

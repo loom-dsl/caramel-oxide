@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # The sprint-end skill as a declarative-agents profile (GH-198, design.md D14):
 # the period-closing machine around the owner's confirmations, words as its tools.
-# sdlc-manager install renders the SKILL.md from this machine, and mage audit
-# validates the profile at the pin.
+# sdlc-manager install renders the SKILL.md from this machine, and the magefile
+# tests validate the profile on agent-kernel.
 kind: agent-profile
 schema_version: 1
 name: sprint-end

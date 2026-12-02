@@ -50,7 +50,7 @@ Table 2: What this process covers that Spec Kit does not.
 | Scope | One feature in one repository | A system of subsystems across repositories, linked by URLs pinned to a release tag |
 | Done | The tasks are implemented | The named tests pass in the named environment |
 | Environments | None | local, dev, staging, production proof of concept, then customer R&D, each declared as an SRD with its trigger and suites |
-| Cadence | None | A system release every three weeks, Sprint Goals pushed downstream, unmet Sprint Goals carried to the next release |
+| Cadence | None | A system release every sprint, three weeks by default, Sprint Goals pushed downstream, unmet Sprint Goals carried to the next release |
 | Record | `tasks.md` in the feature branch | Issues in the tracker; each Sprint Goal is a ledger of planned, evidence, and met |
 | Testing software | The feature's own tests | A test subsystem with its own owner, shipped with the release so a customer can run it |
 

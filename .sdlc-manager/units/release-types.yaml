@@ -23,7 +23,7 @@ types:
           description: The artifact the release serves, as the policy's definition_of_done and the tag format name it.
           type: string
         version:
-          description: The version the request names, major.minor.patch, or empty.
+          description: The version the request names, major.minor.patch, as a date version is too, or empty.
           type: string
         project:
           description: The release issue's repository, owner/name.
@@ -81,18 +81,35 @@ types:
       required: [scheme, breaking, tag_format, gate, checks]
       properties:
         scheme:
-          enum: [semver]
+          description: "How the artifact's releases are numbered, its own under the policy's releases.artifacts or the program's releases.scheme: semver, the bump its commits call for, or date, 0.YYYYMMDD.N (GH-352)."
+          enum: [semver, date]
         breaking:
           enum: [major, major-and-minor-before-1.0]
         tag_format:
           description: "The artifact's tag pattern, its own under the policy's releases.artifacts or the program's releases.tag_format (GH-163), with {version}, and with {artifact} unless no other implementation target shares its repository."
           type: string
         gate:
-          description: Which definition_of_done entry the checks come from, the artifact's or default; empty when the policy declares neither.
+          description: Which definition_of_done entry the checks come from, the artifact's or default; empty when there are none. release_checks says default too for the checks of the repository's declared directories, or its merge checks.
           type: string
         checks:
           type: array
           items: {type: object, description: One ReleaseCheck.}
+        merge_checks:
+          description: The policy's admission.merge_checks when it has no definition_of_done, else empty; release_checks reads it and leaves it out.
+          type: object
+        no_gate:
+          description: Why there is no gate, and what to declare, from release_checks; empty when there is one.
+          type: string
+  - name: ChecksInput
+    schema:
+      type: object
+      properties:
+        code:
+          description: read_code's output, the directories the checkout's repository declares with their checks. release_policy's output comes on stdin.
+          type: string
+        artifact:
+          description: The artifact whose gate it completes.
+          type: string
   - name: LatestInput
     schema:
       type: object
@@ -106,15 +123,17 @@ types:
     schema:
       description: One version release next offers.
       type: object
-      required: [bump, version, tag, class]
+      required: [bump, version, tag]
       properties:
         bump:
-          enum: [patch, minor, major]
+          description: Which part of the latest version it raises, or date, the date scheme's one candidate.
+          enum: [patch, minor, major, date]
         version:
           type: string
         tag:
           type: string
         class:
+          description: The release's class; absent under the date scheme when the commits since the latest tag are not in the checkout.
           enum: [breaking, compatible]
   - name: Latest
     schema:
@@ -180,7 +199,7 @@ types:
           type: array
           items: {type: object, description: One Candidate.}
         recommended:
-          description: The bump the commits since the latest tag call for.
+          description: The bump the commits since the latest tag call for, or date under the date scheme.
           type: string
         recommended_version:
           description: The version to gate and tag, the recommended or the chosen candidate's.
@@ -198,6 +217,8 @@ types:
       type: object
       properties:
         tag_format:
+          type: string
+        scheme:
           type: string
   - name: Revision
     schema:

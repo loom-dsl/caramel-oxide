@@ -5,7 +5,8 @@ kind: tool-selection
 schema_version: 1
 tools:
   - backlog_check
-  # The specification critic, the corpus-audit profile as a child (st013).
+  # The specification critic over every corpus, the corpus-audit profile as a
+  # child (st013; sdlc-manager#335).
   - corpus_audit
   - install_vendored_check
   - doctor_request_check
@@ -23,3 +24,5 @@ tools:
   - doctor_plan
   - doctor_clean
   - doctor_apply
+  - check_report_input
+  - check_report

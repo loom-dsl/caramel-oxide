@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # The repository's check as a declarative-agents profile (GH-35, design.md
 # D14): a model-free machine of four words — the corpus gate, the
-# specification critic (the corpus-audit profile, its child; st013), the
+# specification critic over every corpus, module corpora included (the
+# corpus-audit profile, its child; st013, sdlc-manager#335), the
 # vendored profiles against their manifest, and the drift doctor reports —
 # that a CI job runs over its checkout with the image's agent. It writes
 # nothing.

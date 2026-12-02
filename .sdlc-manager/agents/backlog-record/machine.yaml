@@ -13,8 +13,9 @@ purpose: |-
   This machine has no model state: one declaration over gh, yq, and git,
   which the stock agent-kernel runs (st010; tpm ARCHITECTURE decisions 8
   and 9). The run starts in a checkout of the program; its request may
-  name another checkout (dir) and one story (story), and set commit, push,
-  and program, and name the program's control checkout and ref, which
+  name another checkout (dir) and one story (story), set commit, push,
+  and program, and dry_run, which reports the record and writes none of it
+  (GH-366), and name the program's control checkout and ref, which
   read_control reads, as every word reads them (GH-176).
 configuration:
   machine: plugin/agents/backlog-record/machine.yaml

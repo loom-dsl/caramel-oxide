@@ -4,11 +4,9 @@ kind: machine
 schema_version: 1
 name: design
 purpose: |-
-  Change the intended state ahead of implementation (srd047): a design
-  decision becomes one issue whose only changes are to docs/ARCHITECTURE.md
-  and docs/engineering/, with its Design Decisions. Use when a person asks to
-  design, add or reshape a component or subsystem, or when planning stopped
-  with "this needs a design decision".
+  File a design decision as one issue changing only the architecture
+  documents. Use to add or reshape a component or subsystem, or when
+  planning needs one.
 
   Invoking this profile files the issue; the change itself lands through
   the ordinary pop, implement, and reviewed merge, ahead of the plan that

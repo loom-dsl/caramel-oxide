@@ -149,6 +149,19 @@ tools:
             refuse "control/$f.md in $control is Markdown; convert it to control/$f.yaml with mage convert"
           fi
         done
+        # The sprint's length and start weekday (GH-351): the length a whole
+        # number of weeks, so each sprint starts on that weekday.
+        wrong=$(jq -r '
+          ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as $weekdays
+          | (.sprint? // null) as $s
+          | if $s == null then empty
+            elif ($s | type) != "object" then "sprint is no map of length_days and start_weekday"
+            else
+              ($s | keys - ["length_days", "start_weekday"] | if length > 0 then "sprint holds \(join(", ")), and takes only length_days and start_weekday" else empty end),
+              ($s.length_days | select(. != null) | if type == "number" and . >= 7 and . % 7 == 0 and . == floor then empty else "sprint.length_days \(tojson) is not a whole number of weeks, 7, 14, 21" end),
+              ($s.start_weekday | select(. != null) | . as $d | if ($weekdays | index([$d])) then empty else "sprint.start_weekday \(tojson) is not a weekday, monday to sunday" end)
+            end' "$work/policy.json" | head -n 1)
+        if [ -n "$wrong" ]; then refuse "control/policy.yaml in $control: $wrong"; fi
         : > "$work/srds.json"
         if [ -n "$control" ]; then
           srds | LC_ALL=C sort > "$work/srd-paths"
@@ -212,6 +225,11 @@ tools:
               require_milestone: (if ($a.require_milestone | type) == "boolean" then $a.require_milestone else true end),
               management_filers: ($a.management_filers | if type == "array" then map(tostring) elif type == "string" then [.] else [] end),
               triage_label: "needs-triage",
+              sprint: (
+                ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as $weekdays
+                | ($policy[0].sprint // null) as $s
+                | ($s.start_weekday // "monday") as $d
+                | {set: ($s != null and $s != {}), length_days: ($s.length_days // 21), start_weekday: $d, start_offset: ($weekdays | index([$d]))}),
               components_read: ($control != ""),
               components: [$subs[].components[].name],
               subsystems: $subs
@@ -223,7 +241,7 @@ tools:
       - {field: system, positional: true, position: 3, source: $from(request).system, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: Read the program's label axes, admission policy, and subsystem SRDs from its system checkout, the defaults where a file is absent, refusing a Markdown control file or a checkout that is not there.
+    description: Read the program's label axes, admission policy, sprint, and subsystem SRDs from its system checkout, the defaults where a file is absent, refusing a Markdown control file or a checkout that is not there.
     signature:
       input: builtin.Message<sdlc-manager-control-types.ControlInput>
       emits:
@@ -235,7 +253,7 @@ tools:
       - {exit: 1, signal: ControlRefused}
       - {default: CommandError}
     output:
-      description: The policy, label values, and subsystems admission and filing apply.
+      description: The policy, label values, and subsystems admission and filing apply, and the sprint the planning and reports words date by.
     side_effects:
       - kind: none
         target: control files
@@ -247,7 +265,7 @@ tools:
       description: A read changes nothing.
     errors:
       - signal: ControlRefused
-        condition: the control checkout is not a directory, has no such ref, is ambiguous among siblings, holds a control file in Markdown, holds a subsystem SRD in both forms or one whose Markdown does not read
+        condition: the control checkout is not a directory, has no such ref, is ambiguous among siblings, holds a control file in Markdown, holds a policy whose sprint does not read, holds a subsystem SRD in both forms or one whose Markdown does not read
         message_shape: <the reason and its fix>
         state_after_failure: nothing was read or written
       - signal: CommandError

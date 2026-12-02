@@ -3,7 +3,7 @@
 # The types of ref-scan.yaml's tools (srd065).
 kind: tool-declaration
 schema_version: 1
-unit: sdlc-manager-corpus-audit-ref-scan-types
+unit: sdlc-manager-corpus-critic-ref-scan-types
 types:
   - name: JuristRefScanInput
     schema:

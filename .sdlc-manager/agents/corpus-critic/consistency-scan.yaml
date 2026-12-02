@@ -7,7 +7,7 @@
 # listed path with is cut off by its length in bytes.
 kind: tool-declaration
 schema_version: 1
-unit: sdlc-manager-corpus-audit-consistency-scan
+unit: sdlc-manager-corpus-critic-consistency-scan
 imports:
   - consistency-scan-types.yaml
 tools:
@@ -80,9 +80,9 @@ tools:
       - jurist-consistency-scan
     visibility: internal
     signature:
-      input: builtin.Message<sdlc-manager-corpus-audit-consistency-scan-types.JuristConsistencyScanInput>
+      input: builtin.Message<sdlc-manager-corpus-critic-consistency-scan-types.JuristConsistencyScanInput>
       emits:
-        - {signal: ToolDone, message: builtin.Message<sdlc-manager-corpus-audit-consistency-scan-types.JuristConsistencyScanOutput>}
+        - {signal: ToolDone, message: builtin.Message<sdlc-manager-corpus-critic-consistency-scan-types.JuristConsistencyScanOutput>}
         - {signal: ToolFailed, message: builtin.Message<builtin.ExecResult>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     description: Externally enumerate and load files for one consistency_check.

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 kind: tool-declaration
 schema_version: 1
-unit: sdlc-manager-corpus-audit-ripgrep
+unit: sdlc-manager-corpus-critic-ripgrep
 imports:
   - ripgrep-types.yaml
 tools:
@@ -12,9 +12,9 @@ tools:
     args: [--json, --line-number, --no-ignore, --hidden, --text, --threads, "1", --sort, path]
     visibility: internal
     signature:
-      input: builtin.Message<sdlc-manager-corpus-audit-ripgrep-types.JuristRgInput>
+      input: builtin.Message<sdlc-manager-corpus-critic-ripgrep-types.JuristRgInput>
       emits:
-        - {signal: ToolDone, message: builtin.Message<sdlc-manager-corpus-audit-ripgrep-types.JuristRgOutput>}
+        - {signal: ToolDone, message: builtin.Message<sdlc-manager-corpus-critic-ripgrep-types.JuristRgOutput>}
         - {signal: ToolFailed, message: builtin.Message<builtin.ExecResult>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     description: Search one declared jurist grep_check with ripgrep.

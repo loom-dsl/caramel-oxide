@@ -8,6 +8,7 @@ kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-reports-previous-declarations
 imports:
+  - ../../units/control.yaml
   - ../../units/reports.yaml
 tools:
   - name: reports_fields
@@ -16,12 +17,14 @@ tools:
     args:
       - -n
       - --compact-output
-      - '[$ARGS.positional[] | if . == "-" then "" else . end] as $v | {"project": ($v[0] // ""), "user": ($v[1] // ""), "date": ($v[2] // "")}'
+      - '[$ARGS.positional[] | if . == "-" then "" else . end] as $v | {"project": ($v[0] // ""), "user": ($v[1] // ""), "date": ($v[2] // ""), "control": ($v[3] // ""), "ref": ($v[4] // "")}'
       - --args
     argv:
       - {field: project, positional: true, position: 1, source: $from(seed).project, optional: true, default: "-"}
       - {field: user, positional: true, position: 2, source: $from(seed).user, optional: true, default: "-"}
       - {field: date, positional: true, position: 3, source: $from(seed).date, optional: true, default: "-"}
+      - {field: control, positional: true, position: 4, source: $from(seed).control, optional: true, default: "-"}
+      - {field: ref, positional: true, position: 5, source: $from(seed).ref, optional: true, default: "-"}
     visibility: internal
     category: word
     description: The request's parameters this profile reads, each empty when the request names none.

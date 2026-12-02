@@ -157,7 +157,7 @@ subject.*
 ### The release, three ways
 
 A release is three things at once. It is a dated plan milestone: a
-road-map row on the three-week cadence, carrying its tag and milestone
+road-map row on the program's cadence, carrying its tag and milestone
 under release.publication and, in the system repository, the initiative
 items it proves as deliverables (srd034 R3.1). It is an intended-state
 snapshot: the elements that should exist as of it. And once tagged it is

@@ -5,6 +5,7 @@
 # ARCHITECTURE decision 8). doctor brings a repository an older release laid
 # down up to the release it vendored: the files the release lays down that
 # are missing, the managed blocks refreshed around the owner's notes, the
+# constitution and the charter refreshed where nobody edited them, the
 # control files extended with what the release now writes, and every YAML
 # document in its schema's canonical key order, as yq edits that keep the
 # owner's comments and formatting.
@@ -384,12 +385,38 @@ tools:
           mkdir -p "$m/$(dirname "$p")" && jq -j --argjson i "$i" '.writes[$i].content' "$work/plan.json" > "$m/$p" || exit 1
         done < "$work/writes"
 
+        # Refresh the corpus documents that are the release's text, the constitution
+        # and the charter (sdlc-manager#331 R4): a copy some release laid down, its
+        # digest in the templates' corpus-copies.sha256, becomes this release's, and
+        # one a person has edited is kept.
+        : > "$work/refreshed"
+        kept() { jq -e --arg p "$1" '.files[] | select(.path == $p and .action == "kept")' "$work/plan.json" > /dev/null; }
+        sha() { if command -v sha256sum > /dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+        copies=$templates/corpus-copies.sha256
+        if [ -f "$copies" ]; then
+          awk '!/^#/ && NF == 2 && !seen[$2]++ { print $2 }' "$copies" > "$work/copied" || exit 1
+          while IFS= read -r f; do
+            t=$templates/corpus/$f
+            if [ ! -f "$m/$f" ] || [ ! -f "$t" ] || cmp -s "$m/$f" "$t" || ! kept "$f"; then continue; fi
+            grep -qxF "$(sha < "$m/$f")  $f" "$copies" || continue
+            cp "$t" "$m/$f" && printf '%s\tthe copy a past release laid down, with no edit of its own\n' "$f" >> "$work/refreshed" || exit 1
+          done < "$work/copied"
+        fi
+
         # Extend what the release now writes into the system's kept control files
         # and SRD (srd043 R4.2): the label axes and values the defaults list that
         # control/labels.yaml lacks, the policy's missing settings, and the system
         # SRD's context and implementation targets, keeping every value a person set.
         : > "$work/extended"
-        kept() { jq -e --arg p "$1" '.files[] | select(.path == $p and .action == "kept")' "$work/plan.json" > /dev/null; }
+        # extended FILE REASON: FILE is extended when the merge added a setting to
+        # the file it was, in $work/before. With none added it is put back as it
+        # was: yq may write a comment back in another place, which is no drift
+        # (sdlc-manager#349).
+        extended() {
+          yq -o=json . "$work/before" > "$work/was.json" && yq -o=json . "$m/$1" > "$work/now.json" || exit 1
+          if cmp -s "$work/was.json" "$work/now.json"; then cp "$work/before" "$m/$1" || exit 1
+          else printf '%s\t%s\n' "$1" "$2" >> "$work/extended"; fi
+        }
         if [ "$level" = system ]; then
           t=$templates/system/control/labels.yaml f=control/labels.yaml
           if [ -f "$m/$f" ] && [ -f "$t" ] && kept "$f"; then
@@ -405,13 +432,13 @@ tools:
               axis=$axis value=$value yq -i '.axes[strenv(axis)].values += [env(value)]' "$file" || exit 1
             done < "$work/missing"
             added=$( { jq -r --slurpfile have "$work/have.json" '.axes // {} | keys[] | . as $k | select(($have[0].axes // {}) | has($k) | not) | "the " + $k + " axis"' "$work/want.json"; awk -F '\t' '{ match($2, /"name":"[^"]*"/); print $1 "::" substr($2, RSTART + 8, RLENGTH - 9) }' "$work/missing"; } | paste -sd, - | sed 's/,/, /g')
-            cmp -s "$work/before" "$file" || printf '%s\tadds %s; run the labels profile to create them in the tracker\n' "$f" "$added" >> "$work/extended"
+            extended "$f" "adds $added; run the labels profile to create them in the tracker"
           fi
           t=$templates/system/control/policy.yaml f=control/policy.yaml
           if [ -f "$m/$f" ] && [ -f "$t" ] && kept "$f"; then
             cp "$m/$f" "$work/before" || exit 1
             tmpl=$t yq -i '. *n load(strenv(tmpl))' "$m/$f" || exit 1
-            cmp -s "$work/before" "$m/$f" || printf '%s\tadds the settings the release now writes there\n' "$f" >> "$work/extended"
+            extended "$f" "adds the settings the release now writes there"
           fi
           f=docs/specs/software-requirements/srd001-system.yaml t=$templates/system/$f
           if [ -f "$m/$f" ] && { [ -f "$t" ] || [ -f "$templates/system/docs/specs/software-requirements/srd001-system.md" ]; } && kept "$f"; then
@@ -470,7 +497,7 @@ tools:
           elif test("^docs/specs/epics/ep[0-9][^/]*\\.yaml$") then "epic"
           elif test("^docs/specs/features/ft[0-9][^/]*\\.yaml$") then "feature"
           elif test("^docs/specs/stories/st[0-9][^/]*\\.yaml$") then "story"
-          elif test("^control/(labels|policy|states|trackers|reports|people)\\.yaml$") then capture("^control/(?<k>[a-z]+)\\.yaml$").k
+          elif test("^control/(labels|policy|states|trackers|reports|people|code)\\.yaml$") then capture("^control/(?<k>[a-z]+)\\.yaml$").k
           elif test("^status/issues/(st|ep)[0-9]{3}-[a-z0-9-]+\\.yaml$") then "issues_record"
           else null end;
         def picks($s; $at):
@@ -529,6 +556,45 @@ tools:
           fi
         fi
 
+        # The code the program declares (sdlc-manager#371): a directory in a
+        # language with no commands, the release's or its own, is a finding;
+        # and how each repository that declares none could move its merge
+        # checks there is advice, which is no drift: they run as they are.
+        : > "$work/advice"
+        if [ "$level" = system ] && [ -f "$templates/languages.yaml" ]; then
+          yq -o=json . "$templates/languages.yaml" > "$work/languages.json" || exit 1
+          for f in code policy; do
+            echo null > "$work/$f.json"
+            if [ -f "$m/control/$f.yaml" ]; then yq -o=json . "$m/control/$f.yaml" > "$work/$f.json" 2> /dev/null || echo null > "$work/$f.json"; fi
+          done
+          cat > "$work/code.jq" <<'JQ'
+        def mapping: if type == "object" then . else {} end;
+        def words: capture("^(?<w>[^ ]+)").w;
+        ($code[0] | mapping) as $c
+        | ($c.repositories | mapping) as $declared
+        | (($shipped[0].languages | mapping) * ($c.languages | mapping)) as $languages
+        | if $ask == "findings" then
+            $declared | to_entries[] | .key as $r | (.value | arrays)[] | objects | select(.language | type == "string") | select($languages[.language] == null)
+            | "control/code.yaml: the directory \(.directory | tojson) of \($r) names the language \(.language), which has no commands; add its build, test, and validate commands under languages, or name one of \($languages | keys | join(", "))"
+          else
+            # The language whose tests, or build, run the command's program.
+            ([$languages | to_entries[] | {key: ((.value | mapping | (.test // .build // "")) | select(type == "string" and . != "") | words), value: .key} | select(.key != "if")] | from_entries) as $runs
+            | (($policy[0] | mapping).admission | mapping | .merge_checks | mapping) | to_entries[] | .key as $r
+            | select($r != "default" and $declared[$r] == null)
+            | [(.value | arrays)[] | objects | .command | strings
+                | (capture("^cd +(?<directory>[^ ;&]+) *(&&|;) *(?<command>.*)$"; "s") // {directory: ".", command: .})
+                | . + {language: ($runs[.command | words] // "<its language>")}]
+            | select(length > 0)
+            | group_by([.directory, .language]) | map({directory: .[0].directory, language: .[0].language, test: (map(.command) | join(" && "))})
+            | "control/policy.yaml runs the merge checks of \($r) on every change outside docs/. To run them by directory and language, declare its code under repositories in control/code.yaml, each directory with its language, whose build and validate commands then run too: \({($r): .} | tojson)"
+          end
+        JQ
+          for ask in findings advice; do
+            jq -nr --arg ask "$ask" --slurpfile code "$work/code.json" --slurpfile policy "$work/policy.json" --slurpfile shipped "$work/languages.json" -f "$work/code.jq" >> "$work/$ask" || exit 1
+          done
+          jq -c --rawfile advice "$work/advice" '.advice = ($advice | split("\n") | map(select(. != "")))' "$work/plan.json" > "$work/advised.json" && mv "$work/advised.json" "$work/plan.json" || exit 1
+        fi
+
         # Each file's action: the scaffold's, else extended or repaired where the
         # mirror differs from the checkout; and the drift a run would change.
         : > "$work/writes.ndjson"
@@ -538,12 +604,15 @@ tools:
           jq -cn --arg path "$p" --rawfile content "$m/$p" '{path: $path, content: $content}' >> "$work/writes.ndjson" || exit 1
         done < "$work/paths"
         jq -c -n --slurpfile plan "$work/plan.json" --slurpfile writes "$work/writes.ndjson" --slurpfile skills "$work/skills.json" \
-          --rawfile extended "$work/extended" --rawfile repaired "$work/repaired" --rawfile findings "$work/findings" \
+          --rawfile extended "$work/extended" --rawfile refreshed "$work/refreshed" --rawfile repaired "$work/repaired" --rawfile findings "$work/findings" \
           --arg level "$level" --arg vendored "$vendored" --arg pinned "$pinned" '
-          ($extended | split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: .[1]}) | from_entries) as $ext
+          def reasons: split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: .[1]}) | from_entries;
+          ($extended | reasons) as $ext
+          | ($refreshed | reasons) as $fresh
           | ($repaired | split("\n") | map(select(. != ""))) as $rep
           | [$plan[0].files[] | .path as $p
-             | if .action == "kept" and $ext[$p] then {path: $p, action: "extended", reason: $ext[$p]}
+             | if .action == "kept" and $fresh[$p] then {path: $p, action: "refreshed", reason: $fresh[$p]}
+               elif .action == "kept" and $ext[$p] then {path: $p, action: "extended", reason: $ext[$p]}
                elif .action == "kept" and .reason == "edited; init keeps it" then . + {reason: "edited; doctor keeps it"}
                else . end] as $files
           | ([$files[] | select(.action == "created" or .action == "appended" or .action == "refreshed" or .action == "extended" or .action == "repinned") | "\(.action) \(.path)"]
@@ -554,6 +623,7 @@ tools:
           | {level: $level, files: $files, repair: {repaired: $rep, findings: ($findings | split("\n") | map(select(. != "")))},
              skills: [($skills[0].results // [])[] | select(.action != "unchanged" and .action != "none") | {path, action}],
              vendored: $vendored, pinned: $pinned, drift: $drift, drifted: (($drift | length) > 0 | tostring),
+             advice: ($plan[0].advice // []),
              writes: $writes}'
       - doctor_plan
     stdin_source: $from(scaffold_plan).$
@@ -566,7 +636,7 @@ tools:
       - {field: skills, positional: true, position: 6, source: $from(skills_file).path, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Plan the repair (srd043 R4.2-R4.5): in a mirror of the checkout, the files the scaffold plan writes, the system's kept control files and SRD extended with what the release now writes there - label axes and values, policy settings, the SRD's context and implementation targets - keeping every value a person set, and each YAML document's keys in its schema's order; then what jv still finds, the skills that differ from the release, and whether anything is vendored. It writes nothing."
+    description: "Plan the repair (srd043 R4.2-R4.5): in a mirror of the checkout, the files the scaffold plan writes, the constitution and the charter refreshed where the repository's is a past release's copy, the system's kept control files and SRD extended with what the release now writes there - label axes and values, policy settings, the SRD's context and implementation targets - keeping every value a person set, and each YAML document's keys in its schema's order; then what jv still finds, the skills that differ from the release, and whether anything is vendored. It writes nothing."
     signature:
       input: builtin.Message<sdlc-manager-doctor-types.PlanInput>
       emits:
@@ -578,7 +648,7 @@ tools:
       - {exit: 1, signal: DoctorUnplanned}
       - {default: CommandError}
     output:
-      description: "Each file's action, the documents repaired and the findings left, the skills that differ, the drift, and what to write."
+      description: "Each file's action, the documents repaired and the findings left, the skills that differ, the drift, the advice, and what to write."
     side_effects:
       - {kind: none, target: filesystem, description: "Reads the checkout, the templates, and the schemas; writes only its own temporary directory."}
     reversibility: {classification: reversible}

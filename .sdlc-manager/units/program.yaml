@@ -4,15 +4,14 @@
 # over sh, git, gh, yq, and jq on the stock agent-kernel, with no
 # sdlc-manager binary (tpm ARCHITECTURE decision 8): setup's system checkout,
 # the registry the subsystem SRDs and control/program.yaml declare,
-# checkouts, reconcile's sweep and its issues, and roll. A Markdown corpus
-# document reads through the corpus unit's view, run with agent-kernel from
-# PATH (st007, ARCHITECTURE decision 17).
+# checkouts, and reconcile's sweep and its issues; roll.yaml holds roll. A
+# Markdown corpus document reads through the corpus unit's view, run with
+# agent-kernel from PATH (st007, ARCHITECTURE decision 17).
 #
-# roll runs the release's upgrade profile in each repository's worktree by
-# calling agent-kernel from PATH, where declarative-agents' install.sh puts
-# it: agent-core's self_invoke fixes a child's directory when the profile
-# loads, so a child run over a worktree chosen at run time is an exec of the
-# kernel. reconcile runs each checkout's vendored doctor, dry, the same way.
+# reconcile runs each checkout's vendored doctor, dry, by calling
+# agent-kernel from PATH, where declarative-agents' install.sh puts it:
+# agent-core's self_invoke fixes a child's directory when the profile loads,
+# so a child run over a checkout chosen at run time is an exec of the kernel.
 # Every exec tool diverts stderr to a log it prints only on failure (st016)
 # and writes no dollar-brace parameter, which agent-kernel would expand (st010).
 kind: tool-declaration
@@ -144,9 +143,11 @@ tools:
         echo '{}' > "$work/program.json"
         if [ -f "$root/control/program.yaml" ]; then yq -o=json -I=0 '.' "$root/control/program.yaml" > "$work/program.json" || exit 1; fi
         # Each registered repository: the teams' SRDs' scrum repositories and
-        # components, the system's own excepted, then the site repository
-        # control/program.yaml names; where its checkout belongs, by the system
-        # checkout's group path; and where it is checked out, by its origin.
+        # components, then the system SRD's other components, the system
+        # repository itself excepted (sdlc-manager#347), then the site
+        # repository control/program.yaml names, and the checkouts it names that
+        # are no member (sdlc-manager#348); where its checkout belongs, by the
+        # system checkout's group path; and where it is checked out, by its origin.
         jq -c -n --slurpfile srds "$work/srds.ndjson" --slurpfile program "$work/program.json" --arg root "$root" --arg origin "$origin" '
           def project_path:
             sub("/$"; "") | sub("\\.git$"; "")
@@ -169,18 +170,24 @@ tools:
             else project_path as $p | ($origin | sub($system | gsub("[.]"; "\\."); $p)) end;
           ($srds | map(select(any(.components[]; .repository | is_system) | not))) as $teams
           | ($srds | map(select(any(.components[]; .repository | is_system)))) as $system_srds
-          | (reduce ($teams[] | (if .scrum != "" then [{written: .scrum, srd: .id}] else [] end) + [.components[] as $c | {written: $c.repository, srd: .id}])[] as $r
+          | (reduce (($teams[] | (if .scrum != "" then [{written: .scrum, srd: .id}] else [] end) + [.components[] as $c | {written: $c.repository, srd: .id}]),
+                     ($system_srds[] | [.id as $id | .components[].repository | select(is_system | not) | {written: ., srd: $id}]))[] as $r
               ([]; ($r.written | project_path) as $p
                 | if $p == "" or $p == $system or any(.[]; .project == $p) then . else . + [{project: $p, written: $r.written, srd: $r.srd, role: "registered"}] end)) as $registered
           | (($program[0].site_repository // "") | tostring) as $site
           | ($registered + (if $site != "" and (($site | project_path) as $sp | all($registered[]; .project != $sp)) and ($site | project_path) != $system
-               then [{project: ($site | project_path), written: $site, srd: "", role: "site"}] else [] end)) as $repos
+               then [{project: ($site | project_path), written: $site, srd: "", role: "site"}] else [] end)) as $members
+          | (reduce (($program[0].checkout_repositories // [])[] | tostring) as $w
+              ([]; ($w | project_path) as $p
+                | if $p == "" or $p == $system or any(($members + .)[]; .project == $p) then . else . + [{project: $p, written: $w, srd: "", role: "checkout"}] end)) as $beside
+          | ($members + $beside) as $repos
           | {refusal: "", root: $root, origin: $origin, system: $system, registry_root: $registry_root,
              group: ($system | sub("/[^/]*$"; "")),
              repositories: [$repos[] | . + {url: (.written | url), dest: (.written | dest)}],
              subsystems: $srds,
-             known: ([$system] + [$repos[].project] + [$system_srds[].components[].repository | project_path] | map(select(. != "")) | unique),
-             declared: [($program[0].non_program_repositories // [])[] | tostring | project_path | select(. != "")],
+             known: ([$system] + [$members[].project] + [$system_srds[].components[].repository | project_path] | map(select(. != "")) | unique),
+             declared: [(($program[0].non_program_repositories // [])[], ($program[0].checkout_repositories // [])[]) | tostring | project_path | select(. != "")],
+             held: [($program[0].held_repositories // [])[] | {project: (.repository // "" | tostring | project_path), release: (.release // "" | tostring), reason: (.reason // "" | tostring)} | select(.project != "")],
              sweep_declared: (($program[0] | has("non_program_repositories")) // false)}' > "$work/registry.json" || exit 1
         # Where each is checked out: the checkout at its group path, else one
         # beside the system checkout, whose origin names it.
@@ -202,7 +209,7 @@ tools:
       - registry_read
     visibility: internal
     category: word
-    description: "Read the program's registry from the system checkout (GH-2812, GH-2813, GH-2822): the subsystem SRDs' scrum repositories and components, in Markdown or YAML, the system's own excepted, and the site repository control/program.yaml names; each one's clone URL, its checkout's place at the system checkout's group path, and where it is checked out, by its origin; and what the program declares - the registered repositories, the system SRD's other implementation targets, and the group's repositories control/program.yaml lists under non_program_repositories (GH-2923). It refuses a checkout with no forge origin or no SRD."
+    description: "Read the program's registry from the system checkout (GH-2812, GH-2813, GH-2822): the subsystem SRDs' scrum repositories and components, in Markdown or YAML, the system SRD's other components among them and the system repository itself excepted, the site repository control/program.yaml names, and the checkouts it names that are no member; each one's clone URL, its checkout's place at the system checkout's group path, and where it is checked out, by its origin; and what the program declares - the registered repositories, the system SRD's other implementation targets, the repositories control/program.yaml holds at a release, and the group's repositories it lists under non_program_repositories (GH-2923). It refuses a checkout with no forge origin or no SRD."
     signature:
       input: builtin.Message<sdlc-manager-program-types.RegistryInput>
       emits:
@@ -267,9 +274,11 @@ tools:
         echo '{}' > "$work/program.json"
         if [ -f "$root/control/program.yaml" ]; then yq -o=json -I=0 '.' "$root/control/program.yaml" > "$work/program.json" || exit 1; fi
         # Each registered repository: the teams' SRDs' scrum repositories and
-        # components, the system's own excepted, then the site repository
-        # control/program.yaml names; where its checkout belongs, by the system
-        # checkout's group path; and where it is checked out, by its origin.
+        # components, then the system SRD's other components, the system
+        # repository itself excepted (sdlc-manager#347), then the site
+        # repository control/program.yaml names, and the checkouts it names that
+        # are no member (sdlc-manager#348); where its checkout belongs, by the
+        # system checkout's group path; and where it is checked out, by its origin.
         jq -c -n --slurpfile srds "$work/srds.ndjson" --slurpfile program "$work/program.json" --arg root "$root" --arg origin "$origin" '
           def project_path:
             sub("/$"; "") | sub("\\.git$"; "")
@@ -292,18 +301,24 @@ tools:
             else project_path as $p | ($origin | sub($system | gsub("[.]"; "\\."); $p)) end;
           ($srds | map(select(any(.components[]; .repository | is_system) | not))) as $teams
           | ($srds | map(select(any(.components[]; .repository | is_system)))) as $system_srds
-          | (reduce ($teams[] | (if .scrum != "" then [{written: .scrum, srd: .id}] else [] end) + [.components[] as $c | {written: $c.repository, srd: .id}])[] as $r
+          | (reduce (($teams[] | (if .scrum != "" then [{written: .scrum, srd: .id}] else [] end) + [.components[] as $c | {written: $c.repository, srd: .id}]),
+                     ($system_srds[] | [.id as $id | .components[].repository | select(is_system | not) | {written: ., srd: $id}]))[] as $r
               ([]; ($r.written | project_path) as $p
                 | if $p == "" or $p == $system or any(.[]; .project == $p) then . else . + [{project: $p, written: $r.written, srd: $r.srd, role: "registered"}] end)) as $registered
           | (($program[0].site_repository // "") | tostring) as $site
           | ($registered + (if $site != "" and (($site | project_path) as $sp | all($registered[]; .project != $sp)) and ($site | project_path) != $system
-               then [{project: ($site | project_path), written: $site, srd: "", role: "site"}] else [] end)) as $repos
+               then [{project: ($site | project_path), written: $site, srd: "", role: "site"}] else [] end)) as $members
+          | (reduce (($program[0].checkout_repositories // [])[] | tostring) as $w
+              ([]; ($w | project_path) as $p
+                | if $p == "" or $p == $system or any(($members + .)[]; .project == $p) then . else . + [{project: $p, written: $w, srd: "", role: "checkout"}] end)) as $beside
+          | ($members + $beside) as $repos
           | {refusal: "", root: $root, origin: $origin, system: $system, registry_root: $registry_root,
              group: ($system | sub("/[^/]*$"; "")),
              repositories: [$repos[] | . + {url: (.written | url), dest: (.written | dest)}],
              subsystems: $srds,
-             known: ([$system] + [$repos[].project] + [$system_srds[].components[].repository | project_path] | map(select(. != "")) | unique),
-             declared: [($program[0].non_program_repositories // [])[] | tostring | project_path | select(. != "")],
+             known: ([$system] + [$members[].project] + [$system_srds[].components[].repository | project_path] | map(select(. != "")) | unique),
+             declared: [(($program[0].non_program_repositories // [])[], ($program[0].checkout_repositories // [])[]) | tostring | project_path | select(. != "")],
+             held: [($program[0].held_repositories // [])[] | {project: (.repository // "" | tostring | project_path), release: (.release // "" | tostring), reason: (.reason // "" | tostring)} | select(.project != "")],
              sweep_declared: (($program[0] | has("non_program_repositories")) // false)}' > "$work/registry.json" || exit 1
         # Where each is checked out: the checkout at its group path, else one
         # beside the system checkout, whose origin names it.
@@ -444,12 +459,44 @@ tools:
         project_path() { printf '%s' "$1" | sed -E 's|/$||; s|\.git$||; s|^[^:]*://[^/]*/||; s|^[^/:]+:||; s|^/+||; s|/+$||'; }
         finding() { printf '%s\t%s\n' "$1" "$2" >> "$work/findings"; }
         note() { printf '%s\n' "$1" >> "$work/notes"; }
+        # document_at DIR PATH REF: DIR holds the document, in either form, in its
+        # working tree or at REF, a tag, a branch, or a commit it knows.
+        document_at() {
+          at=$(printf '%s' "$2" | sed -E 's/[.](md|yaml)$//')
+          for d in "$2" "$at.md" "$at.yaml"; do
+            if [ -e "$1/$d" ] || git -C "$1" cat-file -e "$3:$d" 2> /dev/null || git -C "$1" cat-file -e "origin/$3:$d" 2> /dev/null; then return 0; fi
+          done
+          return 1
+        }
+        # pinned_path DIR REST: the document's path in a pin's <ref>/<path>. A ref
+        # may hold a slash, as a tag written {artifact}/v{version} does, so the
+        # path starts after the first ref that gives a document DIR holds, and
+        # after a ref DIR knows none it does not know counts. With no such
+        # document it exits 1 and the path starts after the ref DIR knows, else
+        # at docs/, else after one segment (sdlc-manager#341).
+        pinned_path() {
+          known= n=1
+          last=$(printf '%s' "$2" | tr -cd / | wc -c | tr -d ' ')
+          while [ "$n" -le "$last" ]; do
+            ref=$(printf '%s' "$2" | cut -d/ -f1-"$n")
+            rest=$(printf '%s' "$2" | cut -d/ -f"$((n + 1))"-)
+            if { git -C "$1" rev-parse -q --verify "$ref^{commit}" || git -C "$1" rev-parse -q --verify "origin/$ref^{commit}"; } > /dev/null 2>&1; then
+              [ -n "$known" ] || known=$rest
+              if document_at "$1" "$rest" "$ref"; then printf '%s' "$rest"; return 0; fi
+            elif [ -z "$known" ] && document_at "$1" "$rest" "$ref"; then printf '%s' "$rest"; return 0; fi
+            n=$((n + 1))
+          done
+          [ -n "$known" ] || known=$(printf '%s' "$2" | awk '{ i = index($0, "/docs/"); if (i) print substr($0, i + 1) }')
+          [ -n "$known" ] || known=$(printf '%s' "$2" | cut -d/ -f2-)
+          printf '%s' "$known"
+          return 1
+        }
         : > "$work/findings"
         : > "$work/notes"
         kernel=$(command -v agent-kernel || true)
         [ -n "$kernel" ] || note "agent-kernel is not on PATH, so no repository's doctor drift was checked"
         jq -r '.known[]' "$work/registry.json" > "$work/known"
-        jq -r '.repositories[] | [.project, .url, .dest, .checkout, (.srd | if . == "" then "control/program.yaml" else . end)] | join("\u001f")' "$work/registry.json" > "$work/repos" || exit 1
+        jq -r '.repositories[] | select(.role != "checkout") | [.project, .url, .dest, .checkout, (.srd | if . == "" then "control/program.yaml" else . end)] | join("\u001f")' "$work/registry.json" > "$work/repos" || exit 1
         while IFS="$sep" read -r project url dest dir srd; do
           printf '%s\n' "$project" >> "$work/swept"
           # The forge: unreachable, or redirected as a moved repository is.
@@ -507,15 +554,13 @@ tools:
             id=$(yq -r '.id // ""' "$f")
             pinned=$(printf '%s' "$parent" | sed -E 's|^[^:]*://[^/]*/||; s|#.*$||')
             pp=$(printf '%s' "$pinned" | cut -d/ -f1-2)
-            rel=$(printf '%s' "$pinned" | cut -d/ -f5-)
             if ! grep -qxF "$pp" "$work/known"; then
               finding "$project" "$id's parent pins $pp, which the registry does not name; register the repository, or repin the parent"
               continue
             fi
             target=$(jq -r --arg p "$pp" '.repositories[] | select(.project == $p) | .checkout' "$work/registry.json")
             [ "$pp" != "$system" ] || target=$root
-            stem=$(printf '%s' "$rel" | sed -E 's/[.](md|yaml)$//')
-            if [ -n "$target" ] && [ ! -e "$target/$rel" ] && [ ! -e "$target/$stem.md" ] && [ ! -e "$target/$stem.yaml" ]; then
+            if [ -n "$target" ] && ! rel=$(pinned_path "$target" "$(printf '%s' "$pinned" | cut -d/ -f4-)"); then
               finding "$project" "$id's parent pins $rel, which $pp's checkout does not hold; fix the pin or add the document"
             fi
           done
@@ -657,129 +702,3 @@ tools:
     undo: {strategy: noop, description: "An issue is the system's to work; the marker keeps a rerun from filing a second."}
     errors:
       - {signal: CommandError, condition: "sh, gh, or jq cannot start", message_shape: "'reconcile_file: <error>'", state_after_failure: "the issues filed before the failure stand"}
-
-  - name: roll_apply
-    type: exec
-    binary: sh
-    args:
-      - -c
-      - |-
-        work=$(mktemp -d)
-        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
-        exec 2> "$work/log"
-        cat > "$work/registry.json" || exit 1
-        release=$1 release_root=$2 core=$(dirname "$3") dry=$4
-        sep=$(printf '\037')
-        system=$(jq -r '.system' "$work/registry.json")
-        entry() { jq -cn --arg project "$1" --arg action "$2" --arg vendored "$3" --arg issue "$4" --arg branch "$5" --arg review "$6" --arg detail "$7" '
-          {project: $project, action: $action} + ([{vendored: $vendored}, {issue: $issue}, {branch: $branch}, {review: $review}, {detail: $detail}]
-            | map(to_entries[0] | select(.value != "")) | from_entries)' >> "$work/entries"; }
-        # releasekey prints a release's scheme and numbers, v0.YYYYMMDD.N by
-        # date and number, sdlc-manager/vX.Y.Z by version, or nothing for no release.
-        releasekey() { printf '%s\n' "$1" | sed -nE 's#^v0\.([0-9]{8})\.([0-9]+)$#date \1 \2 0#p; s#^sdlc-manager/v([0-9]+)\.([0-9]+)\.([0-9]+)$#semver \1 \2 \3#p'; }
-        # older A B: A is a release older than B, of the same scheme (GH-2899).
-        older() {
-          ka=$(releasekey "$1"); kb=$(releasekey "$2")
-          [ -n "$ka" ] && [ -n "$kb" ] && [ "$1" != "$2" ] || return 1
-          [ "$(echo "$ka" | cut -d' ' -f1)" = "$(echo "$kb" | cut -d' ' -f1)" ] || return 1
-          [ "$(printf '%s\n%s\n' "$ka" "$kb" | sort -k2,2n -k3,3n -k4,4n | head -n 1)" = "$ka" ]
-        }
-        branch=sdlc-manager-upgrade-$(printf '%s' "$release" | sed -E 's/[^A-Za-z0-9._-]+/-/g; s/^-+//; s/-+$//')
-        marker="<!-- sdlc-manager roll takes $release -->"
-        kernel=$(command -v agent-kernel || true)
-        upgrade=$release_root/agents/upgrade/profile.yaml
-        [ -f "$upgrade" ] || upgrade=$release_root/plugin/agents/upgrade/profile.yaml
-        : > "$work/entries"
-        jq -r '.repositories[] | [.project, .checkout, .role] | join("\u001f")' "$work/registry.json" > "$work/repos" || exit 1
-        while IFS="$sep" read -r project dir role; do
-          if [ -z "$dir" ]; then entry "$project" failed "" "" "" "" "no checkout at its group path; the checkouts profile lays it down (GH-2812)"; continue; fi
-          vendored=
-          if [ -f "$dir/.sdlc-manager/manifest.json" ]; then vendored=$(jq -r '.release // ""' "$dir/.sdlc-manager/manifest.json"); fi
-          if [ "$role" = site ] && [ -z "$vendored" ]; then entry "$project" skipped "" "" "" "" "vendors no sdlc-manager release"; continue; fi
-          if [ "$vendored" = "$release" ]; then entry "$project" skipped "$vendored" "" "" "" "at $vendored"; continue; fi
-          if older "$release" "$vendored"; then entry "$project" skipped "$vendored" "" "" "" "ahead at $vendored, newer than $release on this machine; run install.sh $vendored here"; continue; fi
-          base=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2> /dev/null | sed 's|^origin/||')
-          [ -n "$base" ] || base=main
-          issue=$(gh api --paginate "repos/$project/issues?state=open&per_page=100" 2> /dev/null \
-            | jq -rs --arg m "$marker" --arg p "$project" 'add // [] | map(select(.pull_request == null and ((.body // "") | contains($m)))) | first | if . then "\($p)#\(.number)" else "" end')
-          review() { gh api "repos/$project/pulls?state=open&head=$(dirname "$project"):$branch" --jq '.[0].html_url // ""' 2> /dev/null || true; }
-          if [ -n "$(git -C "$dir" ls-remote --heads origin "$branch" 2> /dev/null)" ]; then
-            entry "$project" opened "$vendored" "$issue" "$branch" "$(review)" "already open, taking $release"; continue
-          fi
-          if [ "$dry" = true ]; then entry "$project" opened "$vendored" "" "$branch" "" "would file an issue and open $branch taking $release"; continue; fi
-          if [ -z "$kernel" ]; then entry "$project" failed "$vendored" "" "" "" "agent-kernel is not on PATH to run the upgrade profile with; install it with declarative-agents' install.sh"; continue; fi
-          if [ -z "$issue" ]; then
-            # The upgrade issue (srd037 R7.4, GH-2813): data, consume, the
-            # repository's component, op::upgrade, and the current sprint's
-            # milestone when the repository has one open and dated.
-            component=$(jq -r --arg p "$project" '.subsystems[] | .components[] | select(.repository | sub("\\.git$"; "") | endswith("/" + $p)) | .name' "$work/registry.json" | head -n 1)
-            milestone=$(gh api "repos/$project/milestones?state=open&sort=due_on&direction=asc&per_page=100" 2> /dev/null \
-              | jq -r --arg today "$(date -u +%Y-%m-%d)" '[.[] | select(.due_on != null and (.due_on[:10] >= $today))] | first | .number // empty')
-            was="vendors sdlc-manager $vendored"
-            [ -n "$vendored" ] || was="vendors no sdlc-manager release"
-            jq -n --arg was "$was" --arg release "$release" --arg branch "$branch" --arg marker "$marker" --arg component "$component" --arg milestone "$milestone" '
-              {title: "Take sdlc-manager release \($release)",
-               body: "This repository \($was), and the program rolls \($release) from the system checkout: the upgrade profile'"'"'s steps on a branch, merged through the repository'"'"'s normal flow, never a push to a default branch (srd037 R7.4, GH-2813).\n\n## Requirements\n\n1. Review and merge the branch \($branch), which vendors the release'"'"'s profiles into .sdlc-manager, refreshes the installed skills, and repairs the repository at the release.\n\n## Acceptance Criteria\n\n- .sdlc-manager/manifest.json names \($release) and the vendored files match it (test: the check profile; environment: local)\n\n\($marker)\n",
-               labels: (["plane::data", "kind::consume"] + (if $component != "" then ["component::" + $component] else [] end) + ["op::upgrade"])}
-              + (if $milestone != "" then {milestone: ($milestone | tonumber)} else {} end)' > "$work/issue.json" || exit 1
-            if ! gh api -X POST "repos/$project/issues" --input "$work/issue.json" > "$work/created" 2> "$work/gh"; then
-              entry "$project" failed "$vendored" "" "" "" "GitHub refused the upgrade issue: $(tr '\n' ' ' < "$work/gh")"; continue
-            fi
-            issue=$project#$(jq -r '.number' "$work/created")
-          fi
-          # The upgrade profile's steps in a worktree on the branch, from the
-          # origin's default branch, committed and pushed to the branch alone.
-          wt=$work/wt-$(basename "$project")
-          git -C "$dir" fetch -q origin && git -C "$dir" branch -D "$branch" > /dev/null 2>&1
-          if ! out=$(git -C "$dir" worktree add -q -b "$branch" "$wt" "origin/$base" 2>&1); then
-            entry "$project" failed "$vendored" "$issue" "$branch" "" "worktree: $out"; continue
-          fi
-          jq -n --arg r "$release_root" '{release_dir: $r}' > "$work/request.json"
-          "$kernel" --profile "$upgrade" --core-root "$core" --directory "$wt" --request "$work/request.json" > "$work/upgrade" 2>&1 || true
-          if ! grep -q '^final machine state: Done' "$work/upgrade"; then
-            git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1; git -C "$dir" branch -D "$branch" > /dev/null 2>&1
-            entry "$project" failed "$vendored" "$issue" "$branch" "" "the upgrade profile did not finish: $(grep 'final machine state\|run failed' "$work/upgrade" | tr '\n' ' ')"; continue
-          fi
-          git -C "$wt" add -A && git -C "$wt" commit -q -m "Take sdlc-manager release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
-          pushed=$?
-          git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1; git -C "$dir" branch -D "$branch" > /dev/null 2>&1
-          if [ "$pushed" -ne 0 ]; then entry "$project" failed "$vendored" "$issue" "$branch" "" "push: $out"; continue; fi
-          url=$(review)
-          if [ -z "$url" ]; then
-            url=$(gh pr create --repo "$project" --head "$branch" --base "$base" --title "Take sdlc-manager release $release" \
-              --body "Closes $issue" 2> "$work/gh" | tail -n 1)
-          fi
-          if [ -z "$url" ]; then
-            entry "$project" opened "$vendored" "$issue" "$branch" "" "takes $release; the pull request did not open: $(tr '\n' ' ' < "$work/gh")"; continue
-          fi
-          entry "$project" opened "$vendored" "$issue" "$branch" "$url" "takes $release"
-        done < "$work/repos"
-        jq -cs --arg release "$release" --arg dry "$dry" '
-          {release: $release, repositories: ., dry_run: ($dry == "true"),
-           summary: ("roll \($release): " + ([("opened", "skipped", "failed") as $a | "\([.[] | select(.action == $a)] | length) \($a)"] | join(", ")) + (if $dry == "true" then " (dry run)" else "" end))}' "$work/entries"
-      - roll_apply
-    stdin_source: $from(registry).$
-    argv:
-      - {field: release, positional: true, position: 1, source: $from(source).release, optional: true, default: "-"}
-      - {field: release_root, positional: true, position: 2, source: $from(source).root, optional: true, default: "-"}
-      - {field: core_tools, positional: true, position: 3, source: $from(source).core_tools, optional: true, default: "-"}
-      - {field: dry_run, positional: true, position: 4, source: $from(install_request).dry_run, optional: true, default: "-"}
-    visibility: internal
-    category: word
-    description: "Roll the release across the program (GH-2813): for each registered repository behind the release - and the site repository when it vendors one - an upgrade issue, the upgrade profile run on agent-kernel in a worktree on the branch sdlc-manager-upgrade-<release> from the origin's default branch, the change committed and pushed to that branch, and a pull request closing the issue, never a push to a default branch; one at the release, or ahead of it, is skipped, and a branch already open is reported; a dry run files nothing and pushes nothing."
-    signature:
-      input: builtin.Message<sdlc-manager-program-types.RollInput>
-      emits:
-        - {signal: Rolled, message: builtin.Message<sdlc-manager-program-types.Roll>}
-        - {signal: CommandError, message: builtin.Message<builtin.Text>}
-    outcomes:
-      - {exit: 0, signal: Rolled, parse: json}
-      - {default: CommandError}
-    output:
-      description: "Each repository opened, skipped, or failed, with its issue, branch, and pull request."
-    side_effects:
-      - {kind: external_api_call, target: registered repositories, description: "Files an upgrade issue, pushes the upgrade branch, and opens its pull request in each repository behind the release."}
-    reversibility: {classification: irreversible, requires_confirmation: false}
-    undo: {strategy: noop, description: "Each change lands through its repository's own review; a rerun reports the open branch and files nothing twice."}
-    errors:
-      - {signal: CommandError, condition: "sh, gh, git, or jq cannot start", message_shape: "'roll_apply: <error>'", state_after_failure: "the repositories rolled before the failure stand"}

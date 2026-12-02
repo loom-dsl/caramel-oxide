@@ -7,4 +7,5 @@ tools:
   - reports_fields
   - reports_request
   - read_control
+  - reports_weeks
   - reports_week

@@ -15,8 +15,9 @@
 # requirement moved between Markdown and YAML by its tree there (st008).
 #
 # The labels they read and publish: request (read_request), release
-# (release_request), control (read_control), policy (release_policy), local
-# (local_tags), remote (agent-core's remote_tags), latest (release_latest),
+# (release_request), control (read_control), policy (release_policy, or where
+# a gate runs release_checks, after declared (release_policy) and code
+# (read_code, in code.yaml)), local (local_tags), remote (agent-core's remote_tags), latest (release_latest),
 # commits (release_commits), candidate (release_recommend or
 # release_chosen), head (head_revision), issue (github_get_issue), comments
 # (issue_comments), reactions (github_list_reactions), and peer (peer_read).
@@ -127,23 +128,26 @@ tools:
           | ($r.artifacts // {}) as $artifacts
           | (if ($artifacts | type) == "object" then $artifacts[$artifact] else null end) as $own
           | ($r.tag_format | given("{artifact}/v{version}")) as $program_format
-          | (if $own == null then {format: $program_format, field: "releases.tag_format"}
+          | (if $own == null or (($own | type) == "object" and $own.tag_format == null and $own.scheme != null) then
+               {format: $program_format, field: "releases.tag_format"}
              else {format: ($own | if type == "object" then .tag_format else null end), field: "releases.artifacts.\($artifact).tag_format"} end) as $tag
+          # It is numbered by its own scheme when the policy gives it one
+          # (GH-352), else by that of the program.
+          | (if ($own | type) == "object" and $own.scheme != null then {name: $own.scheme, field: "releases.artifacts.\($artifact).scheme"}
+             else {name: ($r.scheme | given("semver")), field: "releases.scheme"} end) as $scheme
           # The other implementation targets in the repository of the
           # artifact, whose tags a format without {artifact} would not tell
           # apart from its own.
           | (($program | fromjson? // {}) | [(.subsystems // [])[]? | (.components // [])[]? | {name: (.name | text), repository: (.repository | text)}]) as $targets
           | [$targets[] | select(.name == $artifact) | . + {at: (.repository | repository)} | select(.at != "")] as $homes
           | [$targets[] | select(.name != $artifact) | . + {at: (.repository | repository)} | . as $t | select(.at != "" and any($homes[]; .at == $t.at))] as $sharing
-          | (if ($declared | length) > 0 then $declared
-             else {default: [{kind: "tests", environment: "local", suite: "unit", command: "go test ./..."}]} end) as $gates
-          | (if $gates[$artifact] != null then $artifact elif $gates.default != null then "default" else "" end) as $gate
+          | (if $declared[$artifact] != null then $artifact elif $declared.default != null then "default" else "" end) as $gate
           | {
-              scheme: ($r.scheme | given("semver")),
+              scheme: $scheme.name,
               breaking: ($r.breaking | given("major-and-minor-before-1.0")),
               tag_format: $tag.format,
               gate: $gate,
-              checks: [(if $gate == "" then [] else $gates[$gate] end)[] | {
+              checks: [(if $gate == "" then [] else $declared[$gate] end)[] | {
                 kind: (.kind | text),
                 environment: (.environment | text),
                 suite: (.suite | text),
@@ -151,18 +155,21 @@ tools:
                 consumers: (.consumers | text),
                 against: (.against | text),
                 threshold: (.threshold | text)
-              } | . + {test: test_name}]
+              } | . + {test: test_name}],
+              # What gates a release when the policy has no definition_of_done
+              # and the repository declares no code, for release_checks.
+              merge_checks: (if ($declared | length) > 0 then {} else ($p.admission // {}).merge_checks // {} | if type == "object" then . else {} end end)
             }
           | if (.checks | length) == 0 then .gate = "" else . end
-          | if .scheme != "semver" then refuse("control/policy.yaml: releases.scheme must be semver, not \(.scheme | @json)")
+          | if (.scheme | IN("semver", "date") | not) then refuse("control/policy.yaml: \($scheme.field) must be semver or date, not \(.scheme | @json)")
             elif (.breaking | IN("major", "major-and-minor-before-1.0") | not) then
               refuse("control/policy.yaml: releases.breaking must be major or major-and-minor-before-1.0, not \(.breaking | @json)")
             elif ($program_format | (type != "string") or (contains("{version}") | not)) then
               refuse("control/policy.yaml: releases.tag_format must hold {version}, not \($program_format | @json)")
             elif ($artifacts | type) != "object" then
-              refuse("control/policy.yaml: releases.artifacts must map each artifact to its own tag_format, not \($artifacts | @json)")
+              refuse("control/policy.yaml: releases.artifacts must map each artifact to its own tag_format, scheme, or both, not \($artifacts | @json)")
             elif (.tag_format | type) != "string" then
-              refuse("control/policy.yaml: releases.artifacts.\($artifact) must hold its tag_format, a string, not \($own | @json)")
+              refuse("control/policy.yaml: releases.artifacts.\($artifact) must hold its tag_format, a string, or its scheme, not \($own | @json)")
             elif (.tag_format | contains("{version}") | not) then
               refuse("control/policy.yaml: \($tag.field) must hold {version}, not \(.tag_format | @json)")
             elif (.tag_format | contains("{artifact}") | not) and ($sharing | length) > 0 then
@@ -178,7 +185,7 @@ tools:
       - {field: program, positional: true, position: 4, source: $from(control).$, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the policy's releases and the artifact's gate, its own definition_of_done entry or default's, from control/policy.yaml in the control checkout read_control found, srd001's defaults where the file or a field is absent, refusing a value policy.schema.yaml does not admit. The artifact's tag_format is its own under releases.artifacts, else the program's (GH-163); one without {artifact} is refused, naming both, for an artifact whose repository another implementation target of the subsystem SRDs names."
+    description: "Read the policy's releases and the artifact's gate, its own definition_of_done entry or default's, from control/policy.yaml in the control checkout read_control found, srd001's defaults where the file or a field of releases is absent, refusing a value policy.schema.yaml does not admit. The artifact's scheme and tag_format are each its own under releases.artifacts, else the program's (GH-163, GH-352); one without {artifact} is refused, naming both, for an artifact whose repository another implementation target of the subsystem SRDs names."
     signature:
       input: builtin.Message<sdlc-manager-release-types.PolicyInput>
       emits:
@@ -190,7 +197,7 @@ tools:
       - {exit: 1, signal: PolicyRefused}
       - {default: CommandError}
     output:
-      description: scheme, breaking, the artifact's tag_format, which gate applies, and its checks, each with its evidence name.
+      description: scheme, breaking, the artifact's tag_format, which definition_of_done entry applies, its checks, each with its evidence name, and the policy's merge_checks when it has no definition_of_done.
     side_effects:
       - {kind: none, target: control files, description: Reads control/policy.yaml; nothing is written.}
     reversibility: {classification: reversible}
@@ -198,6 +205,57 @@ tools:
     errors:
       - {signal: PolicyRefused, condition: 'control/policy.yaml does not parse, holds a releases value or check kind its schema does not admit, or gives the artifact a tag_format without {artifact} although another implementation target names its repository', message_shape: <the reason>, state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: 'sh, git, yq, or jq cannot run', message_shape: 'release_policy: <error>', state_after_failure: nothing was read or written}
+
+  - name: release_checks
+    type: exec
+    binary: jq
+    args:
+      - --exit-status
+      - --compact-output
+      - |-
+        # One command the gate runs in the checkout, as release_policy reads a
+        # check of definition_of_done.
+        def check: {
+          kind: "tests", environment: "local", suite: (.name | tostring), command: (.command | tostring),
+          consumers: "", against: "", threshold: "",
+          test: ("tests:" + (.name | tostring | gsub("[^A-Za-z0-9._/-]+"; "-") | sub("^-+"; "") | sub("-+$"; "")))
+        };
+        ($ARGS.positional[0] | fromjson) as $code
+        | $ARGS.positional[1] as $artifact
+        | [$code.directories[].checks[] | check] as $directories
+        | (.merge_checks[$code.repository] // .merge_checks.default // [] | if type == "array" then [.[] | objects | check] else [] end) as $merge_checks
+        | (if .gate == $artifact then .checks
+           elif ($directories | length) > 0 then .checks + $directories
+           elif .gate == "" then $merge_checks
+           else .checks end) as $checks
+        | del(.merge_checks)
+        | .checks = $checks
+        | .gate = (if ($checks | length) == 0 then "" elif .gate == "" then "default" else .gate end)
+        | .no_gate = (if .gate != "" then "" else "nothing says what \($artifact) passes before a release: declare the code of its repository by directory and language in control/code.yaml, or its checks under definition_of_done in control/policy.yaml" end)
+      - --args
+    stdin_source: $from(declared).$
+    argv:
+      - {field: code, positional: true, position: 1, source: $from(code).$}
+      - {field: artifact, positional: true, position: 2, source: $from(release).artifact}
+    visibility: internal
+    category: word
+    description: "Complete the policy's gate with the code the artifact's repository declares (sdlc-manager#371): an artifact with its own definition_of_done entry passes that alone; any other passes default's checks and then those of each directory read_code read, or, under a policy with no definition_of_done whose repository declares none, the repository's merge_checks. No language is assumed, so with none of these there is no gate, and no_gate says what to declare."
+    signature:
+      input: builtin.Message<sdlc-manager-release-types.ChecksInput>
+      emits:
+        - {signal: ChecksRead, message: builtin.Message<sdlc-manager-release-types.ReleasePolicy>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ChecksRead, parse: json}
+      - {default: CommandError}
+    output:
+      description: release_policy's output with the whole gate, and why there is none (no_gate), empty when there is one.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the policy and the declared code.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'release_checks: <error>', state_after_failure: nothing was written}
 
   - name: local_tags
     type: exec
@@ -242,7 +300,10 @@ tools:
         trap 'rm -rf "$work"' EXIT
         cat > "$work/remote"
         git tag --list > "$work/local" 2> /dev/null || : > "$work/local"
-        jq -n --compact-output --arg artifact "$1" --argjson policy "$2" --rawfile local "$work/local" --slurpfile remote "$work/remote" '
+        # Under the date scheme the day numbers the release, in UTC (GH-352).
+        day=
+        if [ "$(printf '%s\n' "$2" | jq -r '.scheme')" = date ]; then day=$(date -u +%Y%m%d); fi
+        jq -n --compact-output --arg artifact "$1" --argjson policy "$2" --arg day "$day" --rawfile local "$work/local" --slurpfile remote "$work/remote" '
           def ver: capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)$") | [(.a | tonumber), (.b | tonumber), (.c | tonumber)];
           def text: map(tostring) | join(".");
           def breaking($rule; $from; $to):
@@ -263,13 +324,41 @@ tools:
               artifact: $artifact,
               latest: (if $latest == null then "" else $latest | text end),
               latest_tag: (if $latest == null then "" else tagname($latest) end),
-              candidates: [
-                {bump: "patch", v: [$from[0], $from[1], $from[2] + 1]},
-                {bump: "minor", v: [$from[0], $from[1] + 1, 0]},
-                {bump: "major", v: [$from[0] + 1, 0, 0]}
-              ] | map({bump, version: (.v | text), tag: tagname(.v),
-                       class: (if breaking($policy.breaking; $from; .v) then "breaking" else "compatible" end)})
-            }'
+              candidates: (if $day != "" then
+                  # One more than the highest N the artifact is tagged with
+                  # that day, and 0 with none.
+                  ($day | tonumber) as $d
+                  | [0, $d, (([$versions[] | select(.[0] == 0 and .[1] == $d) | .[2]] | max) // -1) + 1] as $v
+                  | [{bump: "date", version: ($v | text), tag: tagname($v)}]
+                else
+                  [
+                    {bump: "patch", v: [$from[0], $from[1], $from[2] + 1]},
+                    {bump: "minor", v: [$from[0], $from[1] + 1, 0]},
+                    {bump: "major", v: [$from[0] + 1, 0, 0]}
+                  ] | map({bump, version: (.v | text), tag: tagname(.v),
+                           class: (if breaking($policy.breaking; $from; .v) then "breaking" else "compatible" end)})
+                end)
+            }' > "$work/latest"
+        # A date says nothing of compatibility, so the commits since the
+        # latest tag class the release: breaking when one says BREAKING
+        # CHANGE. A first release breaks nothing, and commits that are not in
+        # the checkout leave it with no class.
+        if [ -n "$day" ]; then
+          tag=$(jq -r '.latest_tag' "$work/latest")
+          class=compatible
+          if [ -n "$tag" ]; then
+            if git log --format=%B "$tag..HEAD" > "$work/messages" 2> /dev/null; then
+              if grep -q 'BREAKING CHANGE' "$work/messages"; then class=breaking; fi
+            else
+              class=
+            fi
+          fi
+          if [ -n "$class" ]; then
+            jq --compact-output --arg class "$class" '.candidates[].class = $class' "$work/latest" > "$work/classed"
+            mv "$work/classed" "$work/latest"
+          fi
+        fi
+        cat "$work/latest"
       - release_latest
     stdin_source: $from(remote).$
     stdin_max_bytes: 67108864
@@ -278,7 +367,7 @@ tools:
       - {field: policy, positional: true, position: 2, source: $from(policy).$}
     visibility: internal
     category: word
-    description: The artifact's latest version among the checkout's and origin's tags of the form its tag_format gives, its own in the policy or the program's (GH-163), and the next patch, minor, and major versions with their class under its breaking rule (srd015 R3.1); an artifact with no tag starts from 0.0.0.
+    description: The artifact's latest version among the checkout's and origin's tags of the form its tag_format gives, its own in the policy or the program's (GH-163), and the next patch, minor, and major versions with their class under its breaking rule (srd015 R3.1); an artifact with no tag starts from 0.0.0. Under the date scheme (GH-352) the one candidate is 0.YYYYMMDD.N, the UTC day and one more than the highest N among the artifact's tags of that day, its class breaking when a commit since the latest tag says BREAKING CHANGE.
     signature:
       input: builtin.Message<sdlc-manager-release-types.LatestInput>
       emits:
@@ -425,13 +514,18 @@ tools:
       - |-
         def refuse($why): ($why + "\n") | halt_error(1);
         def drop_empty($keys): with_entries(select(((.key | IN($keys[])) | not) or .value != ""));
+        def ver: split(".") | map(tonumber);
         # The commits since the tag come on stdin: their messages grow with
         # the history, past what the OS takes as an argument (GH-280).
         . as $c
         | ($ARGS.positional[0] | fromjson) as $l
         | ($ARGS.positional[1] | gsub("\\s"; "")) as $chosen
         | ($c.messages | length) as $n
-        | (if $l.latest == "" then {rec: "minor", reason: "no \($l.artifact) tag yet: the first release is minor"}
+        # The date scheme's one candidate, or null under semver (GH-352).
+        | ([$l.candidates[] | select(.bump == "date")] | first) as $dated
+        | (if $dated != null and $l.latest == "" then {rec: "date", reason: "no \($l.artifact) tag yet: the first release is numbered by its UTC day"}
+           elif $dated != null and $n > 0 then {rec: "date", reason: "\($n) commits since \($l.latest_tag): the release is numbered by its UTC day"}
+           elif $l.latest == "" then {rec: "minor", reason: "no \($l.artifact) tag yet: the first release is minor"}
            elif $n == 0 then {rec: "", reason: "no commit since \($l.latest_tag): nothing to release"}
            elif any($c.messages[]; contains("BREAKING CHANGE")) then {rec: "major", reason: "a commit since \($l.latest_tag) says BREAKING CHANGE"}
            elif all($c.messages[]; ascii_downcase | startswith("fix")) then {rec: "patch", reason: "all \($n) commits since \($l.latest_tag) fix something"}
@@ -450,6 +544,8 @@ tools:
              elif $recommended != $chosen then {version: $chosen, reason: "\($reason); chosen: \($pick.bump) \($chosen) over the recommended \($recommended)", chosen: $chosen}
              else {version: $chosen, reason: $reason, chosen: $chosen} end) as $v
             | if $v.version == "" then refuse("nothing to release for \($l.artifact): \($v.reason)")
+              elif $dated != null and $l.latest != "" and (($l.latest | ver) < ($v.version | ver) | not) then
+                refuse("nothing to release for \($l.artifact): \($v.version), the date scheme's next, is not greater than the latest release \($l.latest)")
               else
                 {
                   artifact: $l.artifact,
@@ -472,7 +568,7 @@ tools:
       - {field: chosen, positional: true, position: 2, source: $from(release).version, optional: true, default: " "}
     visibility: internal
     category: word
-    description: 'release next (srd015 R3.1): recommend the bump the commits since the latest tag call for — a first release is minor, BREAKING CHANGE is major, all fixes or a republish of unchanged requirements is a patch, any other change is minor — or take the candidate the request chose, refusing one that is not a candidate and a release with nothing to gate (GH-47, GH-64).'
+    description: 'release next (srd015 R3.1): recommend the bump the commits since the latest tag call for — a first release is minor, BREAKING CHANGE is major, all fixes or a republish of unchanged requirements is a patch, any other change is minor; under the date scheme, its one candidate when there is a commit to release (GH-352) — or take the candidate the request chose, refusing one that is not a candidate, a release with nothing to gate (GH-47, GH-64), and a date that is not above the latest tag.'
     signature:
       input: builtin.Message<sdlc-manager-release-types.RecommendInput>
       emits:
@@ -490,7 +586,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: NothingToRelease, condition: 'no commit since the latest tag changes the artifact and the request chose nothing, or the chosen version is no candidate', message_shape: 'nothing to release for <artifact>: <reason>, or <version> is not a candidate', state_after_failure: nothing was written}
+      - {signal: NothingToRelease, condition: 'no commit since the latest tag changes the artifact and the request chose nothing, the chosen version is no candidate, or the date scheme''s next is not above the latest tag', message_shape: 'nothing to release for <artifact>: <reason>, or <version> is not a candidate', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'release_recommend: <error>', state_after_failure: nothing was written}
 
   - name: release_chosen
@@ -502,8 +598,14 @@ tools:
       - |-
         def refuse($why): ($why + "\n") | halt_error(1);
         $ARGS.positional[0] as $format
+        | ($ARGS.positional[1] // "semver") as $scheme
+        | (now | strftime("%Y%m%d")) as $today
         | . as $r
         | if $r.version == "" then refuse("the version must be major.minor.patch, not \"\": name the version the release gates and tags")
+          elif $scheme == "date" and ($r.version | test("^0\\.[0-9]{8}\\.(0|[1-9][0-9]*)$") | not) then
+            refuse("the policy numbers \($r.artifact) by date, so its version must be 0.YYYYMMDD.N, not \($r.version | @json)")
+          elif $scheme == "date" and ($r.version | split(".")[1]) > $today then
+            refuse("\($r.version) is numbered for a day after today, \($today) in UTC, and would leave every release until then below it")
           else {
             artifact: $r.artifact,
             recommended_version: $r.version,
@@ -514,9 +616,10 @@ tools:
     stdin_source: $from(release).$
     argv:
       - {field: tag_format, positional: true, position: 1, source: $from(policy).tag_format}
+      - {field: scheme, positional: true, position: 2, source: $from(policy).scheme}
     visibility: internal
     category: word
-    description: The candidate the request names by its version, for a gate or a tag run on its own, with its tag in the artifact's tag_format, its own in the policy or the program's (GH-163); a request with no version is refused.
+    description: The candidate the request names by its version, for a gate or a tag run on its own, with its tag in the artifact's tag_format, its own in the policy or the program's (GH-163); a request with no version is refused, and so is one that is not 0.YYYYMMDD.N, or is of a later day, for an artifact the policy numbers by date (GH-352).
     signature:
       input: builtin.Message<sdlc-manager-release-types.ChosenInput>
       emits:
@@ -534,7 +637,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: NothingToRelease, condition: the request names no version, message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: NothingToRelease, condition: 'the request names no version, or one the date scheme does not take', message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: jq cannot start, message_shape: 'release_chosen: <error>', state_after_failure: nothing was written}
 
   - name: head_revision

@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# The types of program.yaml's words (st017 R1.4, R1.6). Inputs name every
-# argv field and require none, so a word refuses in its own predicate (st012).
+# The types of program.yaml's and roll.yaml's words (st017 R1.4, R1.6). Inputs
+# name every argv field and require none, so a word refuses in its own
+# predicate (st012).
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-program-types
@@ -39,11 +40,12 @@ types:
         group: {type: string}
         repositories:
           type: array
-          description: 'Each registered repository: its project, the URL as written, clone URL, checkout place and checkout, SRD, and role.'
+          description: 'Each registered repository: its project, the URL as written, clone URL, checkout place and checkout, SRD, and role - registered, site, or checkout, one laid down that is no member.'
           items: {type: object}
         subsystems: {type: array, items: {type: object}}
         known: {type: array, items: {type: string}, description: The repositories the program declares as its own.}
         declared: {type: array, items: {type: string}, description: The group's repositories control/program.yaml lists as not the program's.}
+        held: {type: array, items: {type: object}, description: 'The repositories control/program.yaml holds at a release, which roll leaves there: each one''s project, release, and reason.'}
         sweep_declared: {type: boolean, description: Whether control/program.yaml accounts for the group's other repositories.}
   - name: ApplyInput
     schema:
@@ -84,6 +86,8 @@ types:
         release_root: {type: string}
         core_tools: {type: string}
         dry_run: {description: '"true" files and pushes nothing.'}
+        repositories: {description: 'The repositories to roll, comma-separated, each owner/name or a name alone; empty rolls every one.'}
+        leave_out: {description: 'The repositories to leave out, comma-separated, each owner/name or a name alone.'}
   - name: Roll
     schema:
       type: object

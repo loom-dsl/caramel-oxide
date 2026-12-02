@@ -19,20 +19,22 @@ types:
   - name: ReportsPreviousInput
     schema:
       type: object
-      required: [project, user, date]
+      required: [project, user, date, control]
       properties:
         project: {type: string, description: 'The repository the person reports in.'}
         user: {type: string, description: 'The person; empty is the caller.'}
         date: {type: string, description: 'A day of this week, YYYY-MM-DD; empty is today.'}
+        control: {type: string, description: 'The system checkout, whose sprint says which weekday a week starts on; empty finds it beside the worktree.'}
   - name: ReportsPathInput
     schema:
       type: object
-      required: [user, level, date, dir]
+      required: [user, level, date, dir, control]
       properties:
         user: {type: string, description: 'The person whose report it is; empty with a level.'}
         level: {type: string, description: 'A rollup''s level instead: program, or the team''s subsystem SRD id; empty for a report.'}
         date: {type: string, description: 'A day of the week, YYYY-MM-DD; empty is today.'}
         dir: {type: string, description: 'The worktree the file is written in.'}
+        control: {type: string, description: 'The system checkout, whose sprint says which weekday a week starts on; empty finds it beside the worktree.'}
   - name: ReportsValidateInput
     schema:
       type: object

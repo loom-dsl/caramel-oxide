@@ -4,10 +4,9 @@ kind: machine
 schema_version: 1
 name: implement
 purpose: |-
-  Take an issue, or a story's issues, into a branch and worktree, build them,
-  and finish with the one merge that closes them (srd036). Use when a person
-  asks to work, take, or pop an issue or a story in this repository, or to
-  finish and merge the work.
+  Work an issue or a story's issues from their worktree to the merge that
+  closes them. Use when asked to work, take, or pop an issue or story, or
+  to merge it.
 
   Invoking this profile takes the work. The pop profile, run as a child of
   the stock agent-kernel (st011 R1.5), decides whether it can be taken; the

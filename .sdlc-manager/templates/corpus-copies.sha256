@@ -1,0 +1,13 @@
+# The sha256 of every version a release has laid down of the corpus documents
+# that are the release's text and not the repository's: the constitution and
+# the charter. The doctor replaces a repository's copy whose digest is here
+# with the release's, and keeps one a person has edited (srd043 R4.2). A change
+# to a template here adds its new digest, and drops none a release shipped:
+# TestCorpusCopiesListEveryRelease holds the file to that.
+1298d486524e32a098308ffc9a260754218bf2168d5523984cf21948d114f2e7  docs/constitutions/design.md
+9cd9b6c851550876dbe9cc78fd41071cf233365ac3e9c6b23c1aa99c13dcfd8e  docs/constitutions/design.md
+988297286734d833c8f5bcbe7fb8751d636428c88c8ebd78638f4ae68ee8cfaa  docs/constitutions/design.md
+f593c347134cb151937c7cea9c0078a7a8d3aa9b84eedac5ed9b6843a8a1ac43  docs/constitutions/design.md
+fd276aac0d7adc45ce1644d3f5bc5a6c6cd95c4c57447bdd6307944ee49338ac  docs/constitutions/design.md
+796447debdf4bf03fe5a67f4276ccc00d2748b562623a9db51c8e790963e9d87  docs/corpus-charter.yaml
+9f8cd1166f8a48d478c0ff058186174bf4efad70c9ab7f19a034591a04d00895  docs/corpus-charter.yaml

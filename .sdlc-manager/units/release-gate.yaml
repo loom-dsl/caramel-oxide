@@ -19,7 +19,7 @@ tools:
     init: value_predicate
     visibility: internal
     category: word
-    description: Whether the policy declares checks for the artifact or a default gate; a release needs a gate (srd008 R2.1).
+    description: Whether the artifact has checks, its own in the policy, the default's, or those of its repository's declared directories; a release needs a gate (srd008 R2.1), and release_policy says what to declare when there is none.
     signature:
       input: builtin.Message
       emits:
@@ -27,8 +27,8 @@ tools:
         - {signal: NoGate, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     config:
-      left: $from(policy).gate
-      op: non_empty
+      left: $from(policy).no_gate
+      op: empty
       operand_type: string
       satisfied: GateDeclared
       unsatisfied: NoGate

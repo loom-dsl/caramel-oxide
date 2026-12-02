@@ -30,26 +30,28 @@ lifecycle: |-
   1. Idle → Fields (Seed): reports_fields
   2. Fields → Request (FieldsRead): reports_request
   3. Request → Control (RequestRead): read_control
-  4. Control → Program (ControlRead): reports_program
-  5. Program → Collect (ProgramRead): reports_collect
-  6. Collect → Facts (Collected): reports_facts
-  7. Facts → Ask (FactsRead): reports_push_asked
-  8. Ask → AggregateToPush (PushAsked): reports_aggregate
-  9. Ask → Aggregate (NoPush): reports_aggregate
-  10. AggregateToPush → Push (Aggregated): reports_push
-  11. Aggregate → Done (Aggregated)
-  12. Push → Done (Pushed)
+  4. Control → Weeks (ControlRead): reports_weeks
+  5. Weeks → Program (WeeksRead): reports_program
+  6. Program → Collect (ProgramRead): reports_collect
+  7. Collect → Facts (Collected): reports_facts
+  8. Facts → Ask (FactsRead): reports_push_asked
+  9. Ask → AggregateToPush (PushAsked): reports_aggregate
+  10. Ask → Aggregate (NoPush): reports_aggregate
+  11. AggregateToPush → Push (Aggregated): reports_push
+  12. Aggregate → Done (Aggregated)
+  13. Push → Done (Pushed)
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 18
+  max_iterations: 20
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
 - {name: Request, meaning: 'reports_request reads the run''s request.'}
 - {name: Control, meaning: 'read_control reads the system checkout''s control files and subsystem SRDs.'}
+- {name: Weeks, meaning: 'reports_weeks dates the request by the program''s week.'}
 - {name: Program, meaning: 'reports_program reads the roster and the teams.'}
 - {name: Collect, meaning: 'reports_collect reads the level''s reports, rollups, and open issues.'}
 - {name: Facts, meaning: 'reports_facts reads the ledgers, issues, and merges the signals need.'}
@@ -88,6 +90,8 @@ signals:
 - {name: RequestRefused, trigger: 'A week or day in the request does not read.'}
 - {name: ControlRead, trigger: 'The control files are read.'}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or Markdown.'}
+- {name: WeeksRead, trigger: 'The request is dated by the program''s week.'}
+- {name: WeeksRefused, trigger: 'The range of weeks ends before it starts.'}
 - {name: ProgramRead, trigger: 'The roster and teams are read.'}
 - {name: ProgramRefused, trigger: 'No system checkout, or its roster is Markdown or unreadable.'}
 - {name: Collected, trigger: 'The collection is composed.'}
@@ -103,7 +107,8 @@ transitions:
 - {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
 - {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
 - {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Program, action: reports_program, label: program}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Weeks, signal: WeeksRead, next: Program, action: reports_program, label: program}
 - {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection}
 - {state: Collect, signal: Collected, next: Facts, action: reports_facts, label: facts}
 - {state: Facts, signal: FactsRead, next: Ask, action: reports_push_asked}
@@ -115,6 +120,8 @@ transitions:
 - {state: Request, signal: CommandError, next: Failed}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
+- {state: Weeks, signal: WeeksRefused, next: Refused}
+- {state: Weeks, signal: CommandError, next: Failed}
 - {state: Program, signal: ProgramRefused, next: Refused}
 - {state: Program, signal: CommandError, next: Failed}
 - {state: Collect, signal: CollectRefused, next: Refused}

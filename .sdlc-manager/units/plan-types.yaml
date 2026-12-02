@@ -21,7 +21,7 @@ types:
           description: The checkout of the program's system repository holding control/; empty finds it in or beside the run's checkout.
           type: string
         end:
-          description: The period's end date, YYYY-MM-DD.
+          description: The period's last day, YYYY-MM-DD; empty is the start and the length of the program's sprint.
           type: string
         group:
           description: The program group the milestone is dated in; empty is control/trackers.yaml's group, else the system's owner.
@@ -49,6 +49,9 @@ types:
           type: string
         rollup:
           description: The period's program rollup, a YAML file; empty is the latest under status/rollups.
+          type: string
+        start:
+          description: The period's first day, YYYY-MM-DD; empty is derived from the end, else from the previous release's end.
           type: string
         stories:
           description: The stories chosen at Sprint Planning, comma-separated ids.
@@ -91,6 +94,7 @@ types:
         items: {type: string}
         issue: {type: string}
         end: {type: string}
+        start: {type: string}
         group: {type: string}
         project: {type: string}
         release: {type: string}
@@ -176,6 +180,7 @@ types:
         request: {description: The request as plan_request read it., type: string}
         latest: {description: The artifact's latest version and candidates., type: string}
         forge: {description: The forge's facts., type: string}
+        control: {description: 'The control files as read_control read them, for the sprint.', type: string}
   - name: Ranked
     schema:
       description: The candidates, as the Go word's --json printed them, and the agreed items plan write may place.

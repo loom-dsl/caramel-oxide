@@ -3,9 +3,9 @@
 # release gate as a machine template (st013 R1.2; srd015 R1, srd008 R2;
 # srd064): it starts in Tree, awaiting agent-core's tree_status, which the
 # word before it runs on leaving with the label tree. It refuses a dirty
-# checkout and a policy that declares no gate for the artifact, reads HEAD,
+# checkout and an artifact with no gate, reads HEAD,
 # the release issue, its comments and reactions, and the peer read, runs
-# each check the policy declares, and posts each result as an evidence event
+# each check of the gate, and posts each result as an evidence event
 # on the release issue. Gated is reached on the transition that runs
 # next_action when the gate held, every check passing or only a peer read
 # pending (R1.3); GateFailed when a check failed, its evidence posted all the
@@ -15,7 +15,7 @@ kind: machine
 schema_version: 1
 unit: sdlc-manager-release-gate-machine
 purpose: |-
-  release gate: run the checks the policy declares for the candidate at
+  release gate: run the checks of the artifact's gate for the candidate at
   HEAD, each in its named environment, and post each result as an evidence
   event on the release issue.
 params:
@@ -31,7 +31,7 @@ initial_state: Tree
 states:
 - {name: Tree, meaning: tree_status reads whether the checkout is clean.}
 - {name: Clean, meaning: tree_clean refuses a dirty checkout.}
-- {name: Declared, meaning: gate_declared refuses a policy with no gate for the artifact.}
+- {name: Declared, meaning: gate_declared refuses an artifact with no gate and says what to declare.}
 - {name: Head, meaning: head_revision reads HEAD.}
 - {name: Issue, meaning: github_get_issue reads the release issue.}
 - {name: Comments, meaning: issue_comments reads its comments.}
@@ -54,8 +54,8 @@ states:
 - name: Refused
   run_status: failed
   meaning: |
-    Final. Nothing ran: the checkout is dirty, the policy declares no gate
-    for the artifact and no default, or the release issue cannot be read.
+    Final. Nothing ran: the checkout is dirty, nothing declares a gate for
+    the artifact, or the release issue cannot be read.
     The signal that ended it names why.
 - name: Unposted
   run_status: failed
@@ -74,8 +74,8 @@ signals:
 - {name: ToolFailed, trigger: The run is in no git checkout.}
 - {name: TreeClean, trigger: The checkout is clean.}
 - {name: TreeDirty, trigger: The checkout has changes.}
-- {name: GateDeclared, trigger: The policy declares checks for the artifact.}
-- {name: NoGate, trigger: The policy declares no checks for the artifact and no default.}
+- {name: GateDeclared, trigger: 'The artifact has checks: its own, or the default ones and those of the directories its repository declares.'}
+- {name: NoGate, trigger: It has none.}
 - {name: HeadRead, trigger: HEAD is read.}
 - {name: CommentsRead, trigger: 'The release issue''s comments are read.'}
 - {name: CommentsUnread, trigger: 'gh could not read the release issue''s comments.'}

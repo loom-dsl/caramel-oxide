@@ -22,6 +22,7 @@ tools:
   - site_overview
   - reports_request
   - read_control
+  - reports_weeks
   - site_status
   - reports_program
   - reports_collect

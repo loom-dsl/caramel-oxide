@@ -8,6 +8,8 @@ tools:
   - release_request
   - read_control
   - release_policy
+  - read_code
+  - release_checks
   - release_chosen
   - tree_status
   - tree_clean

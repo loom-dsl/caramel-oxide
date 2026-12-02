@@ -25,18 +25,18 @@ def tick_weeks($releases; $sections):
       | (((($last | day_seconds) - ($first | day_seconds)) / 86400 / 7 | floor) + 1) as $weeks
       | ([1, (($weeks + 11) / 12 | floor)] | max) end;
 
-def gantt($title; $releases; $sections):
+def gantt($title; $releases; $sections; $weekday):
   ([$sections[] | .title | mermaid_text | length] | max // 0) as $width
   | "```mermaid\n---\nconfig:\n  gantt:\n    leftPadding: \([[75, 7 * $width + 20] | max, 320] | min)\n---\ngantt\n"
-  + "    title \($title | mermaid_text)\n    dateFormat YYYY-MM-DD\n    axisFormat %G-W%V\n    tickInterval \(tick_weeks($releases; $sections))week\n    weekday monday\n"
+  + "    title \($title | mermaid_text)\n    dateFormat YYYY-MM-DD\n    axisFormat %G-W%V\n    tickInterval \(tick_weeks($releases; $sections))week\n    weekday \($weekday)\n"
   + ([$releases[] | select(.sprint != null and (.sprint.end // "") != "")] as $ms
      | if ($ms | length) > 0 then "    section Releases\n" + ([$ms[] | "    \("Release " + .version | mermaid_text) :milestone, \("release " + .version | mermaid_id), \(.sprint.end), 0d\n"] | join("")) else "" end)
   + ([$sections[] | "    section \(.title | mermaid_text)\n" + ([.items[] | "    \(.id + " " + .title | mermaid_text) :\(if .status == "done" then "done, " elif .status == "active" then "active, " else "" end)\(.id | mermaid_id), \(.planned.start), \(.planned.end | day_after)\n"] | join(""))] | join(""))
   + "```\n";
 
-# charts(title; releases; sections): the sections as charts of at most 30
+# charts(title; releases; sections; weekday): the sections as charts of at most 30
 # tasks each, a section kept in one chart where it fits (charts).
-def charts($title; $releases; $sections):
+def charts($title; $releases; $sections; $weekday):
   (reduce $sections[] as $s ({groups: [], cur: [], rows: 0};
      reduce range(0; 1000) as $_ (. + {items: ($s.items | drawable)};
        if (.items | length) == 0 then .
@@ -48,7 +48,7 @@ def charts($title; $releases; $sections):
    | if (.cur | length) > 0 then .groups + [.cur] else .groups end) as $groups
   | if ($groups | length) == 0 then "Nothing on the timeline has planned days yet.\n"
     else [$groups | to_entries[] | (if ($groups | length) > 1 then "\n## Part \(.key + 1) of \($groups | length)\n\n" else "" end)
-           + gantt(if ($groups | length) > 1 then "\($title), part \(.key + 1) of \($groups | length)" else $title end; $releases; .value)] | join("") end;
+           + gantt(if ($groups | length) > 1 then "\($title), part \(.key + 1) of \($groups | length)" else $title end; $releases; .value; $weekday)] | join("") end;
 
 def gantt_open:
   embed("timeline"; "The program's interactive timeline")
@@ -59,25 +59,44 @@ def gantt_pages($f):
   | ([$f.items[] | select(.kind == "initiative")]) as $initiatives
   | (reduce $f.items[] as $it ({}; if ($it.parent // "") != "" then .[$it.parent] += [$it] else . end)) as $children
   | {"site/timeline/gantt/program.md": ($gen + "# Program timeline\n\nEach initiative's planned days on the sprint axis, with each release at the end of its sprint. Done, active, and future items are drawn as such; each initiative's own page draws its epics, features, and stories.\n\n"
-      + gantt_open + charts("Initiatives"; $f.releases; [{title: "Initiatives", items: $initiatives}])
+      + gantt_open + charts("Initiatives"; $f.releases; [{title: "Initiatives", items: $initiatives}]; $f | program_sprint | .start_weekday)
       + (if ($initiatives | length) > 0 then "\n## Initiatives\n\n" else "" end)
       + ([$initiatives[] | "- [\(.id)](\(.id).md): \(.title)\n"] | join("")))}
   + ([$initiatives[] as $in
       | def walk($id): ($children[$id] // [])[] | ., walk(.id);
         {key: "site/timeline/gantt/\($in.id).md", value: ($gen + "# \($in.title)\n\nThe planned days of \($in.id)'s epics, features, and stories on the sprint axis, each epic a section, with each release at the end of its sprint. [The program's timeline](program.md).\n\n"
-          + gantt_open + charts($in.id; $f.releases; [($children[$in.id] // [])[] as $top | {title: $top.id, items: ([$top] + [walk($top.id)])}]))}]
+          + gantt_open + charts($in.id; $f.releases; [($children[$in.id] // [])[] as $top | {title: $top.id, items: ([$top] + [walk($top.id)])}]; $f | program_sprint | .start_weekday))}]
      | from_entries);
 
+# sprint_script(sprint): the template with the sprint grid's numbers and
+# labels: its length in words and days, the days back from a day to its
+# week's first, the days to its last week, and the weeks a column, d, and a
+# sprint, r from s, are named by. Where the program sets its sprint (GH-351),
+# a period is named by the weeks that start in it, and one week by itself.
+def sprint_script($sprint):
+  ($sprint.length_days / 7) as $weeks
+  | def named($from; $to): "\"W\" + [isoWeek(\($from)), isoWeek(\($to))].filter(function (w, i, a) { return !i || w !== a[0]; }).join(\"–\")";
+  {SprintLength: (["one week", "two weeks", "three weeks"][$weeks - 1] // "\($weeks) weeks"),
+   SprintDays: "\($sprint.length_days)",
+   WeekBack: "\((13 - $sprint.start_offset) % 7)",
+   ColumnWeeks: (if $sprint.set then named("d"; "addDays(d, \($sprint.length_days - 7))") else "\"W\" + isoWeek(d) + \"–\" + isoWeek(addDays(d, 14))" end),
+   SprintWeeks: (if $sprint.set then named("addDays(s, \(6 - $sprint.start_offset))"; "addDays(day(r.sprint.end), \(-$sprint.start_offset))") else "\"W\" + isoWeek(s) + \"–\" + isoWeek(addDays(s, 14))" end)} as $fields
+  | reduce ($fields | to_entries[]) as $e (.; split("{{." + $e.key + "}}") | join($e.value));
+
 # timeline_html(facts; plans; template): the interactive timeline, the
-# plan now inlined and each corpus tag's plan named (TimelineHTML).
+# plan now inlined and each corpus tag's plan named (TimelineHTML). The
+# sprint grid starts from the earliest sprint, or, where the program sets its
+# sprint, from the latest that starts on its weekday.
 def timeline_html($f; $plans; $tmpl):
-  ([$f.releases[] | select(.sprint != null and (.sprint.start // "") != "") | .sprint.start] | min // "") as $origin
+  ($f | program_sprint) as $sprint
+  | [$f.releases[] | select(.sprint != null and (.sprint.start // "") != "") | .sprint.start] as $starts
+  | ((if $sprint.set then [$starts[] | select((day_seconds | gmtime | .[6] + 6) % 7 == $sprint.start_offset)] | max else $starts | min end) // "") as $origin
   | {today: $f.today, origin: $origin, releases: $f.releases,
      items: [$f.items[] | {id, kind, title} + opt("parent"; .parent // "") + {status} + opt("release"; .release // "") + opt("planned"; .planned) + opt("actual"; .actual)
        + (if (.points // 0) != 0 then {points} else {} end) + (if (.points_done // 0) != 0 then {points_done} else {} end) + opt("rank"; .rank // "") + opt("url"; .url // "")
        + opt("selects"; .selects // []) + opt("depends_on"; .depends_on // []) + opt("due"; .due // [])],
      plans: $plans} as $data
-  | fill($tmpl; {Title: "Program timeline", Data: ($data | go_json)}; false);
+  | fill($tmpl | sprint_script($sprint); {Title: "Program timeline", Data: ($data | go_json)}; false);
 
 # --- architecture (srd048 R9) ---
 

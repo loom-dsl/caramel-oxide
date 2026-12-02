@@ -3,8 +3,8 @@
 # The status-report skill as a declarative-agents profile (srd018 R12, R14; GH-2725): the workflow
 # around the writing is this machine, its words are its tools, and the model
 # acts only in the Report state (design.md D10). sdlc-manager install --agent renders
-# the SKILL.md agents read from this profile's machine, and mage audit
-# validates it with the pinned runtime. A run starts in the issue's
+# the SKILL.md agents read from this profile's machine, and the magefile
+# tests validate it on agent-kernel. A run starts in the issue's
 # worktree, as implement's does: the runner pre-pops, and Pop is the claim gate.
 kind: agent-profile
 schema_version: 1

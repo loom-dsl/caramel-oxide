@@ -155,7 +155,7 @@ together.
 
 | Skill | Who | Reads | Asks | Pushes or posts |
 |---|---|---|---|---|
-| `plan` | Technical program manager (system), Product Owner (subsystem), before each three-week period | Road-map, SRDs, open Sprint Goals, track-goals status | Which requirements the next release proves | The road-map release entry, its milestone, planned events |
+| `plan` | Technical program manager (system), Product Owner (subsystem), before each period | Road-map, SRDs, open Sprint Goals, track-goals status | Which requirements the next release proves | The road-map release entry, its milestone, planned events |
 | `tasks` | Technical program manager, or a Product Owner with downstream repositories | The planned release, subsystem and environment SRDs | Which owner satisfies a Sprint Goal, only where none is recommended | Sprint Goals citing pinned requirement URLs, one to the test subsystem |
 | `daily-scrum` | Each Developer, daily | In-progress issues, overnight evidence findings, waiting issues | Blockers, interrupts | Blocker and interrupt issues |
 | `sprint-review` | Product Owner, end of each period | Each Sprint Goal's ledger and evidence | Is the Increment accepted? | Follow-up issues |
@@ -201,7 +201,7 @@ rules. The one relationship between roles that is not mediated by the
 tracker is the push of intent: the owner of each level pushes Sprint Goals to the level below,
 citing the requirements they must satisfy at a release tag.
 
-![One three-week release cycle, read left to right, one row per role. Technical program manager: 1, plan picks the system requirements the next release will hold; 2, tasks pushes one Sprint Goal per subsystem and to the test subsystem, citing requirements pinned to the tag. Product Owner: 3, writes requirements with an agent through specify and implement, each criterion naming its test and environment; 4, plan places them in a release of the subsystem's road-map and posts planned on the Sprint Goal. Developers: 5, tasks turns the planned release into issues; 6, specify and implement build each issue, a person approves every merge, and local tests are the first evidence; 7, sdlc-manager release tags the component release. Scrum Master: 8, promotion by CI/CD installs the pinned set in dev, upgrades it in staging and production PoC, and runs the suites; 9, track-goals nightly posts evidence on each Sprint Goal. The Sprint Goal is the ledger of planned, evidence, and met; 10, sprint-review judges the Increment against it at the end of the period, and unmet Sprint Goals move to the next release.](../../figures/release-cycle.png)
+![One release cycle, read left to right, one row per role. Technical program manager: 1, plan picks the system requirements the next release will hold; 2, tasks pushes one Sprint Goal per subsystem and to the test subsystem, citing requirements pinned to the tag. Product Owner: 3, writes requirements with an agent through specify and implement, each criterion naming its test and environment; 4, plan places them in a release of the subsystem's road-map and posts planned on the Sprint Goal. Developers: 5, tasks turns the planned release into issues; 6, specify and implement build each issue, a person approves every merge, and local tests are the first evidence; 7, sdlc-manager release tags the component release. Scrum Master: 8, promotion by CI/CD installs the pinned set in dev, upgrades it in staging and production PoC, and runs the suites; 9, track-goals nightly posts evidence on each Sprint Goal. The Sprint Goal is the ledger of planned, evidence, and met; 10, sprint-review judges the Increment against it at the end of the period, and unmet Sprint Goals move to the next release.](../../figures/release-cycle.png)
 
 The rest of this page takes one column at a time, from the slowest to the
 fastest, and one accountability at a time within it, with a diagram wherever
@@ -228,7 +228,7 @@ belong to one system.
 
 Each repository's road-map is its intent over several releases: the
 releases, the requirements each proves, and their status. Before each
-three-week period, the owner of a level runs `plan` to choose the
+period, the owner of a level runs `plan` to choose the
 requirements the next release proves, and `tasks` to push one
 Sprint Goal to each owner below. At system level that is the technical
 program manager pushing to each subsystem's Product Owner and to the Scrum
@@ -308,7 +308,12 @@ lines. Each consumer can keep one recurring issue per artifact it depends
 on, closed and reopened on every run with the run logged. These are the slow
 objects of the data plane.
 
-## Period: three weeks
+## Period: three weeks by default
+
+The program sets its sprint's length and the weekday it starts on once, as
+`sprint` in `control/policy.yaml`: `length_days`, a whole number of weeks, and
+`start_weekday`. Without it a period is three weeks from Monday. A report week
+starts on the same weekday, so a one-week sprint is one report week.
 
 ### Product Owner (management plane): requirements and review
 

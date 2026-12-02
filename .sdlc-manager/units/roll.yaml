@@ -1,0 +1,169 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The roll (st017 R1.4; srd043 R7), over the registry program.yaml reads, on
+# sh, git, gh, and jq. It is a unit of its own so that its request's fields,
+# repositories and leave_out, show on its skill alone and not on that of
+# every word program.yaml serves (sdlc-manager#347).
+#
+# It runs the release's upgrade profile in each repository's worktree by
+# calling agent-kernel from PATH, as program.yaml's reconcile runs the doctor.
+# Its exec tool diverts stderr to a log it prints only on failure (st016)
+# and writes no dollar-brace parameter, which agent-kernel would expand (st010).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-roll
+imports:
+  - program-types.yaml
+tools:
+  - name: roll_apply
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        exec 2> "$work/log"
+        cat > "$work/registry.json" || exit 1
+        release=$1 release_root=$2 core=$(dirname "$3") dry=$4 only=$5 except=$6
+        [ "$only" != - ] || only=
+        [ "$except" != - ] || except=
+        sep=$(printf '\037')
+        system=$(jq -r '.system' "$work/registry.json")
+        entry() { jq -cn --arg project "$1" --arg action "$2" --arg vendored "$3" --arg issue "$4" --arg branch "$5" --arg review "$6" --arg detail "$7" '
+          {project: $project, action: $action} + ([{vendored: $vendored}, {issue: $issue}, {branch: $branch}, {review: $review}, {detail: $detail}]
+            | map(to_entries[0] | select(.value != "")) | from_entries)' >> "$work/entries"; }
+        # releasekey prints a release's scheme and numbers, v0.YYYYMMDD.N by
+        # date and number, sdlc-manager/vX.Y.Z by version, or nothing for no release.
+        releasekey() { printf '%s\n' "$1" | sed -nE 's#^v0\.([0-9]{8})\.([0-9]+)$#date \1 \2 0#p; s#^sdlc-manager/v([0-9]+)\.([0-9]+)\.([0-9]+)$#semver \1 \2 \3#p'; }
+        # older A B: A is a release older than B, of the same scheme (GH-2899).
+        older() {
+          ka=$(releasekey "$1"); kb=$(releasekey "$2")
+          [ -n "$ka" ] && [ -n "$kb" ] && [ "$1" != "$2" ] || return 1
+          [ "$(echo "$ka" | cut -d' ' -f1)" = "$(echo "$kb" | cut -d' ' -f1)" ] || return 1
+          [ "$(printf '%s\n%s\n' "$ka" "$kb" | sort -k2,2n -k3,3n -k4,4n | head -n 1)" = "$ka" ]
+        }
+        branch=sdlc-manager-upgrade-$(printf '%s' "$release" | sed -E 's/[^A-Za-z0-9._-]+/-/g; s/^-+//; s/-+$//')
+        marker="<!-- sdlc-manager roll takes $release -->"
+        kernel=$(command -v agent-kernel || true)
+        upgrade=$release_root/agents/upgrade/profile.yaml
+        [ -f "$upgrade" ] || upgrade=$release_root/plugin/agents/upgrade/profile.yaml
+        : > "$work/entries"
+        # What the roll covers (sdlc-manager#347): the system repository, then the
+        # registry's members, a checkout that is no member excepted. The request
+        # narrows it, to the repositories it names or without the ones it leaves
+        # out, each owner/name or a name alone, comma-separated; a name that is no
+        # member fails alone, so a misspelt one is not a roll of nothing.
+        jq -r --arg only "$only" --arg except "$except" '
+          def names: split(",") | map(gsub("^\\s+|\\s+$"; "") | select(. != ""));
+          def named($list): .project as $p | any($list[]; . == $p or . == ($p | split("/") | last));
+          ($only | names) as $only | ($except | names) as $except
+          | (.held // []) as $held
+          | ([{project: .system, checkout: .root, role: "system"}] + [.repositories[] | select(.role != "checkout")]) as $members
+          | ($members[]
+             | select(($only | length) == 0 or named($only))
+             | .project as $p
+             | ([$held[] | select(.project == $p)] | first) as $h
+             | [.project, .checkout, .role,
+                (if named($except) then "left out by the request"
+                 elif $h then "held" + (if $h.release != "" then " at " + $h.release else "" end) + " by control/program.yaml" + (if $h.reason != "" then ": " + $h.reason else "" end)
+                 else "" end)]),
+            (($only + $except)[] as $n | select(any($members[]; named([$n])) | not) | [$n, "", "unknown", ""])
+          | join("\u001f")' "$work/registry.json" > "$work/repos" || exit 1
+        while IFS="$sep" read -r project dir role skip; do
+          if [ "$role" = unknown ]; then entry "$project" failed "" "" "" "" "the request names it, and the registry names no such repository"; continue; fi
+          if [ -n "$skip" ]; then entry "$project" skipped "" "" "" "" "$skip"; continue; fi
+          if [ -z "$dir" ]; then entry "$project" failed "" "" "" "" "no checkout at its group path; the checkouts profile lays it down (GH-2812)"; continue; fi
+          vendored=
+          if [ -f "$dir/.sdlc-manager/manifest.json" ]; then vendored=$(jq -r '.release // ""' "$dir/.sdlc-manager/manifest.json"); fi
+          if [ "$role" = site ] && [ -z "$vendored" ]; then entry "$project" skipped "" "" "" "" "vendors no sdlc-manager release"; continue; fi
+          if [ ! -d "$dir/.sdlc-manager" ]; then entry "$project" skipped "" "" "" "" "holds no .sdlc-manager to upgrade; the onboard profile adds one"; continue; fi
+          if [ "$vendored" = "$release" ]; then entry "$project" skipped "$vendored" "" "" "" "at $vendored"; continue; fi
+          if older "$release" "$vendored"; then entry "$project" skipped "$vendored" "" "" "" "ahead at $vendored, newer than $release on this machine; run install.sh $vendored here"; continue; fi
+          base=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2> /dev/null | sed 's|^origin/||')
+          [ -n "$base" ] || base=main
+          issue=$(gh api --paginate "repos/$project/issues?state=open&per_page=100" 2> /dev/null \
+            | jq -rs --arg m "$marker" --arg p "$project" 'add // [] | map(select(.pull_request == null and ((.body // "") | contains($m)))) | first | if . then "\($p)#\(.number)" else "" end')
+          review() { gh api "repos/$project/pulls?state=open&head=$(dirname "$project"):$branch" --jq '.[0].html_url // ""' 2> /dev/null || true; }
+          if [ -n "$(git -C "$dir" ls-remote --heads origin "$branch" 2> /dev/null)" ]; then
+            entry "$project" opened "$vendored" "$issue" "$branch" "$(review)" "already open, taking $release"; continue
+          fi
+          if [ "$dry" = true ]; then entry "$project" opened "$vendored" "" "$branch" "" "would file an issue and open $branch taking $release"; continue; fi
+          if [ -z "$kernel" ]; then entry "$project" failed "$vendored" "" "" "" "agent-kernel is not on PATH to run the upgrade profile with; install it with declarative-agents' install.sh"; continue; fi
+          if [ -z "$issue" ]; then
+            # The upgrade issue (srd037 R7.4, GH-2813): data, consume, the
+            # repository's component, op::upgrade, and the current sprint's
+            # milestone when the repository has one open and dated.
+            component=$(jq -r --arg p "$project" '.subsystems[] | .components[] | select(.repository | sub("\\.git$"; "") | endswith("/" + $p)) | .name' "$work/registry.json" | head -n 1)
+            milestone=$(gh api "repos/$project/milestones?state=open&sort=due_on&direction=asc&per_page=100" 2> /dev/null \
+              | jq -r --arg today "$(date -u +%Y-%m-%d)" '[.[] | select(.due_on != null and (.due_on[:10] >= $today))] | first | .number // empty')
+            was="vendors sdlc-manager $vendored"
+            [ -n "$vendored" ] || was="vendors no sdlc-manager release"
+            jq -n --arg was "$was" --arg release "$release" --arg branch "$branch" --arg marker "$marker" --arg component "$component" --arg milestone "$milestone" '
+              {title: "Take sdlc-manager release \($release)",
+               body: "This repository \($was), and the program rolls \($release) from the system checkout: the upgrade profile'"'"'s steps on a branch, merged through the repository'"'"'s normal flow, never a push to a default branch (srd037 R7.4, GH-2813).\n\n## Requirements\n\n1. Review and merge the branch \($branch), which vendors the release'"'"'s profiles into .sdlc-manager, refreshes the installed skills, and repairs the repository at the release.\n\n## Acceptance Criteria\n\n- .sdlc-manager/manifest.json names \($release) and the vendored files match it (test: the check profile; environment: local)\n\n\($marker)\n",
+               labels: (["plane::data", "kind::consume"] + (if $component != "" then ["component::" + $component] else [] end) + ["op::upgrade"])}
+              + (if $milestone != "" then {milestone: ($milestone | tonumber)} else {} end)' > "$work/issue.json" || exit 1
+            if ! gh api -X POST "repos/$project/issues" --input "$work/issue.json" > "$work/created" 2> "$work/gh"; then
+              entry "$project" failed "$vendored" "" "" "" "GitHub refused the upgrade issue: $(tr '\n' ' ' < "$work/gh")"; continue
+            fi
+            issue=$project#$(jq -r '.number' "$work/created")
+          fi
+          # The upgrade profile's steps in a worktree on the branch, from the
+          # origin's default branch, committed and pushed to the branch alone.
+          wt=$work/wt-$(basename "$project")
+          git -C "$dir" fetch -q origin && git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+          if ! out=$(git -C "$dir" worktree add -q -b "$branch" "$wt" "origin/$base" 2>&1); then
+            entry "$project" failed "$vendored" "$issue" "$branch" "" "worktree: $out"; continue
+          fi
+          jq -n --arg r "$release_root" '{release_dir: $r}' > "$work/request.json"
+          "$kernel" --profile "$upgrade" --core-root "$core" --directory "$wt" --request "$work/request.json" > "$work/upgrade" 2>&1 || true
+          if ! grep -q '^final machine state: Done' "$work/upgrade"; then
+            git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1; git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+            entry "$project" failed "$vendored" "$issue" "$branch" "" "the upgrade profile did not finish: $(grep 'final machine state\|run failed' "$work/upgrade" | tr '\n' ' ')"; continue
+          fi
+          git -C "$wt" add -A && git -C "$wt" commit -q -m "Take sdlc-manager release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
+          pushed=$?
+          git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1; git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+          if [ "$pushed" -ne 0 ]; then entry "$project" failed "$vendored" "$issue" "$branch" "" "push: $out"; continue; fi
+          url=$(review)
+          if [ -z "$url" ]; then
+            url=$(gh pr create --repo "$project" --head "$branch" --base "$base" --title "Take sdlc-manager release $release" \
+              --body "Closes $issue" 2> "$work/gh" | tail -n 1)
+          fi
+          if [ -z "$url" ]; then
+            entry "$project" opened "$vendored" "$issue" "$branch" "" "takes $release; the pull request did not open: $(tr '\n' ' ' < "$work/gh")"; continue
+          fi
+          entry "$project" opened "$vendored" "$issue" "$branch" "$url" "takes $release"
+        done < "$work/repos"
+        jq -cs --arg release "$release" --arg dry "$dry" '
+          {release: $release, repositories: ., dry_run: ($dry == "true"),
+           summary: ("roll \($release): " + ([("opened", "skipped", "failed") as $a | "\([.[] | select(.action == $a)] | length) \($a)"] | join(", ")) + (if $dry == "true" then " (dry run)" else "" end))}' "$work/entries"
+      - roll_apply
+    stdin_source: $from(registry).$
+    argv:
+      - {field: release, positional: true, position: 1, source: $from(source).release, optional: true, default: "-"}
+      - {field: release_root, positional: true, position: 2, source: $from(source).root, optional: true, default: "-"}
+      - {field: core_tools, positional: true, position: 3, source: $from(source).core_tools, optional: true, default: "-"}
+      - {field: dry_run, positional: true, position: 4, source: $from(install_request).dry_run, optional: true, default: "-"}
+      - {field: repositories, positional: true, position: 5, source: $from(seed).repositories, optional: true, default: "-"}
+      - {field: leave_out, positional: true, position: 6, source: $from(seed).leave_out, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Roll the release across the program (GH-2813): for the system repository and each registered repository behind the release - and the site repository when it vendors one - or those the request names or does not leave out, an upgrade issue, the upgrade profile run on agent-kernel in a worktree on the branch sdlc-manager-upgrade-<release> from the origin's default branch, the change committed and pushed to that branch, and a pull request closing the issue, never a push to a default branch; one at the release, ahead of it, held at another by control/program.yaml, or holding no .sdlc-manager is skipped with its reason, and a branch already open is reported; a dry run files nothing and pushes nothing."
+    signature:
+      input: builtin.Message<sdlc-manager-program-types.RollInput>
+      emits:
+        - {signal: Rolled, message: builtin.Message<sdlc-manager-program-types.Roll>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Rolled, parse: json}
+      - {default: CommandError}
+    output:
+      description: "Each repository opened, skipped, or failed, with its issue, branch, and pull request."
+    side_effects:
+      - {kind: external_api_call, target: registered repositories, description: "Files an upgrade issue, pushes the upgrade branch, and opens its pull request in each repository behind the release."}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: "Each change lands through its repository's own review; a rerun reports the open branch and files nothing twice."}
+    errors:
+      - {signal: CommandError, condition: "sh, gh, git, or jq cannot start", message_shape: "'roll_apply: <error>'", state_after_failure: "the repositories rolled before the failure stand"}

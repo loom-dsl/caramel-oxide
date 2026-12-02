@@ -4,14 +4,11 @@ kind: machine
 schema_version: 1
 name: onboard
 purpose: |-
-  Add a repository to a program and install its skills (srd034, srd037):
-  its corpus and orientation here, its registration in the system
-  repository, the skills, then the profiles they run, vendored. Run it once
-  with the agent in a joining repository, its system and subsystem request
-  parameters naming where it joins; rerun it to check the repository.
+  Add a repository to a program, filing its registration and installing
+  its skills. Use once in a joining repository; rerun to check it.
 
   This machine has no model state: words on the stock agent-kernel, with
-  no sdlc-manager binary (design.md D10, D14; the program's ARCHITECTURE decision 8;
+  no sdlc-manager binary (srd034, srd037; design.md D10, D14; the program's ARCHITECTURE decision 8;
   st017). install's plan finds the release; the scaffold plan decides each
   file the release's subsystem templates lay down, the corpus documents in
   Markdown with marker tags, which read back within the release's schemas;

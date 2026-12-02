@@ -16,8 +16,8 @@ types:
         level: {type: string, description: 'team or program.'}
         subsystem: {type: string, description: 'A team''s subsystem SRD id; empty is the one naming project.'}
         project: {type: string, description: 'The repository the word runs for, owner/name.'}
-        from: {type: string, description: 'The first ISO week, YYYY-Www; empty is this week.'}
-        to: {type: string, description: 'The last ISO week; empty is from.'}
+        from: {type: string, description: 'The first of the program''s weeks, YYYY-Www; empty is this week.'}
+        to: {type: string, description: 'The last of the program''s weeks; empty is from.'}
         date: {type: string, description: 'A day of the week the word runs as of, YYYY-MM-DD; empty is today.'}
         user: {type: string, description: 'A GitHub login; empty is the caller.'}
         dir: {type: string, description: 'The checkout the reports are written in; empty is the run''s directory.'}
@@ -49,10 +49,18 @@ types:
         schemas: {type: string}
         paths: {type: string}
         date: {type: string}
-        week: {type: string, description: 'The ISO week of date.'}
+        week: {type: string, description: 'The week of date, named for the ISO week its first day is in.'}
+        week_offset: {type: integer, description: 'The days from an ISO week''s Monday to the first day of the program''s week of that name, as reports_weeks reads control/policy.yaml''s sprint; 0 is a Monday.'}
         from: {type: string}
         to: {type: string}
         push: {type: string, description: 'true or false.'}
+  - name: WeeksInput
+    schema:
+      type: object
+      properties:
+        fields: {type: string, description: 'The request''s parameters as the profile''s reports_fields gave them, as JSON.'}
+        request: {type: string, description: 'reports_request''s output, as JSON.'}
+        control: {type: string, description: 'read_control''s output, as JSON.'}
   - name: ProgramInput
     schema:
       type: object

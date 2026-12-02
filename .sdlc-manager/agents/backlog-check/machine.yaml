@@ -12,8 +12,9 @@ purpose: |-
   This machine has no model state: one declaration over sh, yq, jq, jv,
   and git, which the stock agent-kernel runs (st010, sdlc-manager#36; tpm ARCHITECTURE
   decisions 8 and 9). The run starts in a checkout of the program; its
-  request may name another checkout (dir) and the schemas' directory
-  (schemas).
+  request may name another checkout (dir), the schemas' directory
+  (schemas), and the commit to read (ref), in place of what the checkout
+  holds.
 configuration:
   machine: plugin/agents/backlog-check/machine.yaml
   tools: plugin/agents/backlog-check/tools.yaml

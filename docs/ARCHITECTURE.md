@@ -372,13 +372,13 @@ The numbers 7 to 12 are not used here. Older SRDs still cite decisions 7 to 12 o
 - A controller that turns each task of a workflow into a Kubernetes object: it needs a large controller that evaluates expressions, and the program knows none that anyone keeps alive (tpm's eng02)
 
 <!-- decision: 14 -->
-### 14 - The interpreter sits behind the program's own interface, and ows-rs is recommended as the first one
+### 14 - The interpreter sits behind the program's own interface, and ows-rs is the first one
 
-The runner loads, starts, and resumes workflows through an interface it declares itself (the interpreter, above). What stands behind it is the owner's to decide, and **that decision is pending**. The trial of ows-rs is done, and its report, docs/engineering/eng03-the-ows-rs-trial.md, recommends that the program depends on ows-rs, unchanged and pinned at a commit. srd019 to srd022 are written for that choice.
+The runner loads, starts, and resumes workflows through an interface it declares itself (the interpreter, above). Behind it stands ows-rs, unchanged and pinned at a commit. The owner chose it on 2026-12-03, as the trial's report recommends (docs/engineering/eng03-the-ows-rs-trial.md), and srd019 to srd022 are written for it.
 
 The trial ran one workflow document on ows-rs at commit 3e62718 with no file of it changed. The document created two Loom 2.0 agents on a cluster through the operator, moved a request from the first to the second, undid the first one's work when the second failed, and deleted both. An agent step held its wait for five minutes, an instance resumed after its runner was deleted, and 1,000 instances waited in one process. Each fault that was found in ows-rs can be refused or worked around in the runner.
 
-The recommendation comes with work for the program. The runner checks a document before ows-rs sees it, evaluates the expressions itself, and keeps the record of each instance (srd019 R2, R3). ows-rs has one author and no release, so the program maintains it in practice: it moves the pin only when the trial's tests pass at the new commit, and keeps the packages ows-rs brings current. ows-rs joins this repository's workspace only after someone has read the 9,400 lines of it that would be compiled, or after the gate builds it in a container without credentials, because that code gets the runner's rights. And ows-rs is not on crates.io, so the runner's crate cannot be published there.
+The choice comes with work for the program. The runner checks a document before ows-rs sees it, evaluates the expressions itself, and keeps the record of each instance (srd019 R2, R3). ows-rs has one author and no release, so the program maintains it in practice: it moves the pin only when the trial's tests pass at the new commit, and keeps the packages ows-rs brings current. The choice also has a condition: ows-rs joins this repository's workspace only after someone has read the 9,400 lines of it that would be compiled, or after the gate builds it in a container without credentials, because that code gets the runner's rights. The story that adds the crate says which of the two it does. And ows-rs is not on crates.io, so the runner's crate cannot be published there.
 
 The fallback is the program's own interpreter in this repository, and not a fork. It would implement the same interface for the eight tasks and two calls that srd019 accepts, with jaq for the expressions. The report estimates 2,000 to 2,500 lines of Rust without tests. Nobody has built a prototype. The agent step, the reply endpoint, and the state file would not change. The report names what should lead there: a wrong result that the runner can neither refuse nor replace, a need for a checkpoint inside a top-level task, a security fault that stays, a rule against outside code with the runner's rights, or a later version of the language that ows-rs does not follow.
 
@@ -426,7 +426,7 @@ A workflow reaches an agent with `call: agent`, a function the runner registers 
 | diagnostics rendering | miette, in the CLI only, with its fancy-no-syscall feature | pretty spanned output from findings that are already data |
 | async runtime | tokio, in caramel-oxide-host and caramel-oxide-workflow only | the executor behind native effect performance, and behind the runner's instances; the core names none (decision 1) |
 | HTTP | reqwest, in caramel-oxide-host and caramel-oxide-workflow only | REST tools and the model dialect natively, and the runner's calls to the Kubernetes API and to an agent's intake; ows-rs does not compile without it; a WASM host brings its own |
-| workflow interpreter | ows-rs (MIT), unchanged and pinned at a commit, in caramel-oxide-workflow only, as the trial recommends; the owner's decision is pending | runs a workflow document's tasks behind the interpreter's interface (decision 14) |
+| workflow interpreter | ows-rs (MIT), unchanged and pinned at a commit, in caramel-oxide-workflow only; it joins the workspace on decision 14's condition | runs a workflow document's tasks behind the interpreter's interface (decision 14) |
 | workflow expressions | jaq, in caramel-oxide-workflow only | evaluates a document's expressions as jq does; the ones in ows-rs are a part of jq, and `..` gives a wrong answer there without an error (`facts::the_expressions_are_a_part_of_jq` in trials/ows-rs) |
 | an instance's state | one SQLite file, in caramel-oxide-workflow only | the runner's instances, their checkpoints, outputs, and agent steps, on a volume when the runner is a service |
 | CLI | clap (derive API) | argument parsing in caramel-oxide-cli |
@@ -451,7 +451,6 @@ As of 2026-11-27 the first slice, ft001-the-verdict, is built: syntax, model, an
 
 The trial settled most of what this document assumed of the workflow runner. docs/engineering/eng03-the-ows-rs-trial.md says what was run. These are still open, and each of srd019 to srd022 ends with a list of its own:
 
-- The choice of the interpreter, which is the owner's (decision 14).
 - One document that runs unchanged on a cluster and on one host, with the stand-in in the operator's place. The trial built no stand-in, and no story builds it yet (srd021 R5).
 - A runner whose state file is on a network volume. The trial's was on a volume of kind's one node (srd019 R3.5).
 - A workflow as a tool of an agent, which no story of the trial ran (srd022).

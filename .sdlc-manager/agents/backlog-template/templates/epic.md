@@ -17,6 +17,12 @@ authors: your-tracker-username
 - architecture:
   1. grader
   1. https://github.example.com/program/platform/blob/v1.0.0/docs/ARCHITECTURE.md#run_store
+- plan:
+  1. st001-score-trajectories
+- ideas:
+  1. - text: Grade a run while it is under way, so a team can stop a bad one early.
+     - date: "2026-10-19"
+     - source: A review with the first team
 
 <!-- field: problem -->
 ## Problem

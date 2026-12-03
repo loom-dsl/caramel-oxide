@@ -41,6 +41,7 @@ use crate::finding::{Finding, Statement};
 use crate::model::DocumentSet;
 
 pub use agent::Agent;
+pub(crate) use closure::{Types, body};
 pub use gate::{Checked, Refusal, check, check_texts};
 pub use record::{json_line, json_lines};
 

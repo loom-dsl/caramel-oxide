@@ -605,10 +605,10 @@ tools:
         # reviewer, else its parents' up to its epic. A document is read at
         # the default branch, so a branch cannot name its own reviewer; one the
         # branch adds has no earlier version and is read from the branch. A
-        # change to the issues record or the people block alone (authors,
-        # reviewer) is no change to what was agreed. A document whose chain
-        # names no one is listed with no person; merge_facts gives it the
-        # scrum's or the program's default reviewer.
+        # change to the issues record, the plan and the ideas (srd049 R5.2), or
+        # the people block (authors, reviewer) alone is no change to what was
+        # agreed. A document whose chain names no one is listed with no person;
+        # merge_facts gives it the scrum's or the program's default reviewer.
         work=$(mktemp -d)
         trap 'rm -rf "$work"' EXIT
         project=$1
@@ -634,16 +634,20 @@ tools:
             return 1
           }
           at() { git -C "$main" cat-file --textconv "$1:$2" 2> /dev/null; }
-          # What was agreed: the document less its issues record and its people.
+          # What was agreed: the document less its issues record, its plan and
+          # its ideas, and its people.
           agreed() {
             case "$1" in
-              *.yaml) yq -o=json -I=0 'del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.authors) | del(.reviewer)' 2> /dev/null ;;
+              *.yaml) yq -o=json -I=0 'del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.context.plan) | del(.context.ideas) | del(.authors) | del(.reviewer)' 2> /dev/null ;;
               *) awk 'NR == 1 && /^---$/ { fm = 1; print; next }
                       fm && /^---$/ { fm = 0; print; next }
                       fm && /^[A-Za-z_]+:/ { key = $1 }
                       fm && (key == "authors:" || key == "reviewer:") { next }
                       /^<!-- field: / { ctx = ($0 ~ /^<!-- field: context/); skip = ($0 ~ /^<!-- field: issues/) }
                       ctx && (/^- issue:/ || /^- issue_url:/) { next }
+                      ctx && (/^- plan:/ || /^- ideas:/) { later = 1; next }
+                      later && /^[ \t]/ { next }
+                      { later = 0 }
                       !skip { print }' ;;
             esac
           }
@@ -696,10 +700,10 @@ tools:
             printf '%s\n' "$stem" >> "$work/view"
           done < "$work/stems"
           # The corpus view reads each such document at both ends, and it is
-          # unchanged when both parse to the same tree less its issues record
-          # and its people, its links to corpus documents read without their
-          # extension: the comparison the corpus audit makes within the
-          # format pin, so a conversion between Markdown and YAML, or a
+          # unchanged when both parse to the same tree less its issues record,
+          # its plan and its ideas, and its people, its links to corpus
+          # documents read without their extension: the comparison the corpus
+          # audit makes within the format pin, so a conversion between Markdown and YAML, or a
           # re-format, changes nothing agreed. With no view to read them, or
           # a side that does not parse, a difference is a change.
           same() { return 1; }
@@ -721,7 +725,7 @@ tools:
                 [ -f "$work/view-upstream/$1.yaml" ] && [ -f "$work/view-ref/$1.yaml" ] \
                   && jq -e -n --slurpfile a "$work/view-upstream/$1.yaml" --slurpfile b "$work/view-ref/$1.yaml" '
                     def bare: walk(if type == "string" then gsub("(?<d>docs/[^ ()#\"]*)[.](md|yaml)"; "\(.d)") else . end);
-                    def agreed: del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.authors) | del(.reviewer) | bare;
+                    def agreed: del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.context.plan) | del(.context.ideas) | del(.authors) | del(.reviewer) | bare;
                     ($a[0] | agreed) == ($b[0] | agreed)' > /dev/null 2>&1
               }
             fi
@@ -783,7 +787,7 @@ tools:
     stdin_source: $from(branch).$
     visibility: internal
     category: word
-    description: 'The reviewer of each planning document the branch changes beyond its issues record and its people: its own, else its parents'' up to its epic, read at the default branch, or from the branch for a document it adds; a document moved between YAML and Markdown, or re-formatted, is unchanged when both ends parse to the same tree through the corpus view (srd013 R11.1, GH-95).'
+    description: 'The reviewer of each planning document the branch changes beyond its issues record, its plan and its ideas, and its people: its own, else its parents'' up to its epic, read at the default branch, or from the branch for a document it adds; a document moved between YAML and Markdown, or re-formatted, is unchanged when both ends parse to the same tree through the corpus view (srd013 R11.1, GH-95).'
     signature:
       input: builtin.Message<sdlc-manager-merge-gate-types.DocumentsInput>
       emits:

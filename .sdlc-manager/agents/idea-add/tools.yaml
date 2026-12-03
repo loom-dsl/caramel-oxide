@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the idea-add machine: no model anywhere.
+kind: tool-selection
+schema_version: 1
+tools:
+  - idea_add_request
+  - idea_word

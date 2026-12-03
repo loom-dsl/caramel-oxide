@@ -118,6 +118,7 @@ dependencies = [
  "insta",
  "proptest",
  "saphyr-parser",
+ "serde_json",
  "thiserror",
 ]
 

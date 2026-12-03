@@ -86,7 +86,7 @@ Standard error ends with two lines, `terminal state: <status>` and `final machin
 <!-- req: R2.3 -->
 ### R2.3
 
-Before those lines standard error holds, for a reader: `<tool> failed: <output>` for each step that ended with `CommandError`, `<path>: <value>` for each reported field (R5.3), `run complete: status=<status> iterations=<n> duration=<time>`, and for a failed run `run failed at <tool>: <state> -> <next> on <signal>: <output>`, which names the last step and its output. The last two lines begin with the date and time. The wording of these lines is not compared between the engines. (agent-kernel v0.20261127.0: as shown.)
+Before those lines standard error holds, for a reader: `<tool> failed: <output>` for each step that ended with `CommandError`, `<path>: <value>` for each reported field (R5.3), `run complete: status=<status> iterations=<n> duration=<time>`, and for a failed run `run failed at <tool>: <state> -> <next> on <signal>: <output>`, which names the last step and its output. In place of an empty output stands the reason the step has (srd024-the-tool-kinds R1.9). The last two lines begin with the date and time. The wording of these lines is not compared between the engines. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R2.4 -->
 ### R2.4
@@ -109,7 +109,7 @@ Each action that runs leaves one step in the run's log, in the order they end (R
 <!-- req: R3.2 -->
 ### R3.2
 
-An output is a text. A tool whose outcome says `parse: json`, a REST call, a `value_predicate`, and a join leave JSON text, and any other tool leaves text. A selector that names a field parses the output when it reads it, whatever the signal's type says, and an output that is no JSON object then fails with `step "<label>" output is not a JSON object`, also when the read is optional. (agent-kernel v0.20261127.0: an optional read of a field of a text request ended the step with `CommandError`.)
+An output is a text. A tool whose outcome says `parse: json`, a REST call, a `value_predicate`, and a join leave JSON text, and any other tool leaves text. A selector that names a field parses the output when it reads it, whatever the signal's type says, and an output that is no JSON object then fails with `step "<label>" output is not a JSON object`, also when the read of an exec tool is optional. A `compose` takes its fallback then (srd024-the-tool-kinds R3.3). An output `null` is as an object without fields. (agent-kernel v0.20261127.0: an optional read of a field of a text request ended the step with `CommandError`, and one of the request `null` was absent.)
 
 <!-- req: R3.3 -->
 ### R3.3
@@ -119,12 +119,12 @@ An output is a text. A tool whose outcome says `parse: json`, a REST call, a `va
 <!-- req: R3.4 -->
 ### R3.4
 
-A first segment `body` names the message's body and not a field (R-TOOL-001). So `$from(request).body.title` reads the field `title`, `$from(request).body.body` the field `body`, and `$from(request).body` the whole output. `source` as the first segment is the label of the step that sent the message, and `request_id` is null outside a request-reply exchange. (agent-kernel v0.20261127.0: a request `{"body": {"x": 1}, "x": 2}` gave 2 for `.body.x`, 1 for `.body.body.x`, and `seed` for `.source`.)
+A first segment `body` names the message's body and not a field (R-TOOL-001). So `$from(request).body.title` reads the field `title`, `$from(request).body.body` the field `body`, and `$from(request).body` the whole output. `source` as the path is the label or the name by which the selector addresses the step, and `request_id` is absent outside a request-reply exchange. A field of the body that has one of these two names goes before the envelope's. (agent-kernel v0.20261127.0: a request `{"body": {"x": 1}, "x": 2}` gave 2 for `.body.x`, 1 for `.body.body.x`, and `seed` for `.source`; a request `{"source": "q"}` gave `q`, and `.request_id` gave `path "request_id" not found in step "seed" output`.)
 
 <!-- req: R3.5 -->
 ### R3.5
 
-`$.<path>` reads the output of the step that ended last, with the same paths. A text that begins with neither `$from(` nor `$.` is no selector and stands for itself where a declaration takes a literal. (agent-kernel v0.20261127.0: a `value_predicate` with `left: "$.s"` read the request.)
+`$.<path>` reads the output of the step that ended last, with the same paths. It knows no envelope, so `$.body` is the field `body`, and `$.$` is the whole object. A path that leads to nothing there is `operand "$.<path>" did not resolve against the previous result`. A text that begins with neither `$from(` nor `$.` is no selector and stands for itself where a declaration takes a literal. One that begins so and is no selector, as `$from(seed)` without a path, is refused when the profile is loaded. (agent-kernel v0.20261127.0: a `value_predicate` with `left: "$.s"` read the request, and one with `left: "$from(seed)"` was refused.)
 
 <!-- req: R3.6 -->
 ### R3.6
@@ -152,7 +152,7 @@ A machine is a machine after its templates are composed, its parameters bound, a
 <!-- req: R4.3 -->
 ### R4.3
 
-The engine itself ends a step with `CommandError` when the tool's input cannot be built, the tool cannot be started, the tool runs longer than it may, or its message does not fit the type its signal declares (R-TOOL-003). The step's output is then the reason as a text. For a message the reason is `tool <name> sent a <signal> message that does not conform to its type: <path> is <type> where <type> is expected`, or `<path> is required and missing`, or `<path> is <value>, not one of [<a> <b>]`; a field the type does not name is no fault. (agent-kernel v0.20261127.0: as shown.)
+The engine itself ends a step with `CommandError` when the tool's input cannot be built, the tool cannot be started, the tool runs longer than it may, or its message does not fit the type its signal declares (R-TOOL-003). The step's output is then the reason as a text, save for a program that cannot start, whose output is empty (srd024-the-tool-kinds R1.9). For a message the reason is `tool <name> sent a <signal> message that does not conform to its type: <path> is <type> where <type> is expected`, or `<path> is required and missing`, or `<path> is <value>, not one of [<a> <b>]`; a field the type does not name is no fault. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R4.4 -->
 ### R4.4

@@ -8,9 +8,16 @@ issues:
     title: The core reads values, selectors, and a step's input, and decides predicates and composed texts
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed
   mesh-intelligence/caramel-oxide#199:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/199
     title: The engine runs a checked machine as an effect exchange and records each transition
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    state: open
+  mesh-intelligence/caramel-oxide#206:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/206
+    title: The machines of pop and merge run from scripted results
     opened: "2026-12-03"
     state: open

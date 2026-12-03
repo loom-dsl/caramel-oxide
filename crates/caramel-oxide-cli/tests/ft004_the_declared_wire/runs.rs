@@ -202,6 +202,33 @@ fn reaches_no_server(case: &Case, field: &str, parameter: &str, value: &str) {
     );
 }
 
+/// Two variables that name a proxy to other programs and none to the host, and
+/// one that names it for other servers than this host.
+const NO_PROXIES: [&str; 3] = ["ALL_PROXY", "all_proxy", "HTTP_PROXY"];
+
+#[test]
+fn a_server_on_this_host_is_reached_without_a_proxy() {
+    let case = usual("get_issue");
+    for variable in NO_PROXIES {
+        let (listener, proxy) = (listener(), listener());
+        proxy.set_nonblocking(true).expect("one that does not wait");
+        let word = Word::new(&case, None, &listener);
+        thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("a connection");
+            serve(&stream, b"HTTP/1.1 200 X\r\nContent-Length: 2\r\n\r\n{}")
+        });
+        let port = proxy.local_addr().expect("an address").port();
+        let mut command = word.command();
+        command.env(variable, format!("http://127.0.0.1:{port}"));
+        let done = command.output().expect("caramel-oxide runs");
+        let connection = proxy.accept().expect_err("no connection");
+        assert_eq!(connection.kind(), ErrorKind::WouldBlock, "{variable}");
+        let [_, log, _] = word.left_by(&done);
+        let ending = "final machine state: EndedGitHubRead\n";
+        assert!(log.ends_with(ending), "{variable}: {log}");
+    }
+}
+
 #[test]
 fn a_signal_ends_a_request_and_its_connection() {
     let case = usual("create_issue");

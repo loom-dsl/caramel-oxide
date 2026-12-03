@@ -10,6 +10,12 @@ use caramel_oxide::check::{self, Agent, Checked};
 use caramel_oxide::engine::json::Value;
 use caramel_oxide::model::{Loading, Need};
 
+/// What agent-kernel did in each case, by the case's name.
+pub const RECORD: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../caramel-oxide/tests/rest_client/recorded.json"
+);
+
 /// The repository's root.
 pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -35,16 +41,35 @@ pub fn vendored() -> String {
     text.replace("$from(request)", "$from(seed)")
 }
 
-/// Returns the first status of success of each operation of the unit.
-pub fn operations() -> BTreeMap<String, u16> {
+/// What the tests read of an operation of the unit.
+pub struct Operation {
+    pub path: String,
+    /// Its first status of success.
+    pub status: u16,
+}
+
+impl Operation {
+    /// Whether a value of this parameter stands in the path.
+    pub fn has_in_its_path(&self, parameter: &str) -> bool {
+        self.path.contains(&format!("{{{parameter}}}"))
+    }
+}
+
+/// Returns the operations of the unit by their names.
+pub fn operations() -> BTreeMap<String, Operation> {
     let agent = agent(&vendored(), "get_user");
     let clients = agent.rest.iter().flat_map(|definition| &definition.clients);
     let operations = clients.flat_map(|client| &client.value.operations);
     let operations = operations.map(|operation| {
         let operation = &operation.value;
+        let path = operation.path.as_ref().expect("a path");
         let success = operation.success.as_ref().expect("a success");
         let status = u16::try_from(success.value.status[0].value);
-        (operation.name.value.clone(), status.expect("a status"))
+        let read = Operation {
+            path: path.value.clone(),
+            status: status.expect("a status"),
+        };
+        (operation.name.value.clone(), read)
     });
     operations.collect()
 }
@@ -108,8 +133,8 @@ fn tools(operation: &str) -> String {
     format!(
         "unit: probe\ntools:\n  - name: g\n    type: builtin\n    init: rest_client_invoke\n    \
          visibility: internal\n    category: boundary\n    description: Calls the operation.\n    \
-         config: {{rest_ref: github, operation: {operation}}}\n    signature:\n      \
-         input: builtin.Message\n      emits:\n{}",
+         config: {}\n    signature:\n      input: builtin.Message\n      emits:\n{}",
+        config(operation),
         emits.concat()
     )
 }

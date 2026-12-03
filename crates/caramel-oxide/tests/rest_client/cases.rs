@@ -4,16 +4,31 @@
 //! The steps both programs take: the operation one calls, what it reads, and how
 //! its server answers.
 
+use std::collections::BTreeMap;
+use std::fs;
+
 use caramel_oxide::engine::json::{self, Value};
 
-use super::documents::{operations, vendored};
+use super::documents::{Operation, RECORD, operations, vendored};
 
-/// Where the server stands in agent-kernel's place of GitHub. The port is
-/// fixed, because an answer's output names it.
+/// Where the server of the record stood in GitHub's place. An answer's output
+/// names it, so the record, the cases, and the definitions have this port, which
+/// is nowhere in them for another reason.
 pub const ADDRESS: (&str, u16) = ("127.0.0.1", 18204);
 
 /// The value that stands for a credential.
-const CREDENTIAL: &str = "not-a-token";
+pub const CREDENTIAL: &str = "not-a-token";
+
+/// The fields of a request that stand in the path of some operation, each with
+/// the parameter it is read into.
+pub const PATH_VALUES: [(&str, &str); 6] = [
+    ("owner", "owner"),
+    ("name", "repo"),
+    ("issue", "issue"),
+    ("label", "label"),
+    ("milestone", "milestone"),
+    ("person", "assignee"),
+];
 
 /// The request of a run as the words make it.
 const USUAL: &str = r#"{
@@ -325,6 +340,27 @@ pub fn origin() -> String {
     format!("http://{host}:{port}")
 }
 
+/// Returns what agent-kernel did in each case, by the case's name.
+pub fn recorded() -> BTreeMap<String, Value> {
+    let text = fs::read(RECORD).expect("there is a record");
+    let record = json::parse(text).expect("the record is JSON");
+    let Value::Object(entries) = record else {
+        panic!("the record is an object");
+    };
+    let entries: BTreeMap<String, Value> = entries.into_iter().collect();
+    let names: Vec<String> = cases().into_iter().map(|case| case.name).collect();
+    for name in &names {
+        assert!(entries.contains_key(name), "{name} is not recorded");
+    }
+    assert_eq!(entries.len(), names.len(), "each entry has its case");
+    entries
+}
+
+/// Returns a text of the record or of a case with another port in its place.
+pub fn at(port: u16, text: &str) -> String {
+    text.replace(&ADDRESS.1.to_string(), &port.to_string())
+}
+
 pub fn location(scheme: &str, host: &str, port: Option<u16>) -> String {
     let port = port.map(|port| format!(":{port}")).unwrap_or_default();
     format!("{scheme}://{host}{port}/elsewhere?a=1")
@@ -350,7 +386,7 @@ fn latin1(value: &str) -> Vec<u8> {
 pub fn cases() -> Vec<Case> {
     let mut cases = Vec::new();
     for (name, request) in [("a usual request", USUAL), ("an awkward request", AWKWARD)] {
-        for (operation, status) in operations() {
+        for (operation, Operation { status, .. }) in operations() {
             let body = if status == 204 { "" } else { ANSWER };
             let reply = answer(status, body.as_bytes());
             cases.push(Case::new(name, &operation, request, reply));

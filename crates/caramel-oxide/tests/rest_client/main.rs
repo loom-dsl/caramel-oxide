@@ -13,12 +13,13 @@
 //! cargo test -p caramel-oxide --test rest_client -- --ignored record
 //! ```
 
-mod agent_kernel;
 mod cases;
 mod documents;
+mod program;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::net::TcpListener;
 use std::time::Duration;
 
 use caramel_oxide::engine::Engine;
@@ -26,29 +27,12 @@ use caramel_oxide::engine::json::{self, Value};
 use caramel_oxide::engine::log::{Decided, StepLog};
 use caramel_oxide::engine::rest::{Network, Redirects, RestAnswer, RestEnd, RestRequest, RestTool};
 
-use cases::{Case, Reply, cases, origin};
-use documents::{agent, checked, config, operations, vendored};
-
-/// What agent-kernel did in each case, by the case's name.
-const RECORD: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/rest_client/recorded.json"
-);
+use cases::{ADDRESS, Case, PATH_VALUES, Reply, cases, origin, recorded};
+use documents::{RECORD, agent, checked, config, operations, vendored};
 
 /// How many operations the vendored unit has, so one that reads as empty is no
 /// pass.
 const OPERATIONS: usize = 26;
-
-/// The fields of a request that stand in the path of some operation, each with
-/// the parameter it is read into.
-const PATH_VALUES: [(&str, &str); 6] = [
-    ("owner", "owner"),
-    ("name", "repo"),
-    ("issue", "issue"),
-    ("label", "label"),
-    ("milestone", "milestone"),
-    ("person", "assignee"),
-];
 
 /// A field every entry of the record has, and null where there is nothing.
 const SENT: &str = "sent";
@@ -56,9 +40,9 @@ const SENT: &str = "sent";
 #[test]
 fn the_core_builds_each_request_that_agent_kernel_sends() {
     let recorded = recorded();
-    let mut problems = Vec::new();
+    let (mut tools, mut problems) = (Tools::default(), Vec::new());
     for case in cases() {
-        let request = tool(&case).request(&log(&case));
+        let request = tools.of(&case).request(&log(&case));
         // Without a credential agent-kernel sends nothing, and the host has to
         // see that.
         let request = request.ok().filter(|_| !case.credential.is_empty());
@@ -77,18 +61,17 @@ fn the_core_builds_each_request_that_agent_kernel_sends() {
 #[test]
 fn a_path_value_of_one_dot_or_two_gives_no_request() {
     let mut held = BTreeSet::new();
-    for name in operations().keys() {
+    let usual = json::parse(&cases()[0].request).expect("a request");
+    for (name, operation) in &operations() {
         let agent = agent(&vendored(), name);
         let tool = RestTool::new("g", &config(name), &agent.rest).expect("a tool");
         let request = |field: &str, value: &str| {
-            let mut fields = json::parse(&cases()[0].request).expect("a request");
+            let mut fields = usual.clone();
             fields[field] = value.into();
             tool.request(&StepLog::new(Some(json::json(&fields).as_bytes())))
         };
         for (field, parameter) in PATH_VALUES {
-            let url = request(field, "a-mark").expect("a request").url;
-            let path = url.split('?').next().expect("a path");
-            if !path.contains("a-mark") {
+            if !operation.has_in_its_path(parameter) {
                 continue;
             }
             held.insert(field);
@@ -116,10 +99,10 @@ fn a_path_value_of_one_dot_or_two_gives_no_request() {
 #[test]
 fn each_end_gives_the_signal_and_the_output_of_agent_kernel() {
     let recorded = recorded();
-    let mut problems = Vec::new();
+    let (mut tools, mut problems) = (Tools::default(), Vec::new());
     for case in cases() {
         let want = &recorded[&case.name];
-        let (tool, log) = (tool(&case), log(&case));
+        let (tool, log) = (tools.of(&case), log(&case));
         let decided = match tool.request(&log) {
             Ok(request) => tool.decide(&log, end(&case, &request, want)),
             Err(decided) => decided,
@@ -181,7 +164,8 @@ fn every_operation_is_built_as_it_is_vendored_and_has_a_usual_and_an_awkward_cas
 #[test]
 #[ignore = "runs agent-kernel, and writes recorded.json"]
 fn record() {
-    let recorded: Vec<String> = agent_kernel::run(&cases())
+    let listener = TcpListener::bind(ADDRESS).expect("the port is free");
+    let recorded: Vec<String> = program::run("agent-kernel", &listener, &cases())
         .iter()
         .map(|(name, entry)| format!("{}: {}", json::quoted(name), json::json(entry)))
         .collect();
@@ -189,25 +173,22 @@ fn record() {
         .expect("the record is written");
 }
 
-fn recorded() -> BTreeMap<String, Value> {
-    let text = fs::read(RECORD).expect("there is a record");
-    let record = json::parse(text).expect("the record is JSON");
-    let Value::Object(entries) = record else {
-        panic!("the record is an object");
-    };
-    let entries: BTreeMap<String, Value> = entries.into_iter().collect();
-    let names: Vec<String> = cases().into_iter().map(|case| case.name).collect();
-    for name in &names {
-        assert!(entries.contains_key(name), "{name} is not recorded");
-    }
-    assert_eq!(entries.len(), names.len(), "each entry has its case");
-    entries
-}
+/// The tools of the cases by operation and definition. Each is made once, because
+/// the whole unit is checked for it.
+#[derive(Default)]
+struct Tools(BTreeMap<(String, String), RestTool>);
 
-fn tool(case: &Case) -> RestTool {
-    let agent = agent(&case.definition(), &case.operation);
-    let tool = RestTool::new("g", &config(&case.operation), &agent.rest);
-    tool.unwrap_or_else(|error| panic!("{}: {error}", case.name))
+impl Tools {
+    fn of(&mut self, case: &Case) -> &RestTool {
+        let key = (case.operation.clone(), case.definition());
+        self.0
+            .entry(key)
+            .or_insert_with_key(|(operation, definition)| {
+                let agent = agent(definition, operation);
+                let tool = RestTool::new("g", &config(operation), &agent.rest);
+                tool.unwrap_or_else(|error| panic!("{}: {error}", case.name))
+            })
+    }
 }
 
 fn log(case: &Case) -> StepLog {

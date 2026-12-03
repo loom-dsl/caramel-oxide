@@ -23,7 +23,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-docs/ARCHITECTURE.md describes one role: a pipeline that checks a Loom machine and runs it. The owner settled a second one on 2026-12-03. The same binary runs a workflow document of the Open Workflow Specification across agents, and the workflow is around the agents, not under them. No component of today's document holds that role.
+docs/ARCHITECTURE.md describes one role: a pipeline that checks a Loom machine and runs it. The owner settled a second one on 2026-12-03. The same binary runs a workflow document of the Open Workflow Specification across agents, and the workflow is around the agents, not under them. It does so in two ways: as a command on one host, and as a service in the cluster where the agents are. No component of today's document holds that role.
 
 The interpreter of the workflow's language is ows-rs, embedded unchanged, subject to the trial that tpm's ep003-ows-rs-trial plans. So the document also has to say where ows-rs ends, so that the program's own interpreter could take its place.
 
@@ -53,6 +53,11 @@ A design decision records the two roles in one binary, and that an agent's machi
 <!-- req: R1.4 -->
 ### R1.4
 
+The document shows the runner in both places. On one host it is a command that runs one document to its end. On Kubernetes it is a service in the same cluster as the agents, which stays up, holds several instances at once, and serves the reply endpoint the agents answer to. The components are the same in both, and only what starts an instance differs.
+
+<!-- req: R1.5 -->
+### R1.5
+
 The components and the decisions that exist are kept. The implementation status says the new components are specified and not built, and lists what the document assumes that nothing has tested (ep004 R6.1).
 
 <!-- field: non_goals -->
@@ -68,7 +73,7 @@ The components and the decisions that exist are kept. The implementation status 
 <!-- ac: AC1 -->
 ### AC1
 
-The document names the four components with their boundaries, and the interface behind which the interpreter sits.
+The document names the four components with their boundaries, and the interface behind which the interpreter sits, and it shows the runner as a command and as a service.
 
 <!-- field: traces -->
 #### Traces
@@ -76,12 +81,13 @@ The document names the four components with their boundaries, and the interface 
 - [R1.1](#r11)
 - [R1.2](#r12)
 - [R1.3](#r13)
+- [R1.4](#r14)
 
 <!-- field: tests -->
 #### Tests
 
-- the corpus gate over docs/ARCHITECTURE.md (R1.1, R1.2, R1.3)
-- owner review (R1.1, R1.2, R1.3)
+- the corpus gate over docs/ARCHITECTURE.md (R1.1 to R1.4)
+- owner review (R1.1 to R1.4)
 
 <!-- field: applicability -->
 #### Applicability
@@ -96,13 +102,13 @@ What was there stands, and the untested assumptions are listed.
 <!-- field: traces -->
 #### Traces
 
-- [R1.4](#r14)
+- [R1.5](#r15)
 
 <!-- field: tests -->
 #### Tests
 
-- a diff of the components and decisions 1 to 6 against main (R1.4)
-- owner review of the list (R1.4)
+- a diff of the components and decisions 1 to 6 against main (R1.5)
+- owner review of the list (R1.5)
 
 <!-- field: applicability -->
 #### Applicability

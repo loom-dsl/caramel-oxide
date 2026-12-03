@@ -50,7 +50,7 @@ docs/specs/software-requirements/srd020-the-agent-step.md specifies the step's a
 <!-- req: R1.2 -->
 ### R1.2
 
-It specifies the reply's three fields, the id, the terminal state, and the output, and the endpoint that takes it. The step's result is the terminal state and the output (ep004 R3.2).
+It specifies the reply's three fields, the id, the terminal state, and the output, and the endpoint that takes it, which the command and the service both serve. Where several instances wait at once, the id alone finds the step a reply belongs to. The step's result is the terminal state and the output (ep004 R3.2).
 
 <!-- req: R1.3 -->
 ### R1.3

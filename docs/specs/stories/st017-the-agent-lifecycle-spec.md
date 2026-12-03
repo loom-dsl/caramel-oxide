@@ -34,6 +34,7 @@ These facts were read in ows-rs at 3e62718 and in air-apparent's operator at 7b6
 - A retry with no count of attempts does not retry, and a limit on its duration is not read.
 - An Agent that takes items is Ready when its intake takes them, and nothing of the agent has run yet.
 - The operator's chart gives nobody the right to create or delete an Agent.
+- The runner as a service holds several instances at once. Two that create an Agent of the same name collide, and the one that ends first deletes the agent the other still uses.
 
 <!-- field: goals -->
 ## Goals
@@ -46,7 +47,7 @@ These facts were read in ows-rs at 3e62718 and in air-apparent's operator at 7b6
 <!-- req: R1.1 -->
 ### R1.1
 
-docs/specs/software-requirements/srd021-an-agents-lifecycle.md specifies the create call, with the Agent's definition as its body, and what a repeated create does (ep004 R3.3).
+docs/specs/software-requirements/srd021-an-agents-lifecycle.md specifies the create call, with the Agent's definition as its body, and what a repeated create does. It says how two instances held at once keep their agents apart, or share ones that neither of them deletes (ep004 R3.3).
 
 <!-- req: R1.2 -->
 ### R1.2

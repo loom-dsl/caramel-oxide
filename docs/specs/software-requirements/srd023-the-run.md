@@ -68,7 +68,7 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.9 -->
 ### R1.9
 
-The command reads the environment for two things only: `PATH`, to find programs, and the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5). Every process it starts gets the environment as the command got it, with nothing added or removed. (agent-kernel v0.20261127.0: an exec step's `env` held what the shell held.)
+The command reads the environment for three things only: `PATH`, to find programs, `PWD`, to name the directory it was started in, and the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5). Every process it starts gets the environment as the command got it, with nothing added or removed but `PWD`. When the run or the tool names a directory (R1.3, srd024-the-tool-kinds R1.5), `PWD` is that directory as an absolute path, without `.` and `..` and with the links it was written with, so a shell's `pwd` prints it so. Without one `PWD` stays as it was. (agent-kernel v0.20261203.0: an exec step's `env` held what the shell held; with `--directory` naming a link and `PWD=/weird`, the step's `PWD` was the link's path; without `--directory`, `PWD=/stale` stayed.)
 
 <!-- req: R2 -->
 ## R2 - What a run prints, and how it exits

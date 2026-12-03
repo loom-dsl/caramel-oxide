@@ -17,11 +17,17 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::record::Started;
+
 /// The flag that asks `agent-kernel` for its trace, which holds the transitions.
 const TRACE_FLAG: &str = "--otel-log-file";
 
 /// The flag that asks `caramel-oxide` for its record (srd023-the-run R7.3).
 const RECORD_FLAG: &str = "--record";
+
+/// The flag that names the program a `self_invoke` step starts (srd023-the-run
+/// R1.5).
+const CHILD_FLAG: &str = "--child-agent-binary";
 
 /// What the lines of standard error say that `TRACE_FLAG` adds.
 const TRACE_NOTICE: &str = "telemetry: ";
@@ -110,6 +116,21 @@ impl Engine {
             Dialect::CaramelOxide => RECORD_FLAG,
         };
         [flag.into(), file.into()]
+    }
+
+    /// The flags that make the engine start a child run through `wrapper`, when
+    /// `started` does not say which program a child is.
+    ///
+    /// `agent-kernel` needs none, since it starts the `agent-kernel` that is first
+    /// on the `PATH`. `caramel-oxide` starts itself (srd024-the-tool-kinds R4.1),
+    /// and a child would then leave no record.
+    pub fn child_flags(&self, started: &Started, wrapper: &Path) -> Vec<OsString> {
+        match self.dialect {
+            Dialect::CaramelOxide if started.value(CHILD_FLAG).is_none() => {
+                vec![CHILD_FLAG.into(), wrapper.into()]
+            }
+            Dialect::AgentKernel | Dialect::CaramelOxide => Vec::new(),
+        }
     }
 
     /// Whether a line of standard error is there only because of

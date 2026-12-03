@@ -188,6 +188,29 @@ fn compare_finds_its_directory_through_a_link_and_with_no_environment() {
 }
 
 #[test]
+fn compare_records_a_child_that_no_flag_of_the_run_names() {
+    // The engine starts the program it was told, as a self_invoke step does, and
+    // without the flag, so a grandchild depends on the wrapper too.
+    let engine = r#"
+        child=
+        for argument; do
+            [ "$before" = --child-agent-binary ] && child=$argument
+            before=$argument
+        done
+        [ "$2" = last ] || "$child" --profile last
+    "#;
+    let station = Station::new("a-child", engine);
+    let status = station
+        .wrapper()
+        .args(["--profile", "first"])
+        .status()
+        .expect("start the wrapper");
+    assert!(status.success());
+    let profile = |run| station.json(run, "started.json")["arguments"][1].clone();
+    assert_eq!([profile("000000"), profile("000001")], ["first", "last"]);
+}
+
+#[test]
 fn compare_passes_a_signal_to_the_engine_and_its_answer_back() {
     let station = Station::new(
         "term",

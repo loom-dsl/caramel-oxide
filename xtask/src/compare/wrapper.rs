@@ -140,6 +140,7 @@ fn wrap() -> Result<Exit> {
     command
         .arg0(NAME)
         .args(env::args_os().skip(1))
+        .args(engine.child_flags(&started, &station.bin().join(NAME)))
         .args(engine.transition_flags(&recording.transitions()))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

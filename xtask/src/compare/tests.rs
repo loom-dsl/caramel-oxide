@@ -390,6 +390,28 @@ fn only_the_lines_that_the_trace_adds_are_no_part_of_a_run() {
     assert!(!engine("caramel-oxide").is_notice_of_the_flags(notice));
 }
 
+#[test]
+fn a_child_that_the_engine_would_start_itself_goes_through_the_wrapper() {
+    let wrapper = Path::new("/work/first/TestClose/bin/agent-kernel");
+    let alone = Started::default();
+    let named = Started {
+        arguments: vec!["--child-agent-binary=/child".to_owned()],
+        ..Started::default()
+    };
+    let oxide = engine("caramel-oxide");
+    assert_eq!(
+        oxide.child_flags(&alone, wrapper),
+        ["--child-agent-binary".as_ref(), wrapper.as_os_str()]
+    );
+    assert!(oxide.child_flags(&named, wrapper).is_empty());
+    // It starts the first one on the PATH, which is the wrapper.
+    assert!(
+        engine("agent-kernel")
+            .child_flags(&alone, wrapper)
+            .is_empty()
+    );
+}
+
 fn tested(name: &str, first: Outcome, second: Outcome, compared: Vec<Compared>) -> Tested {
     Tested {
         name: name.to_owned(),

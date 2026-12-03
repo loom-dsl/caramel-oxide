@@ -169,7 +169,14 @@ pub fn compare(options: &Options) -> Result<()> {
         work: &work.path,
         stop: &stop,
     };
+    let written = last_written(&engines)?;
     let table = run_all(&both, &tests, jobs)?;
+    ensure!(
+        last_written(&engines)? == written,
+        "{} or {} was replaced while the tests ran, so the runs are not of two engines",
+        engines[0].program.display(),
+        engines[1].program.display()
+    );
     let mut text = String::new();
     table.markdown(&mut text)?;
     print!("{text}");
@@ -220,6 +227,17 @@ fn engines(named: &[PathBuf]) -> Result<[Engine; 2]> {
         more => bail!("{} engines are named, and two are compared", more.len()),
     };
     Ok([Engine::at(&first)?, Engine::at(&second)?])
+}
+
+/// When each engine's program was written. Another build can have the same
+/// version.
+fn last_written(engines: &[Engine; 2]) -> Result<[SystemTime; 2]> {
+    let [first, second] = engines.each_ref().map(|engine| {
+        fs::metadata(&engine.program)
+            .and_then(|program| program.modified())
+            .with_context(|| format!("reading {}", engine.program.display()))
+    });
+    Ok([first?, second?])
 }
 
 /// The names the table gives the engines: their versions, told apart when both

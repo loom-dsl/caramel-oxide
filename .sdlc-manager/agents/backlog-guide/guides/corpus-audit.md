@@ -23,11 +23,11 @@ a top-level `docs/` with none is skipped.
 |---|---|
 | Checks that gate a corpus | the `corpus-charter.yaml` in its `docs/` |
 | The agent | the stock agent-kernel on PATH, which runs the check, the corpus-audit profile, and the corpus-critic profile over each corpus |
+| The critic | spec-corpus on PATH, which air-apparent's install.sh installs beside agent-kernel |
 | Format requirements this corpus derives from | `derived_from` entries in the SRDs, resolved against this repository |
 
-The check builds nothing and downloads nothing: the critic is builtins
-the stock agent-kernel ships, declared in the corpus-critic profile, and it
-resolves `derived_from` entries against the checkouts beside this one,
+The check builds nothing and downloads nothing: the critic is the command
+spec-corpus, which the corpus-critic profile runs, and it resolves `derived_from` entries against the checkouts beside this one,
 which the checkouts skill lays down. A program repository runs the same
 profiles from the release it vendored in `.sdlc-manager`.
 

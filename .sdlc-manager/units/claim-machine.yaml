@@ -12,6 +12,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-claim-machine
+name: claim
 purpose: |-
   The claim word: it refuses a closed issue, a tracking issue, an issue
   assigned to anyone else, and a data issue admission has not admitted,

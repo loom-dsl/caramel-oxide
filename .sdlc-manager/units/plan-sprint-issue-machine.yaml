@@ -10,6 +10,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-plan-sprint-issue-machine
+name: plan-sprint-issue
 purpose: |-
   plan sprint-issue: the release's one sprint issue with its exit checklist, filed through issue-file or updated, found by its marker (srd001 R7).
 params:

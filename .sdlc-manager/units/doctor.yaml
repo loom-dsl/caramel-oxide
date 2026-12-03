@@ -316,8 +316,11 @@ tools:
         set -eu
         # The check holds the repository to what git tracks (GH-282): a
         # skill installed where git ignores it is this checkout's local
-        # state, so its drift is no finding. The plan keeps every skill git
-        # tracks, and goes to a file as doctor_skills_file's does (GH-269).
+        # state, so its drift is no finding. A skill the release adds is in
+        # no exclude block yet, so it is no finding either, unless git tracks
+        # the release's other skills for that agent (GH-439). The plan keeps
+        # every skill git tracks, and goes to a file as doctor_skills_file's
+        # does (GH-269).
         work=$(mktemp -d)
         trap 'rm -rf "$work"' EXIT
         cat > "$work/plan.json"
@@ -326,6 +329,14 @@ tools:
         while IFS= read -r p; do
           if [ -n "$p" ] && git check-ignore -q -- "$p" 2> /dev/null; then printf '%s\n' "$p" >> "$work/ignored"; fi
         done < "$work/paths"
+        # What the release adds for an agent none of whose files git tracks;
+        # .claude/settings.json is the person's, who may track it.
+        for dir in .claude .cursor .github; do
+          jq -r --arg d "$dir/" '(.results // [])[] | select((.path | startswith($d)) and .path != ".claude/settings.json") | .path' "$work/plan.json" > "$work/agent"
+          [ -s "$work/agent" ] || continue
+          if [ -n "$(tr '\n' '\0' < "$work/agent" | xargs -0 git ls-files -- 2> /dev/null)" ]; then continue; fi
+          jq -r --arg d "$dir/" '(.results // [])[] | select(.action == "created" and (.path | startswith($d))) | .path' "$work/plan.json" >> "$work/ignored"
+        done
         f=$(mktemp)
         jq -c --rawfile ignored "$work/ignored" '($ignored | split("\n") | map(select(. != ""))) as $skip
           | .results = [(.results // [])[] | select((.path as $p | $skip | index([$p])) | not)]' "$work/plan.json" > "$f"
@@ -334,7 +345,7 @@ tools:
     stdin_source: $from(skills_plan).$
     visibility: internal
     category: word
-    description: "The check's doctor_skills_file (GH-282): write install_skills_plan's plan to a temporary file without the skills installed where git ignores them, so the check judges what git tracks and never fails on a checkout's stale local skills."
+    description: "The check's doctor_skills_file (GH-282): write install_skills_plan's plan to a temporary file without the skills installed where git ignores them, nor the ones the release adds for an agent whose skills git does not track (GH-439), so the check judges what git tracks and never fails on a checkout's stale local skills."
     signature:
       input: builtin.Message<builtin.Object>
       emits:

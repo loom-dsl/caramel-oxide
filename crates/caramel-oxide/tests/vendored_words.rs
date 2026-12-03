@@ -1,34 +1,30 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The checker over every word this repository runs (st021 R1.4): each
-//! agent-profile of the sdlc-manager release vendored under .sdlc-manager.
+//! The checker and the engine over every word this repository runs (st021
+//! R1.4): each agent-profile of the sdlc-manager release vendored under
+//! .sdlc-manager.
 //!
 //! Each profile is the one entry of its own declaration set, as `caramel check
-//! --core-root .sdlc-manager/agent-core <profile>` loads it. The findings that
-//! stand are listed here, each with the issue that settles it: a finding the
-//! list lacks fails the test, and so does a listed one no profile draws any
-//! more, which a later release of sdlc-manager mended.
-//!
-//! A profile that draws no finding yields the agent an engine runs, and no
-//! parameter reference is left in it. The engine builds every tool of such an
-//! agent, so nothing it refuses on its own stands in a word
-//! (srd024-the-tool-kinds). It takes the whole agent too, unless that runs a
-//! builtin it does not have, and the children it starts, unless the checker or
-//! the engine refuses one of them as a word of its own.
+//! --core-root .sdlc-manager/agent-core <profile>` loads it. The checker passes
+//! every word, and each yields the agent an engine runs, with no parameter
+//! reference left in it. The engine builds every tool of such an agent of a kind
+//! it has, `NO_PARAMETERS` apart, so nothing it refuses on its own stands in a
+//! word (srd024-the-tool-kinds). It takes every word without a model whole, and
+//! the children that word starts.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check::{self, Agent, Checked};
-use caramel_oxide::engine::child::{ChildError, ChildTool, check_children};
+use caramel_oxide::engine::Engine;
+use caramel_oxide::engine::child::{ChildTool, check_children};
 use caramel_oxide::engine::compose::Compose;
 use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
 use caramel_oxide::engine::rest::RestTool;
-use caramel_oxide::engine::{Engine, EngineError};
 use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
 /// The repository's root, which every path here is relative to.
@@ -41,12 +37,10 @@ const WORDS: &str = ".sdlc-manager/agents";
 const CORE: &str = ".sdlc-manager/agent-core";
 
 /// How many words the release has, so a listing that finds none is no pass.
-const COUNT: usize = 88;
+const COUNT: usize = 89;
 
-/// The builtins that only words with a model run, or words that srd024's
-/// non-goals leave to a command: `done` and `format_report`, and
-/// `read_resource`.
-const OTHER_BUILTINS: [&str; 3] = ["done", "format_report", "read_resource"];
+/// The builtin that calls a model, which a word with a model has a tool of.
+const MODEL: &str = "invoke_llm";
 
 /// The one tool of a word that starts no child: its `seed` has no parameters.
 /// agent-kernel v0.20261203.0 refuses a run with such a tool as well.
@@ -59,123 +53,30 @@ const NO_PARAMETERS: (&str, &str, &str) = (
 /// What begins a parameter reference (R-MACH-008).
 const REFERENCE: &str = "$param(";
 
-/// The templates of .sdlc-manager/units that lack a `name`.
-const UNNAMED: [&str; 19] = [
-    "add-worktree",
-    "claim",
-    "doctor",
-    "install-apply",
-    "install-plan",
-    "install-skills",
-    "merge-branch",
-    "merge-gate",
-    "open-branch",
-    "people",
-    "plan-candidates",
-    "plan-events",
-    "plan-milestone",
-    "plan-sprint-ends",
-    "plan-sprint-issue",
-    "release-facts",
-    "release-gate",
-    "release-next",
-    "release-tag",
-];
-
-/// The issue each unnamed template's finding belongs to.
-const UNNAMED_ISSUE: &str = "mesh-intelligence/sdlc-manager#420";
-
-/// Every other finding that stands: its statement, file under .sdlc-manager,
-/// and node path, and the issue it belongs to.
-const STANDING: [(&str, &str, &str, &str); 4] = [
-    (
-        "R-MODEL-005",
-        "agents/release/machine.yaml",
-        "/compose/2",
-        "mesh-intelligence/sdlc-manager#421",
-    ),
-    (
-        "R-MODEL-005",
-        "agents/release-gate/machine.yaml",
-        "/compose/1",
-        "mesh-intelligence/sdlc-manager#421",
-    ),
-    (
-        "R-TOOL-001",
-        "units/plan-write.yaml",
-        "/tools/2/signature/emits/0/message",
-        "mesh-intelligence/sdlc-manager#422",
-    ),
-    (
-        "R-TOOL-001",
-        "units/plan-write.yaml",
-        "/tools/2/signature/emits/1/message",
-        "mesh-intelligence/sdlc-manager#422",
-    ),
-];
-
 #[test]
-fn every_vendored_word_draws_the_findings_that_stand_and_no_other() {
-    let mut standing = standing();
-    let mut problems = Vec::new();
-    for profile in profiles() {
-        let Err(refusal) = check::check(load(&profile)) else {
-            continue;
-        };
-        for reference in refusal.unresolved() {
-            let problem = format!(
-                "{profile}: {} {} is unresolved: {:?}",
-                reference.from, reference.node, reference.target
-            );
-            problems.push(problem);
-        }
-        for path in refusal.unreadable() {
-            problems.push(format!("{profile}: {path} cannot be read"));
-        }
-        for finding in refusal.findings() {
-            let key = (
-                finding.statement().to_string(),
-                finding.file().to_owned(),
-                finding.node().to_string(),
-            );
-            let message = finding.message();
-            match standing.get_mut(&key) {
-                Some((_, drawn)) => *drawn = true,
-                None => problems.push(format!("{profile}: no issue holds {key:?}: {message}")),
-            }
-        }
-    }
-    let gone = standing.iter().filter(|(_, (_, drawn))| !drawn);
-    problems.extend(gone.map(|(key, (issue, _))| format!("no word draws {key:?} of {issue}")));
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+fn every_vendored_word_passes_the_check() {
+    let refused = profiles().into_iter().filter_map(|profile| {
+        let refusal = check::check(load(&profile)).err()?;
+        Some(format!("{profile}: {refusal:#?}"))
+    });
+    let refused: Vec<String> = refused.collect();
+    assert!(refused.is_empty(), "{}", refused.join("\n"));
 }
 
 #[test]
-fn every_word_that_passes_yields_the_agent_an_engine_runs() {
-    let mut passed = 0;
+fn every_word_yields_the_agent_an_engine_runs() {
     for profile in profiles() {
-        let Ok(set) = check::check(load(&profile)) else {
-            continue;
-        };
-        passed += 1;
-        let Some(agent) = set.agent(&profile) else {
-            panic!("{profile}: a checked profile has no agent");
-        };
-        assert_whole(&profile, &agent);
+        assert_whole(&profile, &checked(&profile));
     }
-    assert!(passed > 0, "some word passes");
 }
 
 #[test]
-fn the_engine_builds_the_tools_of_every_word_that_passes() {
+fn the_engine_builds_the_tools_of_every_word() {
     let mut built: BTreeMap<&str, usize> = BTreeMap::new();
     let mut problems = Vec::new();
     let mut drawn = false;
     for profile in profiles() {
-        let Ok(set) = check::check(load(&profile)) else {
-            continue;
-        };
-        let agent = set.agent(&profile).expect("a checked profile has an agent");
+        let agent = checked(&profile);
         let agent = agent.get();
         for (name, tool) in &agent.tools {
             let tool = &tool.value;
@@ -217,58 +118,43 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
 }
 
 #[test]
-fn the_engine_takes_every_word_that_passes_and_runs_the_builtins_it_has() {
-    let mut taken = 0;
-    for profile in profiles() {
-        let Ok(set) = check::check(load(&profile)) else {
+fn the_engine_takes_every_word_without_a_model_and_its_children() {
+    let words = profiles();
+    let mut children = 0;
+    for profile in &words {
+        let agent = checked(profile);
+        if has_model(agent.get()) {
             continue;
-        };
-        let agent = set.agent(&profile).expect("a checked profile has an agent");
-        match Engine::new(agent, None) {
-            Ok(_) => taken += 1,
-            Err(EngineError::Builtin { init, .. }) if OTHER_BUILTINS.contains(&init.as_str()) => {}
-            Err(EngineError::Child { tool, error })
-                if (&*profile, &*tool, &*error.to_string()) == NO_PARAMETERS => {}
-            Err(error) => panic!("{profile}: {error}"),
         }
-    }
-    assert!(taken > 0, "some word is taken");
-}
-
-#[test]
-fn the_children_of_a_word_are_words_and_refuse_it_only_when_refused_themselves() {
-    let (mut whole, mut children) = (0, 0);
-    for profile in profiles() {
-        let Some(engine) = engine(&profile) else {
-            continue;
+        let engine = match Engine::new(agent, None) {
+            Ok(engine) => engine,
+            Err(error) => panic!("{profile}: {error}"),
         };
-        let words = profiles();
         for child in engine.children() {
             assert!(words.iter().any(|word| word == child), "{profile}: {child}");
             children += 1;
         }
-        let mut refused = None;
-        let checked = check_children(&profile, &engine, |child| {
-            let agent = check::check(load(child)).ok();
-            let agent = agent.and_then(|set| set.agent(child));
-            agent.ok_or_else(|| refused = Some(child.to_owned()))
-        });
-        match checked {
-            Ok(()) => whole += 1,
-            Err(ChildError::Profile { profile: child, .. }) => assert_eq!(refused, Some(child)),
-            Err(ChildError::Engine { profile: child, .. }) => {
-                assert!(self::engine(&child).is_none(), "{profile}: {child}");
-            }
-            Err(error) => panic!("{profile}: {error}"),
+        if let Err(error) = check_children(profile, &engine, |child| Ok::<_, ()>(checked(child))) {
+            panic!("{profile}: {error}");
         }
     }
-    assert!(whole > 0 && children > 0, "some word starts a child");
+    assert!(children > 0, "some word starts a child");
 }
 
-/// Returns the engine of a word that the checker and the engine take.
-fn engine(profile: &str) -> Option<Engine> {
-    let agent = check::check(load(profile)).ok()?.agent(profile)?;
-    Engine::new(agent, None).ok()
+/// Returns the agent of a word, which the checker passes.
+fn checked(profile: &str) -> Checked<Agent> {
+    match check::check(load(profile)) {
+        Ok(set) => set.agent(profile).expect("a checked profile has an agent"),
+        Err(refusal) => panic!("{profile}: {refusal:#?}"),
+    }
+}
+
+/// Returns whether a word has a tool that calls a model.
+fn has_model(agent: &Agent) -> bool {
+    agent.tools.values().any(|tool| match &tool.value.kind {
+        Some(ToolKind::Builtin(tool)) => tool.init.as_ref().is_some_and(|init| init.value == MODEL),
+        _ => false,
+    })
 }
 
 /// Returns the kind of a builtin tool that the engine has, and what it refuses in
@@ -333,28 +219,6 @@ fn assert_whole(profile: &str, agent: &Checked<Agent>) {
         !written.contains(REFERENCE),
         "{profile}: a reference is left"
     );
-}
-
-/// Returns each finding that stands, by its statement, file, and node path,
-/// with its issue and whether a word has drawn it, which none has yet.
-fn standing() -> BTreeMap<(String, String, String), (&'static str, bool)> {
-    let unnamed = UNNAMED.iter().map(|template| {
-        let file = format!("units/{template}-machine.yaml");
-        ("R-MACH-001", file, "/", UNNAMED_ISSUE)
-    });
-    let listed = STANDING
-        .iter()
-        .map(|(statement, file, node, issue)| (*statement, (*file).to_owned(), *node, *issue));
-    unnamed
-        .chain(listed)
-        .map(|(statement, file, node, issue)| {
-            let file = format!(".sdlc-manager/{file}");
-            (
-                (statement.to_owned(), file, node.to_owned()),
-                (issue, false),
-            )
-        })
-        .collect()
 }
 
 /// Lists the vendored words' profiles, in order.

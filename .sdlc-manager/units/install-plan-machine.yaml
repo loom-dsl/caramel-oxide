@@ -11,6 +11,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-install-plan-machine
+name: install-plan
 purpose: |-
   The install plan: it finds the release to vendor, plans each file
   .sdlc-manager receives and each skill the repository's agents receive,

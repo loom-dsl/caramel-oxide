@@ -12,6 +12,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-doctor-machine
+name: doctor
 purpose: |-
   The doctor's plan: it reads the repository's level and the release it
   vendored, and plans the repair - the files the release lays down that are

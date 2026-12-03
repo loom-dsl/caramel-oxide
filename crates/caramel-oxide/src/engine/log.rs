@@ -37,6 +37,16 @@ impl Decided {
             reason: None,
         }
     }
+
+    /// Returns the end of a step whose program left no output, for the reason
+    /// given.
+    pub(super) fn silent(reason: String) -> Self {
+        Self {
+            signal: None,
+            output: Vec::new(),
+            reason: Some(reason),
+        }
+    }
 }
 
 /// One finished step: what ran, how it ended, and what it left.

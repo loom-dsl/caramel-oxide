@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st026-the-rest-client
+issues:
+  mesh-intelligence/caramel-oxide#204:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/204
+    title: The REST client sends what agent-kernel sends and reads each answer
+    opened: "2026-12-03"
+    state: open

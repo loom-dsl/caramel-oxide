@@ -326,14 +326,15 @@ tools:
         done < "$work/projects"
         # agreed REV FILE: what a person agreed on in the document at FILE, of
         # the checkout at TOP, at REV: everything but its issues record, its
-        # epic's issue items, and who wrote it and signs off (AgreedText), its
-        # form first, so the merge that converted it to YAML is no change.
+        # epic's issue items, its plan and its ideas (srd049 R5.2), and who
+        # wrote it and signs off (AgreedText), its form first, so the merge that
+        # converted it to YAML is no change.
         agreed() {
           a_rel=$(printf '%s' "$2" | sed -E 's/\.(md|yaml)$//').yaml
           a_md=$(printf '%s' "$2" | sed -E 's/\.(md|yaml)$//').md
           if git -C "$3" cat-file -e "$1:$a_rel" 2> /dev/null; then
             printf 'yaml '
-            git -C "$3" cat-file --textconv "$1:$a_rel" | yq -o=json -I=0 'del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.authors) | del(.reviewer)' 2> /dev/null || echo unreadable
+            git -C "$3" cat-file --textconv "$1:$a_rel" | yq -o=json -I=0 'del(.issues) | del(.context.issue) | del(.context.issue_url) | del(.context.plan) | del(.context.ideas) | del(.authors) | del(.reviewer)' 2> /dev/null || echo unreadable
           elif git -C "$3" cat-file -e "$1:$a_md" 2> /dev/null; then
             printf 'md '
             git -C "$3" cat-file --textconv "$1:$a_md" | awk '
@@ -343,6 +344,9 @@ tools:
               /^<!-- / { context = ($0 ~ /^<!-- field: context/); issues = ($0 ~ /^<!-- field: issues/) }
               issues { next }
               context && (/^- issue:/ || /^- issue_url:/) { next }
+              context && (/^- plan:/ || /^- ideas:/) { later = 1; next }
+              later && /^[ \t]/ { next }
+              { later = 0 }
               { print }'
           else
             echo none

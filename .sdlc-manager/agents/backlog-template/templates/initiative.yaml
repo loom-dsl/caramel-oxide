@@ -8,6 +8,12 @@ context:
   parent: th001-dependable-agents
   architecture:
     - grader
+  plan:
+    - ep001-agent-evaluation
+  ideas:
+    - text: Compare two agents on one rubric.
+      date: "2026-10-19"
+      source: A review with the first team
 problem: |-
   Teams cannot show that an agent works before it is deployed.
 goals:

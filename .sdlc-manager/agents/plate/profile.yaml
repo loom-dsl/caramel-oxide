@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The plate as a declarative-agents profile (GH-410, srd049): a model-free
+# machine over sh, git, gh, yq, and jq, which a person runs with agent-kernel
+# in the system repository's checkout.
+kind: agent-profile
+schema_version: 1
+name: plate
+machine: machine.yaml
+tools:
+  - tools.yaml
+tool_declarations:
+  - declarations.yaml

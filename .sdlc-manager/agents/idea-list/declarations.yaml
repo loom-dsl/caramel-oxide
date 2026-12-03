@@ -1,0 +1,46 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The idea-list machine's request; its word is ideas.yaml's (st015, srd049 R5).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-idea-list-declarations
+imports:
+  - ../../units/ideas-types.yaml
+  - ../../units/ideas.yaml
+tools:
+  - name: idea_list_request
+    type: exec
+    binary: jq
+    args:
+      - -cn
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        # A field as one line, as an idea is; "-" is one the request does not set.
+        def field($i): ($ARGS.positional[$i] // "-") | gsub("[ \\t\\r\\n]+"; " ") | sub("^ "; "") | sub(" $"; "") | if . == "-" then "" else . end;
+        {word: "list", document: field(0)}
+      - --args
+      - --
+    argv:
+      - {field: document, positional: true, position: 1, source: $from(seed).document, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Read idea-list's request: the document, or none for every one."
+    signature:
+      input: builtin.Message<sdlc-manager-ideas-types.RequestInput>
+      emits:
+        - {signal: RequestRead, message: builtin.Message<sdlc-manager-ideas-types.IdeaRequest>}
+        - {signal: RequestRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RequestRead, parse: json}
+      - {exit: 1, signal: RequestRefused}
+      - {default: CommandError}
+    output:
+      description: The word and its fields, each a string.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the request.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: RequestRefused, condition: 'the request does not read', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'idea_list_request: <error>', state_after_failure: nothing was read or written}

@@ -73,7 +73,8 @@ states:
        tags when the corpus holds Markdown, else YAML. Write it there from
        backlog_template's template of the level with status to_be_agreed (an
        engineering document has no status; name it in ARCHITECTURE's related
-       documents). Run draft_check on the written document, which reads it
+       documents). Leave plan and ideas out of its context unless the person
+       gives them. Run draft_check on the written document, which reads it
        back held to its level's schema, and backlog_check, and fix every
        finding.
     5. Show the document and revise it with the person, running draft_check

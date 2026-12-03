@@ -1,0 +1,80 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: idea-add
+purpose: |-
+  Add an idea for later to a theme, an initiative, or an epic (srd049): its
+  text, from, where it came from, such as a person, an issue, or a report, and
+  today's date. Use when a person has an idea that is neither agreed nor
+  scheduled. The document is its id, or its number, such as ep005, and commit,
+  when true, commits the change on the current branch.
+
+  The idea goes into the document's context, outside what was agreed, so the
+  change needs no sign-off of the document. An idea the document holds
+  already is left as it is. The run starts in a checkout of the repository
+  holding the document, on the branch of an issue: the document reaches main
+  as any change of documents does.
+configuration:
+  machine: plugin/agents/idea-add/machine.yaml
+  tools: plugin/agents/idea-add/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- A refusal ends the run in Refused, with the word's reason, and writes nothing
+- The document changes by the idea's lines alone, and reads back within its schema
+lifecycle: |-
+  1. Idle → Request (Seed): idea_add_request reads the request
+  2. Request → Word (RequestRead): idea_word runs over the checkout
+  3. Word → Done (IdeaDone)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 5m
+  max_iterations: 8
+states:
+- name: Idle
+  meaning: Initial state before the first word.
+- name: Request
+  meaning: |
+    idea_add_request reads the word's request.
+- name: Word
+  meaning: |
+    idea_word adds the idea to the document.
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. The idea is in the document, or was there already, and the report says which.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. Nothing was written, and the reason is the run's last output.
+- name: Failed
+  run_status: failed
+  meaning: Terminal. A tool could not run.
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- name: Seed
+  trigger: Loop initialization.
+- name: RequestRead
+  trigger: The request is read.
+- name: RequestRefused
+  trigger: The request does not name what the word needs.
+- name: IdeaDone
+  trigger: The word ran.
+- name: IdeaRefused
+  trigger: The word refused, with its reason.
+- name: CommandError
+  trigger: Infrastructure-level error (not a refusal).
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: idea_add_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Word, action: idea_word, label: idea, summary: true}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Word, signal: IdeaDone, next: Done}
+- {state: Word, signal: IdeaRefused, next: Refused}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Word, signal: CommandError, next: Failed}

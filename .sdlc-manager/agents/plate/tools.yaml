@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the plate machine: no model anywhere.
+kind: tool-selection
+schema_version: 1
+tools:
+  - plate_request
+  - registry_read
+  - registry_found
+  - plate_read
+  - plate_others
+  - plate_report

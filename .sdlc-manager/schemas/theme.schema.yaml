@@ -25,6 +25,8 @@ properties:
       horizon: {$ref: common.schema.yaml#/$defs/horizon}
       relates_to: {$ref: common.schema.yaml#/$defs/references}
       architecture: {$ref: common.schema.yaml#/$defs/references}
+      plan: {$ref: common.schema.yaml#/$defs/plan}
+      ideas: {$ref: common.schema.yaml#/$defs/ideas}
     additionalProperties: false
   problem: {$ref: common.schema.yaml#/$defs/text}
   goals: {$ref: common.schema.yaml#/$defs/goals}

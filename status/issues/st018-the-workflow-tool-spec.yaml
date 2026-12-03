@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st018-the-workflow-tool-spec
+issues:
+  mesh-intelligence/caramel-oxide#166:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/166
+    title: srd022 specifies running a workflow as a kind of tool
+    opened: "2026-12-03"
+    state: open

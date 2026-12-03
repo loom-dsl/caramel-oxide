@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st016-the-agent-step-spec
+issues:
+  mesh-intelligence/caramel-oxide#164:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/164
+    title: srd020 specifies the agent step and the reply contract
+    opened: "2026-12-03"
+    state: open

@@ -4,13 +4,16 @@
 //! Runs a workflow document on one host and resumes a run that was stopped
 //! (st009-the-runner-on-one-host R1.3 and R1.4).
 
+use std::fs::{File, TryLockError};
 use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, anyhow};
 use ows::Runtime;
 use ows::ir::CompiledWorkflow;
-use ows_core::{ErrorKind, ExecutionRecord, ExecutionStore, Phase, RuntimePolicy, WorkflowError};
+use ows_core::{
+    ErrorKind, ExecutionRecord, ExecutionStore, Phase, RuntimePolicy, StoredEvent, WorkflowError,
+};
 use ows_stores::SqliteExecutionStore;
 use serde_json::Value;
 use tokio::sync::{Mutex, mpsc};
@@ -19,6 +22,9 @@ use tokio::task::JoinHandle;
 use crate::agent::Agent;
 use crate::secrets::SecretFiles;
 use crate::store::AnnouncingStore;
+
+/// The event the runner keeps a finished run's output in. `ows-rs` keeps none.
+const OUTPUT: &str = "ows-trial.output";
 
 /// A workflow document the runtime has checked and holds ready to run.
 #[derive(Clone)]
@@ -79,10 +85,13 @@ pub struct Runner {
     /// The ids of new runs. Its lock is held from the start of a run until the
     /// run's id is known, so an id belongs to the run that waits for it.
     ids: Mutex<mpsc::UnboundedReceiver<String>>,
+    /// Held for as long as the runner is, so no other runner has the store.
+    _lock: File,
 }
 
 impl Runner {
-    /// Opens the store at `store`, creating it if it is absent.
+    /// Opens the store at `store`, creating it if it is absent. It waits while
+    /// another runner has the store, as one whose pod is ending may.
     ///
     /// # Errors
     ///
@@ -93,6 +102,7 @@ impl Runner {
             secrets,
             agent,
         } = settings;
+        let lock = hold(store)?;
         let store = SqliteExecutionStore::open(store)
             .map_err(described)
             .with_context(|| format!("open the store {}", store.display()))?;
@@ -117,6 +127,7 @@ impl Runner {
             runtime,
             store,
             ids: Mutex::new(ids),
+            _lock: lock,
         })
     }
 
@@ -154,6 +165,37 @@ impl Runner {
             .collect())
     }
 
+    /// The record of the run `id`.
+    ///
+    /// # Errors
+    ///
+    /// The store cannot be read.
+    pub async fn record(&self, id: &str) -> anyhow::Result<Option<ExecutionRecord>> {
+        self.store
+            .load(id)
+            .await
+            .map_err(described)
+            .context("read the store")
+    }
+
+    /// The output of the run `id`, if it completed.
+    ///
+    /// # Errors
+    ///
+    /// The store cannot be read.
+    pub async fn output(&self, id: &str) -> anyhow::Result<Option<Value>> {
+        let events = self
+            .store
+            .events(id)
+            .await
+            .map_err(described)
+            .context("read the store")?;
+        Ok(events
+            .into_iter()
+            .find(|event| event.event_type == OUTPUT)
+            .map(|event| event.payload))
+    }
+
     /// Starts a run of `document` and answers once the store holds its record.
     ///
     /// # Errors
@@ -185,8 +227,8 @@ impl Runner {
                 None => running.await,
             };
             let outcome = joined.unwrap_or_else(|_| Err(WorkflowError::cancelled()));
-            if let (Some(id), Err(error)) = (recorded, &outcome) {
-                close(&store, &id, error).await;
+            if let Some(id) = recorded {
+                close(&store, &id, &outcome).await;
             }
             outcome
         });
@@ -203,9 +245,7 @@ impl Runner {
         let execution = id.to_string();
         let outcome = tokio::spawn(async move {
             let outcome = runtime.resume(&execution).await;
-            if let Err(error) = &outcome {
-                close(&store, &execution, error).await;
-            }
+            close(&store, &execution, &outcome).await;
             outcome
         });
         Run {
@@ -215,34 +255,57 @@ impl Runner {
     }
 }
 
-/// Records the end of a run that the runtime left recorded as running.
-///
-/// A run that its workflow's timeout ended, or that was cancelled, is dropped
-/// by the runtime before it writes its last phase, and would be resumed at the
-/// next start as if it had been stopped.
-async fn close(store: &SqliteExecutionStore, id: &str, error: &WorkflowError) {
+/// Records what the runtime leaves out of a run's end: the output of one that
+/// completed, and the phase of one that its workflow's timeout ended or that
+/// was cancelled. The runtime drops those before it writes their last phase,
+/// and they would be resumed at the next start as if they had been stopped.
+async fn close(store: &SqliteExecutionStore, id: &str, outcome: &Result<Value, WorkflowError>) {
     let closed = async {
         let Some(mut record) = store.load(id).await? else {
             return Ok(());
         };
-        if record.phase.is_terminal() {
-            return Ok(());
+        match outcome {
+            Ok(output) => {
+                let event = StoredEvent {
+                    execution_id: id.to_string(),
+                    sequence: 3,
+                    event_type: OUTPUT.to_string(),
+                    payload: output.clone(),
+                    timestamp: record.started_at,
+                };
+                store.append_event(event).await
+            }
+            Err(_) if record.phase.is_terminal() => Ok(()),
+            Err(error) => {
+                record.phase = if error.kind == ErrorKind::Cancelled {
+                    Phase::Cancelled
+                } else {
+                    Phase::Faulted
+                };
+                record.error = Some(error.to_problem_json());
+                store.update(&record).await
+            }
         }
-        record.phase = if error.kind == ErrorKind::Cancelled {
-            Phase::Cancelled
-        } else {
-            Phase::Faulted
-        };
-        record.error = Some(error.to_problem_json());
-        store.update(&record).await
     }
     .await;
     if let Err(failed) = closed {
-        eprintln!(
-            "ows-trial: the end of run {id} is not recorded: {}",
-            described(failed)
-        );
+        let failed = described(failed);
+        eprintln!("ows-trial: the end of run {id} is not recorded: {failed}");
     }
+}
+
+/// Takes the lock of the store at `store`, or waits for it.
+fn hold(store: &Path) -> anyhow::Result<File> {
+    let path = store.with_extension("lock");
+    let held = || -> std::io::Result<File> {
+        let file = File::create(&path)?;
+        if let Err(TryLockError::WouldBlock) = file.try_lock() {
+            eprintln!("ows-trial: another runner has {}, wait", store.display());
+            file.lock()?;
+        }
+        Ok(file)
+    };
+    held().with_context(|| format!("lock {}", path.display()))
 }
 
 /// An error of the runtime with its detail, which its `Display` leaves out.

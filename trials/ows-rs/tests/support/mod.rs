@@ -6,6 +6,9 @@
 // Each test file is a crate of its own and uses some of this.
 #![allow(dead_code)]
 
+pub mod api;
+pub mod served;
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

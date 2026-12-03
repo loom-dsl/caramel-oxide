@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# One item, one run of the tool, one reply. The reply is sent until the runner
+# takes it, since the runner may be starting again, and within the machine's
+# budget. A run that sent its reply succeeded for the operator, whatever the
+# state's name tells the workflow.
+kind: machine
+schema_version: 1
+name: drafter
+purpose: Write the draft an item asks for, or withdraw it, and reply to the item.
+initial_state: Idle
+budget:
+  command_timeout: 10m
+  max_iterations: 1000
+states:
+  - {name: Idle, meaning: Initial state.}
+  - {name: Taking, meaning: Reading the inbox.}
+  - {name: Waiting, meaning: Pausing before the next read.}
+  - {name: Working, meaning: Writing or removing the draft.}
+  - {name: AnsweringDrafted, meaning: Writing the reply of a run that ends in Drafted.}
+  - {name: SendingDrafted, meaning: Sending that reply.}
+  - {name: HoldingDrafted, meaning: Pausing before that reply is sent again.}
+  - {name: AnsweringWithdrawn, meaning: Writing the reply of a run that ends in Withdrawn.}
+  - {name: SendingWithdrawn, meaning: Sending that reply.}
+  - {name: HoldingWithdrawn, meaning: Pausing before that reply is sent again.}
+  - {name: Drafted, meaning: The draft is written., run_status: succeeded}
+  - {name: Withdrawn, meaning: The draft is removed., run_status: succeeded}
+  - {name: Failed, meaning: No reply was sent., run_status: failed}
+terminal_states: [Drafted, Withdrawn, Failed]
+signals:
+  - {name: Seed, trigger: Loop initialization.}
+  - {name: Received, trigger: The item was waiting.}
+  - {name: Empty, trigger: No item was waiting.}
+  - {name: Paused, trigger: Half a second passed.}
+  - {name: DraftWritten, trigger: The tool ended with 0.}
+  - {name: DraftRemoved, trigger: The tool ended with 3.}
+  - {name: ToolFailed, trigger: The tool ended with another code.}
+  - {name: ReplyReady, trigger: The reply is written.}
+  - {name: Sent, trigger: The runner took the reply.}
+  - {name: Dropped, trigger: The runner did not take the reply.}
+  - {name: CommandError, trigger: Runtime failure.}
+  - {name: BudgetExhausted, trigger: The iterations are spent.}
+transitions:
+  - {state: Idle, signal: Seed, next: Taking, action: receive_drafts, label: taken}
+  - {state: Taking, signal: Received, next: Working, action: draft, label: work, summary: true}
+  - {state: Taking, signal: Empty, next: Waiting, action: pause}
+  - {state: Taking, signal: CommandError, next: Failed}
+  - {state: Taking, signal: BudgetExhausted, next: Failed}
+  - {state: Waiting, signal: Paused, next: Taking, action: receive_drafts, label: taken}
+  - {state: Waiting, signal: CommandError, next: Failed}
+  - {state: Waiting, signal: BudgetExhausted, next: Failed}
+  - {state: Working, signal: DraftWritten, next: AnsweringDrafted, action: answer_drafted}
+  - {state: Working, signal: DraftRemoved, next: AnsweringWithdrawn, action: answer_withdrawn}
+  - {state: Working, signal: ToolFailed, next: Failed}
+  - {state: Working, signal: CommandError, next: Failed}
+  - {state: Working, signal: BudgetExhausted, next: Failed}
+  - {state: AnsweringDrafted, signal: ReplyReady, next: SendingDrafted, action: reply}
+  - {state: AnsweringDrafted, signal: CommandError, next: Failed}
+  - {state: AnsweringDrafted, signal: BudgetExhausted, next: Failed}
+  - {state: SendingDrafted, signal: Sent, next: Drafted}
+  - {state: SendingDrafted, signal: Dropped, next: HoldingDrafted, action: pause}
+  - {state: SendingDrafted, signal: CommandError, next: HoldingDrafted, action: pause}
+  - {state: SendingDrafted, signal: BudgetExhausted, next: Failed}
+  - {state: HoldingDrafted, signal: Paused, next: AnsweringDrafted, action: answer_drafted}
+  - {state: HoldingDrafted, signal: CommandError, next: Failed}
+  - {state: HoldingDrafted, signal: BudgetExhausted, next: Failed}
+  - {state: AnsweringWithdrawn, signal: ReplyReady, next: SendingWithdrawn, action: reply}
+  - {state: AnsweringWithdrawn, signal: CommandError, next: Failed}
+  - {state: AnsweringWithdrawn, signal: BudgetExhausted, next: Failed}
+  - {state: SendingWithdrawn, signal: Sent, next: Withdrawn}
+  - {state: SendingWithdrawn, signal: Dropped, next: HoldingWithdrawn, action: pause}
+  - {state: SendingWithdrawn, signal: CommandError, next: HoldingWithdrawn, action: pause}
+  - {state: SendingWithdrawn, signal: BudgetExhausted, next: Failed}
+  - {state: HoldingWithdrawn, signal: Paused, next: AnsweringWithdrawn, action: answer_withdrawn}
+  - {state: HoldingWithdrawn, signal: CommandError, next: Failed}
+  - {state: HoldingWithdrawn, signal: BudgetExhausted, next: Failed}

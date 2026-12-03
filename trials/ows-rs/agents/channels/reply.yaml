@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: channel-schema
+schema_version: 1
+description: An agent's reply to the runner, with the id of the step it answers.
+type: object
+required: [id, state, output]
+properties:
+  id: {type: string}
+  state:
+    type: string
+    enum: [Drafted, Withdrawn, Printed, Jammed]
+    description: The terminal state the agent ends in.
+  output: {type: object, description: "The agent's output."}

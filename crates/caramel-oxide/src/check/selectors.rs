@@ -299,10 +299,13 @@ mod tests {
   - {name: Y, schema: {type: object, properties: {y: {type: string}, x: {$type: types.Word}}}}
   - {name: Word, schema: {type: string}}
   - {name: Named, schema: {$type: types.X}}
-  - {name: List, schema: {type: object, properties: {of: {type: array, items: {$type: types.Either}}, words: {type: array, items: {type: string}}}}}
-  - {name: One, schema: {type: object, properties: {kind: {type: string, enum: [one]}, n: {type: string}, a: {type: string}}}}
-  - {name: Two, schema: {type: object, properties: {kind: {type: string, enum: [two]}, n: {type: string}, b: {type: string}}}}
+  - {name: List, schema: {type: object, properties: {of: {type: array, items: {$type: types.Either}}, words: {type: array, items: {type: string}}, again: {type: array, items: {$type: types.Again}}, ping: {type: array, items: {$type: types.Ping}}}}}
+  - {name: One, schema: {type: object, properties: {kind: {type: string, enum: [one]}, n: {type: string}, a: {type: string}, next: {$type: types.Either}}}}
+  - {name: Two, schema: {type: object, properties: {kind: {type: string, enum: [two]}, n: {type: string}, b: {type: string}, next: {$type: types.Either}}}}
   - {name: Either, schema: {oneOf: [{$type: types.One}, {$type: types.Two}], discriminator: kind}}
+  - {name: Again, schema: {oneOf: [{$type: types.One}, {$type: types.Again}], discriminator: kind}}
+  - {name: Ping, schema: {oneOf: [{$type: types.One}, {$type: types.Pong}], discriminator: kind}}
+  - {name: Pong, schema: {oneOf: [{$type: types.Ping}, {$type: types.Two}], discriminator: kind}}
 ";
 
     /// The tools every machine here may run, and the place of `read`.
@@ -687,6 +690,32 @@ mod tests {
             let after = after(tool);
             let after: Vec<&str> = after.iter().map(String::as_str).collect();
             assert_eq!(faults(selector, &after), want, "{selector} of {tool}");
+        }
+    }
+
+    #[test]
+    fn a_type_that_leads_back_to_itself_is_followed_as_far_as_the_path() {
+        let list = "state: A, signal: Seed, next: B, action: list, label: l";
+        let after = [list, "state: B, signal: Ok, next: C, action: read"];
+        // Each `next` is either of two types, and each of those has a `next`.
+        let far = format!("$from(l).of.0{}", ".next".repeat(10_000));
+        assert_eq!(faults(&format!("{far}.n"), &after), NONE);
+        assert_eq!(faults(&format!("{far}.a"), &after), ["path"]);
+        // A union that is its own variant, and two that are each other's.
+        for union in ["again", "ping"] {
+            let read = |path: &str| faults(&format!("$from(l).{union}.0.{path}"), &after);
+            assert_eq!(read("n"), NONE, "{union}");
+            assert_eq!(read("no"), ["path"], "{union}");
+            let each = format!(
+                "state: B, signal: Ok, next: J, action: read, \
+                 for_each: {{items: $from(l).{union}, as: it, JOIN}}"
+            );
+            assert_eq!(faults("$from(it).n", &[list, &each]), NONE, "{union}");
+            let row = format!(
+                "state: B, signal: Ok, next: J, for_each: {{items: $from(l).{union}, as: it, \
+                 dispatch: {{field: kind, actions: {{one: read}}}}, JOIN}}"
+            );
+            assert_eq!(faults("$from(it).a", &[list, &row]), NONE, "{union}");
         }
     }
 

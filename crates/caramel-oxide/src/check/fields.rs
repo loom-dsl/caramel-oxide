@@ -9,6 +9,8 @@
 //! a builtin type this module does not know. Every variant of a union holds
 //! the path, because a message may be any of them.
 
+use std::ptr;
+
 use crate::model::{JsonType, Located, Operation, Schema, Shape, TypeRef, Union, Value, element};
 
 use super::closure::{Types, scalars};
@@ -171,16 +173,32 @@ impl<'s> Form<'s> {
     /// the path leads through a union, or `None` when some value of this form
     /// lacks the path.
     pub(super) fn at(&self, types: &Types<'s>, path: &[String]) -> Option<Vec<Self>> {
-        let form = self.resolved(types);
-        let Some((segment, rest)) = path.split_first() else {
-            return Some(vec![form]);
-        };
-        let next = match &form {
+        let mut forms = vec![self.resolved(types)];
+        for segment in path {
+            let mut below: Vec<Self> = Vec::new();
+            for form in &forms {
+                for next in form.below(types, segment)? {
+                    let next = next.resolved(types);
+                    // Variants that lead to one schema are one from there on.
+                    if !below.iter().any(|known| known.is_declared_as(&next)) {
+                        below.push(next);
+                    }
+                }
+            }
+            forms = below;
+        }
+        Some(forms)
+    }
+
+    /// Returns every form of what one segment names in a value of this form, or
+    /// `None` when some value lacks it.
+    fn below(&self, types: &Types<'s>, segment: &str) -> Option<Vec<Self>> {
+        let next = match self {
             // A reference still here was followed as far as one is.
-            Self::Open | Self::Declared(Schema::Reference(_)) => return Some(vec![Self::Open]),
+            Self::Open | Self::Declared(Schema::Reference(_)) => Self::Open,
             Self::Plain | Self::Nothing => return None,
             Self::Fields(fields) => {
-                let (_, field) = fields.iter().find(|(name, _)| name == segment)?;
+                let (_, field) = fields.iter().find(|(name, _)| *name == segment)?;
                 field.clone()
             }
             Self::Array(item) => {
@@ -189,14 +207,22 @@ impl<'s> Form<'s> {
             }
             Self::Declared(Schema::Shape(shape)) => Self::step(shape, segment)?,
             Self::Declared(Schema::Union(union)) => {
-                let mut found = Vec::new();
-                for variant in &union.variants {
-                    found.extend(Self::Declared(&variant.value).at(types, path)?);
-                }
-                return Some(found);
+                let variants = union.variants.iter();
+                let below = variants.map(|variant| match types.shape(&variant.value) {
+                    Some(shape) => Self::step(shape, segment),
+                    // A variant is an object (R-TOOL-002). What else stands here
+                    // decides nothing, and may lead back to this union.
+                    None => Some(Self::Open),
+                });
+                return below.collect();
             }
         };
-        next.at(types, rest)
+        Some(vec![next])
+    }
+
+    /// Reports whether both forms are the one a single schema declares.
+    fn is_declared_as(&self, other: &Self) -> bool {
+        matches!((self, other), (Self::Declared(one), Self::Declared(other)) if ptr::eq(*one, *other))
     }
 
     /// Returns the form of what one segment names in a value of `shape`.

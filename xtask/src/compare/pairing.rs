@@ -23,6 +23,9 @@ const PROFILE: &str = "--profile";
 const DIRECTORY: &str = "--directory";
 const CHECK_ONLY: &str = "--validate-config";
 
+/// What the last line of standard error begins with when a run came to its end.
+const ENDED: &str = "final machine state: ";
+
 /// How many characters of a text a difference shows.
 const SHOWN: usize = 160;
 
@@ -198,6 +201,9 @@ fn only_on(here: &str, not_here: &str, run: &Comparable) -> String {
 
 /// The first difference between two runs: what they were asked, then the
 /// transitions, the report, the last two lines of standard error, and the exit.
+///
+/// A run that came to its end made a transition. Where neither engine's is kept,
+/// nothing was compared, and that is no proof that they are the same.
 fn difference(one: &Comparable, other: &Comparable, names: &[String; 2]) -> Option<String> {
     let say = |what: &str, one: &str, other: &str| {
         let at = one
@@ -273,7 +279,9 @@ fn difference(one: &Comparable, other: &Comparable, names: &[String; 2]) -> Opti
     if one.exit != other.exit {
         return say("the exit", &shown(one.exit), &shown(other.exit));
     }
-    None
+    let ended = one.ending.iter().any(|line| line.starts_with(ENDED));
+    (ended && one.transitions.is_none())
+        .then(|| "the transitions: none kept on either engine, of a run that ended".to_owned())
 }
 
 fn shown(exit: Option<Exit>) -> String {

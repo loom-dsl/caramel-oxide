@@ -162,11 +162,26 @@ fn a_check_is_the_same_whether_its_engine_wrote_a_file_for_it_or_none() {
         let mut run = run("{}");
         run.started.arguments.push("--validate-config".to_owned());
         run.transitions = transitions;
+        run.ending = vec!["config valid: profile close".to_owned()];
         run
     };
     assert_eq!(
         differences(vec![checked(Some(Vec::new()))], vec![checked(None)]),
         [None]
+    );
+}
+
+#[test]
+fn a_run_that_ended_is_not_the_same_when_no_transition_of_it_was_kept() {
+    let lost = || {
+        let mut run = run("{}");
+        run.transitions = None;
+        run
+    };
+    let want = "the transitions: none kept on either engine, of a run that ended";
+    assert_eq!(
+        differences(vec![lost()], vec![lost()]),
+        [Some(want.to_owned())]
     );
 }
 

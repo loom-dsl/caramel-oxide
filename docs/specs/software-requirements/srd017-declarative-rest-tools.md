@@ -6,6 +6,8 @@ title: Declarative REST Tools (HTTP Port, Load-Time Generation from Configuratio
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd024-the-tool-kinds R5, which follows the REST definition of Loom 2.0 (R-REST-001). This document stays as the record of the design of 2025 and early 2026.
+
 Every tool the engine can dispatch today is code: a Rust implementation
 registered through the builtin factory, or a subprocess behind ExecTool.
 Most of what an agent wants from the network is neither — it is an HTTP

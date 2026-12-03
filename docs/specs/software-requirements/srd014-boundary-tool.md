@@ -6,6 +6,8 @@ title: Boundary Tool (Recursive Agent Delegation via Sub-Machine)
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd024-the-tool-kinds: a child run is R4, and an HTTP call is R5. This document stays as the record of the design of 2025 and early 2026.
+
 The VISION states that the model is external, reached only through a boundary
 tool. The tool contract (srd002-tool-contract) treats every tool as one
 dispatch returning one signal, but some tools cross into an external actor

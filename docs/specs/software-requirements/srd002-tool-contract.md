@@ -6,6 +6,8 @@ title: Tool Trait
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd024-the-tool-kinds, which states each kind of tool from Loom 2.0's declarations, and by srd023-the-run, which states the step a tool leaves. A tool is a declaration and not a Rust type, and the engine hands the host an effect (docs/ARCHITECTURE.md decision 1). Undo and receipts have no replacement yet, and no word without a model needs them. This document stays as the record of the design of 2025 and early 2026.
+
 An agent's capability is bounded by its tool set. A model can reason about
 any task it can express in language, but it can act only through the tools
 the harness provides. When tools are defined as function signatures with

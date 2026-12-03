@@ -8,7 +8,8 @@ issues:
     title: Every model-free word of a release does the same on both engines
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed
   mesh-intelligence/caramel-oxide#216:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/216
     title: The checker refuses a selector that no step can fill (R-MACH-009)

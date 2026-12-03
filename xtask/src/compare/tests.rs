@@ -414,31 +414,36 @@ fn what_differs_between_two_runs_of_one_engine_is_taken_out() {
             "the schema is ok  instance /d.yaml".to_owned(),
             "the schema is ok  instance /d.yaml",
         ),
-        // The time and the duration in the line of a run, as each engine writes
-        // them, and nothing else of it.
-        (
-            "refused:\n2026/12/03 07:00:59 run complete: status=failed iterations=1 tokens_in=0 \
-             tokens_out=0 duration=1m2.5s\nrest"
-                .to_owned(),
-            "refused:\n<now> run complete: status=failed iterations=1 tokens_in=0 tokens_out=0 \
-             duration=<duration>\nrest",
-        ),
-        (
-            "2026-12-03T12:00:59Z run complete: status=succeeded iterations=2 duration=91.5µs"
-                .to_owned(),
-            "<now> run complete: status=succeeded iterations=2 duration=<duration>",
-        ),
-        (
-            "2026/12/03 07:00:59 run failed, at 2026/12/03 07:00:59 run complete: status=x \
-             duration=3s"
-                .to_owned(),
-            "2026/12/03 07:00:59 run failed, at 2026/12/03 07:00:59 run complete: status=x \
-             duration=3s",
-        ),
     ]
     .map(|(text, want)| (text, want.to_owned()));
     for (text, want) in cases {
         assert_eq!(here().take_out(&text), want, "from {text}");
+    }
+}
+
+#[test]
+fn the_line_of_a_run_loses_its_time_and_its_duration_and_nothing_else() {
+    // As agent-kernel writes it and as caramel-oxide does, and not in mid-line.
+    let cases = [
+        (
+            "refused:\n2026/12/03 07:00:59 run complete: status=failed iterations=1 tokens_in=0 \
+             tokens_out=0 duration=1m2.5s\nrest",
+            "refused:\n<now> run complete: status=failed iterations=1 tokens_in=0 tokens_out=0 \
+             duration=<duration>\nrest",
+        ),
+        (
+            "2026-12-03T12:00:59Z run complete: status=succeeded iterations=2 duration=91.5µs",
+            "<now> run complete: status=succeeded iterations=2 duration=<duration>",
+        ),
+        (
+            "2026/12/03 07:00:59 run failed, at 2026/12/03 07:00:59 run complete: status=x \
+             duration=3s",
+            "2026/12/03 07:00:59 run failed, at 2026/12/03 07:00:59 run complete: status=x \
+             duration=3s",
+        ),
+    ];
+    for (text, want) in cases {
+        assert_eq!(here().take_out(text), want, "from {text}");
     }
 }
 

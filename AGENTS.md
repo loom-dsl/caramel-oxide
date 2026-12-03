@@ -19,7 +19,7 @@ which skill serves each step of the process.
 
 caramel-oxide is built from its specifications alone (docs/VISION.md, specification_sufficiency). A session implementing the engine reads mesh-intelligence/loom-specification and this repository, and nothing else: not declarative-agents' agent-core, not the Go tests the 2.0 statements cite as evidence, not kernel-of-truth. A question the specification does not answer becomes a loom-specification issue, and the stall is recorded in the issue that hit it; reading the Go engine to resolve a specification question defeats the experiment this repository exists to run.
 
-A session that implements ep003-runs-sdlc-manager-words may read one repository more and run one program more, for that epic's work alone. It may read mesh-intelligence/sdlc-manager, whose declarations the epic runs and whose test suite is its gate. It may run `agent-kernel` and read what it prints and the files it writes. The Go engine's source and its tests stay closed to this session too: it opens neither mesh-intelligence/air-apparent nor an older declarative-agents checkout.
+A session that implements ep003-runs-sdlc-manager-words or ep004-tpm-runs-on-caramel-oxide may read one repository more and run one program more, for that epic's work alone. It may read mesh-intelligence/sdlc-manager, whose declarations the epics run and whose test suite is their gate. It may run `agent-kernel` and read what it prints and the files it writes. The Go engine's source and its tests stay closed to this session too: it opens neither mesh-intelligence/air-apparent nor an older declarative-agents checkout.
 
 What decides a question in that work is, in this order:
 

@@ -6,5 +6,7 @@ issues:
   mesh-intelligence/caramel-oxide#166:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/166
     title: srd022 specifies running a workflow as a kind of tool
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

@@ -61,7 +61,7 @@ A reference through a package resolves against the core root, which the command 
 <!-- req: R1.4 -->
 ### R1.4
 
-A test checks every profile under .sdlc-manager/agents and holds a list of the findings that stand, each with the issue it belongs to. When the repository takes a new sdlc-manager release, the same test runs over it.
+A test checks every profile under .sdlc-manager/agents. Each one passes, or the test lists the findings that stand, each with the issue it belongs to. When the repository takes a new sdlc-manager release, the same test runs over it.
 
 <!-- req: R1.5 -->
 ### R1.5
@@ -80,7 +80,7 @@ The fixture sweep still passes.
 <!-- ac: AC1 -->
 ### AC1
 
-The test over every profile passes, and each finding in its list names an open issue.
+The test over every profile passes, and each finding it lists, if there is one, names an open issue.
 
 <!-- field: traces -->
 #### Traces

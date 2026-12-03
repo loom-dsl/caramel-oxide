@@ -128,6 +128,8 @@ impl Comparable {
 pub struct Compared {
     pub subject: Subject,
     pub only_checked: bool,
+    /// Whether one of the engines was not started for it.
+    pub alone: bool,
     /// The first difference, or none when the runs are the same.
     pub difference: Option<String>,
 }
@@ -137,6 +139,7 @@ pub fn compare(first: &[Comparable], second: &[Comparable], names: &[String; 2])
     pair(first, second)
         .into_iter()
         .filter_map(|pair| {
+            let alone = pair.0.is_none() || pair.1.is_none();
             let (one, difference) = match pair {
                 (Some(one), Some(other)) => (one, difference(one, other, names)),
                 (Some(one), None) => (one, Some(only_on(&names[0], &names[1], one))),
@@ -146,6 +149,7 @@ pub fn compare(first: &[Comparable], second: &[Comparable], names: &[String; 2])
             Some(Compared {
                 subject: one.subject.clone(),
                 only_checked: one.only_checked,
+                alone,
                 difference,
             })
         })

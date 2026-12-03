@@ -542,6 +542,7 @@ fn compared(word: &str, only_checked: bool, difference: Option<&str>) -> Compare
     Compared {
         subject: Subject::Word(word.to_owned()),
         only_checked,
+        alone: false,
         difference: difference.map(str::to_owned),
     }
 }
@@ -588,6 +589,52 @@ fn a_word_is_the_same_only_when_a_run_of_it_was_compared() {
         }
     );
     assert!(matches!(judge("setup"), Verdict::Different { runs: 0, .. }));
+}
+
+#[test]
+fn a_check_that_a_stopped_test_never_came_to_is_no_difference_of_the_word() {
+    let check = |status| {
+        let mut run = run("{}");
+        run.started.arguments.push("--validate-config".to_owned());
+        run.exit = Some(Exit::Status(status));
+        comparable(run)
+    };
+    let alone = |run: Comparable| pairing::compare(&[run], &[], &names());
+    let judged = |second, others| {
+        let same = tested(
+            "TestA",
+            Outcome::Passed,
+            Outcome::Passed,
+            vec![compared("close", false, None)],
+        );
+        let test = tested("TestB", Outcome::Passed, second, others);
+        table::judge("close", &[same, test], String::new)
+    };
+    let failed = || Outcome::Failed("init is refused".to_owned());
+    assert_eq!(
+        judged(failed(), alone(check(0))),
+        Verdict::Same { runs: 1 },
+        "the test is listed as one that ended otherwise"
+    );
+    assert!(
+        matches!(
+            judged(Outcome::Passed, alone(check(0))),
+            Verdict::Different { .. }
+        ),
+        "nothing else would show it"
+    );
+    assert!(
+        matches!(
+            judged(failed(), alone(comparable(run("{}")))),
+            Verdict::Different { .. }
+        ),
+        "a run is no check"
+    );
+    let both = pairing::compare(&[check(0)], &[check(1)], &names());
+    assert!(
+        matches!(judged(failed(), both), Verdict::Different { .. }),
+        "both engines were asked"
+    );
 }
 
 #[test]

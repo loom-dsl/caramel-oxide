@@ -4,15 +4,16 @@
 //! The REST rules the model leaves to check: a client's profiles declared
 //! and every path parameter declared (R-REST-001), and no two endpoints of
 //! one server on one method and path (R-REST-002). Methods and paths compare
-//! as written. A REST client route beside a channel (R-APP-012) needs the
-//! application and the agents' files, and is not checked here.
+//! as written. A definition is judged with its fragments expanded; a fragment
+//! on its own is not held to the profiles it declares, since the definition
+//! that expands it may declare the rest. A REST client route beside a channel
+//! (R-APP-012) needs the application and the agents' files, and is not checked
+//! here.
 
 use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
-use crate::model::{
-    Body, Document, DocumentSet, Located, Operation, RestDefinition, RestProfile, Value,
-};
+use crate::model::{Body, DocumentSet, Located, Operation, RestDefinition, RestProfile, is_open};
 
 /// The `params` key a path's parameters are declared under.
 const PATH_PARAMS: &str = "path";
@@ -22,9 +23,10 @@ const PATH_PARAMS: &str = "path";
 pub(super) fn clients(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
     for document in set.documents() {
-        let Body::Rest(rest) = &document.body else {
+        let Body::Rest(rest) = &set.assembled(document).body else {
             continue;
         };
+        let whole = rest.params.is_empty() && set.is_whole(document);
         for client in &rest.clients {
             let client = &client.value;
             let references = [
@@ -36,24 +38,22 @@ pub(super) fn clients(set: &DocumentSet) -> Vec<Finding> {
                 if let Some(name) = reference
                     .as_ref()
                     .filter(|name| !declares(declared, &name.value))
+                    .filter(|_| whole)
                 {
                     let message = format!(
                         "`{}` names no {what} profile the definition declares",
                         name.value
                     );
-                    findings.push(finding(Statement::Rest001, document, name, message));
+                    findings.push(name.finding(Statement::Rest001, message));
                 }
             }
             for operation in &client.operations {
-                findings.extend(path_params(document, &operation.value, None));
+                findings.extend(path_params(&operation.value, None));
             }
             for resource in &client.resources {
                 for operation in &resource.value.operations {
-                    findings.extend(path_params(
-                        document,
-                        &operation.value,
-                        resource.value.path.as_ref(),
-                    ));
+                    let path = resource.value.path.as_ref();
+                    findings.extend(path_params(&operation.value, path));
                 }
             }
         }
@@ -66,15 +66,15 @@ pub(super) fn clients(set: &DocumentSet) -> Vec<Finding> {
 pub(super) fn endpoints(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
     for document in set.documents() {
-        let Body::Rest(rest) = &document.body else {
+        let Body::Rest(rest) = &set.assembled(document).body else {
             continue;
         };
-        findings.extend(servers(document, rest));
+        findings.extend(servers(rest));
     }
     findings
 }
 
-fn servers(document: &Document, rest: &RestDefinition) -> Vec<Finding> {
+fn servers(rest: &RestDefinition) -> Vec<Finding> {
     let mut findings = Vec::new();
     for server in &rest.servers {
         let mut routes = BTreeSet::new();
@@ -88,12 +88,7 @@ fn servers(document: &Document, rest: &RestDefinition) -> Vec<Finding> {
                     "`{}` answers {} {}, which an earlier endpoint of the server answers",
                     endpoint.name.value, method.value, path.value
                 );
-                findings.push(finding(
-                    Statement::Rest002,
-                    document,
-                    &endpoint.name,
-                    message,
-                ));
+                findings.push(endpoint.name.finding(Statement::Rest002, message));
             }
         }
     }
@@ -102,37 +97,30 @@ fn servers(document: &Document, rest: &RestDefinition) -> Vec<Finding> {
 
 /// Refuses each `{name}` a path uses that `params.path` does not declare; a
 /// resource's operation may take its resource's path.
-fn path_params(
-    document: &Document,
-    operation: &Operation,
-    resource_path: Option<&Located<String>>,
-) -> Vec<Finding> {
+fn path_params(operation: &Operation, resource_path: Option<&Located<String>>) -> Vec<Finding> {
     let Some(path) = operation.path.as_ref().or(resource_path) else {
         return Vec::new();
     };
     let declared = declared_params(operation);
     placeholders(&path.value)
-        .filter(|name| !declared.contains(name))
+        .filter(|name| !declared.contains(name) && !is_open(name))
         .map(|name| {
             let message =
                 format!("the path uses `{{{name}}}`, which `params.path` does not declare");
-            finding(Statement::Rest001, document, path, message)
+            path.finding(Statement::Rest001, message)
         })
         .collect()
 }
 
 /// Returns the parameter names an operation declares under `params.path`.
 fn declared_params(operation: &Operation) -> BTreeSet<&str> {
-    let Some(Value::Mapping(params)) = operation.params.as_ref().map(|params| &params.value) else {
-        return BTreeSet::new();
-    };
-    let Some((_, path)) = params.iter().find(|(key, _)| key.value == PATH_PARAMS) else {
-        return BTreeSet::new();
-    };
-    match &path.value {
-        Value::Mapping(entries) => entries.iter().map(|(key, _)| key.value.as_str()).collect(),
-        _ => BTreeSet::new(),
-    }
+    let params = operation.params.as_ref();
+    params
+        .and_then(|params| params.value.get(PATH_PARAMS))
+        .into_iter()
+        .flat_map(|path| path.value.entries())
+        .map(|(key, _)| key.value.as_str())
+        .collect()
 }
 
 /// Returns the name inside each `{...}` of a path.
@@ -144,15 +132,6 @@ fn placeholders(path: &str) -> impl Iterator<Item = &str> {
 
 fn declares(profiles: &[RestProfile], name: &str) -> bool {
     profiles.iter().any(|profile| profile.name.value == name)
-}
-
-fn finding(
-    statement: Statement,
-    document: &Document,
-    at: &Located<String>,
-    message: String,
-) -> Finding {
-    Finding::new(statement, &document.file, at.span, at.node.clone(), message)
 }
 
 #[cfg(test)]

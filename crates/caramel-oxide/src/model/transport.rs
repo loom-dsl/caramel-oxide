@@ -74,5 +74,5 @@ pub(super) fn rate_limit(
         );
         reader.refuse(statement, text.span, &text.node, message);
     }
-    rate.map(|rate| Located::new(rate, text.span, text.node))
+    rate.map(|rate| text.with(rate))
 }

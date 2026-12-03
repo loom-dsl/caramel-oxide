@@ -13,10 +13,34 @@
 use crate::finding::{NodePath, Statement};
 use crate::syntax::Node;
 
-use super::contract::{SideEffect, side_effects};
+use super::contract::{CONFIRMATION, SideEffect, side_effects};
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, value};
+use super::parameter::{Param, is_open, params, references};
+use super::read::{Fields, Reader, prose_at};
 use super::tool::{Expansion, Import, expansions, imports};
+
+/// The keynames each entry is read for; every other is kept as written.
+const CLIENT_KEYS: [&str; 6] = [
+    "base_url",
+    "auth_ref",
+    "limits_ref",
+    "retry_ref",
+    "resources",
+    "operations",
+];
+const OPERATION_KEYS: [&str; 9] = [
+    "method",
+    "path",
+    "params",
+    "body",
+    "response",
+    "success",
+    "failures",
+    "side_effects",
+    "reversibility",
+];
+const SERVER_KEYS: [&str; 3] = ["address", "allow_public_listener", "endpoints"];
+const ENDPOINT_KEYS: [&str; 6] = ["method", "path", "binding", "signal", "request", "response"];
 
 /// The operations a resource groups (R-REST-001).
 const RESOURCE_VERBS: [&str; 4] = ["get", "set", "create", "delete"];
@@ -33,6 +57,12 @@ const EMIT_SIGNAL: &str = "emit_signal";
 /// A rest-definition document's body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestDefinition {
+    /// The unit the definition names itself with.
+    pub unit: Option<Located<String>>,
+    /// The parameters a fragment declares.
+    pub params: Vec<Located<Param>>,
+    /// Where the `rest` mapping stands.
+    pub rest: Option<Located<()>>,
     /// The REST grammar's version, `rest.version`.
     pub version: Option<Located<String>>,
     /// The auth profiles clients name.
@@ -49,6 +79,8 @@ pub struct RestDefinition {
     pub imports: Vec<Located<Import>>,
     /// The fragments it expands (R-MODEL-002).
     pub expand: Vec<Located<Expansion>>,
+    /// Every `$param(name)` written inside a scalar, by the parameter's name.
+    pub references: Vec<Located<String>>,
 }
 
 /// A named auth, limits, or retry profile, as written.
@@ -77,6 +109,8 @@ pub struct Client {
     pub resources: Vec<Located<Resource>>,
     /// Its operations listed directly.
     pub operations: Vec<Located<Operation>>,
+    /// Every other keyname it carries, as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// A client's resource: a path and the operations on it.
@@ -101,6 +135,10 @@ pub struct Operation {
     pub path: Option<Located<String>>,
     /// The parameters it declares, as written.
     pub params: Option<Located<Value>>,
+    /// The request's body, as written.
+    pub body: Option<Located<Value>>,
+    /// How the response maps to the message, as written.
+    pub response: Option<Located<Value>>,
     /// The statuses and signal of a success.
     pub success: Option<Located<Answer>>,
     /// Each failure's statuses or stage, and its signal.
@@ -109,6 +147,9 @@ pub struct Operation {
     pub side_effects: Vec<Located<SideEffect>>,
     /// How its effects can be reversed.
     pub reversibility: Option<Located<RestReversibility>>,
+    /// Every other keyname it carries, such as `base_url_selector`, as
+    /// written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// A response mapped to a signal: by statuses, or by the stage that failed.
@@ -144,6 +185,8 @@ pub struct Server {
     pub allow_public_listener: Option<Located<bool>>,
     /// Its endpoints.
     pub endpoints: Vec<Located<Endpoint>>,
+    /// Every other keyname it carries, such as `queue`, as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// One endpoint of a server.
@@ -163,16 +206,24 @@ pub struct Endpoint {
     pub request: Option<Located<Value>>,
     /// How the response maps, as written.
     pub response: Option<Located<Value>>,
+    /// Every other keyname it carries, as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// Reads a rest-definition document's body from its root mapping; it carries
-/// `rest.version` (R-REST-001).
+/// `rest.version` (R-REST-001). A definition that expands a fragment, and a
+/// fragment itself, is whole only once expanded, so its version is required
+/// of the result (see [`super::expand`]).
 pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> RestDefinition {
     const STATEMENT: Statement = Statement::Rest001;
+    let references = references(reader, fields.node, &fields.path);
     let rest = reader
         .require(fields, "rest", STATEMENT, "a rest-definition")
         .and_then(|field| reader.fields(field.value, &field.path, STATEMENT, "`rest`"));
     let mut definition = RestDefinition {
+        unit: prose_at(fields, "unit"),
+        params: params(reader, fields),
+        rest: None,
         version: None,
         auth: Vec::new(),
         limits: Vec::new(),
@@ -181,9 +232,17 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> RestDefinition {
         servers: Vec::new(),
         imports: imports(reader, fields),
         expand: expansions(reader, fields),
+        references,
     };
     if let Some(rest) = rest {
-        definition.version = reader.required_text(&rest, "version", STATEMENT, "`rest`");
+        let fragment = !definition.params.is_empty() || reader.is_bound();
+        let whole = definition.expand.is_empty() && !fragment;
+        definition.rest = Some(reader.located(rest.node, &rest.path, ()));
+        definition.version = if whole {
+            reader.required_text(&rest, "version", STATEMENT, "`rest`")
+        } else {
+            reader.text_at(&rest, "version", STATEMENT)
+        };
         definition.auth = profiles(reader, &rest, "auth");
         definition.limits = profiles(reader, &rest, "limits");
         definition.retry = profiles(reader, &rest, "retry");
@@ -205,8 +264,8 @@ fn profiles(reader: &mut Reader, rest: &Fields<'_>, key: &str) -> Vec<RestProfil
     profiles
         .each()
         .filter_map(|(name, field)| {
-            let name = Located::new(name?.to_owned(), field.key.span(), field.path.clone());
-            let value = value(field.value, &field.path);
+            let name = field.keyed(name?.to_owned());
+            let value = field.written();
             Some(RestProfile { name, value })
         })
         .collect()
@@ -235,9 +294,9 @@ fn named<T>(
         else {
             continue;
         };
-        let located = Located::new(name.to_owned(), entry.key.span(), entry.path.clone());
+        let located = entry.keyed(name.to_owned());
         let value = read(reader, located, &body);
-        named.push(Located::new(value, entry.value.span(), entry.path));
+        named.push(entry.located(value));
     }
     named
 }
@@ -257,6 +316,7 @@ fn client(reader: &mut Reader, name: Located<String>, fields: &Fields<'_>) -> Cl
             STATEMENT,
             |reader, name, fields| operation(reader, name, fields, false),
         ),
+        other: fields.others(&CLIENT_KEYS),
         name,
     }
 }
@@ -307,6 +367,7 @@ fn operation(
     };
     let changes_state = method
         .as_ref()
+        .filter(|method| !is_open(&method.value))
         .is_some_and(|method| !SAFE_METHODS.contains(&method.value.to_ascii_uppercase().as_str()));
     if changes_state {
         for key in ["side_effects", "reversibility"] {
@@ -314,15 +375,16 @@ fn operation(
         }
     }
     Operation {
-        params: fields
-            .get("params")
-            .map(|field| value(field.value, &field.path)),
+        params: fields.written_at("params"),
+        body: fields.written_at("body"),
+        response: fields.written_at("response"),
         success: fields
             .get("success")
             .and_then(|field| answer(reader, field.value, &field.path, STATEMENT)),
         failures: failures(reader, fields, STATEMENT),
         side_effects: side_effects(reader, fields, STATEMENT),
         reversibility: reversibility(reader, fields),
+        other: fields.others(&OPERATION_KEYS),
         method,
         path,
         name,
@@ -367,7 +429,7 @@ fn answer(
         stage: reader.text_at(&entry, "stage", statement),
         signal: reader.required_text(&entry, "signal", statement, "an answer"),
     };
-    Some(Located::new(answer, node.span(), path.clone()))
+    Some(reader.located(node, path, answer))
 }
 
 /// Reads `reversibility`; an operation declared `irreversible` requires
@@ -379,21 +441,22 @@ fn reversibility(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Res
     let reversibility = RestReversibility {
         classification: reader.text_at(&entry, "classification", STATEMENT),
         undo: reader.text_at(&entry, "undo", STATEMENT),
-        requires_confirmation: reader.boolean_at(&entry, "requires_confirmation", STATEMENT),
+        requires_confirmation: reader.boolean_at(&entry, CONFIRMATION, STATEMENT),
     };
     let irreversible = reversibility
         .classification
         .as_ref()
         .is_some_and(|class| class.value == IRREVERSIBLE);
-    let confirmed = reversibility
-        .requires_confirmation
-        .as_ref()
-        .is_some_and(|flag| flag.value);
+    let confirmed = reader.is_open_at(&entry, CONFIRMATION)
+        || reversibility
+            .requires_confirmation
+            .as_ref()
+            .is_some_and(|flag| flag.value);
     if irreversible && !confirmed {
         let message = "an operation declared `irreversible` requires confirmation".to_owned();
         reader.refuse(STATEMENT, field.value.span(), &field.path, message);
     }
-    Some(Located::new(reversibility, field.value.span(), field.path))
+    Some(field.located(reversibility))
 }
 
 /// Reads a server: a loopback `address` unless it allows a public listener,
@@ -402,9 +465,10 @@ fn server(reader: &mut Reader, name: Located<String>, fields: &Fields<'_>) -> Se
     const STATEMENT: Statement = Statement::Rest002;
     let address = reader.required_text(fields, "address", STATEMENT, "a server");
     let allow_public_listener = reader.boolean_at(fields, "allow_public_listener", STATEMENT);
-    let public = allow_public_listener
-        .as_ref()
-        .is_some_and(|flag| flag.value);
+    let public = reader.is_open_at(fields, "allow_public_listener")
+        || allow_public_listener
+            .as_ref()
+            .is_some_and(|flag| flag.value);
     if let Some(address) = &address
         && !public
         && !is_loopback(&address.value)
@@ -417,6 +481,7 @@ fn server(reader: &mut Reader, name: Located<String>, fields: &Fields<'_>) -> Se
     }
     Server {
         endpoints: named(reader, fields, "endpoints", STATEMENT, endpoint),
+        other: fields.others(&SERVER_KEYS),
         address,
         allow_public_listener,
         name,
@@ -440,12 +505,9 @@ fn endpoint(reader: &mut Reader, name: Located<String>, fields: &Fields<'_>) -> 
     Endpoint {
         method: reader.required_text(fields, "method", STATEMENT, what),
         path: reader.required_text(fields, "path", STATEMENT, what),
-        request: fields
-            .get("request")
-            .map(|field| value(field.value, &field.path)),
-        response: fields
-            .get("response")
-            .map(|field| value(field.value, &field.path)),
+        request: fields.written_at("request"),
+        response: fields.written_at("response"),
+        other: fields.others(&ENDPOINT_KEYS),
         binding,
         signal,
         name,

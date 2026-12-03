@@ -1,0 +1,246 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The checker over every word this repository runs (st021 R1.4): each
+//! agent-profile of the sdlc-manager release vendored under .sdlc-manager.
+//!
+//! Each profile is the one entry of its own declaration set, as `caramel check
+//! --core-root .sdlc-manager/agent-core <profile>` loads it. The findings that
+//! stand are listed here, each with the issue that settles it: a finding the
+//! list lacks fails the test, and so does a listed one no profile draws any
+//! more, which a later release of sdlc-manager mended.
+//!
+//! A profile that draws no finding yields the agent an engine runs, and no
+//! parameter reference is left in it.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use caramel_oxide::check::{self, Agent, Checked};
+use caramel_oxide::model::{Action, DocumentSet, Listed, Loading, Need};
+
+/// The repository's root, which every path here is relative to.
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+/// Where the vendored release keeps a directory for each word.
+const WORDS: &str = ".sdlc-manager/agents";
+
+/// The standard library the release was vendored with.
+const CORE: &str = ".sdlc-manager/agent-core";
+
+/// How many words the release has, so a listing that finds none is no pass.
+const COUNT: usize = 84;
+
+/// What begins a parameter reference (R-MACH-008).
+const REFERENCE: &str = "$param(";
+
+/// The templates of .sdlc-manager/units that lack a `name`.
+const UNNAMED: [&str; 19] = [
+    "add-worktree",
+    "claim",
+    "doctor",
+    "install-apply",
+    "install-plan",
+    "install-skills",
+    "merge-branch",
+    "merge-gate",
+    "open-branch",
+    "people",
+    "plan-candidates",
+    "plan-events",
+    "plan-milestone",
+    "plan-sprint-ends",
+    "plan-sprint-issue",
+    "release-facts",
+    "release-gate",
+    "release-next",
+    "release-tag",
+];
+
+/// The issue each unnamed template's finding belongs to.
+const UNNAMED_ISSUE: &str = "mesh-intelligence/sdlc-manager#420";
+
+/// Every other finding that stands: its statement, file under .sdlc-manager,
+/// and node path, and the issue it belongs to.
+const STANDING: [(&str, &str, &str, &str); 4] = [
+    (
+        "R-MODEL-005",
+        "agents/release/machine.yaml",
+        "/compose/2",
+        "mesh-intelligence/sdlc-manager#421",
+    ),
+    (
+        "R-MODEL-005",
+        "agents/release-gate/machine.yaml",
+        "/compose/1",
+        "mesh-intelligence/sdlc-manager#421",
+    ),
+    (
+        "R-TOOL-001",
+        "units/plan-write.yaml",
+        "/tools/2/signature/emits/0/message",
+        "mesh-intelligence/sdlc-manager#422",
+    ),
+    (
+        "R-TOOL-001",
+        "units/plan-write.yaml",
+        "/tools/2/signature/emits/1/message",
+        "mesh-intelligence/sdlc-manager#422",
+    ),
+];
+
+#[test]
+fn every_vendored_word_draws_the_findings_that_stand_and_no_other() {
+    let mut standing = standing();
+    let mut problems = Vec::new();
+    for profile in profiles() {
+        let Err(refusal) = check::check(load(&profile)) else {
+            continue;
+        };
+        for reference in refusal.unresolved() {
+            let problem = format!(
+                "{profile}: {} {} is unresolved: {:?}",
+                reference.from, reference.node, reference.target
+            );
+            problems.push(problem);
+        }
+        for path in refusal.unreadable() {
+            problems.push(format!("{profile}: {path} cannot be read"));
+        }
+        for finding in refusal.findings() {
+            let key = (
+                finding.statement().to_string(),
+                finding.file().to_owned(),
+                finding.node().to_string(),
+            );
+            let message = finding.message();
+            match standing.get_mut(&key) {
+                Some((_, drawn)) => *drawn = true,
+                None => problems.push(format!("{profile}: no issue holds {key:?}: {message}")),
+            }
+        }
+    }
+    let gone = standing.iter().filter(|(_, (_, drawn))| !drawn);
+    problems.extend(gone.map(|(key, (issue, _))| format!("no word draws {key:?} of {issue}")));
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn every_word_that_passes_yields_the_agent_an_engine_runs() {
+    let mut passed = 0;
+    for profile in profiles() {
+        let Ok(set) = check::check(load(&profile)) else {
+            continue;
+        };
+        passed += 1;
+        let Some(agent) = set.agent(&profile) else {
+            panic!("{profile}: a checked profile has no agent");
+        };
+        assert_whole(&profile, &agent);
+    }
+    assert!(passed > 0, "some word passes");
+}
+
+/// Asserts that an agent's machine runs no tool the agent lacks, composes
+/// nothing further, and that nothing in the agent waits for a parameter.
+fn assert_whole(profile: &str, agent: &Checked<Agent>) {
+    let machine = agent.machine();
+    let machine = machine.get();
+    assert!(machine.compose.is_empty(), "{profile}: a template is left");
+    assert!(!machine.transitions.is_empty(), "{profile}: it has no step");
+    for transition in &machine.transitions {
+        if let Some(action) = &transition.value.action
+            && let Action::Tool(tool) = &action.value
+        {
+            assert!(
+                agent.get().tools.contains_key(tool),
+                "{profile}: it lacks {tool}"
+            );
+        }
+    }
+    for definition in &agent.get().rest {
+        assert!(definition.version.is_some(), "{profile}: no REST version");
+        assert!(
+            definition.expand.is_empty(),
+            "{profile}: a fragment is left"
+        );
+    }
+    let written = format!("{:?}", agent.get());
+    assert!(
+        !written.contains(REFERENCE),
+        "{profile}: a reference is left"
+    );
+}
+
+/// Returns each finding that stands, by its statement, file, and node path,
+/// with its issue and whether a word has drawn it, which none has yet.
+fn standing() -> BTreeMap<(String, String, String), (&'static str, bool)> {
+    let unnamed = UNNAMED.iter().map(|template| {
+        let file = format!("units/{template}-machine.yaml");
+        ("R-MACH-001", file, "/", UNNAMED_ISSUE)
+    });
+    let listed = STANDING
+        .iter()
+        .map(|(statement, file, node, issue)| (*statement, (*file).to_owned(), *node, *issue));
+    unnamed
+        .chain(listed)
+        .map(|(statement, file, node, issue)| {
+            let file = format!(".sdlc-manager/{file}");
+            (
+                (statement.to_owned(), file, node.to_owned()),
+                (issue, false),
+            )
+        })
+        .collect()
+}
+
+/// Lists the vendored words' profiles, in order.
+fn profiles() -> Vec<String> {
+    let words = listing(WORDS).expect("the repository vendors sdlc-manager");
+    let profiles: Vec<String> = words
+        .iter()
+        .map(|word| format!("{WORDS}/{}/profile.yaml", word.name))
+        .filter(|profile| on_disk(profile).is_file())
+        .collect();
+    assert_eq!(profiles.len(), COUNT, "the vendored release has each word");
+    profiles
+}
+
+/// Gathers the set one profile reaches, every path relative to the
+/// repository's root.
+fn load(profile: &str) -> DocumentSet {
+    let mut loading = Loading::new();
+    loading.core_root(CORE);
+    loading.name_file(profile);
+    while let Some(need) = loading.next_need() {
+        match need {
+            Need::Read(path) => {
+                let text = fs::read_to_string(on_disk(&path)).ok();
+                loading.read(&path, text.as_deref());
+            }
+            Need::List(path) => {
+                let entries = listing(&path);
+                loading.list(&path, entries.as_deref());
+            }
+        }
+    }
+    loading.finish()
+}
+
+fn listing(directory: &str) -> Option<Vec<Listed>> {
+    let mut entries: Vec<Listed> = fs::read_dir(on_disk(directory))
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| Listed {
+            name: entry.file_name().to_string_lossy().into_owned(),
+            directory: entry.path().is_dir(),
+        })
+        .collect();
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    Some(entries)
+}
+
+fn on_disk(path: &str) -> std::path::PathBuf {
+    Path::new(ROOT).join(path)
+}

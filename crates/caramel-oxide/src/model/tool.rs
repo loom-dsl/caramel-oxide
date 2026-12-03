@@ -7,6 +7,8 @@
 //! [`super::contract`], and [`super::schema`] the shape of R-TOOL-001,
 //! R-TOOL-002, and R-TOOL-007).
 //!
+//! Expansion is [`super::expand`]'s.
+//!
 //! The closure a profile loads is not mapped here: a tool name unique in it,
 //! an override with a tool to replace (R-TOOL-005), and phases the machine
 //! declares (R-TOOL-010) are the check component's.
@@ -15,13 +17,41 @@ use crate::finding::{NodePath, Statement};
 use crate::syntax::Node;
 
 use super::contract::{
-    Classification, Outcomes, SideEffect, Undo, outcomes, reversibility, side_effects, undo,
+    CONFIRMATION, Classification, Outcomes, SideEffect, Undo, outcomes, reversibility,
+    side_effects, undo,
 };
 use super::located::{Located, Value};
 use super::parameter::{Argument, Param, arguments, params, references};
-use super::read::{Fields, Reader, prose_at, value};
+use super::path::Written;
+use super::read::{Fields, Reader, prose_at};
 use super::schema::{TypeDecl, types};
 use super::signature::{self, Signature};
+
+/// The keynames a tool is read for; every other is kept as written.
+const KEYS: [&str; 22] = [
+    "name",
+    "type",
+    "override",
+    "visibility",
+    "category",
+    "description",
+    "signature",
+    "phases",
+    "side_effects",
+    "reversibility",
+    "undo",
+    "init",
+    "config",
+    "binary",
+    "args",
+    "argv",
+    "precondition",
+    "outcomes",
+    "dir",
+    "stdin_source",
+    "stdin_max_bytes",
+    "output_cap",
+];
 
 /// The words a tool's `type` takes, absent meaning exec (R-TOOL-006).
 const TOOL_TYPES: [(&str, ToolType); 2] =
@@ -32,9 +62,6 @@ const VISIBILITIES: [(&str, Visibility); 2] = [
     ("external", Visibility::External),
     ("internal", Visibility::Internal),
 ];
-
-/// The directory library roots stand under, `/opt/<root>/...` (R-PROF-008).
-const LIBRARY_PREFIX: &str = "/opt/";
 
 /// A tool-declaration document's body: one declaration unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +82,8 @@ pub struct Declarations {
     pub references: Vec<Located<String>>,
 }
 
-/// An import's path, in one of the two forms R-TOOL-005 admits.
+/// An import's path, in one of the two forms R-TOOL-005 admits, or below a
+/// package, which no statement gives a form (see [`super::path`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Import {
     /// A path relative to the importing file.
@@ -67,6 +95,27 @@ pub enum Import {
         /// The path below the root.
         path: String,
     },
+    /// A path below a package's directory, `<package>:<path>`.
+    Package {
+        /// The package's name.
+        package: String,
+        /// The path below its directory.
+        path: String,
+    },
+}
+
+impl Import {
+    /// Returns the import as the path forms the loading exchange resolves.
+    pub(super) fn written(&self) -> Written {
+        match self.clone() {
+            Self::Relative(path) => Written::Plain(path),
+            Self::Library { root, path } => Written::Library { root, below: path },
+            Self::Package { package, path } => Written::Package {
+                package,
+                below: path,
+            },
+        }
+    }
 }
 
 /// One `expand` entry (R-MODEL-002).
@@ -103,16 +152,20 @@ pub struct Tool {
     pub side_effects: Vec<Located<SideEffect>>,
     /// How the tool's effects can be reversed.
     pub reversibility: Option<Located<Classification>>,
+    /// Whether the tool runs only once confirmed.
+    pub requires_confirmation: Option<Located<Value>>,
     /// How the engine reverses the tool.
     pub undo: Option<Located<Undo>>,
+    /// Every other keyname the tool carries, such as `errors` and `metrics`,
+    /// as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
-/// What a tool is, by its `type`. An exec tool is boxed: its fields make it
-/// far the larger.
+/// What a tool is, by its `type`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolKind {
     /// A tool the engine builds from one of its factories.
-    Builtin(Builtin),
+    Builtin(Box<Builtin>),
     /// A tool that runs a program.
     Exec(Box<Exec>),
 }
@@ -126,7 +179,8 @@ pub struct Builtin {
     pub config: Option<Located<Value>>,
 }
 
-/// An exec tool's fields (R-TOOL-009).
+/// An exec tool's fields (R-TOOL-009). No statement gives `dir`, the `stdin`
+/// fields, or `output_cap` a form, so each is kept as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Exec {
     /// The program the tool runs.
@@ -139,6 +193,14 @@ pub struct Exec {
     pub precondition: Option<Located<String>>,
     /// The table that maps exit codes to signals.
     pub outcomes: Option<Located<Outcomes>>,
+    /// The directory the program runs in, as written.
+    pub dir: Option<Located<Value>>,
+    /// What the program reads on standard input, as written.
+    pub stdin_source: Option<Located<Value>>,
+    /// The most bytes it is given there, as written.
+    pub stdin_max_bytes: Option<Located<Value>>,
+    /// The most bytes of its output that are kept, as written.
+    pub output_cap: Option<Located<Value>>,
 }
 
 /// Who may choose a tool.
@@ -181,7 +243,7 @@ pub(super) fn imports(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<I
     let mut imports = Vec::new();
     for path in reader.texts_at(fields, "imports", Statement::Tool005) {
         if let Some(import) = import(&path.value) {
-            imports.push(Located::new(import, path.span, path.node));
+            imports.push(path.with(import));
         } else {
             let message = format!(
                 "the import `{}` is an absolute path outside a library root; an import is \
@@ -195,14 +257,14 @@ pub(super) fn imports(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<I
 }
 
 fn import(path: &str) -> Option<Import> {
-    if let Some(rest) = path.strip_prefix(LIBRARY_PREFIX) {
-        let (root, below) = rest.split_once('/')?;
-        return (!root.is_empty() && !below.is_empty()).then(|| Import::Library {
-            root: root.to_owned(),
-            path: below.to_owned(),
-        });
+    match Written::read(path) {
+        Written::Library { root, below } => Some(Import::Library { root, path: below }),
+        Written::Package { package, below } => Some(Import::Package {
+            package,
+            path: below,
+        }),
+        Written::Plain(path) => (!path.starts_with('/')).then_some(Import::Relative(path)),
     }
-    (!path.starts_with('/')).then(|| Import::Relative(path.to_owned()))
 }
 
 /// Reads `expand`, each entry naming its fragment (R-MODEL-002), in a
@@ -230,7 +292,7 @@ pub(super) fn expansions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Locate
                 args,
                 prefix,
             };
-            expansions.push(Located::new(expansion, item.span(), path));
+            expansions.push(reader.located(item, &path, expansion));
         }
     }
     expansions
@@ -246,14 +308,14 @@ fn tools(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Tool>> {
     };
     let mut tools = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        tools.extend(tool(reader, item, field.path.index(index)));
+        tools.extend(tool(reader, item, &field.path.index(index)));
     }
     tools
 }
 
-fn tool(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Tool>> {
+fn tool(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Tool>> {
     const STATEMENT: Statement = Statement::Tool006;
-    let entry = reader.fields(node, &path, STATEMENT, "a tool")?;
+    let entry = reader.fields(node, path, STATEMENT, "a tool")?;
     let name = reader.required_text(&entry, "name", STATEMENT, "a tool");
     let kind = kind(reader, &entry);
     let reversibility = reversibility(reader, &entry);
@@ -267,12 +329,21 @@ fn tool(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Tool
         signature: signature::read(reader, &entry),
         phases: reader.texts_at(&entry, "phases", Statement::Tool010),
         side_effects: side_effects(reader, &entry, Statement::Tool007),
+        requires_confirmation: confirmation(&entry),
         undo: undo(reader, &entry, classification, exec),
+        other: entry.others(&KEYS),
         reversibility,
         kind,
         name: name?,
     };
-    Some(Located::new(tool, node.span(), path))
+    Some(reader.located(node, path, tool))
+}
+
+/// Reads `requires_confirmation`, which stands beside the classification as
+/// in a REST operation, and which no statement gives a tool.
+fn confirmation(tool: &Fields<'_>) -> Option<Located<Value>> {
+    let reversibility = tool.written_at("reversibility")?;
+    reversibility.value.get(CONFIRMATION).cloned()
 }
 
 /// Reads what the tool is: a builtin naming its `init`, or an exec tool
@@ -286,7 +357,7 @@ fn kind(reader: &mut Reader, tool: &Fields<'_>) -> Option<ToolKind> {
         ToolType::Exec
     };
     Some(match declared {
-        ToolType::Builtin => ToolKind::Builtin(builtin(reader, tool)),
+        ToolType::Builtin => ToolKind::Builtin(Box::new(builtin(reader, tool))),
         ToolType::Exec => ToolKind::Exec(Box::new(exec(reader, tool))),
     })
 }
@@ -296,9 +367,7 @@ fn builtin(reader: &mut Reader, tool: &Fields<'_>) -> Builtin {
     reader.forbid(tool, "outcomes", Statement::Tool009, why);
     Builtin {
         init: reader.required_text(tool, "init", Statement::Tool006, "a builtin tool"),
-        config: tool
-            .get("config")
-            .map(|field| value(field.value, &field.path)),
+        config: tool.written_at("config"),
     }
 }
 
@@ -307,11 +376,13 @@ fn exec(reader: &mut Reader, tool: &Fields<'_>) -> Exec {
     Exec {
         binary: reader.required_text(tool, "binary", STATEMENT, "an exec tool"),
         args: reader.texts_at(tool, "args", STATEMENT),
-        argv: tool
-            .get("argv")
-            .map(|field| value(field.value, &field.path)),
+        argv: tool.written_at("argv"),
         precondition: reader.text_at(tool, "precondition", STATEMENT),
         outcomes: outcomes(reader, tool),
+        dir: tool.written_at("dir"),
+        stdin_source: tool.written_at("stdin_source"),
+        stdin_max_bytes: tool.written_at("stdin_max_bytes"),
+        output_cap: tool.written_at("output_cap"),
     }
 }
 

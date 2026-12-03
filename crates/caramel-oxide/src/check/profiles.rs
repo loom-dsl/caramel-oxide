@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::finding::{Finding, Statement};
-use crate::model::{Body, Document, DocumentSet, Import, Located, Profile, Tool};
+use crate::model::{Body, Document, DocumentSet, Import, Located, STANDARD_LIBRARY, Tool};
 
 use super::closure::{closures, reached_units};
 
@@ -33,13 +33,7 @@ pub(super) fn action_channels(set: &DocumentSet) -> Vec<Finding> {
                     "`{}` appears in a second entry; an action moves once",
                     action.value
                 );
-                findings.push(Finding::new(
-                    Statement::Prof005,
-                    &document.file,
-                    action.span,
-                    action.node.clone(),
-                    message,
-                ));
+                findings.push(action.finding(Statement::Prof005, message));
             }
         }
     }
@@ -47,10 +41,11 @@ pub(super) fn action_channels(set: &DocumentSet) -> Vec<Finding> {
 }
 
 /// R-PROF-007: each name a selection lists is a tool the profile's
-/// declaration units declare.
+/// declaration units declare. A closure that lacks a document is not held to
+/// it, since the document may declare the name.
 pub(super) fn selections(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in closures(set).iter().filter(|closure| !closure.partial) {
         for selection in &closure.selections {
             let Body::Selection(listed) = &selection.body else {
                 continue;
@@ -64,13 +59,7 @@ pub(super) fn selections(set: &DocumentSet) -> Vec<Finding> {
                     "`{}` is selected, and no declaration of the closure provides it",
                     name.value
                 );
-                findings.push(Finding::new(
-                    Statement::Prof007,
-                    &selection.file,
-                    name.span,
-                    name.node.clone(),
-                    message,
-                ));
+                findings.push(name.finding(Statement::Prof007, message));
             }
         }
     }
@@ -78,9 +67,9 @@ pub(super) fn selections(set: &DocumentSet) -> Vec<Finding> {
 }
 
 /// R-PROF-008: an import under `/opt/<name>/` names a root the profile
-/// declares, and a library is read-only to its importers: no tool in a file
-/// under a root carries `override: true`, and no relative import there
-/// leaves the root.
+/// declares, the standard library's implicit root apart, and a library is
+/// read-only to its importers: no tool in a file under a root carries
+/// `override: true`, and no relative import there leaves the root.
 pub(super) fn libraries(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
     for closure in closures(set) {
@@ -91,42 +80,25 @@ pub(super) fn libraries(set: &DocumentSet) -> Vec<Finding> {
             .libraries
             .iter()
             .map(|library| library.name.value.as_str())
+            .chain([STANDARD_LIBRARY])
             .collect();
-        let roots = roots(set, profile);
+        let roots = roots(set, &declared);
         for unit in &closure.units {
             let Body::Declarations(declarations) = &unit.body else {
                 continue;
             };
-            let under = roots
-                .iter()
-                .find(|root| unit.file.starts_with(&format!("{root}/")));
             for import in &declarations.imports {
-                findings.extend(import_rule(
-                    set,
-                    unit,
-                    import,
-                    &declared,
-                    under.map(String::as_str),
-                ));
+                let under = root_of(&roots, &import.file);
+                findings.extend(import_rule(set, import, &declared, under));
             }
-            if under.is_some() {
-                for tool in declarations
-                    .tools
-                    .iter()
-                    .filter(|tool| replaces(&tool.value))
-                {
+            for tool in &declarations.tools {
+                if replaces(&tool.value) && root_of(&roots, &tool.file).is_some() {
                     let name = &tool.value.name;
                     let message = format!(
                         "`{}` carries `override: true` in a library, which is read-only",
                         name.value
                     );
-                    findings.push(Finding::new(
-                        Statement::Prof008,
-                        &unit.file,
-                        name.span,
-                        name.node.clone(),
-                        message,
-                    ));
+                    findings.push(name.finding(Statement::Prof008, message));
                 }
             }
         }
@@ -138,7 +110,6 @@ pub(super) fn libraries(set: &DocumentSet) -> Vec<Finding> {
 /// relative import that leaves the library root its unit lies under.
 fn import_rule(
     set: &DocumentSet,
-    unit: &Document,
     import: &Located<Import>,
     declared: &BTreeSet<&str>,
     under: Option<&str>,
@@ -151,32 +122,33 @@ fn import_rule(
         }
         Import::Relative(path) => {
             let root = under?;
-            let target = set.target(&unit.file, &import.node)?;
+            let target = set.target(import)?;
             if target.file.starts_with(&format!("{root}/")) {
                 return None;
             }
             format!("the import `{path}` leaves the library root it lies under")
         }
-        Import::Library { .. } => return None,
+        Import::Library { .. } | Import::Package { .. } => return None,
     };
-    Some(Finding::new(
-        Statement::Prof008,
-        &unit.file,
-        import.span,
-        import.node.clone(),
-        message,
-    ))
+    Some(import.finding(Statement::Prof008, message))
 }
 
-/// Returns the directories of the library roots the profile declares, as
-/// the set resolved them.
-fn roots(set: &DocumentSet, profile: &Profile) -> Vec<String> {
+/// Returns the directories of the named library roots, as the set resolved
+/// them.
+fn roots<'s>(set: &'s DocumentSet, names: &BTreeSet<&str>) -> Vec<&'s str> {
     let resolved = set.library_roots();
-    profile
-        .libraries
+    names
         .iter()
-        .filter_map(|library| resolved.get(&library.name.value).cloned())
+        .filter_map(|name| resolved.get(*name).map(String::as_str))
         .collect()
+}
+
+/// Returns the library root a file lies under.
+fn root_of<'r>(roots: &[&'r str], file: &str) -> Option<&'r str> {
+    roots.iter().copied().find(|root| {
+        file.strip_prefix(root)
+            .is_some_and(|below| below.starts_with('/'))
+    })
 }
 
 /// R-TOOL-005's closure rules: a tool name is unique in the closure, except
@@ -195,9 +167,7 @@ pub(super) fn tool_names(set: &DocumentSet) -> Vec<Finding> {
             let imported = imported_names(set, unit);
             for tool in &declarations.tools {
                 let name = &tool.value.name;
-                let finding = |message| {
-                    Finding::new(STATEMENT, &unit.file, name.span, name.node.clone(), message)
-                };
+                let finding = |message| name.finding(STATEMENT, message);
                 if replaces(&tool.value) {
                     if !imported.contains(name.value.as_str()) {
                         findings.push(finding(format!(
@@ -220,7 +190,8 @@ pub(super) fn tool_names(set: &DocumentSet) -> Vec<Finding> {
 
 /// Returns the tool names the units `unit` imports declare, transitively.
 fn imported_names<'s>(set: &'s DocumentSet, unit: &'s Document) -> BTreeSet<&'s str> {
-    reached_units(set, unit)
+    let (reached, _) = reached_units(set, unit);
+    reached
         .into_iter()
         .filter(|reached| reached.file != unit.file)
         .filter_map(|reached| match &reached.body {
@@ -297,5 +268,26 @@ mod tests {
             found(Statement::Tool005, "p.yaml", &files),
             ["v.yaml 6:12 /tools/0/name"]
         );
+    }
+
+    #[test]
+    fn the_standard_librarys_root_is_declared_by_no_profile() {
+        let cases = [
+            ("the standard library", "/opt/agent-core/x.yaml", vec![]),
+            (
+                "another root",
+                "/opt/other/x.yaml",
+                vec!["u.yaml 4:11 /imports/0"],
+            ),
+        ];
+        for (name, import, want) in cases {
+            let unit = unit("u", import, false);
+            let files = [("p.yaml", PROFILE), ("u.yaml", unit.as_str())];
+            assert_eq!(
+                found(Statement::Prof008, "p.yaml", &files),
+                want,
+                "case: {name}"
+            );
+        }
     }
 }

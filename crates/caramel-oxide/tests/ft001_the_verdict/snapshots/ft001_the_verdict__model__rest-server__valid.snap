@@ -10,6 +10,11 @@ Document {
     },
     body: Rest(
         RestDefinition {
+            unit: None,
+            params: [],
+            rest: Some(
+                () @ 8:3-56:31 /rest,
+            ),
             version: Some(
                 "v1" @ 8:12-8:14 /rest/version,
             ),
@@ -80,6 +85,8 @@ Document {
                                             ],
                                         ) @ 23:17-24:42 /rest/clients/tracker/resources/issue/operations/get/params,
                                     ),
+                                    body: None,
+                                    response: None,
                                     success: Some(
                                         Answer {
                                             status: [
@@ -127,6 +134,7 @@ Document {
                                             requires_confirmation: None,
                                         } @ 30:30-30:70 /rest/clients/tracker/resources/issue/operations/get/reversibility,
                                     ),
+                                    other: [],
                                 } @ 21:15-30:70 /rest/clients/tracker/resources/issue/operations/get,
                             ],
                         } @ 18:11-30:70 /rest/clients/tracker/resources/issue,
@@ -166,6 +174,8 @@ Document {
                                     ],
                                 ) @ 36:13-37:38 /rest/clients/tracker/operations/close_issue/params,
                             ),
+                            body: None,
+                            response: None,
                             success: Some(
                                 Answer {
                                     status: [
@@ -205,8 +215,10 @@ Document {
                                     ),
                                 } @ 41:26-41:97 /rest/clients/tracker/operations/close_issue/reversibility,
                             ),
+                            other: [],
                         } @ 33:11-41:97 /rest/clients/tracker/operations/close_issue,
                     ],
+                    other: [],
                 } @ 14:7-41:97 /rest/clients/tracker,
             ],
             servers: [
@@ -276,12 +288,15 @@ Document {
                                     ],
                                 ) @ 55:13-56:31 /rest/servers/control/endpoints/approve/response,
                             ),
+                            other: [],
                         } @ 47:11-56:31 /rest/servers/control/endpoints/approve,
                     ],
+                    other: [],
                 } @ 44:7-56:31 /rest/servers/control,
             ],
             imports: [],
             expand: [],
+            references: [],
         },
     ),
 }

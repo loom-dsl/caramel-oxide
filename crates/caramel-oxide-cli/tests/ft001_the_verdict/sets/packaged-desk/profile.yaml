@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# A desk that reaches the standard library in both forms: its unit of words by
+# the package, and the types that unit names under /opt/agent-core/.
+kind: agent-profile
+schema_version: 1
+name: packaged-desk
+machine: machine.yaml
+packages: [agent-core-tools]
+tools: [selection.yaml]
+tool_declarations: ["agent-core-tools:desk/file.yaml"]

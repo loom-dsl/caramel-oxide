@@ -6,20 +6,22 @@
 //! (R-TOOL-008), an outcome table against its tool (R-TOOL-009), and an
 //! approval's handoff (R-TOOL-011).
 //!
-//! A unit reaches the types of the units its imports reach, its own among
-//! them. A `builtin.<Name>` type stands as written: no statement lists the
-//! builtin types (gap-builtin-vocabulary), so only `builtin.Message` and
-//! `builtin.Approved`, whose arity the statements fix, are held, and the
-//! model holds them.
+//! A unit is judged expanded, and reaches the types of the units its imports
+//! reach, its own among them; what a fragment brings to it reaches what the
+//! fragment imports too. A fragment on its own is not held to the types it
+//! reaches alone, since the unit that expands it may reach the rest. A
+//! `builtin.<Name>` type stands as written: no statement lists the builtin
+//! types (gap-builtin-vocabulary), so only `builtin.Message` and
+//! `builtin.Approved`, whose arity the statements fix, are held, and the model
+//! holds them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::finding::{Finding, NodePath, Statement};
+use crate::finding::{Finding, Statement};
 use crate::model::{
     Body, Classification, Document, DocumentSet, Exec, Located, Schema, Shape, Tool, ToolKind,
-    TypeDecl, TypeRef, Union,
+    TypeDecl, TypeRef, Union, is_open,
 };
-use crate::syntax::Span;
 
 use super::closure::{Types, body, closures, message, reached_units, scalars};
 
@@ -68,14 +70,14 @@ fn citing(findings: Vec<Finding>, statement: Statement) -> Vec<Finding> {
 fn types(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
     for document in set.documents() {
-        let Body::Declarations(unit) = &document.body else {
+        let Body::Declarations(unit) = &set.assembled(document).body else {
             continue;
         };
-        let reached = reached_units(set, document);
+        let (reached, whole) = reached_units(set, document);
         let arity = arities(&reached);
         let resolved = Types::of(&reached);
         let walk = Walk {
-            document,
+            whole: whole && unit.params.is_empty(),
             arity: &arity,
             types: &resolved,
         };
@@ -93,13 +95,7 @@ fn types(set: &DocumentSet) -> Vec<Finding> {
                         .filter_map(|emit| emit.value.message.as_ref()),
                 );
                 for message in messages {
-                    walk.named(
-                        &message.value,
-                        message.span,
-                        &message.node,
-                        None,
-                        &mut findings,
-                    );
+                    walk.named(&message.value, message, None, &mut findings);
                 }
             }
         }
@@ -114,7 +110,9 @@ fn types(set: &DocumentSet) -> Vec<Finding> {
 
 /// A unit's walk over the types it names.
 struct Walk<'w> {
-    document: &'w Document,
+    /// Whether the types below are all the unit reaches, so that any other
+    /// name is none it may use.
+    whole: bool,
     arity: &'w BTreeMap<String, usize>,
     types: &'w Types<'w>,
 }
@@ -122,17 +120,13 @@ struct Walk<'w> {
 impl Walk<'_> {
     /// Refuses an undeclared name, a wrong arity, or, inside a type, a
     /// parameter it does not declare; `within` is that type.
-    fn named(
+    fn named<T>(
         &self,
         reference: &TypeRef,
-        span: Span,
-        node: &NodePath,
+        at: &Located<T>,
         within: Option<&TypeDecl>,
         findings: &mut Vec<Finding>,
     ) {
-        let finding = |statement, message| {
-            Finding::new(statement, &self.document.file, span, node.clone(), message)
-        };
         match reference {
             TypeRef::Parameter(name) => {
                 let declared = within
@@ -142,17 +136,18 @@ impl Walk<'_> {
                     let message = format!(
                         "`{type_}` references the parameter `${name}`, which it does not declare"
                     );
-                    findings.push(finding(Statement::Tool002, message));
+                    findings.push(at.finding(Statement::Tool002, message));
                 }
             }
             TypeRef::Named { name, args } => {
                 if !name.starts_with(BUILTIN) {
                     match self.arity.get(name) {
-                        None => findings.push(finding(
+                        None if !self.whole => {}
+                        None => findings.push(at.finding(
                             Statement::Tool001,
                             format!("`{name}` is a type no unit this one reaches declares"),
                         )),
-                        Some(&params) if params != args.len() => findings.push(finding(
+                        Some(&params) if params != args.len() => findings.push(at.finding(
                             Statement::Tool001,
                             format!(
                                 "`{name}` takes {params} type arguments and is given {}",
@@ -163,7 +158,7 @@ impl Walk<'_> {
                     }
                 }
                 for arg in args {
-                    self.named(arg, span, node, within, findings);
+                    self.named(arg, at, within, findings);
                 }
             }
         }
@@ -173,7 +168,7 @@ impl Walk<'_> {
     fn schema(&self, schema: &Located<Schema>, within: &TypeDecl, findings: &mut Vec<Finding>) {
         match &schema.value {
             Schema::Reference(reference) => {
-                self.named(reference, schema.span, &schema.node, Some(within), findings);
+                self.named(reference, schema, Some(within), findings);
             }
             Schema::Union(union) => {
                 findings.extend(self.variants(union));
@@ -203,31 +198,22 @@ impl Walk<'_> {
         let mut findings = Vec::new();
         let mut seen = BTreeSet::new();
         for variant in &union.variants {
-            let finding = |message| {
-                Finding::new(
-                    STATEMENT,
-                    &self.document.file,
-                    variant.span,
-                    variant.node.clone(),
-                    message,
-                )
-            };
             let Some(shape) = self.types.shape(&variant.value) else {
                 continue;
             };
             let Some(tag) = tag(self.types, shape, &discriminator.value) else {
                 if matches!(variant.value, Schema::Reference(_)) {
-                    findings.push(finding(format!(
+                    let message = format!(
                         "the variant is not an object type that requires `{}` as a string with exactly one `enum` value",
                         discriminator.value
-                    )));
+                    );
+                    findings.push(variant.finding(STATEMENT, message));
                 }
                 continue;
             };
             if !seen.insert(tag) {
-                findings.push(finding(format!(
-                    "a second variant takes the discriminator value `{tag}`"
-                )));
+                let message = format!("a second variant takes the discriminator value `{tag}`");
+                findings.push(variant.finding(STATEMENT, message));
             }
         }
         findings
@@ -280,7 +266,7 @@ fn arities(units: &[&Document]) -> BTreeMap<String, usize> {
 /// `noop` consumes no receipt.
 pub(super) fn receipts(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for (document, tool) in tools(set) {
+    for tool in tools(set) {
         let reversible = tool
             .value
             .reversibility
@@ -301,23 +287,17 @@ pub(super) fn receipts(set: &DocumentSet) -> Vec<Finding> {
             .undo
             .as_ref()
             .and_then(|undo| undo.value.strategy.as_ref());
-        let (span, node) = match (&tool.value.undo, strategy) {
+        let at = match (&tool.value.undo, strategy) {
             (_, Some(strategy)) if strategy.value != NO_RECEIPT => continue,
-            (_, Some(strategy)) => (strategy.span, &strategy.node),
-            (Some(undo), None) => (undo.span, &undo.node),
-            (None, None) => (tool.span, &tool.node),
+            (_, Some(strategy)) => strategy.with(()),
+            (Some(undo), None) => undo.with(()),
+            (None, None) => tool.with(()),
         };
         let message = format!(
             "`{}` is reversible and writes the file system, and its undo consumes no receipt",
             tool.value.name.value
         );
-        findings.push(Finding::new(
-            Statement::Tool008,
-            &document.file,
-            span,
-            node.clone(),
-            message,
-        ));
+        findings.push(at.finding(Statement::Tool008, message));
     }
     findings
 }
@@ -329,31 +309,32 @@ pub(super) fn receipts(set: &DocumentSet) -> Vec<Finding> {
 /// bare `builtin.Message`, which carries nothing, takes any output.
 pub(super) fn outcomes(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for (document, tool) in tools(set) {
+    for tool in tools(set) {
         let Some(ToolKind::Exec(exec)) = &tool.value.kind else {
             continue;
         };
-        findings.extend(exec_rules(document, &tool.value, exec));
+        findings.extend(exec_rules(&tool.value, exec));
     }
     findings
 }
 
-fn exec_rules(document: &Document, tool: &Tool, exec: &Exec) -> Vec<Finding> {
+fn exec_rules(tool: &Tool, exec: &Exec) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Tool009;
-    let finding = |span, node: &NodePath, message| {
-        Finding::new(STATEMENT, &document.file, span, node.clone(), message)
-    };
     let mut findings = Vec::new();
     let emitted = super::closure::emits(tool);
+    // A signal a parameter names may be any.
+    let may_emit = |signal: &str| {
+        emitted.contains(&signal) || is_open(signal) || emitted.iter().copied().any(is_open)
+    };
     if let Some(precondition) = exec
         .precondition
         .as_ref()
-        .filter(|_| !emitted.contains(&TOOL_FAILED))
+        .filter(|_| !may_emit(TOOL_FAILED))
     {
         let message =
             "the tool declares a `precondition`, and its signature does not emit `ToolFailed`"
                 .to_owned();
-        findings.push(finding(precondition.span, &precondition.node, message));
+        findings.push(precondition.finding(STATEMENT, message));
     }
     let Some(table) = &exec.outcomes else {
         return findings;
@@ -365,12 +346,12 @@ fn exec_rules(document: &Document, tool: &Tool, exec: &Exec) -> Vec<Finding> {
         .map(|row| (&row.value.signal, row.value.parse.is_some()));
     let default = table.value.default.iter().map(|signal| (signal, false));
     for (signal, parsed) in rows.chain(default) {
-        if !emitted.contains(&signal.value.as_str()) {
+        if !may_emit(&signal.value) {
             let message = format!(
                 "the row's signal `{}` is not one the signature emits",
                 signal.value
             );
-            findings.push(finding(signal.span, &signal.node, message));
+            findings.push(signal.finding(STATEMENT, message));
             continue;
         }
         let Some(message) = message(tool, &signal.value) else {
@@ -387,11 +368,8 @@ fn exec_rules(document: &Document, tool: &Tool, exec: &Exec) -> Vec<Finding> {
             }
             _ => continue,
         };
-        findings.push(finding(
-            signal.span,
-            &signal.node,
-            format!("the row for `{}` {complaint}", signal.value),
-        ));
+        let message = format!("the row for `{}` {complaint}", signal.value);
+        findings.push(signal.finding(STATEMENT, message));
     }
     let mut claimed = BTreeMap::new();
     for row in &table.value.rows {
@@ -401,7 +379,7 @@ fn exec_rules(document: &Document, tool: &Tool, exec: &Exec) -> Vec<Finding> {
                     "exit {code} is named by two rows, for `{first}` and for `{}`",
                     row.value.signal.value
                 );
-                findings.push(finding(row.value.exit.span, &row.value.exit.node, message));
+                findings.push(row.value.exit.finding(STATEMENT, message));
             }
         }
     }
@@ -415,7 +393,7 @@ fn exec_rules(document: &Document, tool: &Tool, exec: &Exec) -> Vec<Finding> {
 pub(super) fn approvals(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
     for closure in closures(set) {
-        let Some((document, machine)) = closure.machine else {
+        let Some((_, machine)) = closure.machine else {
             continue;
         };
         for transition in &machine.transitions {
@@ -443,21 +421,13 @@ pub(super) fn approvals(set: &DocumentSet) -> Vec<Finding> {
                     continue;
                 };
                 if approval(arriving) != Some(wanted) {
-                    let action = step
-                        .action
-                        .as_ref()
-                        .map_or((transition.span, &transition.node), |a| (a.span, &a.node));
+                    let action = step.action.as_ref();
+                    let at = action.map_or_else(|| transition.with(()), |action| action.with(()));
                     let message = format!(
                         "the action takes `{wanted}` approved, and `{}` arrives on `{}`",
                         arriving, step.signal.value
                     );
-                    findings.push(Finding::new(
-                        Statement::Tool011,
-                        &document.file,
-                        action.0,
-                        action.1.clone(),
-                        message,
-                    ));
+                    findings.push(at.finding(Statement::Tool011, message));
                 }
             }
         }
@@ -474,10 +444,10 @@ fn approval(message: &TypeRef) -> Option<&TypeRef> {
 }
 
 /// Returns every tool every declaration unit of the set declares.
-fn tools(set: &DocumentSet) -> Vec<(&Document, &Located<Tool>)> {
+fn tools(set: &DocumentSet) -> Vec<&Located<Tool>> {
     set.documents()
-        .filter_map(|document| match &document.body {
-            Body::Declarations(unit) => Some(unit.tools.iter().map(move |tool| (document, tool))),
+        .filter_map(|document| match &set.assembled(document).body {
+            Body::Declarations(unit) => Some(unit.tools.iter()),
             _ => None,
         })
         .flatten()

@@ -25,6 +25,7 @@ Document {
             rest_config_dirs: [],
             directory: None,
             libraries: [],
+            packages: [],
             action_channels: [],
             assurance: None,
         },

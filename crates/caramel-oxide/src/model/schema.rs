@@ -18,7 +18,8 @@ use crate::finding::{NodePath, Statement};
 use crate::syntax::Node;
 
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, prose_at, value};
+use super::parameter::is_open;
+use super::read::{Fields, Reader, prose_at};
 use super::signature::TypeRef;
 
 /// The keywords a schema may use, at any depth.
@@ -183,7 +184,7 @@ pub(super) fn types(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Typ
                 None => continue,
             },
         };
-        types.push(Located::new(declared, item.span(), path));
+        types.push(reader.located(item, &path, declared));
     }
     types
 }
@@ -215,7 +216,7 @@ pub(super) fn channel_schema(reader: &mut Reader, fields: &Fields<'_>) -> Channe
             message.to_owned(),
         );
     }
-    let schema = Located::new(Schema::Shape(shape), fields.span(), fields.path.clone());
+    let schema = reader.located(fields.node, &fields.path, Schema::Shape(shape));
     ChannelSchema { schema }
 }
 
@@ -235,7 +236,7 @@ fn schema(
     } else {
         Schema::Shape(shape(reader, &fields, context, &[]))
     };
-    Some(Located::new(schema, node.span(), path.clone()))
+    Some(reader.located(node, path, schema))
 }
 
 /// Reads `{$type: ...}`, which carries no other keyword.
@@ -281,7 +282,10 @@ fn union(reader: &mut Reader, fields: &Fields<'_>, context: Context, root: bool)
         for (index, item) in items.iter().enumerate() {
             let path = listed.path.index(index);
             let variant = schema(reader, item, &path, context, false);
-            if let (Some(variant), Some(discriminator)) = (&variant, &discriminator) {
+            if let (Some(variant), Some(discriminator)) = (&variant, &discriminator)
+                && !is_open(&discriminator.value)
+                && !reader.is_open(item)
+            {
                 refuse_unfit_variant(reader, variant, &discriminator.value);
             }
             variants.extend(variant);
@@ -334,7 +338,7 @@ fn shape(reader: &mut Reader, fields: &Fields<'_>, context: Context, header: &[&
     for (name, field) in declared.iter().flat_map(Fields::each) {
         let Some(name) = name else { continue };
         if let Some(schema) = schema(reader, field.value, &field.path, context, false) {
-            let name = Located::new(name.to_owned(), field.key.span(), field.path.clone());
+            let name = field.keyed(name.to_owned());
             properties.push(NamedSchema { name, schema });
         }
     }
@@ -363,7 +367,7 @@ fn values(reader: &mut Reader, fields: &Fields<'_>, statement: Statement) -> Vec
     items
         .iter()
         .enumerate()
-        .map(|(index, item)| value(item, &field.path.index(index)))
+        .map(|(index, item)| reader.written(item, &field.path.index(index)))
         .collect()
 }
 

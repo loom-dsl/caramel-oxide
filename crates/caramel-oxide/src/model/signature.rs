@@ -98,7 +98,7 @@ pub(super) fn read(reader: &mut Reader, tool: &Fields<'_>) -> Option<Located<Sig
         .and_then(|field| message(reader, field.value, &field.path, "`input`"));
     let emits = emits(reader, &signature);
     let signature = Signature { input, emits };
-    Some(Located::new(signature, field.value.span(), field.path))
+    Some(field.located(signature))
 }
 
 fn emits(reader: &mut Reader, signature: &Fields<'_>) -> Vec<Located<Emit>> {
@@ -120,7 +120,7 @@ fn emits(reader: &mut Reader, signature: &Fields<'_>) -> Vec<Located<Emit>> {
             .require(&entry, "message", STATEMENT, "an entry of `emits`")
             .and_then(|field| message(reader, field.value, &field.path, "`message`"));
         if let Some(signal) = signal {
-            emits.push(Located::new(Emit { signal, message }, item.span(), path));
+            emits.push(reader.located(item, &path, Emit { signal, message }));
         }
     }
     emits
@@ -147,7 +147,7 @@ fn message(
         let message = format!("{what} is `{parsed}`: {problem}");
         reader.refuse(STATEMENT, text.span, &text.node, message);
     }
-    Some(Located::new(parsed, text.span, text.node))
+    Some(text.with(parsed))
 }
 
 /// Says what keeps a type from being a message, if anything does.

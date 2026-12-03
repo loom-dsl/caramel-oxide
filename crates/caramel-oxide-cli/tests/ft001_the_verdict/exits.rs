@@ -21,6 +21,13 @@ const UNRESOLVED_WITH_FINDING: &str =
 /// tree lacks (srd018-the-verdict R1.5).
 const UNRESOLVED_ALONE: &str = "fixtures/specification/document-kind/valid.yaml";
 
+/// A set whose profile reaches a unit by the standard library's package, and
+/// whose unit reaches another by the library's root.
+const PACKAGED: &str = "packaged-desk/profile.yaml";
+
+/// The directory, beside that set, that holds both.
+const LIBRARY: &str = "standard-library";
+
 #[test]
 fn a_passing_set_exits_0_and_writes_nothing() {
     for format in ["text", "json"] {
@@ -181,4 +188,43 @@ fn standard_output_that_cannot_be_written_exits_2() {
             .starts_with("caramel: cannot write standard output: ");
         assert!(reported, "{}", done.stderr);
     }
+}
+
+#[test]
+fn the_core_root_resolves_the_package_and_the_standard_library() {
+    let done = caramel(SETS, &["check", "--core-root", LIBRARY, PACKAGED]);
+    assert_eq!(done.code, Some(0), "{}{}", done.stdout, done.stderr);
+    assert_eq!(done.stderr, "");
+}
+
+#[test]
+fn a_package_with_no_core_root_exits_2_and_names_the_flag() {
+    let done = caramel(SETS, &["check", PACKAGED]);
+    assert_eq!(done.code, Some(2), "{}", done.stdout);
+    assert_eq!(done.stdout, "", "what the package holds is not judged");
+    let expected = format!(
+        "caramel: unresolved reference: {PACKAGED}:11:21-11:54 /tool_declarations/0 names \
+         agent-core-tools, which has no directory in this run; --core-root <dir> gives the \
+         standard library's\n"
+    );
+    assert_eq!(done.stderr, expected);
+}
+
+#[test]
+fn a_library_named_on_the_command_line_wins_over_the_core_root() {
+    let arguments = [
+        "check",
+        "--core-root",
+        LIBRARY,
+        "--library",
+        "agent-core=elsewhere",
+        PACKAGED,
+    ];
+    let done = caramel(SETS, &arguments);
+    assert_eq!(done.code, Some(2), "{}", done.stdout);
+    assert!(
+        done.stderr.contains("names elsewhere/types/draft.yaml"),
+        "{}",
+        done.stderr
+    );
 }

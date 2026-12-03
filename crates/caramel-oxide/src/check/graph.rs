@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::finding::{Finding, Statement};
 use crate::model::{DocumentSet, Machine};
 
-use super::facts::{BUDGET_EXHAUSTED, COMMAND_ERROR, Facts, machines};
+use super::facts::{BUDGET_EXHAUSTED, COMMAND_ERROR, Facts, judge};
 
 /// The loop signals a machine that requires its routes routes everywhere.
 const REQUIRED_ROUTES: [&str; 2] = [COMMAND_ERROR, BUDGET_EXHAUSTED];
@@ -25,24 +25,26 @@ const REQUIRED_ROUTES: [&str; 2] = [COMMAND_ERROR, BUDGET_EXHAUSTED];
 /// `command_timeout`, bind running a machine, not loading one, and are the
 /// engine's.
 pub(super) fn exhaustion_cycles(set: &DocumentSet) -> Vec<Finding> {
+    judge(set, exhaustion_rules)
+}
+
+fn exhaustion_rules(facts: &Facts<'_>) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for facts in machines(set) {
-        let mut edges: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        for (index, transition) in facts.machine.transitions.iter().enumerate() {
-            let step = &transition.value;
-            let working = !facts.is_final(&step.state.value) && !facts.is_final(&step.next.value);
-            if step.signal.value == BUDGET_EXHAUSTED && working {
-                edges
-                    .entry(step.state.value.as_str())
-                    .or_default()
-                    .push(index);
-            }
+    let mut edges: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (index, transition) in facts.machine.transitions.iter().enumerate() {
+        let step = &transition.value;
+        let working = facts.is_working(&step.state.value) && facts.is_working(&step.next.value);
+        if step.signal.value == BUDGET_EXHAUSTED && working {
+            edges
+                .entry(step.state.value.as_str())
+                .or_default()
+                .push(index);
         }
-        let mut done = BTreeSet::new();
-        for state in edges.keys().copied().collect::<Vec<_>>() {
-            let mut path = Vec::new();
-            close_cycles(&facts, &edges, state, &mut path, &mut done, &mut findings);
-        }
+    }
+    let mut done = BTreeSet::new();
+    for state in edges.keys().copied().collect::<Vec<_>>() {
+        let mut path = Vec::new();
+        close_cycles(facts, &edges, state, &mut path, &mut done, &mut findings);
     }
     findings
 }
@@ -72,12 +74,7 @@ fn close_cycles<'m>(
                  budget would never end the run",
                 cycle.join(" -> ")
             );
-            findings.push(facts.finding(
-                Statement::Mach013,
-                transition.span,
-                &transition.node,
-                message,
-            ));
+            findings.push(transition.finding(Statement::Mach013, message));
         } else {
             close_cycles(facts, edges, next, path, done, findings);
         }
@@ -95,54 +92,51 @@ fn close_cycles<'m>(
 /// Its first sentence, the two booleans and nothing else, is the model's
 /// refusal.
 pub(super) fn failure_policy(set: &DocumentSet) -> Vec<Finding> {
+    judge(set, failure_policy_rules)
+}
+
+fn failure_policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach025;
     let mut findings = Vec::new();
-    for facts in machines(set) {
-        let machine = facts.machine;
-        let required = machine
-            .on_failure
-            .as_ref()
-            .and_then(|policy| policy.value.require_routes.as_ref())
-            .is_some_and(|flag| flag.value);
-        if !required {
+    let machine = facts.machine;
+    let required = machine
+        .on_failure
+        .as_ref()
+        .and_then(|policy| policy.value.require_routes.as_ref())
+        .is_some_and(|flag| flag.value);
+    if !required {
+        return findings;
+    }
+    let reachable = reachable(machine);
+    for state in &machine.states {
+        let name = state.value.name.value.as_str();
+        if !reachable.contains(name) || !facts.is_working(name) {
             continue;
         }
-        let reachable = reachable(machine);
-        for state in &machine.states {
-            let name = state.value.name.value.as_str();
-            if !reachable.contains(name) || facts.is_final(name) {
-                continue;
-            }
-            for signal in REQUIRED_ROUTES
-                .iter()
-                .filter(|signal| !facts.routes(name, signal))
-            {
-                let message = format!(
-                    "the machine requires its routes, and `{name}`, reachable from its start, \
-                     does not route `{signal}`"
-                );
-                findings.push(facts.finding(STATEMENT, state.span, &state.node, message));
-            }
+        for signal in REQUIRED_ROUTES
+            .iter()
+            .filter(|signal| !facts.routes(name, signal))
+        {
+            let message = format!(
+                "the machine requires its routes, and `{name}`, reachable from its start, \
+                 does not route `{signal}`"
+            );
+            findings.push(state.finding(STATEMENT, message));
         }
-        for transition in &machine.transitions {
-            let step = &transition.value;
-            let joins_final = step
-                .for_each
-                .as_ref()
-                .and_then(|each| each.value.join.as_ref())
-                .and_then(|join| join.value.next.as_ref())
-                .is_some_and(|next| facts.is_final(&next.value));
-            let acts_into_final = step.action.is_some() && facts.is_final(&step.next.value);
-            if acts_into_final || joins_final {
-                let message = "the machine requires its routes, and this transition's outcome \
-                               lands in a final state, where nothing reads it";
-                findings.push(facts.finding(
-                    STATEMENT,
-                    transition.span,
-                    &transition.node,
-                    message.to_owned(),
-                ));
-            }
+    }
+    for transition in &machine.transitions {
+        let step = &transition.value;
+        let joins_final = step
+            .for_each
+            .as_ref()
+            .and_then(|each| each.value.join.as_ref())
+            .and_then(|join| join.value.next.as_ref())
+            .is_some_and(|next| facts.is_final(&next.value));
+        let acts_into_final = step.action.is_some() && facts.is_final(&step.next.value);
+        if acts_into_final || joins_final {
+            let message = "the machine requires its routes, and this transition's outcome \
+                           lands in a final state, where nothing reads it";
+            findings.push(transition.finding(STATEMENT, message.to_owned()));
         }
     }
     findings

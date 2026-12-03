@@ -90,7 +90,7 @@ The agent step and an agent meet in two JSON objects. The item holds `id`, which
 <!-- interface: The command line -->
 ### The command line
 
-`caramel check [--format text|json] [--library <name>=<path>]... <paths>` prints located findings, as text through miette or as JSON Lines, to standard output, and every error to standard error. It exits 0 when the set loaded completely and yielded no finding, 1 when it yielded a finding, and 2 on a usage error or an I/O error, an unresolved reference among them; the run still writes the findings it reached, and 2 takes precedence over 1 (srd018-the-verdict R3.4, R4). `caramel run` drives the engine with the native host; `caramel run --script <file>` drives it with the scripted host and writes the transition record. `caramel workflow run <document>` runs one instance of a workflow to its end, and `caramel workflow serve <document>...` is the service. The CLI parses arguments and renders output; every decision belongs to the components behind it.
+`caramel check [--format text|json] [--library <name>=<path>]... [--core-root <dir>] <paths>` prints located findings, as text through miette or as JSON Lines, to standard output, and every error to standard error. `--core-root` names the directory of the standard library, where paths under `/opt/agent-core/` and in the package `agent-core-tools` lie (srd018-the-verdict R1.3). It exits 0 when the set loaded completely and yielded no finding, 1 when it yielded a finding, and 2 on a usage error or an I/O error, an unresolved reference among them; the run still writes the findings it reached, and 2 takes precedence over 1 (srd018-the-verdict R3.4, R4). `caramel run` drives the engine with the native host; `caramel run --script <file>` drives it with the scripted host and writes the transition record. `caramel workflow run <document>` runs one instance of a workflow to its end, and `caramel workflow serve <document>...` is the service. The CLI parses arguments and renders output; every decision belongs to the components behind it.
 
 The program has a second name, `caramel-oxide`, for the command line that sdlc-manager's skills and scripts use today with `agent-kernel` (tpm's in004-loom-2-rust R3.1). It is one program in two binaries over the same code, and the name decides only how the arguments are read. As `caramel` it has the subcommands above. As `caramel-oxide` it has none and takes agent-kernel's flags: `caramel-oxide --profile <file> --core-root <dir> --directory <dir> --request <file>` runs one word, prints its summary to standard output, and exits 0, 1, or 2 (srd023-the-run R1, R2). A machine where `agent-kernel` on the `PATH` is this program runs every word on it, the words that a script starts among them.
 
@@ -115,13 +115,14 @@ YAML text in, a spanned document tree out, built from the events of saphyr-parse
 <!-- component: model -->
 ### model
 
-The typed Loom kinds, machine, profile, tools, types, and application, and the hand-written mapping from the spanned tree into them. No serde-derive: serde erases positions, words its own errors, and coerces where the processor statements prescribe rejection, so the mapping is explicit and every field records where it came from. What the mapping refuses, it refuses with a located finding.
+The typed Loom kinds, machine, profile, tools, types, and application, and the hand-written mapping from the spanned tree into them. No serde-derive: serde erases positions, words its own errors, and coerces where the processor statements prescribe rejection, so the mapping is explicit and every field records where it came from. What the mapping refuses, it refuses with a located finding. The model also composes a machine's templates and expands a unit's fragments, with their parameters bound, into documents of the same kinds, whose fields name the source they were written in (srd018-the-verdict R1.7).
 
 <!-- field: capabilities -->
 #### Capabilities
 
 - map: the spanned tree into typed documents, recording each field's source
 - refuse: a document the kinds cannot represent, with a located finding
+- assemble: a machine with its templates and a unit with its fragments, every parameter bound
 
 <!-- field: ownership -->
 #### Ownership
@@ -131,7 +132,7 @@ The typed Loom kinds, machine, profile, tools, types, and application, and the h
 <!-- component: check -->
 ### check
 
-The processor: every static Loom 2.0 statement as a pure function over the model, returning findings that cite the statement id. The graph questions, reachability of terminals, orphan states, cycles in the profile closure, are small searches written against the model's own names and spans; no graph crate until an analysis of strongly-connected-component grade earns one. check consumes a document set and returns `Checked<DocumentSet>` or its findings, never both; the `Checked<Machine>` the engine accepts is projected from a checked set. The fixture harness and the results file writer sit on this component.
+The processor: every static Loom 2.0 statement as a pure function over the model, returning findings that cite the statement id. The graph questions, reachability of terminals, orphan states, cycles in the profile closure, are small searches written against the model's own names and spans; no graph crate until an analysis of strongly-connected-component grade earns one. check consumes a document set and returns `Checked<DocumentSet>` or its findings, never both; the `Checked<Machine>` the engine accepts is projected from a checked set, by way of the `Checked<Agent>` of a profile, which also holds its tools and rest-definitions (srd018-the-verdict R5.3). The fixture harness and the results file writer sit on this component.
 
 <!-- field: capabilities -->
 #### Capabilities

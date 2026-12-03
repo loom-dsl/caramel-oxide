@@ -6,6 +6,9 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+# `cargo xtask compare` reads a release's declarations as the engine does, to find
+# the words with a model (GH-217).
+caramel-oxide = { path = "../crates/caramel-oxide" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 # The records of `cargo xtask compare`, and what the engines write of a run.

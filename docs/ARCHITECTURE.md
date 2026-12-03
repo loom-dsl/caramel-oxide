@@ -463,6 +463,7 @@ What this document assumes of the workflow runner was read and not tested. ows-r
 - docs/specs/software-requirements/srd019-the-workflow-runner.md
 - docs/specs/software-requirements/srd020-the-agent-step.md
 - docs/specs/software-requirements/srd021-an-agents-lifecycle.md
+- docs/specs/software-requirements/srd022-a-workflow-as-a-tool.md
 - docs/specs/epics/ep001-loom-2-engine.md
 - docs/specs/features/README.md
 - docs/specs/stories/st014-the-architecture-names-the-runner.md

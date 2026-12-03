@@ -265,6 +265,8 @@ async fn a_redirect_on_the_same_host_is_followed() {
     for (method, code, sent) in [
         ("GET", 301, "GET"),
         ("GET", 308, "GET"),
+        ("HEAD", 301, "HEAD"),
+        ("HEAD", 307, "HEAD"),
         ("PATCH", 301, "GET"),
         ("POST", 302, "GET"),
         ("DELETE", 303, "GET"),
@@ -272,34 +274,27 @@ async fn a_redirect_on_the_same_host_is_followed() {
         ("PATCH", 308, "PATCH"),
     ] {
         let server = Server::start([redirect(code, "/y?a=b"), ends(OK)]);
-        let request = match method {
-            "GET" => get(server.url("/x")),
-            method => with_body(method, server.url("/x")),
-        };
+        let request = with_body(method, server.url("/x"));
         assert_eq!(status(perform(&host(), &request).await), 200);
         let requests = server.requests();
         let [first, second] = &requests[..] else {
             panic!("{requests:?}");
         };
-        // The request stays what it was, with its credential, or it is a GET
-        // that says nothing of a body.
-        let stayed = first.replacen("/x", "/y?a=b", 1);
-        let want = if sent == method {
-            stayed
-        } else {
-            as_get(&stayed)
-        };
+        // The request stays what it was, with its credential, or it says nothing
+        // of a body.
+        let mut want = first.replacen(&format!("{method} /x"), &format!("{sent} /y?a=b"), 1);
+        if code < 307 {
+            want = without_body(&want);
+        }
         assert_eq!(*second, want, "{method} {code}");
         assert!(second.contains(CREDENTIAL));
     }
 }
 
-/// Returns a request as a GET without a body.
-fn as_get(request: &str) -> String {
+fn without_body(request: &str) -> String {
     let (head, _) = request.split_once("\n\n").expect("a head");
-    let (_, rest) = head.split_once(' ').expect("a method");
-    let lines = rest.lines().filter(|line| !line.starts_with("content-"));
-    format!("GET {}\n\n", lines.collect::<Vec<_>>().join("\n"))
+    let lines = head.lines().filter(|line| !line.starts_with("content-"));
+    format!("{}\n\n", lines.collect::<Vec<_>>().join("\n"))
 }
 
 // What agent-kernel v0.20261203.0 sent for each.
@@ -378,14 +373,23 @@ async fn an_answer_that_leads_nowhere_else_counts() {
 async fn a_redirect_to_another_host_is_not_followed() {
     let elsewhere = listener();
     let port = elsewhere.local_addr().expect("an address").port();
-    for location in [
-        format!("http://127.0.0.1:{port}/y"),
-        format!("http://localhost:{port}/y"),
-        format!("//127.0.0.1:{port}/y"),
+    for (host, other) in [
+        ("127.0.0.1", Some(port)),
+        ("localhost", Some(port)),
+        // Another name of the host that the request went to, with its port.
+        ("localhost", None),
     ] {
-        let server = Server::start([redirect(307, &location)]);
-        let end = perform(&host(), &get(server.url("/x"))).await;
-        assert_eq!(status(end), 307, "{location}");
+        for scheme in ["http:", ""] {
+            let server = Server::start_with(|address| {
+                let port = other.unwrap_or(address.port());
+                vec![
+                    redirect(307, &format!("{scheme}//{host}:{port}/y")),
+                    ends(OK),
+                ]
+            });
+            let end = perform(&self::host(), &get(server.url("/x"))).await;
+            assert_eq!(status(end), 307, "{scheme}//{host}:{other:?}");
+        }
     }
     assert!(is_untouched(&elsewhere));
 }

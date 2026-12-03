@@ -83,9 +83,7 @@ impl<'a> Message<'a> {
             return Ok(None);
         };
         let stays = match answer.status() {
-            StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND | StatusCode::SEE_OTHER => {
-                self.method == Method::GET
-            }
+            StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND | StatusCode::SEE_OTHER => false,
             StatusCode::TEMPORARY_REDIRECT | StatusCode::PERMANENT_REDIRECT => true,
             _ => return Ok(None),
         };
@@ -110,8 +108,8 @@ impl<'a> Message<'a> {
         Ok(Some(self.to(url, stays)))
     }
 
-    /// Returns the request to `url`, which is a GET without a body unless the
-    /// method and the body stay.
+    /// Returns the request to `url`. Unless the method and the body stay, it has no
+    /// body, and it is a GET, or a HEAD after one.
     fn to(&self, mut url: Url, stays: bool) -> Self {
         // A server names no credential. A URL that cannot have one is refused
         // when it is sent.
@@ -130,8 +128,12 @@ impl<'a> Message<'a> {
         for name in self.headers.keys().filter(described) {
             headers.remove(name);
         }
+        let method = match self.method {
+            Method::HEAD => Method::HEAD,
+            _ => Method::GET,
+        };
         Self {
-            method: Method::GET,
+            method,
             url,
             headers,
             body: None,

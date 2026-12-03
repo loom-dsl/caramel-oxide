@@ -13,5 +13,6 @@ issues:
   mesh-intelligence/caramel-oxide#233:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/233
     title: The words that write run against the real GitHub on both engines
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
     state: open

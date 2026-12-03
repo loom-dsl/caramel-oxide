@@ -22,7 +22,8 @@ tools:
       - -c
       - |-
         work=$(mktemp -d)
-        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        wt=
+        trap 'status=$?; [ -z "$wt" ] || drop; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
         exec 2> "$work/log"
         cat > "$work/registry.json" || exit 1
         release=$1 release_root=$2 core=$(dirname "$3") dry=$4 only=$5 except=$6
@@ -42,6 +43,27 @@ tools:
           [ -n "$ka" ] && [ -n "$kb" ] && [ "$1" != "$2" ] || return 1
           [ "$(echo "$ka" | cut -d' ' -f1)" = "$(echo "$kb" | cut -d' ' -f1)" ] || return 1
           [ "$(printf '%s\n%s\n' "$ka" "$kb" | sort -k2,2n -k3,3n -k4,4n | head -n 1)" = "$ka" ]
+        }
+        # open_worktree adds the roll's worktree on a new branch from the origin's
+        # default branch, without a checkout, so a git-crypt repository's key is
+        # linked into the worktree's own git dir before the checkout's smudge
+        # filter reads it there, as add-worktree does (sdlc-manager#377).
+        open_worktree() {
+          git -C "$dir" worktree add -q --no-checkout -b "$branch" "$wt" "origin/$base" || return 1
+          common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir) || return 1
+          if [ -d "$common/git-crypt" ]; then
+            own=$(git -C "$wt" rev-parse --path-format=absolute --git-dir) || return 1
+            [ -e "$own/git-crypt" ] || ln -s "$common/git-crypt" "$own/git-crypt" || return 1
+          fi
+          git -C "$wt" checkout -q
+        }
+        # drop removes the roll's worktree and its local branch, however far the
+        # roll got: one left behind is what the next upgrade here would take up,
+        # and its push would not fast-forward (sdlc-manager#377).
+        drop() {
+          git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1
+          git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+          wt=
         }
         branch=sdlc-manager-upgrade-$(printf '%s' "$release" | sed -E 's/[^A-Za-z0-9._-]+/-/g; s/^-+//; s/-+$//')
         marker="<!-- sdlc-manager roll takes $release -->"
@@ -90,6 +112,14 @@ tools:
           fi
           if [ "$dry" = true ]; then entry "$project" opened "$vendored" "" "$branch" "" "would file an issue and open $branch taking $release"; continue; fi
           if [ -z "$kernel" ]; then entry "$project" failed "$vendored" "" "" "" "agent-kernel is not on PATH to run the upgrade profile with; install it with declarative-agents' install.sh"; continue; fi
+          # The worktree opens before the upgrade issue is filed, so a repository
+          # that cannot be rolled is left no issue (sdlc-manager#377).
+          git -C "$dir" fetch -q origin && git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+          wt=$work/wt-$(basename "$project")
+          if ! out=$(open_worktree 2>&1); then
+            drop
+            entry "$project" failed "$vendored" "$issue" "$branch" "" "worktree: $out"; continue
+          fi
           if [ -z "$issue" ]; then
             # The upgrade issue (srd037 R7.4, GH-2813): data, consume, the
             # repository's component, op::upgrade, and the current sprint's
@@ -105,26 +135,21 @@ tools:
                labels: (["plane::data", "kind::consume"] + (if $component != "" then ["component::" + $component] else [] end) + ["op::upgrade"])}
               + (if $milestone != "" then {milestone: ($milestone | tonumber)} else {} end)' > "$work/issue.json" || exit 1
             if ! gh api -X POST "repos/$project/issues" --input "$work/issue.json" > "$work/created" 2> "$work/gh"; then
+              drop
               entry "$project" failed "$vendored" "" "" "" "GitHub refused the upgrade issue: $(tr '\n' ' ' < "$work/gh")"; continue
             fi
             issue=$project#$(jq -r '.number' "$work/created")
           fi
-          # The upgrade profile's steps in a worktree on the branch, from the
-          # origin's default branch, committed and pushed to the branch alone.
-          wt=$work/wt-$(basename "$project")
-          git -C "$dir" fetch -q origin && git -C "$dir" branch -D "$branch" > /dev/null 2>&1
-          if ! out=$(git -C "$dir" worktree add -q -b "$branch" "$wt" "origin/$base" 2>&1); then
-            entry "$project" failed "$vendored" "$issue" "$branch" "" "worktree: $out"; continue
-          fi
+          # The upgrade profile's steps, committed and pushed to the branch alone.
           jq -n --arg r "$release_root" '{release_dir: $r}' > "$work/request.json"
           "$kernel" --profile "$upgrade" --core-root "$core" --directory "$wt" --request "$work/request.json" > "$work/upgrade" 2>&1 || true
           if ! grep -q '^final machine state: Done' "$work/upgrade"; then
-            git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1; git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+            drop
             entry "$project" failed "$vendored" "$issue" "$branch" "" "the upgrade profile did not finish: $(grep 'final machine state\|run failed' "$work/upgrade" | tr '\n' ' ')"; continue
           fi
           git -C "$wt" add -A && git -C "$wt" commit -q -m "Take sdlc-manager release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
           pushed=$?
-          git -C "$dir" worktree remove --force "$wt" > /dev/null 2>&1; git -C "$dir" branch -D "$branch" > /dev/null 2>&1
+          drop
           if [ "$pushed" -ne 0 ]; then entry "$project" failed "$vendored" "$issue" "$branch" "" "push: $out"; continue; fi
           url=$(review)
           if [ -z "$url" ]; then
@@ -150,7 +175,7 @@ tools:
       - {field: leave_out, positional: true, position: 6, source: $from(seed).leave_out, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Roll the release across the program (GH-2813): for the system repository and each registered repository behind the release - and the site repository when it vendors one - or those the request names or does not leave out, an upgrade issue, the upgrade profile run on agent-kernel in a worktree on the branch sdlc-manager-upgrade-<release> from the origin's default branch, the change committed and pushed to that branch, and a pull request closing the issue, never a push to a default branch; one at the release, ahead of it, held at another by control/program.yaml, or holding no .sdlc-manager is skipped with its reason, and a branch already open is reported; a dry run files nothing and pushes nothing."
+    description: "Roll the release across the program (GH-2813): for the system repository and each registered repository behind the release - and the site repository when it vendors one - or those the request names or does not leave out, a worktree on the branch sdlc-manager-upgrade-<release> from the origin's default branch, with the repository's git-crypt key where it has one, an upgrade issue once that worktree is open, the upgrade profile run on agent-kernel in it, the change committed and pushed to that branch, and a pull request closing the issue, never a push to a default branch; one at the release, ahead of it, held at another by control/program.yaml, or holding no .sdlc-manager is skipped with its reason, and a branch already open is reported; a dry run files nothing and pushes nothing."
     signature:
       input: builtin.Message<sdlc-manager-program-types.RollInput>
       emits:
@@ -164,6 +189,6 @@ tools:
     side_effects:
       - {kind: external_api_call, target: registered repositories, description: "Files an upgrade issue, pushes the upgrade branch, and opens its pull request in each repository behind the release."}
     reversibility: {classification: irreversible, requires_confirmation: false}
-    undo: {strategy: noop, description: "Each change lands through its repository's own review; a rerun reports the open branch and files nothing twice."}
+    undo: {strategy: noop, description: "Each change lands through its repository's own review; a rerun reports the open branch and files nothing twice, and the worktree and its local branch go however the roll of a repository ends."}
     errors:
       - {signal: CommandError, condition: "sh, gh, git, or jq cannot start", message_shape: "'roll_apply: <error>'", state_after_failure: "the repositories rolled before the failure stand"}

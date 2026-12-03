@@ -71,7 +71,7 @@ types:
       properties:
         origin: {type: string, description: "The run's checkout's origin URL, or git's reason there is none."}
         project: {type: string, description: 'The repository the branch is in, owner/name; empty is the one the origin names.'}
-        issue: {type: string, description: 'The issue: its number, or project#number.'}
+        issue: {type: string, description: 'The issue: its number, or project#number; empty is the number the branch is named for.'}
         issue_project: {type: string, description: "The issue's repository, when not project."}
         branch: {type: string, description: "The branch to merge; empty is the run's checkout's."}
         closes: {type: string, description: 'Other issues the merge closes, comma-separated project#number (srd038 R2.1).'}
@@ -81,6 +81,7 @@ types:
         system: {type: string, description: "The system repository, owner/name; empty is the control checkout's origin."}
         dry_run: {type: string, description: 'true runs the gates alone and writes nothing.'}
         clean_up: {type: string, description: "false leaves the issue's worktree and branch once delivered."}
+        head: {type: string, description: "The branch the run's checkout is on, or git's reason there is none."}
   - name: Closes
     schema:
       description: The closes references, those still open and those another merge closed first.
@@ -170,6 +171,32 @@ types:
             properties:
               name: {type: string}
               command: {type: string}
+        by_directory:
+          description: Whether the directories control/code.yaml declares chose merge_checks from what the branch changes, true, as merge_changed_checks says; absent where the repository declares none.
+          type: string
+  - name: ChangedInput
+    schema:
+      description: What merge_changed_checks asks git about the branch, with the directories read_code read.
+      type: object
+      properties:
+        main:
+          description: The main checkout.
+          type: string
+        upstream:
+          description: The ref the base is read at.
+          type: string
+        ref:
+          description: The ref the branch is read at; empty on the default branch.
+          type: string
+        merged:
+          description: Whether the base already holds the branch, true or false.
+          type: string
+        corpora:
+          description: The corpora the branch changes, as BranchFacts names them.
+          type: string
+        code:
+          description: read_code's output, the directories the branch's repository declares with their checks. merge_policy's output comes on stdin.
+          type: string
   - name: Reviews
     schema:
       description: The branch's open pull request and its reviews, oldest first.

@@ -23,9 +23,10 @@ types:
     schema:
       description: The site's request resolved, each field a string.
       type: object
-      required: [dir, system, today, version, lib]
+      required: [dir, drawn, system, today, version, lib]
       properties:
         dir: {type: string, description: 'The reports checkout, absolute.'}
+        drawn: {type: string, description: 'Where the words read the site''s earlier pages and write their own: dir, or in a dry run a copy of its site/ (GH-387).'}
         system: {type: string, description: 'The system repository''s checkout beside it.'}
         today: {type: string, description: 'The day the site is drawn on.'}
         version: {type: string, description: 'The version the stamps name.'}
@@ -76,7 +77,8 @@ types:
       description: 'What a site word reads from the labels the machine holds, its argv fields; each untyped, since the step before hands each word a message of its own.'
       type: object
       properties:
-        dir: {description: 'The reports checkout, or a sources directory.'}
+        dir: {description: 'The directory the site is drawn in, the reports checkout, or a sources directory.'}
+        reports: {description: The reports checkout.}
         system: {description: The system checkout.}
         control: {description: 'The request''s system checkout (GH-284).'}
         ref: {description: 'The ref the system checkout is read at.'}

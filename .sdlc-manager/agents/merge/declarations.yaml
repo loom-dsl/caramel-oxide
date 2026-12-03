@@ -17,6 +17,7 @@ imports:
   - ../../units/predicate-types.yaml
   - ../../units/github-words.yaml
   - ../../units/control.yaml
+  - ../../units/code.yaml
   - ../../units/merge-gate.yaml
   - ../../units/merge-branch.yaml
 tools:

@@ -8,6 +8,7 @@ schema_version: 1
 tools:
   # The gates (merge-gate-machine.yaml).
   - merge_origin
+  - merge_head
   - merge_request
   - github_get_user
   - github_get_issue
@@ -15,6 +16,8 @@ tools:
   - merge_branch_facts
   - read_control
   - merge_policy
+  - read_code
+  - merge_changed_checks
   - merge_reviews
   - merge_document_reviewers
   - merge_facts_input

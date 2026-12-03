@@ -18,6 +18,9 @@ types:
         project:
           description: The request's project, the repository where the checkout's origin names none.
           type: string
+        branch_project:
+          description: The repository of the branch a merge's request names, read before the origin's; a request without one leaves it out.
+          type: string
   - name: CodeCheck
     schema:
       description: One command of a directory, in the order the gates run them.

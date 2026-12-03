@@ -16,7 +16,9 @@ purpose: |-
   writing them, as stamped pages a person's edit keeps. The run starts in
   the system repository's checkout; dir, else the reports setting, names
   the reports repository's checkout. The words write files and never
-  commit; the pages land through the inner loop like any other change.
+  commit; the pages land through the inner loop like any other change. With
+  dry_run true, the words draw in a copy of the site, the report is what a
+  run would do to each page, and no checkout changes.
 configuration:
   machine: plugin/agents/site/machine.yaml
   tools: plugin/agents/site/tools.yaml
@@ -41,7 +43,8 @@ lifecycle: |-
   9. HierarchyPublish → Architecture (ToolDone): site_architecture, then site_publish
   10. ArchitecturePublish → Backlog (ToolDone): site_backlog, then site_publish
   11. BacklogPublish → Overview (ToolDone): site_overview, then site_publish
-  12. OverviewPublish → Done (ToolDone)
+  12. OverviewPublish → Report (ToolDone): site_report
+  13. Report → Done (ToolDone)
 external_labels:
 - seed
 initial_state: Idle
@@ -127,6 +130,9 @@ states:
 - name: OverviewPublish
   meaning: |
     The overview word's pages written into the reports checkout, each one's action reported.
+- name: Report
+  meaning: |
+    Every word's report made into the run's, and the run's temporary directories removed, a dry run's copy of the site among them (GH-387).
 - name: Period
   meaning: |
     The sprint the status pages report on, as the weekly reports' words read their request.
@@ -163,7 +169,7 @@ states:
 - name: Done
   run_status: succeeded
   meaning: |
-    Terminal. Every word ran and reported what it did to each page.
+    Terminal. Every word ran. The report counts the pages by what was done to them and names each one created, refreshed, removed, or kept.
 - name: Refused
   run_status: failed
   meaning: |
@@ -290,8 +296,10 @@ transitions:
 - {state: Overview, signal: Rendered, next: OverviewPublish, action: site_publish, label: report, summary: true}
 - {state: Overview, signal: RenderRefused, next: Refused}
 - {state: Overview, signal: CommandError, next: Failed}
-- {state: OverviewPublish, signal: ToolDone, next: Done}
+- {state: OverviewPublish, signal: ToolDone, next: Report, action: site_report, summary: true}
 - {state: OverviewPublish, signal: CommandError, next: Failed}
+- {state: Report, signal: ToolDone, next: Done}
+- {state: Report, signal: CommandError, next: Failed}
 - {state: Period, signal: PeriodRead, next: ReportsRequest, action: reports_request, label: request}
 - {state: Period, signal: CommandError, next: Failed}
 - {state: ReportsRequest, signal: RequestRead, next: Control, action: read_control, label: control}

@@ -6,6 +6,8 @@ title: Exec Tool (Configurable CLI Program Launcher)
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd024-the-tool-kinds R1. This document stays as the record of the design of 2025 and early 2026.
+
 Agents must call CLI programs: cargo build, git commit, make, ls, cat, sed,
 find. Each is a process with a binary name, arguments, a working directory,
 and environment variables. Hard-coding each as a Rust function couples the

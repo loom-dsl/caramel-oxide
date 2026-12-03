@@ -6,6 +6,8 @@ title: Validator (Static Validation of Machine, Tools, Signals, Reachability)
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd018-the-verdict, whose statements are those of Loom 2.0. This document stays as the record of the design of 2025 and early 2026.
+
 A machine that references an unregistered tool, leaves a signal unhandled, or
 has an unreachable terminal state will fail at runtime in ways that are hard
 to diagnose — a silent dead end on the first unexpected tool output, a

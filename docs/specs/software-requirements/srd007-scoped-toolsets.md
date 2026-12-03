@@ -6,6 +6,8 @@ title: Scoped Toolsets (Per-State Tool Visibility, Manifest Filtering, Hallucina
 <!-- field: problem -->
 ## Problem
 
+A word without a model has no manifest, so srd023-the-run leaves this document alone. It keeps its intent, and Loom 2.0 decides the detail (R-MACH-010, R-TOOL-010).
+
 When every registered tool appears in every prompt, the model wastes decision
 bandwidth on tools irrelevant to the current phase and is tempted to call
 tools that are only appropriate in a later state. Instruction-following cannot

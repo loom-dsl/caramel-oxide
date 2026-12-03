@@ -6,6 +6,8 @@ title: Machine Core
 <!-- field: problem -->
 ## Problem
 
+srd023-the-run R4 follows this document for a word without a model. It keeps its intent here, and the statements of Loom 2.0 decide the detail.
+
 An agent's control flow is the product of its harness and its model. When the
 harness holds the control flow as imperative code — callbacks, conditionals,
 loops — a reviewer cannot trace every path through a loop that branches on

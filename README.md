@@ -197,7 +197,7 @@ While the canary is on, the words of one repository, mesh-intelligence/tpm, run 
 Turn it on from a checkout that is at a commit of origin/main and unchanged. The command builds that commit, puts the Go engine's file aside, and gives its name to the program. With the canary on, it takes the new build:
 
 ```bash
-git fetch origin && git switch --detach origin/main
+git switch main && git pull --ff-only
 cargo xtask canary on --commit "$(git rev-parse HEAD)"
 ```
 

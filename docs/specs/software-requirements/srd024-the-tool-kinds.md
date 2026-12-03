@@ -176,17 +176,17 @@ A child has ten minutes, and `command_timeout` has to be longer, or the profile 
 <!-- req: R5.2 -->
 ### R5.2
 
-`params.input_mapping` gives each parameter a selector or a value, and `body_source: none` an operation that has none. A read that fails ends the step with `CommandError`. A path parameter takes the place of `{name}`, with every character but letters, digits, and `-_.~$&+:=@` written as `%XX`, a slash among them. A value that is null or empty is refused: `path param "<name>" is required`. The entries of `params.query` follow, sorted by name. (agent-kernel v0.20261127.0: the owner `o w` gave `o%20w`, the label `a/b c` gave `a%2Fb%20c`, and `per_page=100&state=all` was the query.)
+`params.input_mapping` gives each parameter a selector or a value, and `body_source: none` an operation that has none. A read that fails ends the step with `CommandError`. A path parameter takes the place of `{name}`, with every character but letters, digits, and `-_.~$&+:=@` written as `%XX`, a slash among them. A value that is null, empty, or blank is refused: `path param "<name>" is required`. The segments `.` and `..` are resolved then, also where a value is one of the two. The entries of `params.query` follow, sorted by name, each with its parameter's value or else its own. Of several reads that fail, agent-kernel names any, and caramel-oxide the first by its name. (agent-kernel v0.20261127.0: the owner `o w` gave `o%20w`, the label `a/b c` gave `a%2Fb%20c`, and `per_page=100&state=all` was the query. agent-kernel v0.20261203.0: the label `..` gave `DELETE /repos/<owner>/<repo>/`.)
 
 <!-- req: R5.3 -->
 ### R5.3
 
-A number in a path is written as Go's `%v` writes a float, so one of seven digits or more has an exponent. No number that large reaches a path in sdlc-manager, and the list of R6.1 names it as a likely fault. (agent-kernel v0.20261127.0: the issue number 1234567890 gave `/issues/1.23456789e+09`.)
+A number in a path is written as Go's `%v` writes a float, so one of seven digits or more has an exponent, and so has one below 0.0001. No number that large reaches a path in sdlc-manager, and the list of R6.1 names it as a likely fault. (agent-kernel v0.20261127.0: the issue number 1234567890 gave `/issues/1.23456789e+09`.)
 
 <!-- req: R5.4 -->
 ### R5.4
 
-The body is the JSON of `body`, sorted by name. An entry `{{ params.name }}` is the parameter's value with its type, so a list stays a list and a null a null, and any other entry is itself. It is held to `params.body_schema` first: `body field "<name>" must be <type>`. A body has `Content-Type: application/json`; an operation without `body` sends none. (agent-kernel v0.20261127.0: `{"body":"...","labels":[],"milestone":null,"title":"..."}`, and `{"assignees":[]}` for `clear_assignees`.)
+The body is the JSON of `body`, sorted by name. An entry `{{ params.name }}` is the parameter's value with its type, so a list stays a list and a null a null. A text around such entries is a text with each value as R5.3 writes it, and any other entry is itself. The parameters are held to `params.body_schema` first: `body field "<name>" is required`, then `body field "<name>" must be <type>`. A body has `Content-Type: application/json`; an operation without `body`, or with an empty one, sends none. (agent-kernel v0.20261127.0: `{"body":"...","labels":[],"milestone":null,"title":"..."}`, and `{"assignees":[]}` for `clear_assignees`. agent-kernel v0.20261203.0: `"x {{ params.a }}"` gave the text with the value in it.)
 
 <!-- req: R5.5 -->
 ### R5.5
@@ -196,12 +196,12 @@ The credential is the environment variable `auth.token_ref` names, sent as `Auth
 <!-- req: R5.6 -->
 ### R5.6
 
-Before a connection is opened, and again for each redirect, the URL's scheme, host, and port have to be in `limits.network`. A URL outside it is not sent, and the step has the stage `network_policy` and `host "<host>" is not allowed`, or `port "<port>"`, or `scheme "<scheme>"`. After a redirect the text begins with `<Method> "<URL>": `, with the method as a word, such as `Get`. (agent-kernel v0.20261127.0: as shown, for a host and for a port.)
+Before a connection is opened, and again for each redirect, the URL's scheme, host, and port have to be in `limits.network`. A URL outside it is not sent, and the step has the stage `network_policy` and `host "<host>" is not allowed`, or `port "<port>"`, or `scheme "<scheme>"`. After a redirect the text begins with `<Method> "<URL>": `, with the method of the first request as a word, such as `Get`. A request is built first (R5.2 to R5.4), then held to this policy, then to `max_request_bytes` (R5.11), and then the credential is read (R5.5), so the first of these that fails is the reason. (agent-kernel v0.20261127.0: as shown, for a host and for a port. agent-kernel v0.20261203.0: the order, with two faults at a time, and `Patch` after a 301.)
 
 <!-- req: R5.7 -->
 ### R5.7
 
-`limits.redirect` with `mode: same_host` follows a redirect on 301, 302, 303, 307, and 308, and takes the credential along, because the policy of R5.6 holds for the new URL too. On 307 and 308 the method and the body stay. On 301, 302, and 303 a GET stays one, and any other method becomes a GET without a body. At most `max_redirects` requests are sent in all, and the answer to the last one counts, whatever it is. (agent-kernel v0.20261127.0: a PATCH was sent again on 308 and became a GET on 301; with `max_redirects: 3` a loop of redirects ended after three requests with `status 301 is not mapped`.)
+`limits.redirect` with `mode: same_host` follows a redirect on 301, 302, 303, 307, and 308, and takes the credential along, because the policy of R5.6 holds for the new URL too. On 307 and 308 the method and the body stay. On 301, 302, and 303 a GET stays one, and any other method becomes a GET without a body. At most `max_redirects` requests are sent in all, and the answer to the last one counts, whatever it is. The answer counts too when it leads to another host or port that the policy permits. (agent-kernel v0.20261127.0: a PATCH was sent again on 308 and became a GET on 301; with `max_redirects: 3` a loop of redirects ended after three requests with `status 301 is not mapped`. agent-kernel v0.20261203.0: a 302 to another port in the policy gave `status 302 is not mapped`.)
 
 <!-- req: R5.8 -->
 ### R5.8
@@ -211,17 +211,17 @@ The answer's status gives the signal: `success` for a status it names, and the r
 <!-- req: R5.9 -->
 ### R5.9
 
-For a status with a signal, a failure's among them, the output is the JSON object of `body`, `carried`, `domain_error_code` (empty), `headers` (by their names in lower case), `mapped`, `operation`, `request_id` (null), `resource` (empty), `resource_id` (null), `rest_ref`, `retry_count` (0), `selected_authority` (the scheme, host, and port of `base_url`), and `status`. `body` is the answer when it is a JSON object, `{}` when it is empty, and `{"raw": "<the text>"}` when it is anything else, an array among them. `mapped` is `response.output`, each entry read from `body`, and null where there is nothing; an operation without it has an empty object. `carried` holds the parameters that `params.carry_forward` names, as they were, and is there only with it. (agent-kernel v0.20261127.0: as shown; `$.raw` in `response.output` is how the words read a list.)
+For a status with a signal, a failure's among them, the output is the JSON object of `body`, `carried`, `domain_error_code` (empty), `headers` (by their names in lower case), `mapped`, `operation`, `request_id` (null), `resource` (empty), `resource_id` (null), `rest_ref`, `retry_count` (0), `selected_authority` (the scheme, host, and port of `base_url`), and `status`. A header that came more than once has the list of its values. `body` is the answer when it is a JSON object or `null`, `{}` when it is empty, and `{"raw": "<the text>"}` when it is anything else, an array among them. `mapped` is `response.output`, each entry read from `body`, and null where there is nothing; an operation without it has an empty object. `carried` holds the parameters that `params.carry_forward` names, as they were, and is there only with it. (agent-kernel v0.20261127.0: as shown; `$.raw` in `response.output` is how the words read a list. agent-kernel v0.20261203.0: `null`, and `"set-cookie":["a=1","b=2"]`.)
 
 <!-- req: R5.10 -->
 ### R5.10
 
-A step that ends without a mapped status has the output `{"failure_stage": "<stage>", "message": "<reason>", "operation": ..., "resource": "", "rest_ref": ..., "signal": "<signal>"}`, sorted by name. The stages are `request_rendering`, `auth_resolution`, `network_policy`, `network_io`, `size_limit`, and `status_mapping`. The signal is that of the row of `failures` with that `stage`, and `CommandError` without one. (agent-kernel v0.20261127.0: as shown.)
+A step that ends without a mapped status has the output `{"failure_stage": "<stage>", "message": "<reason>", "operation": ..., "resource": "", "rest_ref": ..., "signal": "<signal>"}`, sorted by name. The stages are `request_rendering`, `auth_resolution`, `network_policy`, `network_io`, `response_mapping`, `size_limit`, and `status_mapping`. The signal is `CommandError`, save for `network_policy`, the one stage a row of `failures` can name (R-REST-001), whose signal is that row's. (agent-kernel v0.20261127.0: as shown. agent-kernel v0.20261203.0: `response_mapping`, and a row with another stage refused the profile.)
 
 <!-- req: R5.11 -->
 ### R5.11
 
-A request longer than `max_request_bytes` is not sent, `request body exceeds max_request_bytes <n>`. An answer longer than `max_response_bytes` ends the step with the stage `size_limit` and `REST response exceeds configured max_response_bytes: limit <n>`. `timeout` bounds the whole exchange and `read_timeout` the wait for the answer. No answer in time, no connection, and one that breaks have the stage `network_io`; the reason is the host's own text and is not compared. (agent-kernel v0.20261127.0: as shown.)
+A request longer than `max_request_bytes` is not sent, `request body exceeds max_request_bytes <n>`. An answer longer than `max_response_bytes` ends the step with the stage `size_limit` and `REST response exceeds configured max_response_bytes: limit <n>`. A profile without `max_response_bytes` has 1048576, and one without `max_request_bytes` no limit. `timeout` bounds the whole exchange, and `read_timeout` bounds nothing. No answer in time, no connection, and one that breaks before an answer have the stage `network_io`. An answer that breaks off, or whose end does not come in time, has `response_mapping`. The reason is the host's own text then and is not compared. (agent-kernel v0.20261127.0: as shown. agent-kernel v0.20261203.0: an answer after 5 s was taken with a `read_timeout` of 1 s, and half an answer gave `response_mapping` and `unexpected EOF`.)
 
 <!-- req: R5.12 -->
 ### R5.12

@@ -11,13 +11,13 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::record::Started;
+use crate::version;
 
 /// The flag that asks `agent-kernel` for its trace, which holds the transitions.
 const TRACE_FLAG: &str = "--otel-log-file";
@@ -107,12 +107,7 @@ impl Engine {
         let program = program
             .canonicalize()
             .with_context(|| format!("no engine at {}", program.display()))?;
-        let output = Command::new(&program)
-            .arg("--version")
-            .output()
-            .with_context(|| format!("running {} --version", program.display()))?;
-        let printed = String::from_utf8_lossy(&output.stdout);
-        let line = printed.lines().next().unwrap_or_default();
+        let line = version::of(&program)?;
         let dialect = match line.split(' ').next() {
             Some("agent-kernel") => Dialect::AgentKernel,
             Some("caramel-oxide") => Dialect::CaramelOxide,
@@ -126,7 +121,7 @@ impl Engine {
         let version = line
             .split(" (")
             .next()
-            .unwrap_or(line)
+            .unwrap_or(&line)
             .replace(" version ", " ");
         Ok(Self {
             program,

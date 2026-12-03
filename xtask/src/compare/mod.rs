@@ -51,6 +51,7 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -59,6 +60,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
+use ::canary::Prefix;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use signal_hook::consts::{SIGINT, SIGTERM};
 
@@ -99,6 +101,7 @@ pub struct Options {
     /// An engine, at most two. One is compared with the agent-kernel on the PATH
     /// [default: the caramel-oxide that cargo built beside this program]. The first
     /// of the two also runs each word with a model when it is the second one's turn.
+    /// The canary's program stands for the Go engine behind it.
     #[arg(long = "engine", value_name = "PROGRAM")]
     engines: Vec<PathBuf>,
 
@@ -135,7 +138,7 @@ pub struct Options {
 /// ended otherwise on the second engine, which the table has shown before.
 pub fn compare(options: &Options) -> Result<()> {
     let root = crate::workspace_root();
-    let engines = engines(&options.engines)?;
+    let engines = engines(&options.engines, env::var_os("PATH"))?;
     let home = match &options.home {
         Some(home) => home.clone(),
         // The platform's own setting, as install.sh reads it.
@@ -208,10 +211,10 @@ pub fn compare(options: &Options) -> Result<()> {
     Ok(())
 }
 
-/// The two engines the options name.
-fn engines(named: &[PathBuf]) -> Result<[Engine; 2]> {
+/// The two engines the options name, where `path` is the `PATH`.
+fn engines(named: &[PathBuf], path: Option<OsString>) -> Result<[Engine; 2]> {
     let on_the_path = || {
-        let path = env::var_os("PATH").context("there is no PATH")?;
+        let path = path.context("there is no PATH")?;
         env::split_paths(&path)
             .map(|directory| directory.join(wrapper::NAME))
             .find(|program| program.is_file())
@@ -232,7 +235,26 @@ fn engines(named: &[PathBuf]) -> Result<[Engine; 2]> {
         [first, second] => (first.clone(), second.clone()),
         more => bail!("{} engines are named, and two are compared", more.len()),
     };
-    Ok([Engine::at(&first)?, Engine::at(&second)?])
+    let [first, second] = [first, second].map(behind_the_canary);
+    Ok([Engine::at(&first?)?, Engine::at(&second?)?])
+}
+
+/// Returns `program`, or the Go engine that was put aside for it when it is the
+/// canary's program. That one starts either engine, by the repository it is in
+/// (st030-tpm-starts-the-rust-engine R1.6).
+fn behind_the_canary(program: PathBuf) -> Result<PathBuf> {
+    // What cannot be read is no engine either, which is said where it is asked for
+    // its version.
+    if !::canary::is_program(&program).unwrap_or(false) {
+        return Ok(program);
+    }
+    let engine = Prefix::of(&program)?.engine(::canary::Engine::AgentKernel);
+    eprintln!(
+        "compare: {} is the canary's program, so the Go engine that it would start is compared, {}",
+        program.display(),
+        engine.display()
+    );
+    Ok(engine)
 }
 
 /// When each engine's program was written. Another build can have the same

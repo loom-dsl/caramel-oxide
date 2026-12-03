@@ -11,7 +11,6 @@
 #![warn(missing_docs)]
 #![deny(unsafe_code)]
 
-mod choice;
 mod flags;
 mod launch;
 mod watch;
@@ -28,7 +27,7 @@ use canary::log::{self, Begun, Exit};
 use canary::{Engine, Prefix, State};
 
 /// What a line of this program on standard error begins with, as an engine stands
-/// behind the same name.
+/// behind the same name. [`canary::is_program`] knows the program by these words.
 const PREFIX: &str = "the canary of caramel-oxide";
 
 /// The exit status when no engine was started. No engine uses it.
@@ -67,7 +66,9 @@ fn start() -> Result<Exit> {
     let prefix = Prefix::of_this_program()?;
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
     let directory = flags::value(&arguments, flags::DIRECTORY).unwrap_or(OsStr::new("."));
-    let (engine, chosen_by) = choice::engine(Path::new(directory))?;
+    // Both variables come from the environment, because nothing else reaches what a
+    // word starts in whatever directory.
+    let (engine, chosen_by) = canary::choose(|name| env::var_os(name), Path::new(directory))?;
     let begun = Begun {
         time: log::time(moment),
         engine,

@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 # It goes away with the roll of caramel-oxide (ep004), so it depends on no crate
-# of the engine, and none depends on it.
+# of the engine, and none depends on it. xtask does, for `cargo xtask canary`.
 [[bin]]
 name = "canary"
 path = "src/main.rs"

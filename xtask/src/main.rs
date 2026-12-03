@@ -11,9 +11,12 @@
 #![warn(clippy::pedantic)]
 #![deny(unsafe_code)]
 
+mod canary;
 mod compare;
+mod git;
 mod tasks;
 mod vendor;
+mod version;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -85,6 +88,14 @@ enum Command {
     /// runs do the same on both.
     Compare(compare::Options),
 
+    /// Turn the canary on or off, or say where it stands.
+    ///
+    /// While it is on, a program has the name `agent-kernel`. It starts
+    /// caramel-oxide for a word of mesh-intelligence/tpm and the Go engine for any
+    /// other (st030-tpm-starts-the-rust-engine).
+    #[command(subcommand)]
+    Canary(canary::Command),
+
     /// Try to leave the fence that `compare` puts around the suite, which starts
     /// this before any test.
     #[command(name = compare::TRIAL, hide = true)]
@@ -100,6 +111,7 @@ impl Command {
             Self::VendorSpec { checkout } => vendor::vendor_spec(checkout),
             Self::SpecPin => vendor::check_pin(),
             Self::Compare(options) => compare::compare(&options),
+            Self::Canary(command) => command.run(),
             Self::TryTheFence => compare::try_from_behind(),
         }
     }
@@ -211,7 +223,8 @@ mod tests {
 
     // Every subcommand is implemented, so no test asserts otherwise. Each is
     // covered where it lives: `test-release` and `ci` in `tasks`, `vendor-spec` and
-    // `spec-pin` in `vendor`, `compare` in `compare` and in tests/compare.rs. A test
+    // `spec-pin` in `vendor`, `compare` in `compare` and in tests/compare.rs,
+    // `canary` in `canary` and in tests/canary.rs. A test
     // here that called `Command::Ci.run()` would spawn the whole pipeline, including
     // a nested `cargo test`.
 
@@ -230,6 +243,25 @@ mod tests {
         let all = "xtask compare --sdlc-manager suite --home home --engine one --engine other \
                    --word close --word merge";
         assert!(Cli::try_parse_from(all.split_whitespace()).is_ok());
+        for canary in [
+            "xtask canary on --commit 569c1d6",
+            "xtask canary on --commit 569c1d6 --prefix home",
+            "xtask canary off --prefix home",
+            "xtask canary status",
+            "xtask canary status --directory ../tpm --since 2026-12-03T14:00:00Z",
+        ] {
+            assert!(Cli::try_parse_from(canary.split(' ')).is_ok(), "{canary}");
+        }
+        for refused in [
+            "xtask canary on",
+            "xtask canary on --commit main",
+            "xtask canary status --since today",
+        ] {
+            assert!(
+                Cli::try_parse_from(refused.split(' ')).is_err(),
+                "{refused}"
+            );
+        }
     }
 
     #[test]

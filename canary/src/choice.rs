@@ -4,55 +4,51 @@
 //! Which engine a start gets, and what chose it
 //! (st030-tpm-starts-the-rust-engine R1.1, R1.2, R1.5).
 
-use std::env;
 use std::ffi::OsString;
+use std::io;
 use std::path::Path;
 
-use anyhow::{Result, bail};
-use canary::log::Chooser;
-use canary::{Engine, INHERITED, NAMED, engine_for};
+use crate::engine::{Engine, INHERITED, NAMED};
+use crate::log::Chooser;
+use crate::repository::engine_for;
 
-/// Returns the engine that a person names, or else the one of the word that
-/// started this one, or else the one of the repository at `directory`.
-///
-/// Both names come from the environment, because nothing else reaches what a word
-/// starts in whatever directory.
+/// Returns the engine that a person names, or else the one of the word that started
+/// this one, or else the one of the repository at `directory`. `variable` looks a
+/// variable of the environment up, and an empty one names none.
 ///
 /// # Errors
 ///
-/// Returns an error when a variable holds another name. An empty one is none.
-pub fn engine(directory: &Path) -> Result<(Engine, Chooser)> {
-    choose(|name| env::var_os(name), || engine_for(directory))
-}
-
-fn choose(
+/// Returns an error when a variable names what is no engine.
+pub fn choose(
     variable: impl Fn(&str) -> Option<OsString>,
-    of_the_repository: impl FnOnce() -> Engine,
-) -> Result<(Engine, Chooser)> {
+    directory: &Path,
+) -> io::Result<(Engine, Chooser)> {
     for (name, chooser) in [(NAMED, Chooser::Person), (INHERITED, Chooser::Word)] {
         if let Some(value) = variable(name).filter(|value| !value.is_empty()) {
-            let Some(engine) = Engine::named(&value) else {
+            let engine = Engine::named(&value).ok_or_else(|| {
                 let [one, other] = Engine::ALL;
                 let value = value.display();
-                bail!("{name} is `{value}`, and an engine is {one} or {other}");
-            };
-            return Ok((engine, chooser));
+                let no_engine = format!("{name} is `{value}`, and an engine is {one} or {other}");
+                io::Error::new(io::ErrorKind::InvalidInput, no_engine)
+            });
+            return Ok((engine?, chooser));
         }
     }
-    Ok((of_the_repository(), Chooser::Repository))
+    Ok((engine_for(directory), Chooser::Repository))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Chooses in a repository of the Go engine.
-    fn chosen(named: Option<&str>, inherited: Option<&str>) -> Result<(Engine, Chooser)> {
+    /// Chooses outside any repository, which is the Go engine's.
+    fn chosen(named: Option<&str>, inherited: Option<&str>) -> io::Result<(Engine, Chooser)> {
+        let nowhere = tempfile::tempdir().expect("a directory");
         let variable = |name: &str| {
             let value = if name == NAMED { named } else { inherited };
             value.map(OsString::from)
         };
-        choose(variable, || Engine::AgentKernel)
+        choose(variable, nowhere.path())
     }
 
     #[test]

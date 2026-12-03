@@ -13,11 +13,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use crate::git;
 
 /// The repository the specification is taken from, as the pin records it.
 const REPOSITORY: &str = "mesh-intelligence/loom-specification";
@@ -39,8 +40,6 @@ const PIN_FILE: &str = "pin.yaml";
 
 /// The checkout read when none is named, relative to the workspace root.
 const DEFAULT_CHECKOUT: &str = "../loom-specification";
-
-const GIT: &str = "git";
 
 /// The git file modes of the regular files a copy may hold.
 const REGULAR_MODES: [&str; 2] = ["100644", "100755"];
@@ -121,7 +120,7 @@ pub fn check_pin() -> Result<()> {
 /// working tree, so local edits in the checkout cannot reach the copy.
 fn vendor(checkout: &Path, root: &Path) -> Result<Pin> {
     let peeled = format!("{TAG}^{{commit}}");
-    let commit = String::from_utf8(git(checkout, &["rev-parse", "--verify", &peeled])?)
+    let commit = String::from_utf8(git::run(checkout, &["rev-parse", "--verify", &peeled])?)
         .context("git printed a commit id that is not UTF-8")?
         .trim()
         .to_owned();
@@ -144,7 +143,7 @@ fn vendor(checkout: &Path, root: &Path) -> Result<Pin> {
 
 /// Reads every file of `SPEC_DIR` in `checkout` at `TAG`, with its path.
 fn read_at_tag(checkout: &Path) -> Result<Vec<(String, Vec<u8>)>> {
-    let listing = git(
+    let listing = git::run(
         checkout,
         &["ls-tree", "-r", "-z", "--full-tree", TAG, "--", SPEC_DIR],
     )?;
@@ -159,7 +158,7 @@ fn read_at_tag(checkout: &Path) -> Result<Vec<(String, Vec<u8>)>> {
         .map(|blob| {
             Ok((
                 blob.path,
-                git(checkout, &["cat-file", "blob", &blob.object])?,
+                git::run(checkout, &["cat-file", "blob", &blob.object])?,
             ))
         })
         .collect()
@@ -306,30 +305,6 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex
 }
 
-/// Runs git in `checkout` and returns what it printed.
-///
-/// # Errors
-///
-/// Returns an error naming the command when git cannot be spawned or exits
-/// unsuccessfully, carrying what git printed to standard error.
-fn git(checkout: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = Command::new(GIT)
-        .arg("-C")
-        .arg(checkout)
-        .args(args)
-        .output()
-        .with_context(|| format!("running {GIT}: is it on PATH?"))?;
-    if !output.status.success() {
-        bail!(
-            "{GIT} {} in {} failed: {}",
-            args.join(" "),
-            checkout.display(),
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    Ok(output.stdout)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,25 +340,6 @@ mod tests {
         root
     }
 
-    /// Runs git in `dir` for a fixture, with no hook, signing, or identity of
-    /// the machine's own configuration taking part.
-    fn fixture_git(dir: &Path, args: &[&str]) {
-        let mut all = vec![
-            "-c",
-            "user.name=fixture",
-            "-c",
-            "user.email=fixture@example.invalid",
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "tag.gpgsign=false",
-            "-c",
-            "core.hooksPath=/dev/null",
-        ];
-        all.extend_from_slice(args);
-        git(dir, &all).expect("fixture git command succeeds");
-    }
-
     #[test]
     fn the_repository_copy_matches_its_pin() {
         let pin = check_pin_at(&crate::workspace_root().join(VENDOR_ROOT))
@@ -398,20 +354,20 @@ mod tests {
     #[test]
     fn vendoring_reads_the_tag_and_never_the_working_tree() {
         let checkout = scratch("vendor-checkout");
-        fixture_git(&checkout, &["init", "-q"]);
+        git::fixture(&checkout, &["init", "-q"]);
         write_file(&checkout.join("v2.0/language.yaml"), b"tagged\n").expect("write");
         write_file(&checkout.join("v2.0/fixtures/f.yaml"), b"f: 1\n").expect("write");
         write_file(&checkout.join("outside.yaml"), b"o: 1\n").expect("write");
-        fixture_git(&checkout, &["add", "."]);
-        fixture_git(&checkout, &["commit", "-q", "-m", "fixture"]);
-        fixture_git(&checkout, &["tag", TAG]);
+        git::fixture(&checkout, &["add", "."]);
+        git::fixture(&checkout, &["commit", "-q", "-m", "fixture"]);
+        git::fixture(&checkout, &["tag", TAG]);
         write_file(&checkout.join("v2.0/language.yaml"), b"edited\n").expect("edit");
         write_file(&checkout.join("v2.0/untracked.yaml"), b"u: 1\n").expect("write");
 
         let root = scratch("vendor-copy");
         let pin = vendor(&checkout, &root).expect("vendoring succeeds");
 
-        let head = git(&checkout, &["rev-parse", "HEAD"]).expect("rev-parse");
+        let head = git::run(&checkout, &["rev-parse", "HEAD"]).expect("rev-parse");
         assert_eq!(pin.commit, String::from_utf8_lossy(&head).trim());
         let paths: Vec<&str> = pin.files.keys().map(String::as_str).collect();
         assert_eq!(paths, ["v2.0/fixtures/f.yaml", "v2.0/language.yaml"]);

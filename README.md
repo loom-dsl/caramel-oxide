@@ -94,7 +94,8 @@ crates/
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results; `caramel-oxide`: runs a word with agent-kernel's flags
   caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool or a child as a process, a REST tool as a request over HTTP
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
-xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin, compare
+canary/                  the program that has the name `agent-kernel` while the canary is on, and chooses the engine; it goes away with the roll
+xtask/                   build automation: test-release, ci, advisories, vendor-spec, spec-pin, compare, canary
 trials/
   ows-rs/                the trial of ows-rs, outside code: a workspace of its own, built only in a container
 ```
@@ -131,7 +132,7 @@ cargo fmt --check
 
 The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
 
-`cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
+`cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. While [the canary](#the-canary) is on, the program on the PATH is no engine, and the command says that it takes the Go engine behind it. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
 
 A word with a model is not compared, because `caramel-oxide` has no builtin that asks one. The command finds these words in the release, by the builtin `invoke_llm` among the tools that a word's profile selects. They run on the first engine in both runs, and what they start runs on the engine whose run it is. Each has a row that says so, and the exit status does not depend on them.
 
@@ -185,9 +186,51 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-Every kind of tool that a word without a model uses is built, and so are `corpus-read` and `corpus-critic`. Only the words with a model do not run: a word whose profile selects the builtin `invoke_llm`, and each word that starts one. They are refused before they run, with a message that names the word and says to put `AGENT_KERNEL_ENGINE=agent-kernel` before the command to run it on the Go engine while the canary is on. The release sdlc-manager/v0.20261203.3 has nine: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks.
+Every kind of tool that a word without a model uses is built, and so are `corpus-read` and `corpus-critic`. Only the words with a model do not run: a word whose profile selects the builtin `invoke_llm`, and each word that starts one. They are refused before they run, with a message that names the word and says to put `AGENT_KERNEL_ENGINE=agent-kernel` before the command to run it on the Go engine while [the canary](#the-canary) is on. The release sdlc-manager/v0.20261203.3 has nine: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks.
 
 `caramel-oxide --version` names the commit that the program was built from when the build was told one, in the variable `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`), and otherwise says that it is a build of no named commit.
+
+## The canary
+
+While the canary is on, the words of one repository, mesh-intelligence/tpm, run on `caramel-oxide`, and all others on `agent-kernel`, the Go engine. A skill and a word's script start `agent-kernel` by its name as before. A small program has that name then, looks at the Git remote `origin` of the directory that the word is over, and starts the engine for it. What a word starts runs on the word's engine.
+
+Turn it on from a checkout that is at a commit of origin/main and unchanged. The command builds that commit, puts the Go engine's file aside, and gives its name to the program. With the canary on, it takes the new build:
+
+```bash
+git fetch origin && git switch --detach origin/main
+cargo xtask canary on --commit "$(git rev-parse HEAD)"
+```
+
+See where it stands, at any time and from any checkout of this repository. The command names the build, says which engine answers in a directory and why, and sums up the starts of each word: how many there were, how many did not exit with 0, how many a person sent to a named engine, and how long they took.
+
+```bash
+cargo xtask canary status --directory ../tpm
+cargo xtask canary status --since 2026-12-03T14:00:00Z    # count from there on
+```
+
+Turn it off. The Go engine's file is back as it was, with its time and its mode:
+
+```bash
+cargo xtask canary off
+```
+
+To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. A word with a model needs this in tpm:
+
+```bash
+AGENT_KERNEL_ENGINE=agent-kernel agent-kernel --profile ...     # or caramel-oxide
+```
+
+When nothing builds, one `mv` goes back by hand. It takes away the file that the Go engine's words run from, so one that runs at that moment may not find it for its children:
+
+```bash
+mv ~/.local/share/caramel-oxide-canary/agent-kernel ~/.local/bin/agent-kernel
+```
+
+An install of an air-apparent release puts the Go engine back under its name, and the canary is off with that. `status` says so, `on` puts that engine aside, and `off` leaves it in place.
+
+Both engines, the state `canary.json`, and the log `starts.jsonl` lie in `~/.local/share/caramel-oxide-canary`, and stay there when the canary goes off. `--prefix` names another directory than `~/.local`. The log has one line of JSON for each start: the time, the engine and its version, what chose it (`repository`, `word`, or `person`), the profile, the directory, the exit status or the signal, and the milliseconds it took. It holds nothing of the request, the outputs, or the environment. A child that an engine starts by itself runs on the same engine and has no line.
+
+The program exits with 125 when the engine that it chose cannot start, and says why. It never takes the other one instead.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

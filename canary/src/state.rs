@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! Which engines the canary has.
+//! Which engines the canary has, and whether it was turned on.
 
 use std::fs;
 use std::io;
@@ -16,6 +16,10 @@ use crate::engine::Engine;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct State {
+    /// Whether the canary was turned on and not off since. What the program's name
+    /// stands for can be another thing: an install of the Go engine takes the name.
+    #[serde(default)]
+    pub on: bool,
     /// The Go engine.
     pub agent_kernel: GoEngine,
     /// The Rust engine.
@@ -81,6 +85,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a directory");
         let path = dir.path().join("canary.json");
         let state = State {
+            on: true,
             agent_kernel: GoEngine {
                 version: "agent-kernel version 1".to_owned(),
             },

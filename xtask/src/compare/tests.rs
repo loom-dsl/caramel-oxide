@@ -6,12 +6,14 @@
 //! tests/compare.rs, which runs it.
 
 use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
 use super::engine::{Engine, Engines, Transition};
+use super::engines;
 use super::pairing::{self, Comparable, Compared, Subject};
 use super::record::{Exit, Recording, Run, Started};
 use super::suite::Outcome;
@@ -761,4 +763,49 @@ fn the_time_of_the_fixtures_is_noon() {
     let here = Circumstances::new(Path::new("/x"), leap, leap);
     assert_eq!(here.take_out("2024-02-29T12:00:00Z"), "<now>");
     assert!(leap < SystemTime::now());
+}
+
+#[test]
+fn the_go_engine_itself_is_compared_while_the_canary_is_on() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let root = dir.path().canonicalize().expect("it is there");
+    let prefix = ::canary::Prefix::new(root.join("prefix"));
+    let program = |path: &Path, says: &str| {
+        fs::create_dir_all(path.parent().expect("a directory")).expect("make it");
+        fs::write(path, format!("#!/bin/sh\necho '{says}'\n")).expect("write a program");
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("make it one");
+    };
+    let aside = prefix.engine(::canary::Engine::AgentKernel);
+    program(&aside, "agent-kernel version v1 (commit a, built b)");
+    // It would say that it is the Go engine, too.
+    let name = prefix.program();
+    program(
+        &name,
+        "agent-kernel version v1 (the canary of caramel-oxide)",
+    );
+    let other = root.join("caramel-oxide");
+    program(&other, "caramel-oxide version 1 (commit c)");
+    let link = root.join("link");
+    symlink(&name, &link).expect("link to the program");
+
+    let path = || Some(prefix.path().join("bin").into_os_string());
+    for named in [
+        vec![other.clone()],
+        vec![name.clone(), other.clone()],
+        vec![link, other.clone()],
+    ] {
+        let [first, second] = engines(&named, path()).expect("two engines");
+        assert_eq!(
+            (&first.program, first.version.as_str()),
+            (&aside, "agent-kernel v1")
+        );
+        assert_eq!(second.program, other);
+    }
+    let [_, second] = engines(&[other.clone(), name.clone()], None).expect("two engines");
+    assert_eq!(second.program, aside);
+
+    // With the canary off the engine under the name is the one.
+    fs::rename(&aside, &name).expect("put it back");
+    let [first, _] = engines(&[other], path()).expect("two engines");
+    assert_eq!(first.program, name);
 }

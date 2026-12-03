@@ -9,7 +9,7 @@ use std::process::Command;
 use crate::engine::Engine;
 
 /// The repository whose words run on caramel-oxide, in lower case.
-const ON_CARAMEL_OXIDE: &str = "mesh-intelligence/tpm";
+pub const ON_CARAMEL_OXIDE: &str = "mesh-intelligence/tpm";
 
 const HOST: &str = "github.com";
 const SCHEMES: [&str; 2] = ["https", "ssh"];
@@ -27,8 +27,7 @@ const ELSEWHERE: [&str; 3] = ["GIT_DIR", "GIT_COMMON_DIR", "GIT_CONFIG"];
 /// Returns the engine for a word over `directory`: caramel-oxide where its Git
 /// remote `origin` is mesh-intelligence/tpm, and the Go engine anywhere else, also
 /// where git can read no repository.
-#[must_use]
-pub fn engine_for(directory: &Path) -> Engine {
+pub(crate) fn engine_for(directory: &Path) -> Engine {
     match origin(directory) {
         Some(address) if is_on_caramel_oxide(&address) => Engine::CaramelOxide,
         _ => Engine::AgentKernel,

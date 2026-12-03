@@ -2140,6 +2140,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "canary",
  "caramel-oxide",
  "clap",
  "serde",
@@ -2147,6 +2148,7 @@ dependencies = [
  "serde_yaml",
  "sha2",
  "signal-hook",
+ "tempfile",
 ]
 
 [[package]]

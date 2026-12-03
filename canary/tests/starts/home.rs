@@ -49,6 +49,7 @@ impl Home {
             home.write_engine(engine, script);
         }
         let state = State {
+            on: true,
             agent_kernel: GoEngine {
                 version: version(Engine::AgentKernel),
             },

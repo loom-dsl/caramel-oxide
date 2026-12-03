@@ -6,7 +6,7 @@
 use std::fs;
 
 use canary::log::{Chooser, Exit};
-use canary::{Engine, NAMED};
+use canary::{Engine, NAMED, is_program};
 
 use super::home::{CANARY, Home, SAYS_ITS_NAME, TPM, facts, run, text};
 
@@ -65,4 +65,14 @@ fn a_state_that_cannot_be_read_leaves_the_result_as_it_is() {
     let start = home.only_start();
     assert_eq!(start.begun.version, None);
     assert_eq!(start.begun.engine, Engine::CaramelOxide);
+}
+
+#[test]
+fn the_program_is_told_from_what_it_starts() {
+    let home = Home::new(SAYS_ITS_NAME);
+    assert!(is_program(&home.prefix.program()).expect("it is there"));
+    for engine in Engine::ALL {
+        assert!(!is_program(&home.prefix.engine(engine)).expect("it is there"));
+    }
+    assert_eq!(home.starts(), [], "and nothing is started for it");
 }

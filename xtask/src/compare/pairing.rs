@@ -59,6 +59,9 @@ pub struct Comparable {
 /// What a run did, as far as it is compared.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Did {
+    /// None for a run that made no transition. agent-kernel writes a trace for a
+    /// profile that it only checks or refuses, and caramel-oxide writes a record
+    /// for a run alone.
     transitions: Option<Vec<Transition>>,
     report: String,
     ending: Vec<String>,
@@ -85,7 +88,7 @@ impl Comparable {
                 .as_deref()
                 .map(|text| here.take_out(text)),
             did: Did {
-                transitions: run.transitions,
+                transitions: run.transitions.filter(|made| !made.is_empty()),
                 report: here.take_out(&run.report),
                 ending: run.ending,
                 exit: run.exit,

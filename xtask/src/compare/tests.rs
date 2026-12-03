@@ -157,6 +157,20 @@ fn each_kind_of_difference_is_found_and_named() {
 }
 
 #[test]
+fn a_check_is_the_same_whether_its_engine_wrote_a_file_for_it_or_none() {
+    let checked = |transitions| {
+        let mut run = run("{}");
+        run.started.arguments.push("--validate-config".to_owned());
+        run.transitions = transitions;
+        run
+    };
+    assert_eq!(
+        differences(vec![checked(Some(Vec::new()))], vec![checked(None)]),
+        [None]
+    );
+}
+
+#[test]
 fn a_difference_far_into_a_long_line_is_shown() {
     let mut other = run("{}");
     let long = "x".repeat(5000);

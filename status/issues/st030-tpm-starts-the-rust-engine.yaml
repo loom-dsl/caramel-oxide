@@ -8,7 +8,8 @@ issues:
     title: A small program starts the engine that the repository calls for
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed
   mesh-intelligence/caramel-oxide#232:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/232
     title: caramel-oxide names its commit, and the engine for a word with a model

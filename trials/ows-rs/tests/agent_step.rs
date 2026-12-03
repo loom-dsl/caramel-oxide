@@ -13,7 +13,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ows_trial::{Agent, Document, Replies, Run, Runner};
+use ows_trial::{Agent, Document, Replies, Run, Runner, Settings};
 use serde_json::{Value, json};
 use support::{Answer, Stub, until};
 use tempfile::TempDir;
@@ -46,8 +46,10 @@ impl Trial {
         let dir = TempDir::new().unwrap();
         let runner = Runner::open(
             &dir.path().join("runs.db"),
-            Vec::new(),
-            Some(Agent::new("trial-runner", replies.clone())),
+            Settings {
+                agent: Some(Agent::new("trial-runner", replies.clone())),
+                ..Settings::default()
+            },
         )
         .unwrap();
         Self {

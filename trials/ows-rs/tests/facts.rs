@@ -395,3 +395,170 @@ async fn the_log_of_task_names_grows_until_it_is_taken() {
     assert_eq!(runtime.take_task_order().len(), 3);
     assert!(runtime.take_task_order().is_empty());
 }
+
+#[tokio::test]
+async fn a_retry_whose_count_is_spent_ends_well_unless_the_catch_raises() {
+    let stub = Stub::serve().await;
+    stub.set("/busy", Answer::With(503, json!({})));
+    let runtime = runtime(Arc::new(InMemoryExecutionStore::new()));
+    let attempt = |limit: &str, handler: &str| {
+        format!(
+            r#"
+do:
+  - attempt:
+      try:
+        - call:
+            call: http
+            with: {{ method: get, endpoint: '${{ $context.stub + "/busy" }}' }}
+      catch:
+        errors: {{ with: {{ status: 503 }} }}
+        retry: {{ delay: {{ milliseconds: 10 }}, limit: {limit} }}
+{handler}
+"#
+        )
+    };
+    let input = json!({"stub": stub.url});
+
+    let silent = attempt("{ attempt: { count: 2 } }", "");
+    let silent = workflow(&runtime, "silent", &silent);
+    let ended = runtime.run(silent, input.clone()).await;
+    assert_eq!(ended.unwrap(), input, "the task ends well, with its input");
+    assert_eq!(stub.bodies("/busy").len(), 3);
+
+    let raises = "        do: [ { spent: { raise: { error: \
+                  { type: 'https://example.com/spent', status: 504, title: Spent } } } } ]";
+    let raises = attempt("{ attempt: { count: 2 } }", raises);
+    let raises = workflow(&runtime, "raises", &raises);
+    let ended = runtime.run(raises, input.clone()).await;
+    assert_eq!(ended.unwrap_err().problem.status, 504);
+    assert_eq!(stub.bodies("/busy").len(), 6);
+
+    // A limit of time is no limit, and no count is no retry.
+    let timed = attempt("{ duration: { seconds: 1 } }", "");
+    let timed = workflow(&runtime, "timed", &timed);
+    runtime.run(timed, input).await.unwrap();
+    assert_eq!(stub.bodies("/busy").len(), 7);
+}
+
+#[tokio::test]
+async fn the_whole_response_of_an_http_call_holds_its_bearer_token() {
+    let stub = Stub::serve().await;
+    let store = SqliteExecutionStore::in_memory().unwrap();
+    let runtime = Runtime::builder()
+        .with_store(Arc::new(store.clone()))
+        .with_secrets([("token".to_string(), "the-token".to_string())])
+        .with_policy(RuntimePolicy {
+            allow_network: true,
+            ..RuntimePolicy::default()
+        })
+        .build()
+        .unwrap();
+    for (output, holds) in [("content", false), ("response", true)] {
+        let workflow = workflow(
+            &runtime,
+            output,
+            &format!(
+                r"
+use: {{ secrets: [token] }}
+do:
+  - call:
+      call: http
+      with:
+        method: get
+        output: {output}
+        endpoint:
+          uri: ${{ $context.stub }}
+          authentication: {{ bearer: {{ token: '${{ $secrets.token }}' }} }}
+"
+            ),
+        );
+        let answer = runtime.run(workflow, json!({"stub": stub.url})).await;
+        assert_eq!(answer.unwrap().to_string().contains("the-token"), holds);
+    }
+}
+
+#[tokio::test]
+async fn an_authentication_the_document_names_is_not_used() {
+    let stub = Stub::serve().await;
+    let runtime = runtime(Arc::new(InMemoryExecutionStore::new()));
+    let workflow = workflow(
+        &runtime,
+        "named",
+        r"
+use:
+  authentications:
+    account: { bearer: { token: the-token } }
+do:
+  - call:
+      call: http
+      with:
+        method: get
+        output: response
+        endpoint:
+          uri: ${ $context.stub }
+          authentication: { use: account }
+",
+    );
+    let answer = runtime.run(workflow, json!({"stub": stub.url})).await;
+    let request = answer.unwrap()["request"].clone();
+    assert_eq!(request["headers"], json!({}), "the call is sent without it");
+}
+
+#[tokio::test]
+async fn the_expressions_are_a_part_of_jq() {
+    let runtime = Runtime::builder().build().unwrap();
+    let mut refused = Vec::new();
+    let expressions = [
+        // Taken, and wrong: jq answers 5 and ows-rs 1, since `..` is `.` to it.
+        "[..] | length",
+        // What the trial's documents use.
+        ".list | length",
+        "[.list[] | select(. > 1)]",
+        "(.none // []) | length",
+        "{a: .list[0]} + {b: 2}",
+        ".text | split(\" \") | join(\"-\")",
+        "if .list[0] == 1 then \"one\" else \"more\" end",
+        // More of jq 1.6, which DSL 1.0.3 names as its expression language.
+        ". as $x | $x.text",
+        ".none[]?",
+        ".list[0:1]",
+        "any(.list[]; . > 1)",
+        "reduce .list[] as $n (0; . + $n)",
+        "try error(\"x\") catch 1",
+        "def f: 1; f",
+        ".list | sort",
+        ".list | max",
+        ".list | unique",
+        ".list | tojson",
+        "to_entries",
+        "with_entries(.)",
+        "del(.text)",
+        ".text | test(\"a\")",
+        ".text | gsub(\"a\"; \"b\")",
+        ".list | index(1)",
+        "now",
+        "@json",
+        ".list[0] = 2",
+    ];
+    for (number, expression) in expressions.iter().enumerate() {
+        let definition = json!({
+            "document": {
+                "dsl": "1.0.3", "namespace": "facts",
+                "name": format!("expression-{number}"), "version": "0.1.0",
+            },
+            "do": [{"one": {"set": {"value": format!("${{ {expression} }}")}}}],
+        });
+        let definition = ows_dsl::from_json(&definition.to_string()).unwrap();
+        let input = json!({"list": [1, 2], "text": "a b"});
+        let ran = match runtime.register_definition(&definition) {
+            Ok(workflow) => runtime.run(workflow, input).await,
+            Err(error) => Err(error),
+        };
+        match ran {
+            Ok(output) if number == 0 => assert_eq!(output["value"], 1),
+            Ok(_) => {}
+            Err(_) => refused.push(*expression),
+        }
+    }
+    assert_eq!(refused, expressions[7..], "the expressions ows-rs refuses");
+}

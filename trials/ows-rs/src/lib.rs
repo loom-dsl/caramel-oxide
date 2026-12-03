@@ -10,8 +10,10 @@
 pub mod agent;
 pub mod replies;
 pub mod runner;
+pub mod secrets;
 pub mod store;
 
 pub use agent::Agent;
 pub use replies::{Replies, Reply};
-pub use runner::{Document, Run, Runner};
+pub use runner::{Document, Run, Runner, Settings};
+pub use secrets::SecretFiles;

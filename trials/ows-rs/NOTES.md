@@ -46,3 +46,22 @@ What the runner does, on one host with a stub intake that answers as the operato
 What the operator and the agent do with an item sent twice, and with a reply the runner refuses or misses, is for st012's runs on the cluster.
 
 `ows-rs` raises its standard errors under the addresses of DSL 1.1.0, such as `https://open-workflow-specification.org/spec/1.0.0/errors/timeout`, for a document of 1.0.3 too. The dsl-reference of 1.0.3 has `https://serverlessworkflow.io/spec/1.0.0/errors/timeout`. A `catch` that selects by type and is written to 1.0.3 does not match, so the trial's documents select by status.
+
+## st011: an agent's lifecycle (2026-12-02)
+
+**A document alone creates, awaits, and deletes an agent**, with the language's HTTP call to the Kubernetes API and no function of the program's. On kind, beside air-apparent's operator at 7b66333cb, the runner's pod created one Agent, saw it Ready for generation 1, and deleted it, once at the end of its work and once after a catch. The operator had made a Service and a ConfigMap for it, and both were gone (`kind.sh lifecycle`, against Kubernetes 1.36.1). The runner's service account may create, read, and delete Agents in its namespace, and the script asks the API that it may do nothing else it tried.
+
+| As read | As run | Shown by |
+| --- | --- | --- |
+| The HTTP client trusts the authorities compiled into it and takes no other. The trial crate can have cargo build that client with the host's authorities too. | Held, and it is enough. The crate names reqwest's feature `rustls-tls-native-roots`, cargo builds one reqwest for the program, and `SSL_CERT_FILE` in the pod names the service account's `ca.crt`. `ows-rs` is unchanged and no proxy is needed. Without the variable, or with another authority, no request is made. | `lifecycle::the_apis_certificate_is_checked_and_the_token_is_asked_for`, `kind.sh lifecycle` |
+| The token is read once, when a run starts. | Held, and again when a run is resumed. The cluster asks for the token to be replaced after an hour and accepts it for a year, which is the API server's default and can be turned off. So a run of more than an hour goes on here, and on a cluster with the default off it would not. | `lifecycle::an_agent_is_created_awaited_used_and_deleted`, and the claims of a token kind gave a pod |
+| A retry needs a count, and a limit of time is never read. | Held. Also, a retry whose count is spent ends the task well, with the task's input as its output, unless the `catch` has a `do` that raises. The trial's document raises there. | `facts::a_retry_whose_count_is_spent_ends_well_unless_the_catch_raises` |
+| A task agent is Ready once the operator can take items for it, before any pod of it exists. | Held. Its Ready condition has the reason `IntakeServing`, and it had no pod, Job, or Deployment in either run. | `kind.sh lifecycle` |
+| A repeated create answers 409 and a repeated delete 404, each an error with that status. | Held. Each has a `catch` of its own, with no `do`, and the run goes on. | `lifecycle::a_resumed_run_passes_over_a_repeated_create_and_a_repeated_delete` |
+
+Found beside them:
+
+- **The expressions are a part of jq, and one is wrong.** `ows-rs` has an expression engine of its own, about 2,500 lines, with no `as`, `?`, slice, `reduce`, `any`, `sort`, `to_entries`, `tojson`, regular expression, or assignment. DSL 1.0.3 names jq 1.6 or later. Most documents can be written around it: the trial's uses `//` for `?` and `$input` for `as`. A document it cannot take is refused when it is loaded or when it runs, with one exception found: `..` is taken as `.`, so `[..] | length` is 1 for a value jq counts 5 in (`facts::the_expressions_are_a_part_of_jq`).
+- **`output: response` puts the bearer token into the workflow's data.** The response it gives holds the request's headers, so a checkpoint writes the token to the store. The trial's documents use the content only (`facts::the_whole_response_of_an_http_call_holds_its_bearer_token`).
+- **A `catch` costs its checkpoints.** One `try` around several steps is one task of the top level, so a resumed run repeats all of them. That is why the create has to count a 409 as done.
+- **The same task twice is written twice.** The document reads and deletes the Agent by the same long address, written out in each task. An authentication the document names under `use.authentications` is ignored, and the call is sent without it, so the token is written in each task too (`facts::an_authentication_the_document_names_is_not_used`).

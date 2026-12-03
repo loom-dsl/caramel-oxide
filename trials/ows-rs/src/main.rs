@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use ows_trial::{Agent, Replies, Runner};
+use ows_trial::{Agent, Replies, Runner, SecretFiles, Settings};
 use serde_json::Value;
 use tokio::net::TcpListener;
 
@@ -42,6 +42,10 @@ enum Command {
         /// A host the document may call by HTTP. Without one it may call none.
         #[arg(long = "allow-host", value_name = "HOST")]
         allowed_hosts: Vec<String>,
+        /// A secret the document may name, and the file it is read from when a
+        /// run starts.
+        #[arg(long = "secret", value_name = "NAME=FILE", value_parser = secret)]
+        secrets: Vec<(String, PathBuf)>,
         /// The address to take the replies of agents on. Without one a document
         /// cannot call the function `agent`.
         #[arg(long, value_name = "ADDRESS:PORT")]
@@ -68,6 +72,7 @@ async fn main() -> ExitCode {
         input,
         store,
         allowed_hosts,
+        secrets,
         listen,
         root,
     } = Cli::parse().command;
@@ -76,7 +81,12 @@ async fn main() -> ExitCode {
             Some(address) => Some(take_replies(address, &root).await?),
             None => None,
         };
-        let runner = Runner::open(&store, allowed_hosts, agent)?;
+        let settings = Settings {
+            allowed_hosts,
+            secrets: SecretFiles(secrets.into_iter().collect()),
+            agent,
+        };
+        let runner = Runner::open(&store, settings)?;
         run(&runner, &document, &input).await
     };
     match ran.await {
@@ -85,6 +95,15 @@ async fn main() -> ExitCode {
             eprintln!("ows-trial: {error:#}");
             ExitCode::from(2)
         }
+    }
+}
+
+fn secret(argument: &str) -> Result<(String, PathBuf), String> {
+    match argument.split_once('=') {
+        Some((name, file)) if !name.is_empty() && !file.is_empty() => {
+            Ok((name.to_string(), PathBuf::from(file)))
+        }
+        _ => Err("a secret is NAME=FILE".to_string()),
     }
 }
 

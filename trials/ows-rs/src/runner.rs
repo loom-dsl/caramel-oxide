@@ -17,6 +17,7 @@ use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 
 use crate::agent::Agent;
+use crate::secrets::SecretFiles;
 use crate::store::AnnouncingStore;
 
 /// A workflow document the runtime has checked and holds ready to run.
@@ -56,6 +57,17 @@ impl Run {
     }
 }
 
+/// What a runner gives its documents.
+#[derive(Default)]
+pub struct Settings {
+    /// The hosts a document may call by HTTP. It may call no other.
+    pub allowed_hosts: Vec<String>,
+    /// The secrets a document may name.
+    pub secrets: SecretFiles,
+    /// The function `agent`. Without one a document cannot call an agent.
+    pub agent: Option<Agent>,
+}
+
 /// One `ows-rs` runtime over one `SQLite` store.
 ///
 /// The runner keeps one runtime for all its runs. A runtime holds its built-in
@@ -70,24 +82,24 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// Opens the store at `store`, creating it if it is absent. A document may
-    /// call the hosts of `allowed_hosts` by HTTP, and no other. It may call the
-    /// function `agent` when the runner has one.
+    /// Opens the store at `store`, creating it if it is absent.
     ///
     /// # Errors
     ///
     /// The store cannot be opened, or the runtime refuses its configuration.
-    pub fn open(
-        store: &Path,
-        allowed_hosts: Vec<String>,
-        agent: Option<Agent>,
-    ) -> anyhow::Result<Self> {
+    pub fn open(store: &Path, settings: Settings) -> anyhow::Result<Self> {
+        let Settings {
+            allowed_hosts,
+            secrets,
+            agent,
+        } = settings;
         let store = SqliteExecutionStore::open(store)
             .map_err(described)
             .with_context(|| format!("open the store {}", store.display()))?;
         let (announcing, ids) = AnnouncingStore::new(store.clone());
         let mut builder = Runtime::builder()
             .with_store(Arc::new(announcing))
+            .with_secret_resolver(Arc::new(secrets))
             .with_policy(RuntimePolicy {
                 // With the network allowed, an empty list of hosts allows all.
                 allow_network: !allowed_hosts.is_empty(),

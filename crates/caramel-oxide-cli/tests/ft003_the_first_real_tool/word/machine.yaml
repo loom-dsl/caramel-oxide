@@ -1,0 +1,23 @@
+kind: machine
+schema_version: 1
+name: two-scripts
+purpose: Runs two scripts, the second only when the first has succeeded.
+external_labels: [seed]
+initial_state: Idle
+budget: {command_timeout: 1h, max_iterations: 10}
+states:
+  - {name: Idle, meaning: Nothing has run.}
+  - {name: One, meaning: The first script runs.}
+  - {name: Two, meaning: The second script runs.}
+  - {name: Done, run_status: succeeded, meaning: Both have succeeded.}
+  - {name: Refused, run_status: failed, meaning: One has failed.}
+terminal_states: [Done, Refused]
+signals: [{name: Seed}, {name: Ran}, {name: Broke}, {name: CommandError}]
+transitions:
+  - {state: Idle, signal: Seed, next: One, action: first, summary: true}
+  - {state: One, signal: Ran, next: Two, action: second}
+  - {state: One, signal: Broke, next: Refused}
+  - {state: One, signal: CommandError, next: Refused}
+  - {state: Two, signal: Ran, next: Done}
+  - {state: Two, signal: Broke, next: Refused}
+  - {state: Two, signal: CommandError, next: Refused}

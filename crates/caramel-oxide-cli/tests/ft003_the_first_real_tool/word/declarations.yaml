@@ -1,0 +1,43 @@
+kind: tool-declaration
+schema_version: 1
+unit: two-scripts
+imports: [types.yaml]
+tools:
+  - name: first
+    type: exec
+    binary: sh
+    args: [-c]
+    argv:
+      - {field: first, positional: true, source: $from(seed).first}
+    description: Runs the first script.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message<two-scripts-types.Scripts>
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: the script, description: What the script does.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: second
+    type: exec
+    binary: sh
+    args: [-c]
+    argv:
+      - {field: second, positional: true, source: $from(seed).second, optional: true, default: ":"}
+    description: Runs the second script, or nothing.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message<two-scripts-types.Scripts>
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: the script, description: What the script does.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}

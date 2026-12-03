@@ -23,6 +23,9 @@ const PROFILE: &str = "--profile";
 const DIRECTORY: &str = "--directory";
 const CHECK_ONLY: &str = "--validate-config";
 
+/// What the last line of standard error begins with when a run came to its end.
+const ENDED: &str = "final machine state: ";
+
 /// How many characters of a text a difference shows.
 const SHOWN: usize = 160;
 
@@ -59,6 +62,9 @@ pub struct Comparable {
 /// What a run did, as far as it is compared.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Did {
+    /// None for a run that made no transition. agent-kernel writes a trace for a
+    /// profile that it only checks or refuses, and caramel-oxide writes a record
+    /// for a run alone.
     transitions: Option<Vec<Transition>>,
     report: String,
     ending: Vec<String>,
@@ -85,7 +91,7 @@ impl Comparable {
                 .as_deref()
                 .map(|text| here.take_out(text)),
             did: Did {
-                transitions: run.transitions,
+                transitions: run.transitions.filter(|made| !made.is_empty()),
                 report: here.take_out(&run.report),
                 ending: run.ending,
                 exit: run.exit,
@@ -195,6 +201,9 @@ fn only_on(here: &str, not_here: &str, run: &Comparable) -> String {
 
 /// The first difference between two runs: what they were asked, then the
 /// transitions, the report, the last two lines of standard error, and the exit.
+///
+/// A run that came to its end made a transition. Where neither engine's is kept,
+/// nothing was compared, and that is no proof that they are the same.
 fn difference(one: &Comparable, other: &Comparable, names: &[String; 2]) -> Option<String> {
     let say = |what: &str, one: &str, other: &str| {
         let at = one
@@ -270,7 +279,9 @@ fn difference(one: &Comparable, other: &Comparable, names: &[String; 2]) -> Opti
     if one.exit != other.exit {
         return say("the exit", &shown(one.exit), &shown(other.exit));
     }
-    None
+    let ended = one.ending.iter().any(|line| line.starts_with(ENDED));
+    (ended && one.transitions.is_none())
+        .then(|| "the transitions: none kept on either engine, of a run that ended".to_owned())
 }
 
 fn shown(exit: Option<Exit>) -> String {

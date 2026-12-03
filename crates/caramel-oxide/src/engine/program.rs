@@ -93,6 +93,9 @@ pub enum EngineError {
         /// The builtin it is.
         init: String,
     },
+    /// An action names a tool that the profile does not select.
+    #[error("the machine's action {0} is no tool of the profile")]
+    Action(String),
     /// The machine has no limit, or one that bounds nothing (R-MACH-013).
     #[error("the machine's budget has no {0} that bounds a run")]
     Budget(&'static str),
@@ -467,7 +470,7 @@ fn tool(name: &str, tools: &BTreeMap<&str, ToolId>) -> Result<ToolId, EngineErro
     tools
         .get(name)
         .copied()
-        .ok_or(Incomplete("tool for one of its actions"))
+        .ok_or_else(|| EngineError::Action(name.to_owned()))
 }
 
 /// Returns the machine's terminal states, each with its status.

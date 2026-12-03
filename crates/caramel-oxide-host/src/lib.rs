@@ -6,8 +6,9 @@
 //! The core performs no I/O (ARCHITECTURE decision 1). It hands out an effect
 //! as data, and this crate performs it on tokio and gives back how it ended,
 //! which the core reads. The host decides nothing that the declaration did not
-//! state. [`exec`] runs the program of an exec tool, and [`rest`] sends the request
-//! of a REST tool (srd024-the-tool-kinds R1, R5).
+//! state. [`Host`] takes a run from its first effect to its end, [`exec`] runs
+//! the program of an exec tool, and [`rest`] sends the request of a REST tool
+//! (srd024-the-tool-kinds R1, R5).
 
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
@@ -16,6 +17,8 @@
 mod bounds;
 pub mod exec;
 pub mod rest;
+mod run;
 
+pub use run::{Host, Progress, RunError};
 /// What a command interrupts an effect in flight with.
 pub use tokio_util::sync::CancellationToken;

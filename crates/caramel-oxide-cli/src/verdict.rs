@@ -5,7 +5,8 @@
 //! written to standard output in R3.3's order, its I/O errors and unresolved
 //! references reported on standard error, the references in the order of
 //! their files and spans, and the exit status (srd018-the-verdict R3, R4).
-//! `caramel run` checks its profile in the same way before it runs it.
+//! `caramel run` and `caramel-oxide` check their profile in the same way before
+//! they run it.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -66,13 +67,13 @@ pub(crate) fn run(arguments: &Check) -> Status {
         roots,
         paths,
     } = arguments;
-    checked(paths, roots, *format, Stream::Output)
+    checked(paths, roots, *format, Stream::Output, report)
         .err()
         .unwrap_or(Status::Clean)
 }
 
 /// Loads and checks the set that `paths` name. The findings of a set that is
-/// refused go to `stream` in `format`, and each error to standard error.
+/// refused go to `stream` in `format`, and each error to `report`.
 ///
 /// # Errors
 ///
@@ -83,6 +84,7 @@ pub(crate) fn checked(
     roots: &Roots,
     format: Format,
     stream: Stream,
+    report: fn(&str),
 ) -> Result<Checked<DocumentSet>, Status> {
     let Loaded {
         set,
@@ -160,11 +162,17 @@ pub(crate) fn standard_output() -> io::Result<impl Write + IsTerminal> {
     Ok(io::stdout())
 }
 
-/// Writes one message to standard error.
+/// Writes one message of `caramel` to standard error.
 pub(crate) fn report(message: &str) {
+    say(&format!("{PREFIX}: {message}"));
+}
+
+/// Writes one line to standard error, at once, so that another process which
+/// writes there too does not cut it.
+pub(crate) fn say(line: &str) {
     // Best effort: when standard error cannot be written, nothing is left to
-    // tell, and the exit status still says the run did not finish.
-    let _ = writeln!(io::stderr(), "{PREFIX}: {message}");
+    // tell, and the exit status still says how the command ended.
+    let _ = io::stderr().write_all(format!("{line}\n").as_bytes());
 }
 
 /// The message for a named path that could not be read or listed.

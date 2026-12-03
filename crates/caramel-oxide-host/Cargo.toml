@@ -23,12 +23,12 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"]
 # file on the PATH may be run.
 rustix = { version = "=1.1.6", features = ["fs", "process"] }
 thiserror = "=2.0.20"
-# The async runtime of the host (technology_choices, async runtime).
-tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process", "time"] }
+# The async runtime of the host (technology_choices, async runtime). `signal`
+# takes SIGINT and SIGTERM, which cancel a run.
+tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process", "rt", "signal", "time"] }
 # CancellationToken, by which the command interrupts an effect in flight (the
 # Rust style constitution, standard_crates).
 tokio-util = { version = "=0.7.20", default-features = false }
 
 [dev-dependencies]
 tempfile = "=3.27.0"
-tokio = { version = "=1.54.1", features = ["rt"] }

@@ -7,6 +7,12 @@ context:
   horizon: 2026-10-19..2027-07-04
   architecture:
     - grader
+  plan:
+    - in001-reliable-agents
+  ideas:
+    - text: Show a customer how an agent was evaluated.
+      date: "2026-10-19"
+      source: A review with the first team
 problem: |-
   Teams cannot show that an agent works before it is deployed.
 goals:

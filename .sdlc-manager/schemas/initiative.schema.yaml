@@ -30,6 +30,8 @@ properties:
       relates_to: {$ref: common.schema.yaml#/$defs/references}
       duplicates: {$ref: common.schema.yaml#/$defs/reference}
       architecture: {$ref: common.schema.yaml#/$defs/references}
+      plan: {$ref: common.schema.yaml#/$defs/plan}
+      ideas: {$ref: common.schema.yaml#/$defs/ideas}
     additionalProperties: false
   problem: {$ref: common.schema.yaml#/$defs/text}
   goals: {$ref: common.schema.yaml#/$defs/goals}

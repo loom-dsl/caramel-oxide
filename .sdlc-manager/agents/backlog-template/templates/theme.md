@@ -12,6 +12,12 @@ authors: your-tracker-username
 - horizon: 2026-10-19..2027-07-04
 - architecture:
   1. grader
+- plan:
+  1. in001-reliable-agents
+- ideas:
+  1. - text: Show a customer how an agent was evaluated.
+     - date: "2026-10-19"
+     - source: A review with the first team
 
 <!-- field: problem -->
 ## Problem

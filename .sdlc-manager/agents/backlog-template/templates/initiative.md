@@ -13,6 +13,12 @@ authors: your-tracker-username
 - parent: th001-dependable-agents
 - architecture:
   1. grader
+- plan:
+  1. ep001-agent-evaluation
+- ideas:
+  1. - text: Compare two agents on one rubric.
+     - date: "2026-10-19"
+     - source: A review with the first team
 
 <!-- field: problem -->
 ## Problem

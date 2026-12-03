@@ -36,7 +36,7 @@ const WORDS: &str = ".sdlc-manager/agents";
 const CORE: &str = ".sdlc-manager/agent-core";
 
 /// How many words the release has, so a listing that finds none is no pass.
-const COUNT: usize = 84;
+const COUNT: usize = 88;
 
 /// What begins a parameter reference (R-MACH-008).
 const REFERENCE: &str = "$param(";

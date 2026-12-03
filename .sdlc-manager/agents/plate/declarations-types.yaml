@@ -1,0 +1,58 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types the plate's declarations read and emit (srd049).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-plate-declarations-types
+types:
+  - name: RequestInput
+    schema:
+      type: object
+      properties:
+        format: {description: 'text, the default, or json.'}
+        today: {description: 'The day the plate is made for, YYYY-MM-DD; today when absent.'}
+        others: {description: '"false" leaves the other programs out.'}
+  - name: Request
+    schema:
+      type: object
+      required: [format, today, others]
+      properties:
+        format: {description: 'text, the list a person reads, or json, the facts behind it.', type: string}
+        today: {description: 'The day the plate is made for, YYYY-MM-DD; empty is today.', type: string}
+        others: {description: '"false" leaves the other programs out, as a run for one of them does.', type: string}
+  - name: ReadInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'plate_request''s output, as JSON.', type: string}
+        registry: {description: 'registry_read''s output, as JSON.', type: string}
+  - name: Program
+    schema:
+      description: One program's plate.
+      type: object
+      required: [system, today, sprint, threads, waiting, queued, idle, finished, debt, notes]
+      properties:
+        system: {description: 'The system repository, owner/name.', type: string}
+        today: {type: string}
+        sprint: {description: 'The running sprint''s name, its last day, and its length in days; its name is empty when the road map has none.', type: object}
+        threads:
+          description: 'Each thread with work under way: its id, kind, title, repository, parent, whether it is agreed and in the sprint, its slice, and its next step.'
+          type: array
+          items: {type: object}
+        waiting: {description: The documents not yet agreed and not under way., type: array, items: {type: object}}
+        queued: {description: 'The documents whose issues are filed and none is begun: none is closed, taken, or in the sprint.', type: array, items: {type: object}}
+        idle: {description: The agreed documents no issue names., type: array, items: {type: object}}
+        finished: {description: The documents whose every slice is done and which nobody closed., type: array, items: {type: object}}
+        debt:
+          description: 'Each repository''s open issues under no thread, and its defects and untriaged issues older than one sprint, with the oldest.'
+          type: array
+          items: {type: object}
+        other_programs: {description: The other programs' system repositories control/program.yaml names., type: array, items: {type: string}}
+        notes: {description: 'What could not be read, and why.', type: array, items: {type: string}}
+  - name: Plate
+    schema:
+      type: object
+      required: [programs, notes]
+      properties:
+        programs: {description: 'Each program''s plate, this one first.', type: array, items: {type: object}}
+        notes: {description: 'Each other program that could not be read, and why.', type: array, items: {type: string}}

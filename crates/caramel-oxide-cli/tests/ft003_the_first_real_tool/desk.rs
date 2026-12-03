@@ -10,16 +10,17 @@ use std::process::{Command, Output};
 
 use tempfile::TempDir;
 
-/// The word as it stands, which runs the two scripts of its request.
-const WORD: &str = concat!(
+/// Where the words are as they stand: `word`, which runs the two scripts of its
+/// request, and `parent`, which runs that word.
+const WORDS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/tests/ft003_the_first_real_tool/word"
+    "/tests/ft003_the_first_real_tool"
 );
 
 /// A file that a script makes when it runs.
 pub const MADE: &str = "made";
 
-/// A directory with a copy of the word in `word`, whose files a test may change.
+/// A directory with a copy of each word, whose files a test may change.
 pub struct Desk {
     directory: TempDir,
 }
@@ -36,11 +37,14 @@ impl Desk {
         let desk = Self {
             directory: TempDir::new().expect("a temporary directory"),
         };
-        fs::create_dir(desk.path("word")).expect("the word's directory");
-        for entry in fs::read_dir(WORD).expect("the word is there") {
-            let file = entry.expect("it can be listed").path();
-            let name = file.file_name().expect("a file has a name");
-            fs::copy(&file, desk.path("word").join(name)).expect("it can be copied");
+        for word in ["word", "parent"] {
+            fs::create_dir(desk.path(word)).expect("the word's directory");
+            let files = fs::read_dir(Path::new(WORDS).join(word));
+            for entry in files.expect("the word is there") {
+                let file = entry.expect("it can be listed").path();
+                let name = file.file_name().expect("a file has a name");
+                fs::copy(&file, desk.path(word).join(name)).expect("it can be copied");
+            }
         }
         desk
     }

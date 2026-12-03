@@ -4,10 +4,8 @@
 //! exec as real processes: every way a program can end, in small shell scripts
 //! (srd024-the-tool-kinds R1.5 to R1.10, srd023-the-run R1.9).
 
-use std::ffi::OsString;
-use std::fs::File;
-use std::future::Future;
-use std::io::{ErrorKind, Read};
+mod support;
+
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,21 +14,11 @@ use std::time::Duration;
 use caramel_oxide::engine::exec::{ExecEnd, ExecRequest, Precondition, StartError};
 use caramel_oxide_host::CancellationToken;
 use caramel_oxide_host::exec::{ExecHost, Interrupted};
+use support::{HANG_GUARD, Mark, environment, install, interrupted, text_of};
 use tempfile::TempDir;
-use tokio::net::unix::pipe;
-
-/// Bounds every wait that no test is about.
-const HANG_GUARD: Duration = Duration::from_secs(300);
 
 /// The time limit of a test about the time limit.
 const LIMIT: Duration = Duration::from_secs(1);
-
-/// Returns the test's own environment without git's variables, which a hook
-/// that runs the tests may set, and with git's words in English.
-fn environment() -> Vec<(OsString, OsString)> {
-    let ours = std::env::vars_os().filter(|(name, _)| !name.to_string_lossy().starts_with("GIT_"));
-    ours.chain([("LC_ALL".into(), "C".into())]).collect()
-}
 
 fn host(workspace: impl Into<PathBuf>) -> ExecHost {
     ExecHost::new(workspace, environment())
@@ -54,6 +42,13 @@ fn request(program: &str, arguments: &[&str]) -> ExecRequest {
 
 fn sh(script: &str) -> ExecRequest {
     request("sh", &["-c", script, "sh"])
+}
+
+/// Returns a request whose script holds the mark as its descriptor 3 and has said
+/// so in it.
+fn held_by(mark: &Mark, script: &str) -> ExecRequest {
+    let script = format!("exec 3> \"$1\"; echo started >&3; {script}");
+    request("sh", &["-c", &script, "sh", &mark.path()])
 }
 
 fn in_git_repo(request: ExecRequest) -> ExecRequest {
@@ -85,102 +80,6 @@ fn refused(path: impl Into<String>, reason: &str) -> StartError {
         path: path.into(),
         reason: reason.to_owned(),
     }
-}
-
-/// Writes an executable file. A process of its own writes it, because a file
-/// that is open for writing here could be held by a process another test
-/// starts, and the system runs no such file.
-fn install(file: &Path, text: &str) -> String {
-    let script = r#"printf '%s' "$2" > "$1" && chmod 755 "$1""#;
-    let mut sh = Command::new("sh");
-    let status = sh.args(["-c", script, "sh"]).arg(file).arg(text).status();
-    assert!(status.expect("sh runs").success(), "{}", file.display());
-    text_of(file)
-}
-
-fn text_of(path: &Path) -> String {
-    path.to_str().expect("a path in UTF-8").to_owned()
-}
-
-/// A named pipe that the processes of a tool hold open, so that its end is the
-/// end of the last one.
-struct Mark {
-    directory: TempDir,
-    /// Does not block. It is read again and again, because macOS does not wake
-    /// a reader that waits for the end of a named pipe.
-    reader: File,
-    /// Holds the pipe open until the tool's processes do.
-    writer: Option<pipe::Sender>,
-}
-
-impl Mark {
-    fn new() -> Self {
-        let directory = TempDir::new().expect("a directory");
-        let path = directory.path().join("mark");
-        let made = Command::new("mkfifo").arg(&path).status();
-        assert!(made.expect("mkfifo runs").success());
-        let options = pipe::OpenOptions::new();
-        let reader = options.open_receiver(&path).expect("a reader");
-        Self {
-            reader: reader.into_nonblocking_fd().expect("a reader").into(),
-            writer: Some(options.open_sender(&path).expect("a writer")),
-            directory,
-        }
-    }
-
-    fn path(&self) -> String {
-        text_of(&self.directory.path().join("mark"))
-    }
-
-    /// Returns a request whose script holds the mark as its descriptor 3 and
-    /// has said so in it.
-    fn held_by(&self, script: &str) -> ExecRequest {
-        let script = format!("exec 3> \"$1\"; echo started >&3; {script}");
-        request("sh", &["-c", &script, "sh", &self.path()])
-    }
-
-    async fn started(&mut self) {
-        let mut read = Vec::new();
-        while !read.ends_with(b"started\n") {
-            self.read(&mut read).await;
-        }
-    }
-
-    /// Waits for the end of every process that holds the mark, and returns what
-    /// is still in it.
-    async fn ended(mut self) -> String {
-        self.writer = None;
-        let mut rest = Vec::new();
-        while self.read(&mut rest).await > 0 {}
-        String::from_utf8(rest).expect("a text")
-    }
-
-    async fn read(&mut self, to: &mut Vec<u8>) -> usize {
-        let mut buffer = [0; 64];
-        let read = async {
-            loop {
-                match self.reader.read(&mut buffer) {
-                    Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                        tokio::time::sleep(Duration::from_millis(10)).await;
-                    }
-                    read => return read.expect("a pipe"),
-                }
-            }
-        };
-        let read = tokio::time::timeout(HANG_GUARD, read).await;
-        let read = read.expect("the processes of the tool go on or end");
-        to.extend_from_slice(&buffer[..read]);
-        read
-    }
-}
-
-/// Runs `host` until the script of `mark` has started, and then `interrupt`.
-async fn interrupted<T>(mark: &mut Mark, run: impl Future<Output = T>, interrupt: impl Fn()) -> T {
-    let interrupt = async {
-        mark.started().await;
-        interrupt();
-    };
-    tokio::join!(run, interrupt).0
 }
 
 #[tokio::test]
@@ -259,7 +158,7 @@ async fn the_time_limit_ends_the_program_and_what_it_started() {
         "sleep 600 & echo hi",
     ] {
         let mark = Mark::new();
-        let request = mark.held_by(script);
+        let request = held_by(&mark, script);
         let end = run_within(LIMIT, &host("."), &request).await;
         assert_eq!(end, ExecEnd::TimedOut, "{script}");
         assert_eq!(mark.ended().await, "started\n", "{script}");
@@ -275,7 +174,7 @@ async fn an_interrupt_ends_the_program_and_what_it_started() {
         "i=0; while [ $i -lt 100 ]; do sleep 600 & i=$((i+1)); done; wait",
     ] {
         let mut mark = Mark::new();
-        let request = mark.held_by(script);
+        let request = held_by(&mark, script);
         let (host, interrupt) = (host("."), CancellationToken::new());
         let end = host.perform(&request, HANG_GUARD, &interrupt);
         let end = interrupted(&mut mark, end, || interrupt.cancel()).await;
@@ -283,7 +182,7 @@ async fn an_interrupt_ends_the_program_and_what_it_started() {
         assert_eq!(mark.ended().await, "", "{script}");
         // After an interrupt no program starts.
         let mark = Mark::new();
-        let request = mark.held_by("");
+        let request = held_by(&mark, "");
         let end = host.perform(&request, HANG_GUARD, &interrupt).await;
         assert_eq!(end, Err(Interrupted));
         assert_eq!(mark.ended().await, "", "{script}");
@@ -295,7 +194,7 @@ async fn a_dropped_effect_ends_the_program_and_what_it_started() {
     let mut mark = Mark::new();
     // Both processes are there when the mark says so, because a group that is
     // only dropped is killed once.
-    let mut request = mark.held_by("");
+    let mut request = held_by(&mark, "");
     let script = "exec 3> \"$1\"; sleep 600 & echo started >&3; wait";
     request.arguments[1] = script.into();
     let (host, interrupt) = (host("."), CancellationToken::new());
@@ -323,7 +222,7 @@ async fn a_process_that_holds_the_output_for_too_long_is_ended() {
     ] {
         let mark = Mark::new();
         assert_eq!(
-            run(&host("."), &mark.held_by(script)).await,
+            run(&host("."), &held_by(&mark, script)).await,
             want,
             "{script}"
         );
@@ -341,12 +240,13 @@ async fn what_a_process_writes_soon_after_the_program_ended_is_output_too() {
 async fn a_process_that_does_not_hold_the_output_lives_on() {
     let mark = Mark::new();
     // It ends with the test's directory, also when the test fails.
-    let request = mark.held_by(
+    let request = held_by(
+        &mark,
         "{ while [ -e \"$1\" ] && [ ! -e \"$1.go\" ]; do sleep 0.1; done; echo on >&3; } \
          > /dev/null 2>&1 & echo hi",
     );
     assert_eq!(run(&host("."), &request).await, exited(0, "hi\n"));
-    std::fs::write(mark.directory.path().join("mark.go"), "").expect("a file");
+    std::fs::write(format!("{}.go", mark.path()), "").expect("a file");
     assert_eq!(mark.ended().await, "started\non\n");
 }
 

@@ -1,0 +1,18 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! REST tools of ft004-the-declared-wire in runs of `caramel-oxide`, over the
+//! vendored .sdlc-manager/units/github.yaml and a server on this host
+//! (srd024-the-tool-kinds R5, and st026).
+//!
+//! The cases, the profile they run, and the server are those of the core's tests,
+//! which hold the core to the same record.
+
+#[path = "../../../caramel-oxide/tests/rest_client/cases.rs"]
+mod cases;
+#[path = "../../../caramel-oxide/tests/rest_client/documents.rs"]
+mod documents;
+mod operations;
+#[path = "../../../caramel-oxide/tests/rest_client/program.rs"]
+mod program;
+mod runs;

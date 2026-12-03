@@ -27,6 +27,16 @@ pub struct Scripted {
     outcome: Outcome,
 }
 
+impl Scripted {
+    /// Creates the result of a step of the tool named.
+    pub fn new(tool: &str, outcome: Outcome) -> Self {
+        Self {
+            tool: tool.to_owned(),
+            outcome,
+        }
+    }
+}
+
 /// The result of a step whose program exited with `status`.
 pub fn exit(tool: &str, status: i32, output: &str) -> Scripted {
     let output = output.as_bytes().to_owned();

@@ -25,6 +25,12 @@ const ENDED: &str = "ended.json";
 /// How many digits a run's number has in its directory's name.
 const DIGITS: usize = 6;
 
+/// The flag that names what an engine runs (srd023-the-run R1.1).
+const PROFILE: &str = "--profile";
+
+/// The directory of a release that holds its words.
+pub const AGENTS: &str = "agents";
+
 /// The line of standard error that begins a run's last two (srd023-the-run
 /// R2.2).
 const STATUS_LINE: &str = "terminal state: ";
@@ -44,12 +50,12 @@ pub struct Recording {
 
 impl Recording {
     /// Takes the next number under `runs`, so that the numbers are the order the
-    /// engine was started in, whichever process started it.
+    /// engines were started in, whichever process started them.
     ///
     /// # Errors
     ///
     /// Returns an error when the directory cannot be read or written.
-    pub fn begin(runs: &Path, started: &Started) -> Result<Self> {
+    pub fn begin(runs: &Path, started: &Started, engine: &Engine) -> Result<Self> {
         let mut number = fs::read_dir(runs)?.count();
         let dir = loop {
             let dir = runs.join(format!("{number:0DIGITS$}"));
@@ -59,7 +65,11 @@ impl Recording {
                 Err(error) => return Err(error.into()),
             }
         };
-        fs::write(dir.join(STARTED), serde_json::to_vec(started)?)?;
+        let begun = Begun {
+            started: started.clone(),
+            engine: engine.clone(),
+        };
+        fs::write(dir.join(STARTED), serde_json::to_vec(&begun)?)?;
         Ok(Self { dir })
     }
 
@@ -89,6 +99,16 @@ impl Recording {
     }
 }
 
+/// What is known of a run before it starts, in one file.
+#[derive(Serialize, Deserialize)]
+struct Begun {
+    #[serde(flatten)]
+    started: Started,
+    /// The engine the run is on. The runs of one test can be of both, and each
+    /// engine writes its transitions in its own way.
+    engine: Engine,
+}
+
 /// What an engine was started with.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Started {
@@ -101,6 +121,23 @@ pub struct Started {
 }
 
 impl Started {
+    /// The profile the engine was started for. There is none beside `--version`.
+    pub fn profile(&self) -> Option<&str> {
+        self.value(PROFILE)
+    }
+
+    /// Which of `words` the engine was started for, by its profile's path: the
+    /// release and each copy that a test makes hold it as
+    /// agents/<word>/profile.yaml.
+    pub fn word<'a>(&self, words: &'a [String]) -> Option<&'a String> {
+        let directory = Path::new(self.profile()?).parent()?;
+        if directory.parent()?.file_name()? != AGENTS {
+            return None;
+        }
+        let name = directory.file_name()?;
+        words.iter().find(|word| name == word.as_str())
+    }
+
     /// Whether a flag without a value is there.
     pub fn has(&self, flag: &str) -> bool {
         self.arguments.iter().any(|argument| argument == flag)
@@ -150,17 +187,18 @@ pub struct Run {
 }
 
 impl Run {
-    /// Reads the run the directory holds, which `engine` wrote.
+    /// Reads the run the directory holds.
     ///
     /// # Errors
     ///
-    /// Returns an error when a file is not what the wrapper or the engine
+    /// Returns an error when a file is not what the wrapper or the run's engine
     /// writes.
-    fn read(dir: &Path, engine: &Engine) -> Result<Self> {
-        let started = fs::read(dir.join(STARTED)).context("no started.json")?;
+    fn read(dir: &Path) -> Result<Self> {
+        let begun = fs::read(dir.join(STARTED)).context("no started.json")?;
+        let Begun { started, engine } = serde_json::from_slice(&begun).context("started.json")?;
         let diagnostics = read_lossy(&dir.join(DIAGNOSTICS))?.unwrap_or_default();
         Ok(Self {
-            started: serde_json::from_slice(&started).context("started.json")?,
+            started,
             transitions: read_lossy(&dir.join(TRANSITIONS))?
                 .map(|written| engine.transitions(&written))
                 .transpose()?,
@@ -185,16 +223,14 @@ impl Run {
     /// # Errors
     ///
     /// Returns an error naming the run that cannot be read.
-    pub fn read_all(runs: &Path, engine: &Engine) -> Result<Vec<Self>> {
+    pub fn read_all(runs: &Path) -> Result<Vec<Self>> {
         let mut dirs = fs::read_dir(runs)
             .with_context(|| format!("listing {}", runs.display()))?
             .map(|entry| Ok(entry?.path()))
             .collect::<io::Result<Vec<_>>>()?;
         dirs.sort();
         dirs.iter()
-            .map(|dir| {
-                Self::read(dir, engine).with_context(|| format!("the run {}", dir.display()))
-            })
+            .map(|dir| Self::read(dir).with_context(|| format!("the run {}", dir.display())))
             .collect()
     }
 }

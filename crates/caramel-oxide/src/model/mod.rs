@@ -74,6 +74,7 @@ pub(crate) use set::gather;
 pub use set::{DocumentSet, Listed, Loading, Need, Reference, Target};
 pub use signature::{Emit, Signature, TypeRef};
 pub use texts::gather_texts;
+pub(crate) use tool::SELF_INVOKE;
 pub use tool::{Builtin, Declarations, Exec, Expansion, Import, Tool, ToolKind, Visibility};
 pub use transition::{
     Action, Condition, Dispatch, DispatchRow, Expect, Failure, ForEach, Join, Mode, Order,

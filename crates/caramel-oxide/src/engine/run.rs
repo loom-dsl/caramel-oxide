@@ -4,6 +4,7 @@
 //! The loop: from a signal to its transition, the step it runs, and the next
 //! signal (srd023-the-run R4 to R6).
 
+use std::collections::BTreeSet;
 use std::mem;
 use std::time::Duration;
 
@@ -85,6 +86,14 @@ impl Engine {
         Ok(Self { program, run })
     }
 
+    /// Returns the paths of the profiles whose children the machine starts, each
+    /// once and in order. A host has them checked before it runs the machine
+    /// ([`check_children`](super::child::check_children)).
+    #[must_use]
+    pub fn children(&self) -> BTreeSet<&str> {
+        self.program.children()
+    }
+
     /// Goes on until the run needs something, and returns it. While the engine
     /// waits for an outcome, that is the same effect again, and after the end
     /// the same finished run.
@@ -130,8 +139,8 @@ impl Engine {
     }
 
     /// Returns what the run has said to its reader so far, oldest first. A host
-    /// prints each one as it comes, because what a child writes to standard
-    /// error stands between them (srd023-the-run R2.3).
+    /// prints each one as it comes, before the steps that follow it
+    /// (srd023-the-run R2.3).
     #[must_use]
     pub fn notes(&self) -> &[Note] {
         &self.run.notes
@@ -357,8 +366,14 @@ impl Run {
                 Ok(request) => return self.ask(program, at, Request::Exec(request)),
                 Err(decided) => decided,
             },
-            (Runner::Child, None) => return self.ask(program, at, Request::Child),
-            (Runner::Rest, None) => return self.ask(program, at, Request::Rest),
+            (Runner::Child(child), None) => match child.request(&self.log) {
+                Ok(request) => return self.ask(program, at, Request::Child(request)),
+                Err(decided) => decided,
+            },
+            (Runner::Rest(rest), None) => match rest.request(&self.log) {
+                Ok(request) => return self.ask(program, at, Request::Rest(request)),
+                Err(decided) => decided,
+            },
         };
         self.finish(program, at, decided, Duration::ZERO);
     }
@@ -389,7 +404,11 @@ impl Run {
         };
         let decided = match (outcome, &program.tool(at.tool).runner) {
             (Outcome::Exec(end), Runner::Exec(exec)) => exec.decide(end, program.command_timeout),
-            (Outcome::Exec(_), _) => return Err(ResumeError::Kind(id)),
+            (Outcome::Child(end), Runner::Child(child)) => child.decide(end),
+            (Outcome::Rest(end), Runner::Rest(rest)) => rest.decide(&self.log, end),
+            (Outcome::Exec(_) | Outcome::Child(_) | Outcome::Rest(_), _) => {
+                return Err(ResumeError::Kind(id));
+            }
             (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {
                 let error = json::text(&output).into_owned();
                 Decided::broken(output, error)

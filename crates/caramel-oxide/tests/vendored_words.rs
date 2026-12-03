@@ -12,19 +12,22 @@
 //!
 //! A profile that draws no finding yields the agent an engine runs, and no
 //! parameter reference is left in it. The engine builds every tool of such an
-//! agent that runs a program, compares values, or composes a text, so nothing
-//! it refuses on its own stands in a word (srd024-the-tool-kinds R1 to R3). It
-//! takes the whole agent too, unless that runs a builtin it does not have.
+//! agent, so nothing it refuses on its own stands in a word
+//! (srd024-the-tool-kinds). It takes the whole agent too, unless that runs a
+//! builtin it does not have, and the children it starts, unless the checker or
+//! the engine refuses one of them as a word of its own.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check::{self, Agent, Checked};
+use caramel_oxide::engine::child::{ChildError, ChildTool, check_children};
 use caramel_oxide::engine::compose::Compose;
 use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
+use caramel_oxide::engine::rest::RestTool;
 use caramel_oxide::engine::{Engine, EngineError};
 use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
@@ -44,6 +47,14 @@ const COUNT: usize = 88;
 /// non-goals leave to a command: `done` and `format_report`, and
 /// `read_resource`.
 const OTHER_BUILTINS: [&str; 3] = ["done", "format_report", "read_resource"];
+
+/// The one tool of a word that starts no child: its `seed` has no parameters.
+/// agent-kernel v0.20261203.0 refuses a run with such a tool as well.
+const NO_PARAMETERS: (&str, &str, &str) = (
+    ".sdlc-manager/agents/tasks/profile.yaml",
+    "backlog_components",
+    "config field \"seed.parameters\" is missing, empty, or of another type",
+);
 
 /// What begins a parameter reference (R-MACH-008).
 const REFERENCE: &str = "$param(";
@@ -159,6 +170,7 @@ fn every_word_that_passes_yields_the_agent_an_engine_runs() {
 fn the_engine_builds_the_tools_of_every_word_that_passes() {
     let mut built: BTreeMap<&str, usize> = BTreeMap::new();
     let mut problems = Vec::new();
+    let mut drawn = false;
     for profile in profiles() {
         let Ok(set) = check::check(load(&profile)) else {
             continue;
@@ -172,19 +184,36 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
                     let made = ExecTool::new(tool, exec, &agent.types);
                     ("exec", made.err().map(|error| error.to_string()))
                 }
-                Some(ToolKind::Builtin(builtin)) => match builtin_fault(name, builtin) {
+                Some(ToolKind::Builtin(builtin)) => match builtin_fault(name, builtin, agent) {
                     Some(made) => made,
                     None => continue,
                 },
                 None => panic!("{profile}: {name} has no kind"),
             };
             *built.entry(kind).or_default() += 1;
-            problems.extend(fault.map(|fault| format!("{profile}: {name}: {fault}")));
+            let Some(fault) = fault else {
+                continue;
+            };
+            if (&*profile, &**name, &*fault) == NO_PARAMETERS {
+                drawn = true;
+            } else {
+                problems.push(format!("{profile}: {name}: {fault}"));
+            }
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+    assert!(drawn, "no word draws {NO_PARAMETERS:?}");
     let kinds: Vec<&str> = built.into_keys().collect();
-    assert_eq!(kinds, ["compose", "exec", "value_predicate"]);
+    assert_eq!(
+        kinds,
+        [
+            "compose",
+            "exec",
+            "rest_client_invoke",
+            "self_invoke",
+            "value_predicate"
+        ]
+    );
 }
 
 #[test]
@@ -198,15 +227,57 @@ fn the_engine_takes_every_word_that_passes_and_runs_the_builtins_it_has() {
         match Engine::new(agent, None) {
             Ok(_) => taken += 1,
             Err(EngineError::Builtin { init, .. }) if OTHER_BUILTINS.contains(&init.as_str()) => {}
+            Err(EngineError::Child { tool, error })
+                if (&*profile, &*tool, &*error.to_string()) == NO_PARAMETERS => {}
             Err(error) => panic!("{profile}: {error}"),
         }
     }
     assert!(taken > 0, "some word is taken");
 }
 
-/// Returns the kind of a builtin tool the core decides by itself, and what the
-/// engine refuses in its config, or `None` for a tool of another kind.
-fn builtin_fault(name: &str, builtin: &Builtin) -> Option<(&'static str, Option<String>)> {
+#[test]
+fn the_children_of_a_word_are_words_and_refuse_it_only_when_refused_themselves() {
+    let (mut whole, mut children) = (0, 0);
+    for profile in profiles() {
+        let Some(engine) = engine(&profile) else {
+            continue;
+        };
+        let words = profiles();
+        for child in engine.children() {
+            assert!(words.iter().any(|word| word == child), "{profile}: {child}");
+            children += 1;
+        }
+        let mut refused = None;
+        let checked = check_children(&profile, &engine, |child| {
+            let agent = check::check(load(child)).ok();
+            let agent = agent.and_then(|set| set.agent(child));
+            agent.ok_or_else(|| refused = Some(child.to_owned()))
+        });
+        match checked {
+            Ok(()) => whole += 1,
+            Err(ChildError::Profile { profile: child, .. }) => assert_eq!(refused, Some(child)),
+            Err(ChildError::Engine { profile: child, .. }) => {
+                assert!(self::engine(&child).is_none(), "{profile}: {child}");
+            }
+            Err(error) => panic!("{profile}: {error}"),
+        }
+    }
+    assert!(whole > 0 && children > 0, "some word starts a child");
+}
+
+/// Returns the engine of a word that the checker and the engine take.
+fn engine(profile: &str) -> Option<Engine> {
+    let agent = check::check(load(profile)).ok()?.agent(profile)?;
+    Engine::new(agent, None).ok()
+}
+
+/// Returns the kind of a builtin tool that the engine has, and what it refuses in
+/// the tool's config, or `None` for a tool of another kind.
+fn builtin_fault(
+    name: &str,
+    builtin: &Builtin,
+    agent: &Agent,
+) -> Option<(&'static str, Option<String>)> {
     let config = builtin.config.as_ref().map(|config| &config.value);
     let config = config.map_or(json::Value::Null, json::declared);
     match builtin.init.as_ref()?.value.as_str() {
@@ -217,6 +288,17 @@ fn builtin_fault(name: &str, builtin: &Builtin) -> Option<(&'static str, Option<
         "value_predicate" => {
             let made = Predicate::new(name, &config);
             Some(("value_predicate", made.err().map(|error| error.to_string())))
+        }
+        "self_invoke" => {
+            let made = ChildTool::new(name, &config, agent.children.get(name));
+            Some(("self_invoke", made.err().map(|error| error.to_string())))
+        }
+        "rest_client_invoke" => {
+            let made = RestTool::new(name, &config, &agent.rest);
+            Some((
+                "rest_client_invoke",
+                made.err().map(|error| error.to_string()),
+            ))
         }
         _ => None,
     }

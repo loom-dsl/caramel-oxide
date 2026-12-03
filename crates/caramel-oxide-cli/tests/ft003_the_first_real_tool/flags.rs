@@ -267,6 +267,10 @@ fn a_record_that_cannot_be_written_starts_no_run() {
     assert!(!desk.has_made());
 }
 
+/// What macOS sets in a program that is linked to its library for certificates
+/// (srd023-the-run R1.9).
+const SET_BY_MACOS: &str = "__CF_USER_TEXT_ENCODING=";
+
 #[test]
 fn a_tool_has_the_environment_of_the_command() {
     let desk = Desk::new();
@@ -286,6 +290,7 @@ fn a_tool_has_the_environment_of_the_command() {
     let [there, here] = [&mut shell, &mut command].map(|command| {
         let done = run(command.env_clear().envs(environment.clone()));
         let mut lines: Vec<String> = done.stdout.lines().map(str::to_owned).collect();
+        lines.retain(|line| !line.starts_with(SET_BY_MACOS));
         lines.sort_unstable();
         lines
     });

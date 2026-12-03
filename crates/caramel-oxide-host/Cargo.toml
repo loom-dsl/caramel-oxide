@@ -10,6 +10,13 @@ publish = false
 # pipe, and timer of a run lives here and never in the core (decisions 1 and 4).
 [dependencies]
 caramel-oxide = { path = "../caramel-oxide" }
+# Undoes the compression of an answer, in Rust alone. The client could, and
+# would hold no limit on what comes out (srd024-the-tool-kinds R5.11).
+flate2 = "=1.1.11"
+# The HTTP client (technology_choices, HTTP), without HTTP/2, cookies, and the
+# proxies of the system's settings. `rustls` brings its own cryptography and
+# takes the certificates the system trusts.
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 # The process group an exec tool runs in is ended whole, and neither the
 # standard library nor tokio can signal a group. rustix does it without unsafe
 # code here, and it is in the tree already, under tempfile. `fs` asks whether a

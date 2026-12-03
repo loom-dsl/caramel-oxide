@@ -10,7 +10,8 @@ use crate::model;
 use super::json::{self, Value};
 use super::log::StepLog;
 
-const FROM: &str = "$from(";
+/// What a selector opens with that names its step.
+pub(super) const FROM: &str = "$from(";
 const PREVIOUS: &str = "$.";
 const WHOLE: &str = "$";
 /// The envelope's fields that a body may have one of the same name of.

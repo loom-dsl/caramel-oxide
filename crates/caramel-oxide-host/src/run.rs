@@ -18,15 +18,16 @@ use tokio::runtime;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_util::sync::CancellationToken;
 
+use crate::child::ChildHost;
 use crate::exec::{ExecHost, Interrupted};
-
-/// The signal of a step that the engine or its host ends (R-MACH-005).
-const COMMAND_ERROR: &str = "CommandError";
+use crate::rest::RestHost;
 
 /// Performs every effect of a run.
 #[derive(Debug, Clone)]
 pub struct Host {
     exec: ExecHost,
+    children: ChildHost,
+    rest: RestHost,
 }
 
 /// What a run added since it was last followed, oldest first.
@@ -51,10 +52,15 @@ pub enum RunError {
 }
 
 impl Host {
-    /// Creates the host of a run whose programs `exec` starts.
+    /// Creates the host of a run whose programs `exec` starts, whose children
+    /// `children` does, and whose requests `rest` sends.
     #[must_use]
-    pub fn new(exec: ExecHost) -> Self {
-        Self { exec }
+    pub fn new(exec: ExecHost, children: ChildHost, rest: RestHost) -> Self {
+        Self {
+            exec,
+            children,
+            rest,
+        }
     }
 
     /// Runs `engine` to its end and waits for it. `follow` gets what the run
@@ -74,9 +80,11 @@ impl Host {
         follow: impl FnMut(Progress<'_>),
     ) -> Result<Finished, RunError> {
         let runtime = runtime::Builder::new_current_thread().enable_all().build();
-        runtime
-            .map_err(RunError::Start)?
-            .block_on(self.until_signalled(engine, follow))
+        let runtime = runtime.map_err(RunError::Start)?;
+        let finished = runtime.block_on(self.until_signalled(engine, follow));
+        // The system may still look for the host of a request that was given up.
+        runtime.shutdown_background();
+        finished
     }
 
     async fn until_signalled(
@@ -140,23 +148,14 @@ impl Host {
         effect: &Effect,
         interrupt: &CancellationToken,
     ) -> Result<Outcome, Interrupted> {
-        match &effect.request {
+        Ok(match &effect.request {
             Request::Exec(request) => {
-                let end = self.exec.perform(request, effect.limit, interrupt).await?;
-                Ok(Outcome::Exec(end))
+                Outcome::Exec(self.exec.perform(request, effect.limit, interrupt).await?)
             }
-            Request::Child => Ok(not_built(effect, "a child run")),
-            Request::Rest => Ok(not_built(effect, "a REST request")),
-        }
-    }
-}
-
-/// Returns the outcome of an effect that this host does not perform yet
-/// (caramel-oxide#203, caramel-oxide#204).
-fn not_built(effect: &Effect, what: &str) -> Outcome {
-    let reason = format!("{}: caramel-oxide does not yet perform {what}", effect.tool);
-    Outcome::Raised {
-        signal: COMMAND_ERROR.to_owned(),
-        output: reason.into_bytes(),
+            Request::Child(request) => {
+                Outcome::Child(self.children.perform(request, interrupt).await?)
+            }
+            Request::Rest(request) => Outcome::Rest(self.rest.perform(request, interrupt).await?),
+        })
     }
 }

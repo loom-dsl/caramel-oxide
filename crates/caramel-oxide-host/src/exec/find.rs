@@ -8,6 +8,7 @@ use std::env;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use caramel_oxide::engine::exec::StartError;
@@ -25,8 +26,8 @@ const HEAD: u64 = 128;
 
 /// Returns the path of `program`. A name with a slash is one already, and it is
 /// relative to the directory the program is to run in.
-pub(super) fn on_path(program: &str, path: Option<&OsStr>) -> Result<PathBuf, StartError> {
-    if program.contains('/') {
+pub(super) fn on_path(program: &OsStr, path: Option<&OsStr>) -> Result<PathBuf, StartError> {
+    if program.as_bytes().contains(&b'/') {
         return Ok(program.into());
     }
     let path = path.filter(|path| !path.is_empty());
@@ -42,7 +43,7 @@ pub(super) fn on_path(program: &str, path: Option<&OsStr>) -> Result<PathBuf, St
             reason: RELATIVE.to_owned(),
         }),
         None => Err(StartError::NotFound {
-            program: program.to_owned(),
+            program: program.to_string_lossy().into_owned(),
         }),
     }
 }

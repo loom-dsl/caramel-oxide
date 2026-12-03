@@ -8,4 +8,5 @@ issues:
     title: The agent function posts an item and waits for its reply
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

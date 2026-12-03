@@ -9,6 +9,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
 
+use tokio::time::{sleep, timeout};
+
+use super::HANG_GUARD;
+
 const BETWEEN_LOOKS: Duration = Duration::from_millis(1);
 
 /// What a server does with one request.
@@ -75,15 +79,20 @@ impl Server {
 
     /// Waits until a request is there.
     pub fn wait_for_request(&self) {
-        self.requests.recv().expect("a request");
+        let request = self.requests.recv_timeout(HANG_GUARD);
+        request.expect("a request");
     }
 
     /// Waits until a client has ended a connection that the server holds. The
     /// client's side of it goes on meanwhile.
     pub async fn wait_for_the_clients_end(&self) {
-        while self.left.try_recv().is_err() {
-            tokio::time::sleep(BETWEEN_LOOKS).await;
-        }
+        let end = async {
+            while self.left.try_recv().is_err() {
+                sleep(BETWEEN_LOOKS).await;
+            }
+        };
+        let end = timeout(HANG_GUARD, end).await;
+        end.expect("the client ends the connection");
     }
 }
 

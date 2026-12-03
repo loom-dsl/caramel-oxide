@@ -32,3 +32,6 @@ tokio-util = { version = "=0.7.20", default-features = false }
 
 [dev-dependencies]
 tempfile = "=3.27.0"
+# `test-util` stops the clock, so that no test about a time limit depends on how
+# fast the machine is.
+tokio = { version = "=1.54.1", features = ["test-util"] }

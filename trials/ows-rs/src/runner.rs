@@ -16,6 +16,7 @@ use serde_json::Value;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 
+use crate::agent::Agent;
 use crate::store::AnnouncingStore;
 
 /// A workflow document the runtime has checked and holds ready to run.
@@ -70,24 +71,33 @@ pub struct Runner {
 
 impl Runner {
     /// Opens the store at `store`, creating it if it is absent. A document may
-    /// call the hosts of `allowed_hosts` by HTTP, and no other.
+    /// call the hosts of `allowed_hosts` by HTTP, and no other. It may call the
+    /// function `agent` when the runner has one.
     ///
     /// # Errors
     ///
     /// The store cannot be opened, or the runtime refuses its configuration.
-    pub fn open(store: &Path, allowed_hosts: Vec<String>) -> anyhow::Result<Self> {
+    pub fn open(
+        store: &Path,
+        allowed_hosts: Vec<String>,
+        agent: Option<Agent>,
+    ) -> anyhow::Result<Self> {
         let store = SqliteExecutionStore::open(store)
             .map_err(described)
             .with_context(|| format!("open the store {}", store.display()))?;
         let (announcing, ids) = AnnouncingStore::new(store.clone());
-        let runtime = Runtime::builder()
+        let mut builder = Runtime::builder()
             .with_store(Arc::new(announcing))
             .with_policy(RuntimePolicy {
                 // With the network allowed, an empty list of hosts allows all.
                 allow_network: !allowed_hosts.is_empty(),
                 allowed_hosts,
                 ..RuntimePolicy::default()
-            })
+            });
+        if let Some(agent) = agent {
+            builder = builder.register_function("agent", Arc::new(agent));
+        }
+        let runtime = builder
             .build()
             .map_err(described)
             .context("build the runtime")?;

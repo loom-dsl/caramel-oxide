@@ -7,7 +7,11 @@
 //! Nothing here belongs to caramel-oxide's engine, and the engine uses nothing
 //! from here.
 
+pub mod agent;
+pub mod replies;
 pub mod runner;
 pub mod store;
 
+pub use agent::Agent;
+pub use replies::{Replies, Reply};
 pub use runner::{Document, Run, Runner};

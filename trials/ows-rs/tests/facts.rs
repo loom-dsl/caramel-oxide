@@ -345,6 +345,46 @@ do:
     );
 }
 
+/// The limit of a registered function, with the policy's two limits set far
+/// below the time it takes, and what it is told of its task.
+#[tokio::test]
+async fn the_policys_time_limits_are_not_applied_and_a_function_is_not_told_its_task() {
+    struct Slow;
+
+    #[async_trait]
+    impl FunctionInvoker for Slow {
+        async fn invoke(&self, req: FunctionRequest<'_>) -> Result<Value, WorkflowError> {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            Ok(json!({"task": req.context.task, "workflow": req.context.workflow}))
+        }
+    }
+
+    let runtime = Runtime::builder()
+        .register_function("slow", Arc::new(Slow))
+        .with_policy(RuntimePolicy {
+            max_task_time: Some(Duration::from_millis(10)),
+            max_execution_time: Some(Duration::from_millis(10)),
+            ..RuntimePolicy::default()
+        })
+        .build()
+        .unwrap();
+    let workflow = workflow(
+        &runtime,
+        "limits",
+        "do: [ { this-steps-name: { call: slow } } ]",
+    );
+    let told = runtime.run(workflow, Value::Null).await.unwrap();
+    assert!(told["workflow"]["id"].is_string());
+    // The whole definition is there, and which of its tasks this is, is not.
+    assert!(
+        told["workflow"]["definition"]
+            .to_string()
+            .contains("this-steps-name")
+    );
+    assert!(!told["task"].to_string().contains("this-steps-name"));
+    println!("a function is told of its task: {}", told["task"]);
+}
+
 #[tokio::test]
 async fn the_log_of_task_names_grows_until_it_is_taken() {
     let runtime = Runtime::builder().build().unwrap();

@@ -5,10 +5,11 @@
 # Fetches, builds, and tests the ows-rs trial, in a container and nowhere else
 # (st009-the-runner-on-one-host R1.2).
 #
-#   trial.sh test     fetch, then format, lint, and test the crate
-#   trial.sh verify   show that ows-rs is unchanged and no credential is in reach
-#   trial.sh cargo .. run a cargo command on the crate, without the network
-#   trial.sh lock ..  run a cargo command that may write Cargo.lock, with it
+#   trial.sh test       fetch, then format, lint, and test the crate
+#   trial.sh long-wait  hold one agent step open for five minutes
+#   trial.sh verify     show that ows-rs is unchanged and no credential is in reach
+#   trial.sh cargo ..   run a cargo command on the crate, without the network
+#   trial.sh lock ..    run a cargo command that may write Cargo.lock, with it
 #
 # The container mounts this directory and a cache volume. The fetch has the
 # network and runs none of what it fetched. What runs it, has no network and
@@ -97,6 +98,11 @@ test)
     offline fmt --check
     offline clippy --locked --offline --all-targets -- --deny warnings
     offline test --locked --offline
+    ;;
+long-wait)
+    fetch
+    offline test --locked --offline --test agent_step -- \
+        --ignored --exact --nocapture a_wait_of_five_minutes_holds
     ;;
 verify) verify ;;
 cargo)

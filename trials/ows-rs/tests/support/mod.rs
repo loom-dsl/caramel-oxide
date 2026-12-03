@@ -3,6 +3,9 @@
 
 //! The stub the documents call, and a wait for a condition.
 
+// Each test file is a crate of its own and uses some of this.
+#![allow(dead_code)]
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -10,10 +13,11 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::{StatusCode, Uri, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
+use tokio::sync::Notify;
 
 /// What the stub does with a request to one path.
 #[derive(Clone)]
@@ -22,12 +26,25 @@ pub enum Answer {
     With(u16, Value),
     /// Takes the request and never answers it.
     Hold,
+    /// Takes the request and answers 202 once this is notified.
+    When(Arc<Notify>),
+}
+
+/// A request the stub took.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sent {
+    /// The path it was sent to.
+    pub path: String,
+    /// Its `Loom-Root` header.
+    pub root: Option<String>,
+    /// Its body, null when that is no JSON.
+    pub body: Value,
 }
 
 #[derive(Default)]
 struct Shared {
     answers: Mutex<HashMap<String, Answer>>,
-    requests: Mutex<Vec<(String, Value)>>,
+    requests: Mutex<Vec<Sent>>,
 }
 
 /// An HTTP server on the loopback that records what it is sent.
@@ -57,11 +74,16 @@ impl Stub {
 
     /// The bodies sent to `path` so far, in order.
     pub fn bodies(&self, path: &str) -> Vec<Value> {
+        self.sent(path).into_iter().map(|sent| sent.body).collect()
+    }
+
+    /// The requests sent to `path` so far, in order.
+    pub fn sent(&self, path: &str) -> Vec<Sent> {
         let requests = self.shared.requests.lock().unwrap();
         requests
             .iter()
-            .filter(|(sent_to, _)| sent_to == path)
-            .map(|(_, body)| body.clone())
+            .filter(|sent| sent.path == path)
+            .cloned()
             .collect()
     }
 
@@ -74,10 +96,20 @@ impl Stub {
     }
 }
 
-async fn take(State(shared): State<Arc<Shared>>, uri: Uri, body: Bytes) -> Response {
+async fn take(
+    State(shared): State<Arc<Shared>>,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let path = uri.path().to_string();
-    let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    shared.requests.lock().unwrap().push((path.clone(), body));
+    shared.requests.lock().unwrap().push(Sent {
+        path: path.clone(),
+        root: headers
+            .get("Loom-Root")
+            .map(|root| root.to_str().unwrap().to_string()),
+        body: serde_json::from_slice(&body).unwrap_or(Value::Null),
+    });
     let answer = shared.answers.lock().unwrap().get(&path).cloned();
     match answer.unwrap_or(Answer::With(200, json!({}))) {
         Answer::With(status, body) => (
@@ -87,6 +119,10 @@ async fn take(State(shared): State<Arc<Shared>>, uri: Uri, body: Bytes) -> Respo
         )
             .into_response(),
         Answer::Hold => std::future::pending().await,
+        Answer::When(released) => {
+            released.notified().await;
+            StatusCode::ACCEPTED.into_response()
+        }
     }
 }
 

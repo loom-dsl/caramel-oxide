@@ -1218,9 +1218,12 @@ dependencies = [
  "ows-core",
  "ows-dsl",
  "ows-stores",
+ "reqwest",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
  "tracing-subscriber",
 ]
 

@@ -1,0 +1,34 @@
+# One agent step, and the switch over the state its agent ended in
+# (st010-the-agent-step).
+#
+# Input: {"intake": "<address of the agent's intake>", "topic": "<text>"}
+document:
+  dsl: '1.0.3'
+  namespace: trial
+  name: agent-step
+  version: '0.1.0'
+do:
+  - draft:
+      call: agent
+      with:
+        intake: ${ .intake }
+        channel: requests
+        step: draft
+        input: '${ {topic: .topic} }'
+  - pick:
+      switch:
+        - written:
+            when: .state == "Written"
+            then: accept
+        - otherwise:
+            then: refuse
+  - accept:
+      set:
+        result: accepted
+        text: ${ .output.text }
+      then: end
+  - refuse:
+      set:
+        result: refused
+        state: ${ .state }
+      then: end

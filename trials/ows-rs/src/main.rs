@@ -5,13 +5,16 @@
 //! (st009-the-runner-on-one-host R1.3 and R1.4).
 
 use std::fs;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use ows_trial::Runner;
+use ows_trial::{Agent, Replies, Runner};
 use serde_json::Value;
+use tokio::net::TcpListener;
 
 /// The trial of ows-rs.
 #[derive(Parser)]
@@ -39,6 +42,13 @@ enum Command {
         /// A host the document may call by HTTP. Without one it may call none.
         #[arg(long = "allow-host", value_name = "HOST")]
         allowed_hosts: Vec<String>,
+        /// The address to take the replies of agents on. Without one a document
+        /// cannot call the function `agent`.
+        #[arg(long, value_name = "ADDRESS:PORT")]
+        listen: Option<SocketAddr>,
+        /// The application root the posts to an agent name.
+        #[arg(long, default_value = "ows-trial")]
+        root: String,
     },
 }
 
@@ -58,8 +68,18 @@ async fn main() -> ExitCode {
         input,
         store,
         allowed_hosts,
+        listen,
+        root,
     } = Cli::parse().command;
-    match run(&document, &input, &store, allowed_hosts).await {
+    let ran = async {
+        let agent = match listen {
+            Some(address) => Some(take_replies(address, &root).await?),
+            None => None,
+        };
+        let runner = Runner::open(&store, allowed_hosts, agent)?;
+        run(&runner, &document, &input).await
+    };
+    match ran.await {
         Ok(code) => code,
         Err(error) => {
             eprintln!("ows-trial: {error:#}");
@@ -68,12 +88,20 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run(
-    document: &Path,
-    input: &Path,
-    store: &Path,
-    allowed_hosts: Vec<String>,
-) -> anyhow::Result<ExitCode> {
+/// Serves the endpoint agents reply to, and answers the function that waits for
+/// what comes in there.
+async fn take_replies(address: SocketAddr, root: &str) -> anyhow::Result<Agent> {
+    let listener = TcpListener::bind(address)
+        .await
+        .with_context(|| format!("listen on {address}"))?;
+    eprintln!("ows-trial: replies on {}", listener.local_addr()?);
+    let replies = Arc::new(Replies::default());
+    let router = replies.router();
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    Ok(Agent::new(root, replies))
+}
+
+async fn run(runner: &Runner, document: &Path, input: &Path) -> anyhow::Result<ExitCode> {
     let yaml = fs::read_to_string(document)
         .with_context(|| format!("read the document {}", document.display()))?;
     let input: Value = serde_json::from_str(
@@ -82,7 +110,6 @@ async fn run(
     )
     .with_context(|| format!("parse the input {}", input.display()))?;
 
-    let runner = Runner::open(store, allowed_hosts)?;
     let document = runner.load(&yaml)?;
     let run = if let Some(record) = runner.unfinished(&document).await?.first() {
         eprintln!("ows-trial: resume run {}", record.execution_id);

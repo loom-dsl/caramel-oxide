@@ -6,17 +6,60 @@
 //! A word prints these texts, so each one is byte for byte what agent-kernel
 //! writes: names sorted, numbers as 64-bit floats in their shortest form.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 pub use serde_json::Value;
 
+use crate::model;
+
 /// The characters the JSON form escapes beside those JSON itself requires.
 const HTML: [char; 3] = ['<', '>', '&'];
 
-/// Parses `text` as one JSON value, or returns `None` when it is not JSON.
+/// Parses `text` as one JSON value, or returns `None` when it is not JSON. A
+/// byte inside a string that is no UTF-8 is read as [`text`] reads it.
 #[must_use]
-pub fn parse(text: &str) -> Option<Value> {
-    serde_json::from_str(text).ok()
+pub fn parse(text: impl AsRef<[u8]>) -> Option<Value> {
+    serde_json::from_str(&self::text(text.as_ref())).ok()
+}
+
+/// Returns `bytes` as text, with U+FFFD for each byte that is no UTF-8.
+#[must_use]
+pub fn text(bytes: &[u8]) -> Cow<'_, str> {
+    if let Ok(text) = str::from_utf8(bytes) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(bytes.len());
+    for chunk in bytes.utf8_chunks() {
+        out.push_str(chunk.valid());
+        out.extend(chunk.invalid().iter().map(|_| char::REPLACEMENT_CHARACTER));
+    }
+    Cow::Owned(out)
+}
+
+/// Returns a value of a declaration, such as a builtin's `config`, as JSON. A
+/// number that JSON cannot hold, such as `.inf`, stays the text it is.
+#[must_use]
+pub fn declared(value: &model::Value) -> Value {
+    match value {
+        model::Value::Scalar(scalar) => match scalar.kind {
+            model::ScalarKind::Null => Value::Null,
+            model::ScalarKind::Boolean => value.boolean().into(),
+            model::ScalarKind::Integer | model::ScalarKind::Float => value
+                .integer()
+                .map(Value::from)
+                .or_else(|| parse(&scalar.text))
+                .unwrap_or_else(|| scalar.text.as_str().into()),
+            model::ScalarKind::Text => scalar.text.as_str().into(),
+        },
+        model::Value::Sequence(items) => items.iter().map(|item| declared(&item.value)).collect(),
+        model::Value::Mapping(entries) => entries
+            .iter()
+            .map(|(name, item)| (name.value.clone(), declared(&item.value)))
+            .collect(),
+        // R-INTRO-005 refuses an alias, so no checked declaration has one.
+        model::Value::Alias(name) => name.as_str().into(),
+    }
 }
 
 /// Writes `value` as compact JSON with `<`, `>`, and `&` escaped.
@@ -59,6 +102,11 @@ pub fn number(value: f64) -> String {
         };
     }
     value.to_string()
+}
+
+/// Writes a JSON number in decimal digits, with no exponent.
+pub(crate) fn decimal(number: &serde_json::Number) -> String {
+    float(number).to_string()
 }
 
 /// Returns a JSON number as the 64-bit float every number of a run is.
@@ -124,7 +172,8 @@ fn write_string(out: &mut String, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{json, number, parse, plain};
+    use super::{declared, json, number, parse, plain, text};
+    use crate::model::{Body, map};
 
     #[test]
     fn a_value_is_written_as_json_the_way_agent_kernel_writes_it() {
@@ -180,5 +229,35 @@ mod tests {
     fn text_that_is_no_json_has_no_value() {
         assert!(parse("name: x").is_none());
         assert!(parse("").is_none());
+    }
+
+    #[test]
+    fn each_byte_that_is_no_utf_8_is_one_replacement_character() {
+        assert_eq!(
+            text(b"a\xff\xfeb\xe2\x82"),
+            "a\u{fffd}\u{fffd}b\u{fffd}\u{fffd}"
+        );
+        let value = parse(b"{\"a\": \"x\xff\"}").expect("JSON");
+        assert_eq!(json(&value), "{\"a\":\"x\u{fffd}\"}");
+        assert!(parse(b"\xff{}").is_none(), "outside a string");
+    }
+
+    #[test]
+    fn a_declaration_s_value_keeps_its_kinds() {
+        let unit = "kind: tool-declaration\nschema_version: 1\nunit: u\ntools:\n  \
+                    - {name: t, type: builtin, init: f, config: {t: \"2\", i: 0x10, f: 1.5, \
+                    b: true, n: null, l: [a, .inf]}, signature: {input: builtin.Message, emits: []}}\n";
+        let (document, _) = map("u.yaml", unit).into_parts();
+        let Some(Body::Declarations(unit)) = document.map(|document| document.body) else {
+            panic!("a declaration unit");
+        };
+        let Some(crate::model::ToolKind::Builtin(tool)) = &unit.tools[0].value.kind else {
+            panic!("a builtin");
+        };
+        let config = tool.config.as_ref().expect("a config");
+        assert_eq!(
+            json(&declared(&config.value)),
+            r#"{"b":true,"f":1.5,"i":16,"l":["a",".inf"],"n":null,"t":"2"}"#
+        );
     }
 }

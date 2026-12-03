@@ -5,8 +5,10 @@
 
 use thiserror::Error;
 
+use crate::model;
+
 use super::json::{self, Value};
-use super::log::{LogStep, StepLog};
+use super::log::StepLog;
 
 const FROM: &str = "$from(";
 const PREVIOUS: &str = "$.";
@@ -15,6 +17,13 @@ const WHOLE: &str = "$";
 const BODY: &str = "body";
 const SOURCE: &str = "source";
 const REQUEST_ID: &str = "request_id";
+/// The one field of the object that stands for an output that is none.
+const OUTPUT: &str = "output";
+
+/// A text that opens as a selector does and is none.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("{0:?} must be a $from(label).path or $.path selector")]
+pub struct Malformed(pub String);
 
 /// Why a selector read nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -45,6 +54,12 @@ pub enum ReadError {
         /// The label of the step that was read.
         label: String,
     },
+    /// A `$.path` leads to nothing in the output of the step that ended last.
+    #[error("operand {selector:?} did not resolve against the previous result")]
+    NotInPrevious {
+        /// The selector, as it is written.
+        selector: String,
+    },
 }
 
 impl ReadError {
@@ -53,19 +68,70 @@ impl ReadError {
     #[must_use]
     pub fn is_absent(&self) -> bool {
         match self {
-            Self::NoStep { .. } | Self::NotFound { .. } => true,
+            Self::NoStep { .. } | Self::NotFound { .. } | Self::NotInPrevious { .. } => true,
             Self::NotObject { .. } => false,
         }
     }
 }
 
-/// What a selector reads of the step it addresses.
+/// What a selector read.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Read {
+    /// A whole output, as the bytes it is.
+    Output(Vec<u8>),
+    /// A value in an output.
+    Value(Value),
+}
+
+impl Read {
+    /// Returns it as plain text (srd023-the-run R3.7), a whole output byte for
+    /// byte.
+    #[must_use]
+    pub fn plain(&self) -> Vec<u8> {
+        match self {
+            Self::Output(bytes) => bytes.clone(),
+            Self::Value(value) => json::plain(value).into_bytes(),
+        }
+    }
+
+    /// Returns it as a value, a whole output as the text [`json::text`] reads.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        match self {
+            Self::Output(bytes) => json::text(bytes).into(),
+            Self::Value(value) => value.clone(),
+        }
+    }
+}
+
+/// The step a selector addresses, and what it reads there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Reads {
+    Labelled {
+        label: String,
+        signal: Option<String>,
+        part: Part,
+    },
+    /// A path into the output of the step that ended last.
+    Previous(String),
+}
+
+/// What a `$from` selector reads of a step's message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Part {
     Whole,
     Source,
-    RequestId,
     Field(String),
+}
+
+impl Part {
+    fn new(path: &[&str]) -> Self {
+        match path {
+            [WHOLE | BODY] | [BODY, WHOLE] => Self::Whole,
+            [SOURCE] => Self::Source,
+            [BODY, path @ ..] | path => Self::Field(path.join(".")),
+        }
+    }
 }
 
 /// A parsed selector: `$from(label).path`, `$from(label:Signal).path`, or
@@ -73,31 +139,47 @@ enum Part {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Selector {
     text: String,
-    label: Option<String>,
-    signal: Option<String>,
-    part: Part,
+    reads: Reads,
 }
 
 impl Selector {
-    /// Parses `text`, or returns `None` when it is no selector and stands for
-    /// itself (srd023-the-run R3.5).
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
-        let (label, signal, path) = if let Some(rest) = text.strip_prefix(FROM) {
-            let (address, path) = rest.split_once(").")?;
-            let (label, signal) = match address.split_once(':') {
-                Some((label, signal)) => (label, Some(signal.to_owned())),
-                None => (address, None),
-            };
-            (Some(label.to_owned()), signal, path)
+    /// Parses `text`, or returns `None` when it opens as no selector does and
+    /// stands for itself (srd023-the-run R3.5).
+    ///
+    /// # Errors
+    ///
+    /// Returns the text when it opens as a selector and is none.
+    pub fn parse(text: &str) -> Result<Option<Self>, Malformed> {
+        let selector = if text.starts_with(FROM) {
+            Self::labelled(text)
+        } else if let Some(path) = text.strip_prefix(PREVIOUS) {
+            path.split('.').all(|name| !name.is_empty()).then(|| Self {
+                text: text.to_owned(),
+                reads: Reads::Previous(path.to_owned()),
+            })
         } else {
-            (None, None, text.strip_prefix(PREVIOUS)?)
+            return Ok(None);
         };
-        Some(Self {
-            text: text.to_owned(),
+        selector.map(Some).ok_or_else(|| Malformed(text.to_owned()))
+    }
+
+    /// Parses a `$from(label).path` selector, or returns `None` when `text` is
+    /// any other text, a `$.path` among them.
+    #[must_use]
+    pub fn labelled(text: &str) -> Option<Self> {
+        let model::Selector {
             label,
             signal,
-            part: part(path),
+            path,
+        } = model::Selector::parse(text)?;
+        let path: Vec<&str> = path.iter().map(String::as_str).collect();
+        Some(Self {
+            text: text.to_owned(),
+            reads: Reads::Labelled {
+                label,
+                signal,
+                part: Part::new(&path),
+            },
         })
     }
 
@@ -113,39 +195,87 @@ impl Selector {
     ///
     /// Returns why there is no value: no such step, no such path, or a field of
     /// an output that is no JSON object.
-    pub fn read(&self, log: &StepLog) -> Result<Value, ReadError> {
-        let label = self.label.as_deref();
-        let step = match label {
-            Some(label) => log.newest(label, self.signal.as_deref()),
-            None => log.last(),
-        };
-        let Some(step) = step else {
-            return Err(ReadError::NoStep {
-                selector: self.text.clone(),
-                label: label.unwrap_or_default().to_owned(),
-            });
-        };
-        match &self.part {
-            Part::Whole => Ok(Value::String(step.output.clone())),
-            Part::Source => Ok(Value::String(step.source().to_owned())),
-            Part::RequestId => Ok(Value::Null),
-            Part::Field(path) => self.field(step, label.unwrap_or(step.source()), path),
+    pub fn read(&self, log: &StepLog) -> Result<Read, ReadError> {
+        self.read_with(log, body)
+    }
+
+    /// Reads a predicate's operand, as [`read`](Self::read) does, but for a
+    /// `$.path` into an output that is no JSON object. That output is then the
+    /// field `output` of one.
+    pub(super) fn read_operand(&self, log: &StepLog) -> Result<Read, ReadError> {
+        self.read_with(log, |output| {
+            body(output).or_else(|| Some(Value::from_iter([(OUTPUT, json::text(output))])))
+        })
+    }
+
+    fn read_with(
+        &self,
+        log: &StepLog,
+        previous: impl FnOnce(&[u8]) -> Option<Value>,
+    ) -> Result<Read, ReadError> {
+        match &self.reads {
+            Reads::Labelled {
+                label,
+                signal,
+                part,
+            } => self.read_step(log, label, signal.as_deref(), part),
+            Reads::Previous(path) => {
+                let body = log.last().and_then(|step| previous(&step.output));
+                let value = match path.as_str() {
+                    WHOLE => body,
+                    path => body.and_then(|body| at(&body, path).cloned()),
+                };
+                let selector = self.text.clone();
+                value
+                    .map(Read::Value)
+                    .ok_or(ReadError::NotInPrevious { selector })
+            }
         }
     }
 
-    fn field(&self, step: &LogStep, label: &str, path: &str) -> Result<Value, ReadError> {
-        let Some(body) = json::parse(&step.output).filter(Value::is_object) else {
-            return Err(ReadError::NotObject {
+    fn read_step(
+        &self,
+        log: &StepLog,
+        label: &str,
+        signal: Option<&str>,
+        part: &Part,
+    ) -> Result<Read, ReadError> {
+        let Some(step) = log.newest(label, signal) else {
+            return Err(ReadError::NoStep {
                 selector: self.text.clone(),
                 label: label.to_owned(),
             });
         };
-        at(&body, path).cloned().ok_or_else(|| ReadError::NotFound {
-            selector: self.text.clone(),
-            path: path.to_owned(),
-            label: label.to_owned(),
-        })
+        let path = match part {
+            Part::Whole => return Ok(Read::Output(step.output.clone())),
+            Part::Source => SOURCE,
+            Part::Field(path) => path,
+        };
+        let body = body(&step.output);
+        if let Some(value) = body.as_ref().and_then(|body| at(body, path)) {
+            return Ok(Read::Value(value.clone()));
+        }
+        let selector = self.text.clone();
+        let label = label.to_owned();
+        match (part, body) {
+            // A field of the body goes before the envelope's of its name. The
+            // envelope's `request_id` is there in a request-reply exchange
+            // alone, so outside one it is a field like any other.
+            (Part::Source, _) => Ok(Read::Value(label.into())),
+            (_, None) if path != REQUEST_ID => Err(ReadError::NotObject { selector, label }),
+            _ => Err(ReadError::NotFound {
+                selector,
+                path: path.to_owned(),
+                label,
+            }),
+        }
     }
+}
+
+/// Returns the message body an output holds, or `None` when it has no fields to
+/// read. A null has none either, and reads as a body without any.
+fn body(output: &[u8]) -> Option<Value> {
+    json::parse(output).filter(|body| body.is_object() || body.is_null())
 }
 
 /// Returns the value `path` leads to in `value`, its segments separated by dots.
@@ -154,58 +284,52 @@ pub fn at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
     path.split('.')
         .try_fold(value, |value, segment| match value {
             Value::Object(fields) => fields.get(segment),
+            // `usize` also reads `+0`, which is no element's number.
+            Value::Array(_) if segment.starts_with('+') => None,
             Value::Array(items) => items.get(segment.parse::<usize>().ok()?),
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
         })
-}
-
-fn part(path: &str) -> Part {
-    match path {
-        WHOLE | BODY => Part::Whole,
-        SOURCE => Part::Source,
-        REQUEST_ID => Part::RequestId,
-        _ => match path.split_once('.') {
-            Some((BODY, WHOLE)) => Part::Whole,
-            Some((BODY, rest)) => Part::Field(rest.to_owned()),
-            _ => Part::Field(path.to_owned()),
-        },
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::json;
     use super::super::log::{LogStep, StepLog};
-    use super::Selector;
+    use super::{Malformed, Selector};
 
     fn step(tool: &str, label: Option<&str>, signal: &str, output: &str) -> LogStep {
         LogStep {
             tool: tool.to_owned(),
             label: label.map(str::to_owned),
             signal: signal.to_owned(),
-            output: output.to_owned(),
+            output: output.into(),
         }
     }
 
     fn read(log: &StepLog, text: &str) -> String {
-        match Selector::parse(text).expect("a selector").read(log) {
-            Ok(value) => json::json(&value),
+        let selector = Selector::parse(text).expect("well formed");
+        match selector.expect("a selector").read(log) {
+            Ok(read) => json::json(&read.value()),
             Err(error) => error.to_string(),
         }
     }
 
     #[test]
     fn a_path_reads_the_message_body_and_body_names_the_envelope() {
-        let log = StepLog::new(Some(r#"{"body": {"x": 1}, "x": 2, "a": [7, {"b": null}]}"#));
+        let log = StepLog::new(Some(
+            br#"{"body": {"x": 1}, "x": 2, "a": [7, {"b": null}]}"#,
+        ));
         for (text, want) in [
             ("$from(seed).x", "2"),
             ("$from(seed).body.x", "2"),
             ("$from(seed).body.body.x", "1"),
             ("$from(seed).a.0", "7"),
             ("$from(seed).a.1.b", "null"),
+            ("$from(seed).a.00", "7"),
             ("$from(seed).source", r#""seed""#),
-            ("$from(seed).request_id", "null"),
             ("$.x", "2"),
+            ("$.body.x", "1"),
+            ("$.a.0", "7"),
         ] {
             assert_eq!(read(&log, text), want, "{text}");
         }
@@ -217,8 +341,9 @@ mod tests {
 
     #[test]
     fn a_read_that_fails_says_what_agent_kernel_says() {
-        let log = StepLog::new(Some("hello text\n"));
-        let object = StepLog::new(Some(r#"{"a": "x"}"#));
+        let log = StepLog::new(Some(b"hello text\n"));
+        let object = StepLog::new(Some(br#"{"a": "x", "l": [1]}"#));
+        let null = StepLog::new(Some(b" null\n"));
         for (log, text, want) in [
             (
                 &StepLog::new(None),
@@ -231,6 +356,27 @@ mod tests {
                 r#"selector "$from(seed).x": step "seed" output is not a JSON object"#,
             ),
             (
+                &null,
+                "$from(seed).x",
+                r#"selector "$from(seed).x": path "x" not found in step "seed" output"#,
+            ),
+            (
+                &log,
+                "$from(seed).request_id",
+                r#"selector "$from(seed).request_id": path "request_id" not found in step "seed" output"#,
+            ),
+            (
+                &log,
+                "$.output",
+                r#"operand "$.output" did not resolve against the previous result"#,
+            ),
+            (
+                &null,
+                "$.output",
+                r#"operand "$.output" did not resolve against the previous result"#,
+            ),
+            (&null, "$.$", "null"),
+            (
                 &object,
                 "$from(seed).a.b",
                 r#"selector "$from(seed).a.b": path "a.b" not found in step "seed" output"#,
@@ -240,6 +386,26 @@ mod tests {
                 "$from(seed).body.z",
                 r#"selector "$from(seed).body.z": path "z" not found in step "seed" output"#,
             ),
+            (
+                &object,
+                "$from(seed).l.+0",
+                r#"selector "$from(seed).l.+0": path "l.+0" not found in step "seed" output"#,
+            ),
+            (
+                &object,
+                "$from(seed).request_id",
+                r#"selector "$from(seed).request_id": path "request_id" not found in step "seed" output"#,
+            ),
+            (
+                &object,
+                "$.body.a",
+                r#"operand "$.body.a" did not resolve against the previous result"#,
+            ),
+            (
+                &log,
+                "$.a",
+                r#"operand "$.a" did not resolve against the previous result"#,
+            ),
         ] {
             assert_eq!(read(log, text), want);
         }
@@ -247,23 +413,73 @@ mod tests {
 
     #[test]
     fn a_label_addresses_the_newest_step_by_its_label_or_its_tool() {
-        let mut log = StepLog::new(Some(""));
+        let mut log = StepLog::new(Some(b""));
         log.push(step("a", Some("l"), "ToolDone", "one"));
-        log.push(step("b", Some("l"), "ToolFailed", "two"));
+        log.push(step("b", Some("l"), "ToolFailed", r#"{"n": 2}"#));
         for (text, want) in [
-            ("$from(l).$", r#""two""#),
+            ("$from(l).n", "2"),
             ("$from(l:ToolDone).$", r#""one""#),
             ("$from(a).$", r#""one""#),
-            ("$.$", r#""two""#),
+            ("$from(a).source", r#""a""#),
+            ("$.n", "2"),
+            ("$.$", r#"{"n":2}"#),
         ] {
             assert_eq!(read(&log, text), want, "{text}");
         }
     }
 
     #[test]
+    fn a_bound_element_is_read_by_its_name_and_is_never_the_last_step() {
+        let mut log = StepLog::new(Some(br#"{"n": 1}"#));
+        log.bind(Some(step("it", None, "Seed", r#"{"n": 2}"#)));
+        assert_eq!(read(&log, "$from(it).n"), "2");
+        assert_eq!(read(&log, "$.n"), "1");
+        log.bind(None);
+        assert_eq!(
+            read(&log, "$from(it).n"),
+            r#"selector "$from(it).n": no prior step labeled "it""#
+        );
+    }
+
+    #[test]
+    fn a_body_s_own_field_goes_before_the_envelope_s() {
+        let log = StepLog::new(Some(br#"{"source": "s", "request_id": "r"}"#));
+        assert_eq!(read(&log, "$from(seed).source"), r#""s""#);
+        assert_eq!(read(&log, "$from(seed).request_id"), r#""r""#);
+    }
+
+    #[test]
+    fn a_whole_output_is_read_byte_for_byte() {
+        let log = StepLog::new(Some(b"a\xffb\n"));
+        let whole = Selector::labelled("$from(seed).$").expect("a selector");
+        let read = whole.read(&log).expect("an output");
+        assert_eq!(read.plain(), b"a\xffb\n");
+        assert_eq!(read.value(), json::Value::from("a\u{fffd}b\n"));
+    }
+
+    #[test]
     fn a_text_without_a_selector_stands_for_itself() {
-        for text in ["literal", "x $from(seed).v y", "$param(x)", "$instance"] {
-            assert_eq!(Selector::parse(text), None, "{text}");
+        for text in ["literal", "x $from(seed).v y", "$param(x)", "$from", "$x"] {
+            assert_eq!(Selector::parse(text), Ok(None), "{text}");
         }
+    }
+
+    #[test]
+    fn a_text_that_opens_as_a_selector_has_to_be_one() {
+        for text in [
+            "$from(seed)",
+            "$from(seed).",
+            "$from(seed)..x",
+            "$from().x",
+            "$from(seed:).x",
+            "$from(a b).x",
+            "$.",
+            "$..x",
+            "$.x.",
+        ] {
+            let refused = Err(Malformed(text.to_owned()));
+            assert_eq!(Selector::parse(text), refused, "{text}");
+        }
+        assert!(Selector::labelled("$.x").is_none());
     }
 }

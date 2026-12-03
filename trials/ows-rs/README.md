@@ -26,13 +26,21 @@ Shows that the checkout of `ows-rs` is the commit its author published, 3e62718b
 
 `trial.sh cargo ...` runs another cargo command without the network, and `trial.sh lock ...` one that may change `Cargo.lock`.
 
+```bash
+AIR_APPARENT=<a checkout of air-apparent at 7b66333cb> trials/ows-rs/kind.sh lifecycle
+```
+
+Runs the lifecycle document in a pod on kind, beside the agent operator. `kind.sh up` brings the cluster up through the operator's own commands first, and `kind.sh down` deletes it. It needs Docker, kind, kubectl, jq, Go, and mage. Its evidence is in `trials/ows-rs/evidence`, which git ignores.
+
 ## The command
 
 ```
-ows-trial run <document> --input <file> --store <file> [--allow-host <host>]... [--listen <address>]
+ows-trial run <document> --input <file> --store <file> [--allow-host <host>]... [--secret <name>=<file>]... [--listen <address>]
 ```
 
-It runs a workflow document of DSL 1.0.3 to its end and prints the workflow's output as JSON. If the store, a SQLite file, holds an unfinished run of the document, it resumes that run with the input it was started with and starts no other. A document may call only the hosts the command allows.
+It runs a workflow document of DSL 1.0.3 to its end and prints the workflow's output as JSON. If the store, a SQLite file, holds an unfinished run of the document, it resumes that run with the input it was started with and starts no other. A document may call only the hosts the command allows. A secret it names under `use.secrets` is read from its file when the run starts and when it is resumed.
+
+To call an HTTPS server whose certificate a private authority signed, such as the Kubernetes API, set `SSL_CERT_FILE` to that authority's certificate.
 
 With `--listen` the command takes the replies of agents on that address, at `POST /channels/<channel>`, and a document may call the function `agent`:
 
@@ -56,8 +64,11 @@ It leaves with 0 when the workflow completed, with 1 and the workflow's error as
 - `src/agent.rs`: the registered function `agent`.
 - `src/replies.rs`: the endpoint agents reply to, and the steps that wait.
 - `src/runner.rs`: the runtime, its store, and the start and resume of a run.
+- `src/secrets.rs`: the secrets a document names, read from files.
 - `src/store.rs`: the SQLite store of `ows-rs`, with the id of each new run announced.
 - `tests/one_host.rs`: the command over documents on one host.
 - `tests/agent_step.rs`: the function `agent` against a stub intake.
+- `tests/lifecycle.rs`: the lifecycle document against a stub of the Kubernetes API.
 - `tests/facts.rs`: `ows-rs` itself, one test for each fact the trial read in its source.
+- `kind/` and `Containerfile.runner`: what `kind.sh` applies to the cluster, and the runner's image.
 - `NOTES.md`: what each fact was found to be when run.

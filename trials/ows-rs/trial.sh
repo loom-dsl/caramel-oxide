@@ -8,6 +8,7 @@
 #   trial.sh test       fetch, then format, lint, and test the crate
 #   trial.sh long-wait  hold one agent step open for five minutes
 #   trial.sh verify     show that ows-rs is unchanged and no credential is in reach
+#   trial.sh binary     build the runner and write it to standard output
 #   trial.sh cargo ..   run a cargo command on the crate, without the network
 #   trial.sh lock ..    run a cargo command that may write Cargo.lock, with it
 #
@@ -105,6 +106,11 @@ long-wait)
         --ignored --exact --nocapture a_wait_of_five_minutes_holds
     ;;
 verify) verify ;;
+binary)
+    fetch >&2
+    offline build --locked --offline --release >&2
+    in_container none ro -- cat /cache/target/release/ows-trial
+    ;;
 cargo)
     shift
     offline "$@"

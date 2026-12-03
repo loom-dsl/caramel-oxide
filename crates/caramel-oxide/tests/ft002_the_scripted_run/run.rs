@@ -371,6 +371,11 @@ fn what_the_engine_does_not_run_is_refused_before_a_run() {
             part("an action that action_channels moves to a channel"),
         ),
         (
+            "action: b",
+            "action: gone",
+            "the machine's action gone is no tool of the profile".to_owned(),
+        ),
+        (
             "type: exec, binary: b,",
             "type: builtin, init: read_file, config: {root: .},",
             "tool b is a builtin \"read_file\", which the engine does not have".to_owned(),

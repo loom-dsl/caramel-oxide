@@ -197,7 +197,14 @@ fn a_profile_that_is_refused_starts_no_process() {
     for (file, from, to, reason) in [
         // A finding of the checker, as `caramel check` renders it.
         ("machine.yaml", "next: Done", "next: Gone", "R-MACH-011"),
-        // What the engine does not run.
+        // What the engine does not run. sdlc-manager's suite wants the name of
+        // the tool that a machine lacks.
+        (
+            "machine.yaml",
+            "action: second",
+            "action: no_such_word",
+            "the machine's action no_such_word is no tool of the profile",
+        ),
         (
             "machine.yaml",
             "timeout: 1h",

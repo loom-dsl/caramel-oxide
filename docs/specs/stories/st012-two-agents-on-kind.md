@@ -1,7 +1,7 @@
 ---
 id: st012-two-agents-on-kind
 title: "On kind, the runner is a service that moves each request through two agents, and undoes the first when the second fails"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep003-ows-rs-trial.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep003-ows-rs-trial.md
 - as_a: technical program manager
 - i_want: "one script that brings up kind, the operator, the runner as a service, and two Loom 2.0 agents, and sends the runner a request that passes, one that fails, two at once, and one whose runner is killed"
 - so_that: the layering of workflows around agents has been seen to work before its documents are agreed
@@ -21,13 +21,13 @@ authors: petar-djukic
   1. st010-the-agent-step
   1. st011-an-agents-lifecycle
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#air_apparent
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#air_apparent
 
 <!-- field: problem -->
 ## Problem
 
-st010 and st011 prove the agent step and the lifecycle apart. This story puts them on a cluster with real agents, where the answer depends on the operator as much as on the runner. ep003's R4.1 puts the runner on the cluster, and the owner made clear on 2026-12-02 that it is there as a service: started once, on the same cluster as the agents, and given its requests over HTTP.
+st010 and st011 prove the agent step and the lifecycle apart. This story puts them on a cluster with real agents, where the answer depends on the operator as much as on the runner. The runner is there as a service: started once, on the same cluster as the agents, and given its requests over HTTP (ep003 R4.1).
 
 These facts were read on 2026-12-02, in air-apparent's operator and contract at 7b66333cb and in ows-rs at 3e62718, and have not been run. The story's script decides them.
 
@@ -74,12 +74,12 @@ Several instances may be in flight at once. When the service starts, it resumes 
 <!-- req: R1.5 -->
 ### R1.5
 
-Two Loom 2.0 agents in task mode run on agent-kernel, each with its own machine, one command-line tool, and no model. Each takes an item on its own channel, runs its tool, and sends the item's id, its terminal state, and its output on its reply channel, whose peer is the runner. Neither names the other. The application manifest they share declares the runner as a root that emits their request channels and consumes their reply channels. The first one's machine also takes a request to undo. Both are written from loom-specification and the operator's contract packages, and agent-core's source is not read (ep003 R4.2).
+Two Loom 2.0 agents in task mode run on agent-kernel, each with its own machine, one command-line tool, and no model. Each takes an item on its own channel, runs its tool, and sends the step's id, its terminal state, and its output on its reply channel, whose peer is the runner. Neither names the other. The application manifest they share declares the runner as a root that emits their request channels and consumes their reply channels. The first one's machine also takes a request to undo. Both are written from loom-specification and the operator's contract packages, and agent-core's source is not read (ep003 R4.2).
 
 <!-- req: R1.6 -->
 ### R1.6
 
-In the passing run, one document creates both agents, sends a request to the first, switches on its terminal state, sends its output to the second, returns the second's output, and deletes both. This run and each one below starts from a request that a pod on the cluster sends to the runner's Service, and its result is read there too. No run starts from a command on the host (ep003 R4.3).
+In the passing run, one document creates both agents, sends a request to the first, switches on its terminal state, sends its output to the second, returns the second's output, and deletes both. This run and each one below starts from a request that a pod on the cluster sends to the runner's Service, and its result is read there too. No run starts from a command on the host (ep003 R4.1, R4.3).
 
 <!-- req: R1.7 -->
 ### R1.7
@@ -89,7 +89,7 @@ In the failing run, the same document, given a request the second agent's tool f
 <!-- req: R1.8 -->
 ### R1.8
 
-In the concurrent run, two requests with different inputs are in flight at once, and each instance ends with the output of its own input. The script shows that both instances waited for an agent at the same time, and which reply each one took. The two use agents that are already there: the document passes over its create and delete tasks when its input says so, and the script creates both agents before the run and deletes them after it.
+In the concurrent run, two requests with different inputs are in flight at once, and each instance ends with the output of its own input. The script shows that both instances waited for an agent at the same time, and which reply each one took. The two use agents that are already there: the document passes over its create and delete tasks when its input says so, and the script creates both agents before the run and deletes them after it (ep003 R4.5).
 
 <!-- req: R1.9 -->
 ### R1.9

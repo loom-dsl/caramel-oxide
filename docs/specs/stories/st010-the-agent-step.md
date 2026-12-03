@@ -1,7 +1,7 @@
 ---
 id: st010-the-agent-step
 title: "A workflow's step sends an agent one item and waits for its answer"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep003-ows-rs-trial.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep003-ows-rs-trial.md
 - as_a: author of a workflow over agents
 - i_want: "a function, `agent`, that sends an agent an item and gives back its terminal state and its output"
 - so_that: "the workflow's `switch` picks the next agent from how the last one ended"
@@ -20,7 +20,7 @@ authors: petar-djukic
 - depends_on:
   1. st009-the-runner-on-one-host
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem
@@ -51,12 +51,12 @@ The crate registers the function `agent` through ows-rs's builder. Its arguments
 <!-- req: R1.2 -->
 ### R1.2
 
-The runner serves an endpoint at the path an agent's output channel posts to, and takes a reply of three fields: the item's id, the agent's terminal state, and its output. The function's result is the terminal state and the output. Steps of several instances may wait at once, and each gets only the reply that carries its own id. The runner keeps a reply whose id no step waits for until a step asks for it, takes the first reply for an id, and logs each later one (ep003 R2.1).
+The runner serves an endpoint at the path an agent's output channel posts to, and takes a reply of three fields: the step's id, the agent's terminal state, and its output. The function's result is the terminal state and the output. Steps of several instances may wait at once, and each gets only the reply that carries its own id. The runner keeps a reply whose id no step waits for until a step asks for it, takes the first reply for an id, and logs each later one (ep003 R2.1).
 
 <!-- req: R1.3 -->
 ### R1.3
 
-The item's id is derived from the workflow's instance id and the step's name, and travels inside the item, where the agent's machine copies it to the reply. A step repeated by a resumed run sends the same id. A test posts one item twice to a stub that behaves as the intake was read to, and the notes record what the runner does with the second reply. What the operator and the agent do with it is recorded when st012-two-agents-on-kind runs (ep003 R2.2).
+The step's id is derived from the workflow's instance id and the step's name, and travels inside the item, where the agent's machine copies it to the reply. A step repeated by a resumed run sends the same id. A test posts one item twice to a stub that behaves as the intake was read to, and the notes record what the runner does with the second reply. What the operator and the agent do with it is recorded when st012-two-agents-on-kind runs (ep003 R2.2).
 
 <!-- req: R1.4 -->
 ### R1.4

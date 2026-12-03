@@ -1,7 +1,7 @@
 ---
 id: st013-the-trial-report
 title: "A report says whether the program depends on ows-rs, forks it, or writes its own interpreter"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep003-ows-rs-trial.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep003-ows-rs-trial.md
 - as_a: technical program manager
 - i_want: "a report of the trial in docs/engineering, with a recommendation and the evidence behind it"
 - so_that: "the owner decides on the interpreter, and tpm's ep004-workflows-around-agents amends its documents, from what was run"
@@ -20,7 +20,7 @@ authors: petar-djukic
 - depends_on:
   1. st012-two-agents-on-kind
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem

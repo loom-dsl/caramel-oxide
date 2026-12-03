@@ -1,7 +1,7 @@
 ---
 id: st011-an-agents-lifecycle
 title: "A workflow creates an agent, waits until it is ready, and deletes it"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep003-ows-rs-trial.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep003-ows-rs-trial.md
 - as_a: author of a workflow over agents
 - i_want: "an agent created, awaited, and deleted by the specification's own HTTP call to the Kubernetes API"
 - so_that: a workflow holds the definitions of its agents and needs no function of the program's for their lifecycle
@@ -20,8 +20,8 @@ authors: petar-djukic
 - depends_on:
   1. st009-the-runner-on-one-host
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#air_apparent
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#air_apparent
 
 <!-- field: problem -->
 ## Problem

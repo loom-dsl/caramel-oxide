@@ -1,7 +1,7 @@
 ---
 id: st009-the-runner-on-one-host
 title: "A trial command runs a workflow document on ows-rs, and resumes a stopped run"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,14 +11,14 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep003-ows-rs-trial.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep003-ows-rs-trial.md
 - as_a: maintainer of caramel-oxide
 - i_want: "a trial crate whose command runs a workflow document on ows-rs, unchanged, on one host and resumes a run that was stopped"
 - so_that: the program has run ows-rs before anything depends on it, and the later steps of the trial have a runner to add to
 - points: 3
 - rank: 9
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem

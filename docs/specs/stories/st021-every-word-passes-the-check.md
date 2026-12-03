@@ -1,7 +1,7 @@
 ---
 id: st021-every-word-passes-the-check
 title: "Every word of an sdlc-manager release passes the checker, or its finding holds"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

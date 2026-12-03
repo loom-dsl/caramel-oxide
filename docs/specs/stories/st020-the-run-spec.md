@@ -1,7 +1,7 @@
 ---
 id: st020-the-run-spec
 title: "The run of a word is specified: its command, its loop, its report, and its tools"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

@@ -1,7 +1,7 @@
 ---
 id: st022-the-engine-loop
 title: "The engine runs a checked machine as an effect exchange and records each transition"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

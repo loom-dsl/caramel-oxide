@@ -109,7 +109,7 @@ pub enum ChildEnd {
     },
     /// The host ended the child at its time limit.
     TimedOut {
-        /// What it wrote until then.
+        /// What it wrote, until it was asked to end and while it did.
         output: Vec<u8>,
     },
     /// The child did not start.

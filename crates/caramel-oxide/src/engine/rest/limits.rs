@@ -50,7 +50,7 @@ impl Network {
     ///
     /// Returns the first part the policy does not permit.
     pub fn permits(&self, scheme: &str, host: &str, port: Option<u16>) -> Result<(), Denied> {
-        let port = port.unwrap_or(if scheme == "https" { 443 } else { 80 });
+        let port = port.unwrap_or_else(|| super::url::port_of(scheme));
         if !self.schemes.is_empty() && !self.schemes.iter().any(|known| known == scheme) {
             return Err(Denied::Scheme(scheme.to_owned()));
         }

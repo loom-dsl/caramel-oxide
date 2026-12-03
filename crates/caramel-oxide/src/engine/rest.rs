@@ -315,7 +315,7 @@ impl RestTool {
             ("status", answer.status.into()),
             ("rest_ref", operation.client.as_str().into()),
             ("operation", operation.name.as_str().into()),
-            ("selected_authority", operation.base.origin.as_str().into()),
+            ("selected_authority", operation.base.authority().into()),
             ("domain_error_code", code.into()),
             ("resource", "".into()),
             ("resource_id", Value::Null),

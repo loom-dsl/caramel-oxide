@@ -60,6 +60,24 @@ impl Base {
             origin: origin.to_owned(),
         })
     }
+
+    /// Writes the scheme, the host, and the port, also when the URL names none, as a
+    /// step's output has them (srd024-the-tool-kinds R5.9).
+    pub(super) fn authority(&self) -> String {
+        let Self { scheme, host, .. } = self;
+        let host = host.to_ascii_lowercase();
+        let port = self.port.unwrap_or_else(|| port_of(scheme));
+        if host.contains(':') {
+            format!("{scheme}://[{host}]:{port}")
+        } else {
+            format!("{scheme}://{host}:{port}")
+        }
+    }
+}
+
+/// The port that a URL of the scheme means when it names none.
+pub(super) fn port_of(scheme: &str) -> u16 {
+    if scheme == "https" { 443 } else { 80 }
 }
 
 /// Says whether a path can stand in a URL as it is written. A library for URLs
@@ -170,6 +188,23 @@ mod tests {
             "https://é",
         ] {
             assert_eq!(read(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_authority_has_the_port_that_the_url_means() {
+        for (text, authority) in [
+            ("https://api.github.com", "https://api.github.com:443"),
+            ("http://api.example.test/", "http://api.example.test:80"),
+            ("http://API.Example.test:80", "http://api.example.test:80"),
+            (
+                "http://api.example.test:8080",
+                "http://api.example.test:8080",
+            ),
+            ("http://[::1]", "http://[::1]:80"),
+        ] {
+            let base = Base::parse(text).expect("the URL of a host");
+            assert_eq!(base.authority(), authority, "{text}");
         }
     }
 

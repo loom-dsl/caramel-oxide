@@ -18,7 +18,9 @@ A workflow brings up the agents it needs and takes them down. An agent's definit
 
 The Agent is the resource the operator publishes, and this SRD does not restate it. It was read in air-apparent's contract/agent-crd.yaml at 7b66333cb, as kind `Agent` of `declarative-agents.meshintelligence.ca/v1alpha1`. What the operator promises a runner is for air-apparent's st062-what-a-runner-relies-on to say.
 
-A restart can repeat any of these calls, because an interrupted top-level task runs again from its first step (srd019 R4.4). The rule that keeps this safe is ownership. An instance owns the agents it created, the runner marks them, and no instance deletes an agent of another one. Nothing here has been built or tested, and R7 lists what it assumes.
+A restart can repeat any of these calls, because an interrupted top-level task runs again from its first step (srd019 R4.4). The rule that keeps this safe is ownership. An instance owns the agents it created, the runner marks them, and no instance deletes an agent of another one.
+
+The runner is not built. Where a requirement rests on what ows-rs or the operator does, it names the trial's test or run that showed it, as srd019 explains. docs/engineering/eng03-the-ows-rs-trial.md reports them. R7 lists what is still open, under the numbers by which the report names them.
 
 <!-- field: goals -->
 ## Goals
@@ -33,17 +35,17 @@ A restart can repeat any of these calls, because an interrupted top-level task r
 <!-- req: R1.1 -->
 ### R1.1
 
-A workflow creates, reads, and deletes an Agent with the language's own `call: http` to `https://kubernetes.default.svc`, at the API's path for Agents. There is no function of the program's that hides the Kubernetes API.
+A workflow creates, reads, and deletes an Agent with the language's own `call: http` to `https://kubernetes.default.svc`, at the API's path for Agents. There is no function of the program's that hides the Kubernetes API. On kind a document alone did all three (`kind.sh lifecycle`).
 
 <!-- req: R1.2 -->
 ### R1.2
 
-The runner registers the function `http` itself, in place of the interpreter's. A call to the host `kubernetes.default.svc` is checked against the cluster's certificate authority and carries the token of the runner's service account. The runner reads the token from the pod's file at each call, because Kubernetes replaces it while the pod runs. A document holds no credential, and an `Authorization` header for that host is refused.
+The runner registers the function `http` itself, in place of the interpreter's. A call to the host `kubernetes.default.svc` is checked against the cluster's certificate authority and carries the token of the runner's service account. The runner reads the token from the pod's file at each call, because Kubernetes replaces it while the pod runs. A document holds no credential, and an `Authorization` header for that host is refused. The interpreter's own call can reach the API too (`lifecycle::the_apis_certificate_is_checked_and_the_token_is_asked_for`), so the certificate is not the reason for a function of the runner's. The reasons are a token read at each call and not once for an instance, no token in a document, expressions evaluated at any depth, and the labels of R2 to R4. ows-rs gives a function registered as `http` the place of its own (`design::a_function_of_the_runners_takes_the_place_of_http`).
 
 <!-- req: R1.3 -->
 ### R1.3
 
-The function takes what the specification's HTTP call takes, with the endpoint as a plain URI and without its authentication object. Expressions in the endpoint, `headers`, `query`, and `body` are evaluated at any depth. A body is sent as JSON unless a header says otherwise. An answer outside 200 to 299 is the specification's error of type `communication` with the answer's status, so a document can tell a 404 from a 500.
+The function takes what the specification's HTTP call takes, with the endpoint as a plain URI and without its authentication object. Expressions in the endpoint, `headers`, `query`, and `body` are evaluated at any depth, which the function does itself (the same test). With `output: response` the request in the result has the document's headers and not the runner's token. The one of ows-rs has the token, and a checkpoint then writes it to the store (`facts::the_whole_response_of_an_http_call_holds_its_bearer_token`). A body is sent as JSON unless a header says otherwise. An answer outside 200 to 299 is the specification's error of type `communication` with the answer's status, so a document can tell a 404 from a 500.
 
 <!-- req: R1.4 -->
 ### R1.4
@@ -66,22 +68,22 @@ A create that an instance repeats has the result of the first. When the API answ
 <!-- req: R2.3 -->
 ### R2.3
 
-An agent is ready when its `Ready` condition is `True` and the condition's `observedGeneration` is the Agent's generation. An older condition speaks of an older definition. The workflow reads the Agent and raises an error while it is not ready, in a `try` whose `retry` has a delay.
+An agent is ready when its `Ready` condition is `True` and the condition's `observedGeneration` is the Agent's generation. An older condition speaks of an older definition. The trial's documents wait for the same (`kind.sh lifecycle`). The workflow reads the Agent and raises an error while it is not ready, in a `try` whose `retry` has a delay.
 
 <!-- req: R2.4 -->
 ### R2.4
 
-A `retry` has a `limit.attempt.count`, and a `catch` with a `retry` has a `do`. A load refuses one without. The count is needed because an interpreter may read no other limit. The `do` is needed because the specification does not say what follows the last attempt, and an interpreter that then goes on would send items to an agent that is not ready. The `do` of a wait raises an error.
+A `retry` has a `limit.attempt.count`, and a `catch` with a `retry` has a `do`. A load refuses one without. The count is needed because an interpreter may read no other limit. The `do` is needed because the specification does not say what follows the last attempt, and an interpreter that then goes on would send items to an agent that is not ready. The `do` of a wait raises an error. ows-rs does both: it reads no limit but the count, and it ends a task well when the count is used up and no `do` raises (`facts::a_retry_whose_count_is_spent_ends_well_unless_the_catch_raises`).
 
 <!-- req: R2.5 -->
 ### R2.5
 
-A workflow stops waiting at once when `PackageUnavailable` is `True`, or when `Degraded` is `True` with the reason `ReconcileFailed` or `UnresolvedBinding`. More time does not mend these. The last one means that the agent's replies have no address, and the operator reports it while `Ready` is `True`, so the wait reads both conditions.
+A workflow stops waiting at once when `PackageUnavailable` is `True`, or when `Degraded` is `True` with the reason `ReconcileFailed` or `UnresolvedBinding`. More time does not mend these. The last one means that the agent's replies have no address, and the operator reports it while `Ready` is `True`, so the wait reads both conditions (`kind.sh runs limits`). `Degraded` for `JobsExhausted` is no reason to stop. It says that some item has used up its attempts, which may be another instance's. It goes away with the failed Job, which the operator keeps for ten minutes by default and for one on the trial's cluster.
 
 <!-- req: R2.6 -->
 ### R2.6
 
-Ready means that the agent can be sent an item. For an agent in task mode nothing of it has run by then. An agent that cannot do its work shows first as a step without a reply (srd020 R4.6).
+Ready means that the agent can be sent an item. For an agent in task mode nothing of it has run by then: its `Ready` has the reason `IntakeServing`, and it has no pod (`kind.sh lifecycle`). An agent that cannot do its work shows first as a step without a reply (srd020 R4.6).
 
 <!-- req: R3 -->
 ## R3 - Deleting an agent
@@ -89,7 +91,7 @@ Ready means that the agent can be sent an item. For an agent in task mode nothin
 <!-- req: R3.1 -->
 ### R3.1
 
-The delete call is one task after the `try` that holds the wait and the steps. The `catch` undoes what earlier steps did and keeps the error, and the workflow goes on to the delete and then raises the error again. So one task deletes the agent in every case. An undo that can fail stands in a `try` of its own, or its error would pass the delete by.
+The delete call is one task after the `try` that holds the wait and the steps. The `catch` undoes what earlier steps did and keeps the error, and the workflow goes on to the delete and then raises the error again. So one task deletes the agent in every case. An undo that can fail stands in a `try` of its own, or its error would pass the delete by. A `try` that a restart interrupts runs again from its first step, and the steps that have an outcome send nothing (srd020 R4.2). The trial's runner keeps no outcomes, so its document has each step and the undo as a task of the top level instead.
 
 <!-- req: R3.2 -->
 ### R3.2
@@ -101,13 +103,18 @@ A delete that is repeated is done. A 404 gives a null result and no error. The r
 
 When an instance has ended, the runner deletes each agent the instance still owns by the state file. It tries again until it succeeds, also after a restart. This is for an instance that ended where no task of its own could run, by the workflow's `timeout` or an error in a `catch`. A document still deletes its agents itself, as soon as it is done with them.
 
+<!-- req: R3.4 -->
+### R3.4
+
+Deleting an Agent ends its Jobs, also one that is in the middle of its work (`kind.sh runs deleted`). A workflow therefore deletes an agent when it waits for nothing more of it. Where a step ended at its time limit, the agent may still be at work, and the delete stops it there. An author whose tool is not safe to stop halfway gives the step a longer limit (srd020 R4.7).
+
 <!-- req: R4 -->
 ## R4 - Instances that run at once
 
 <!-- req: R4.1 -->
 ### R4.1
 
-Instances that run at once share agents that none of them owns. The document they run creates and deletes nothing. Its agents are there before and stay after. Sharing costs nothing for an agent in task mode, since the operator runs each item in a Job of its own and two items never meet.
+Instances that run at once share agents that none of them owns. The document they run creates and deletes nothing. Its agents are there before and stay after. Sharing costs nothing for an agent in task mode, since the operator runs each item in a Job of its own and two items never meet. Two instances of the trial shared both agents on kind, and each got its own reply (`kind.sh runs concurrent`).
 
 <!-- req: R4.2 -->
 ### R4.2
@@ -122,7 +129,7 @@ A document that creates agents of its own runs one instance at a time. A second 
 <!-- req: R4.4 -->
 ### R4.4
 
-Agents for each instance alone are not offered. The operator names an agent's listener by its root and its channel, and lets one Agent in a namespace have that name. The root is fixed in the application's manifest. So instances would need a namespace each, and the runner the right to create namespaces, which is more than it should hold.
+Agents for each instance alone are not offered. The operator names an agent's listener by its root and its channel, and lets one Agent in a namespace have that name. A second one is `Degraded` for `ReconcileFailed` (`kind.sh runs limits`). The root is fixed in the application's manifest. So instances would need a namespace each, and the runner the right to create namespaces, which is more than it should hold.
 
 <!-- req: R5 -->
 ## R5 - The stand-in on one host
@@ -168,7 +175,7 @@ The stand-in is for a developer's machine and for tests. It gives an agent no is
 <!-- req: R6.1 -->
 ### R6.1
 
-The runner needs a service account that may create, read, and delete Agents in its own namespace and nothing else, with its token and the cluster's certificate authority in the files where Kubernetes puts them. Who grants it is the operator's document to say (air-apparent's st062).
+The runner needs a service account that may create, read, and delete Agents in its own namespace and nothing else, with its token and the cluster's certificate authority in the files where Kubernetes puts them. The trial's runner had this right and no other it tried, and it was enough (`kind.sh lifecycle`). Who grants it is the operator's document to say (air-apparent's st062).
 
 <!-- req: R6.2 -->
 ### R6.2
@@ -176,47 +183,37 @@ The runner needs a service account that may create, read, and delete Agents in i
 The right to create an Agent is the right to run any image in the namespace, under any service account an Agent may name. Whoever gives the runner its documents has that right. A caller of the service gives an input and no document, and an author puts nothing from the input into an Agent's `runtime`, `packages`, or `serviceAccount`.
 
 <!-- req: R7 -->
-## R7 - What is assumed and not tested
-
-<!-- req: R7.1 -->
-### R7.1
-
-A function the runner registers under the name `http` is assumed to take the place of the interpreter's own, so ows-rs stays unchanged. Its own client trusts only the authorities compiled into it. Read in ows-rs at 3e62718. The trial tries other ways to the API first, so st011 shows whether this one is needed.
-
-<!-- req: R7.2 -->
-### R7.2
-
-An interpreter's adapter is assumed to be able to evaluate the expressions nested in a call's arguments before the runner's function sees them (R1.3). ows-rs evaluates the top level only and leaves the rest to the function. Read in ows-rs at 3e62718; st011 would show it.
-
-<!-- req: R7.3 -->
-### R7.3
-
-ows-rs goes on after the last attempt of a `retry` when its `catch` has no `do`, and never retries without a count (R2.4). Read in ows-rs at 3e62718; st011 would show it.
+## R7 - What the trial left open
 
 <!-- req: R7.4 -->
 ### R7.4
 
-The conditions and their reasons are assumed to mean what R2.3, R2.5, and R2.6 say. Read in air-apparent's operator at 7b66333cb; st011 would show `Ready`, and st012 an unresolved binding.
+Open. `PackageUnavailable` was only seen as `False`. That it turns `True` for a package that is not there, and stays so, was read in air-apparent's operator at 7b66333cb (R2.5).
 
 <!-- req: R7.5 -->
 ### R7.5
 
-The operator is assumed to keep a label it does not know, and an Agent's deletion to end its Jobs through their owner reference. Read in the operator at 7b66333cb; st011 and st012 would show it.
+Open. The operator is assumed to keep a label it does not know (R2.1). No run had one.
 
 <!-- req: R7.6 -->
 ### R7.6
 
-Sharing agents is this SRD's recommendation for instances that run at once, with ownership by a label and a second label for shared ones (R2.1, R4). The epic leaves the choice open. The trial's concurrent run uses agents that already exist, so st012 would show the sharing and not the labels.
+Open. Ownership by a label, and a second label for shared agents, are this SRD's recommendation (R2.1, R4.2, R4.3). The epic leaves the choice open. The trial showed that instances can share agents, with agents its script had made, and no label.
 
 <!-- req: R7.7 -->
 ### R7.7
 
-That the runner deletes what an ended instance still owns (R3.3) is this SRD's choice as well. No story of the trial shows it.
+Open. That the runner deletes what an ended instance still owns (R3.3) is this SRD's choice as well, and the trial's runner does not do it.
 
 <!-- req: R7.8 -->
 ### R7.8
 
-The stand-in is assumed to be close enough to the operator that a document tested on one host runs on a cluster (R5). How it hands an item to an engine was read in the operator's documents at 7b66333cb, and its own engine, this binary's first role, does not listen on a channel yet. No story of the trial builds the stand-in.
+Open. The stand-in is assumed to be close enough to the operator that a document tested on one host runs on a cluster (R5). How it hands an item to an engine was read in the operator's documents at 7b66333cb, and its own engine, this binary's first role, does not listen on a channel yet. The trial built no stand-in, and no story builds one yet.
+
+<!-- req: R7.9 -->
+### R7.9
+
+Open. A token read at each call is assumed to carry a document of more than an hour on a cluster that refuses an old token (R1.2). kind's tokens are accepted for a year, so the trial could not show it.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -250,7 +247,7 @@ On a cluster, a document creates an agent, goes on only once it is ready, and de
 
 - a test on kind with a document that passes and one whose later step fails, asserting the Agent is gone after both (R1.1, R1.2, R2.1, R2.3, R3.1)
 - a test with a token file that changes between two calls (R1.2)
-- tests of the function against a local server over each answer and over nested expressions (R1.3)
+- tests of the function against a local server over each answer, over nested expressions, and over `output: response`, asserting the result holds no token (R1.3)
 
 <!-- field: applicability -->
 #### Applicability
@@ -292,7 +289,7 @@ An agent that never becomes ready ends the wait in an error, and at once where w
 <!-- field: tests -->
 #### Tests
 
-- a test with an Agent whose package does not exist, and one with an unresolved binding (R2.5)
+- a test with an Agent whose package does not exist, one with an unresolved binding, and one that is `Degraded` for `JobsExhausted` and whose wait goes on (R2.5)
 - a test that spends the attempts, and negative tests of the load over a `retry` without a count and a `catch` without a `do` (R2.4)
 - owner review (R2.6)
 
@@ -313,6 +310,7 @@ A repeated create and a repeated delete are done, and no instance touches anothe
 - [R3.2](#r32)
 - [R3.3](#r33)
 - [R4.3](#r43)
+- [R3.4](#r34)
 
 <!-- field: tests -->
 #### Tests
@@ -320,6 +318,7 @@ A repeated create and a repeated delete are done, and no instance touches anothe
 - a test that kills the runner after the create and after the delete and starts it again (R2.2, R3.2)
 - a test that starts a second instance of a document that creates agents while the first one waits (R2.2, R3.2, R4.3)
 - a test whose workflow `timeout` passes, and one whose `catch` fails, asserting the Agents are gone (R3.3)
+- a test on kind that deletes an agent in the middle of an item, asserting its Job is gone (R3.4)
 
 <!-- field: applicability -->
 #### Applicability
@@ -404,24 +403,22 @@ local
 <!-- ac: AC8 -->
 ### AC8
 
-What nothing has tested is listed, with the story that would show it.
+What the trial left open is listed.
 
 <!-- field: traces -->
 #### Traces
 
-- [R7.1](#r71)
-- [R7.2](#r72)
-- [R7.3](#r73)
 - [R7.4](#r74)
 - [R7.5](#r75)
 - [R7.6](#r76)
 - [R7.7](#r77)
 - [R7.8](#r78)
+- [R7.9](#r79)
 
 <!-- field: tests -->
 #### Tests
 
-- owner review, and a read against docs/engineering/eng03-the-ows-rs-trial.md when st019 runs (R7.1 to R7.8)
+- owner review, and a read against docs/engineering/eng03-the-ows-rs-trial.md (R7.4 to R7.9)
 
 <!-- field: applicability -->
 #### Applicability

@@ -19,7 +19,7 @@ The second rule is the type gate: check consumes a parsed document set and retur
 
 The workflow runner sits outside that pipeline, in a crate of its own. A workflow's step sends an agent one item. The agent works on it with its machine and its tools, and answers the runner with its terminal state and its output. The workflow's `switch` then picks the next agent, so no agent calls the next one. Three components do this: the runner holds the instances and their state, the agent step sends an item and waits, and the reply endpoint takes the answers. The language itself is interpreted behind an interface of the program's own, by ows-rs first (decision 14). The program settled this layering in [its architecture's decision 11](https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md) and in [eng02, workflows around agents](https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/engineering/eng02-caramel-oxide-under-sdlc-manager-and-loom-3.md).
 
-The runner is started in one of two ways, with the same components in both. On one host it is a command that runs one instance of a document to its end. On Kubernetes it is a service in the same cluster as the agents. It stays up, holds several instances at once, and serves the endpoint the agents answer to. The agent operator keeps the agents running and learns nothing of workflows. On one host a stand-in inside the runner takes the operator's place and starts agents as child processes.
+The runner is started in one of two ways, with the same components in both. On one host it is a command that runs one instance of a document to its end. On Kubernetes it is a service in the same cluster as the agents. It stays up, holds several instances at once, and serves the endpoint the agents answer to. The operator deploys it as an Agent in service mode, since an agent's reply has an address only when an Agent listens there (srd020 R3.7). The agent operator keeps the agents running, the runner among them, and learns nothing of workflows. On one host a stand-in inside the runner takes the operator's place and starts agents as child processes.
 
 The whole subsystem is one component of the program: caramel_oxide in [mesh-intelligence/tpm's architecture](https://github.com/mesh-intelligence/tpm/blob/corpus/v0.17.0/docs/ARCHITECTURE.md#caramel_oxide), owned by subsystem [srd070-loom-engine](https://github.com/mesh-intelligence/tpm/blob/corpus/v0.17.0/docs/specs/software-requirements/srd070-loom-engine.md), whose one implementation target is this repository at its root. The spindle-era corpus beside these documents, the interface declarations under docs/interfaces/ and the SRDs, use cases, and test suites, Markdown since GH-141, records the spindle-era design sdlc-manager's check gates; it stays as the record until the features rewrite the specifications one slice at a time, and this document is the architecture that rewrite targets.
 
@@ -80,12 +80,12 @@ Each release publishes the engine's verdict on every active Loom 2.0 statement a
 <!-- interface: The interpreter -->
 ### The interpreter
 
-The runner reaches the workflow language through one interface, which its own crate declares. Two sides of it are what the interpreter does: it loads a document, or refuses it with a reason; it starts an instance with its input under an id the runner chose; and it resumes an instance under the id it had. The other two are what the runner gives it: the functions a document's `call` can reach, each by its name, and a place to write and read an instance's checkpoint. Values cross the interface as JSON, a failure as the specification's error object, and a checkpoint as bytes the runner keeps and does not read. No type of ows-rs crosses it, and only the one module that implements it for ows-rs names the crate (decision 14).
+The runner reaches the workflow language through one interface, which its own crate declares. The interpreter does four things: it loads a document, or refuses it with a reason; it starts an instance with its input under an id the runner chose; it resumes an instance under the id it had; and it ends an instance where it is, when the runner's timer or a failed write asks for that. The runner gives it three: the functions a document's `call` can reach, each by its name; the evaluator of the document's expressions; and a place to write and read an instance's checkpoint. Values cross the interface as JSON, a failure as the specification's error object, and a checkpoint as bytes the runner keeps and does not read. No type of ows-rs crosses it, and only the one module that implements it for ows-rs names the crate (decision 14).
 
 <!-- interface: The item and the reply -->
 ### The item and the reply
 
-The agent step and an agent meet in two JSON objects. The item holds `id`, which the step derives from the workflow's instance and the step, and `input`. The reply holds the same `id`, the agent's terminal `state`, and its `output`. The id travels inside the item, because the operator's intake gives each post an id of its own. They are all that the workflow and an agent know of each other.
+The agent step and an agent meet in two JSON objects. The item holds `id`, which the step derives from the workflow's instance and the step, and `input`. The reply holds the same `id`, the agent's terminal `state`, and its `output`, an object. The id travels inside the item, because the operator's intake gives each post an id of its own. They are all that the workflow and an agent know of each other.
 
 <!-- interface: The command line -->
 ### The command line
@@ -213,7 +213,7 @@ The workflow runner. It takes a workflow document and an input, and gives back t
 <!-- component: agent_step -->
 ### agent_step
 
-The function `agent` that a workflow's `call` reaches. It takes an agent's address, an input, the terminal states the workflow expects, and a time limit. It derives the step's id, sends the item once, waits for the reply that carries the id, and gives back the terminal state and the output. It records what it sent and what came back, so a step that runs again after a restart does not send a second item where it can know the first was taken. It never chooses the next agent, never reads the output, and never creates or deletes an agent.
+The function `agent` that a workflow's `call` reaches. It takes an agent's root and channel, an input, the terminal states the workflow expects, and a time limit. It derives the step's id, sends the item once, waits for the reply that carries the id, and gives back the terminal state and the output. It records what it sent and what came back, so a step that runs again after a restart does not send a second item where it can know the first was taken. It never chooses the next agent, never reads the output, and never creates or deletes an agent.
 
 <!-- field: capabilities -->
 #### Capabilities
@@ -362,7 +362,7 @@ The numbers 7 to 12 are not used here. Older SRDs still cite decisions 7 to 12 o
 
 - An agent's checked transition table, with every signal handled, holds under a workflow as it does alone
 - Work on the engine does not wait for the choice of an interpreter
-- One image serves both roles on a cluster, and one binary serves both on a laptop
+- One binary serves both roles, on a laptop and on a cluster. The operator starts an image with flags and no command, so each role has an image of its own there, which differs in its entry point only (srd019 R1.7)
 
 <!-- field: alternatives_rejected -->
 #### Alternatives rejected
@@ -372,9 +372,15 @@ The numbers 7 to 12 are not used here. Older SRDs still cite decisions 7 to 12 o
 - A controller that turns each task of a workflow into a Kubernetes object: it needs a large controller that evaluates expressions, and the program knows none that anyone keeps alive (tpm's eng02)
 
 <!-- decision: 14 -->
-### 14 - The interpreter sits behind the program's own interface, and ows-rs is the first one
+### 14 - The interpreter sits behind the program's own interface, and ows-rs is recommended as the first one
 
-The runner loads, starts, and resumes workflows through an interface it declares itself (the interpreter, above). ows-rs, embedded unchanged and pinned at a commit, is the first implementation. This is subject to the trial that tpm's ep003-ows-rs-trial plans, whose report recommends depending on it, forking it, or writing the program's own interpreter in this repository. That last one is the fallback. It would implement the same interface for the part of the language srd019 accepts, and the agent step, the reply endpoint, and the state file would not change.
+The runner loads, starts, and resumes workflows through an interface it declares itself (the interpreter, above). What stands behind it is the owner's to decide, and **that decision is pending**. The trial of ows-rs is done, and its report, docs/engineering/eng03-the-ows-rs-trial.md, recommends that the program depends on ows-rs, unchanged and pinned at a commit. srd019 to srd022 are written for that choice.
+
+The trial ran one workflow document on ows-rs at commit 3e62718 with no file of it changed. The document created two Loom 2.0 agents on a cluster through the operator, moved a request from the first to the second, undid the first one's work when the second failed, and deleted both. An agent step held its wait for five minutes, an instance resumed after its runner was deleted, and 1,000 instances waited in one process. Each fault that was found in ows-rs can be refused or worked around in the runner.
+
+The recommendation comes with work for the program. The runner checks a document before ows-rs sees it, evaluates the expressions itself, and keeps the record of each instance (srd019 R2, R3). ows-rs has one author and no release, so the program maintains it in practice: it moves the pin only when the trial's tests pass at the new commit, and keeps the packages ows-rs brings current. ows-rs joins this repository's workspace only after someone has read the 9,400 lines of it that would be compiled, or after the gate builds it in a container without credentials, because that code gets the runner's rights. And ows-rs is not on crates.io, so the runner's crate cannot be published there.
+
+The fallback is the program's own interpreter in this repository, and not a fork. It would implement the same interface for the eight tasks and two calls that srd019 accepts, with jaq for the expressions. The report estimates 2,000 to 2,500 lines of Rust without tests. Nobody has built a prototype. The agent step, the reply endpoint, and the state file would not change. The report names what should lead there: a wrong result that the runner can neither refuse nor replace, a need for a checkpoint inside a top-level task, a security fault that stays, a rule against outside code with the runner's rights, or a later version of the language that ows-rs does not follow.
 
 <!-- field: benefits -->
 #### Benefits
@@ -386,12 +392,13 @@ The runner loads, starts, and resumes workflows through an interface it declares
 #### Alternatives rejected
 
 - ows-rs used directly across the runner: it is one author's work with no outside user known to the program, and its types would spread through code that has to outlive it
-- The program's own interpreter first: it is work the trial may show to be unnecessary
+- A fork of ows-rs: the program would own 9,987 lines and use about a third of them, and nobody else would share the work
+- The program's own interpreter first: the trial found no fault that asks for it today
 
 <!-- decision: 15 -->
 ### 15 - An agent step is one registered function
 
-A workflow reaches an agent with `call: agent`, a function the runner registers with the interpreter. The function sends the item and waits for the reply, however long the agent works. A workflow therefore uses neither `listen` nor `emit`, and the interpreter needs no change. The program reads a workflow of such steps with `switch`, `try` and `catch` as a saga with an orchestrator, a term the specification never uses.
+A workflow reaches an agent with `call: agent`, a function the runner registers with the interpreter. The function sends the item and waits for the reply, however long the agent works. The trial held such a wait for 300 seconds while other instances went on (`agent_step::a_wait_of_five_minutes_holds` in trials/ows-rs). A workflow therefore uses neither `listen` nor `emit`, and the interpreter needs no change. The program reads a workflow of such steps with `switch`, `try` and `catch` as a saga with an orchestrator, a term the specification never uses.
 
 <!-- field: benefits -->
 #### Benefits
@@ -413,13 +420,14 @@ A workflow reaches an agent with `call: agent`, a function the runner registers 
 | language | Rust (edition 2024, toolchain pinned by rust-toolchain.toml) | exhaustive sum types for signals and verdicts, ownership against aliasing bugs, no runtime imposed on consumers |
 | YAML parsing | saphyr-parser, the saphyr family's event parser, in the core | the maintained pure-Rust YAML family with source spans; the syntax component builds its tree from the parser's events because the saphyr loader expands aliases and keeps one value per key, which would erase the duplicate keys and aliases the component must surface (decision 2); serde_yaml is archived and its forks are worse |
 | the vendored specification | loom-specification's v2.0/ at loom-specification/v2.0.0, vendored by `cargo xtask vendor-spec` under crates/caramel-oxide/tests/loom-specification/, with each file's SHA-256 in its pin.yaml, computed with sha2 in xtask | the frozen specification the tests read, byte for byte, with no checkout beside the repository, so CI and the merge gate's trial worktree see the same bytes; ci's spec-pin stage holds the copy to its pin, and a later release is taken by re-vendoring in its own issue |
-| the vendored pin | serde_yaml, in xtask only | cargo xtask vendor-spec writes the vendored specification's pin.yaml and ci's spec-pin stage reads it; serde_yaml is archived, so it stays confined to xtask and never parses a Loom document. xtask reads no corpus document: sdlc-manager's check gates docs/ (GH-141) |
+| the vendored pin | serde_yaml, in xtask, and in caramel-oxide-workflow because ows-rs brings it | cargo xtask vendor-spec writes the vendored specification's pin.yaml and ci's spec-pin stage reads it; ows-rs reads a workflow document with it. serde_yaml is archived, so it stays confined to these two and never parses a Loom document. xtask reads no corpus document: sdlc-manager's check gates docs/ (GH-141) |
 | emitted artifacts | serde with serde_json | the transition record and the results file; serde never parses Loom documents |
 | error types | thiserror in the crates, anyhow in binaries | typed variants callers route on, a context chain where a human reads it |
 | diagnostics rendering | miette, in the CLI only, with its fancy-no-syscall feature | pretty spanned output from findings that are already data |
-| async runtime | tokio, in caramel-oxide-host only | the executor behind native effect performance; the core names none (decision 1) |
-| HTTP | reqwest, in caramel-oxide-host only | REST tools and the model dialect natively; a WASM host brings its own |
-| workflow interpreter | ows-rs (MIT), unchanged and pinned at a commit, in caramel-oxide-workflow only, subject to the trial | runs a workflow document's tasks behind the interpreter's interface (decision 14) |
+| async runtime | tokio, in caramel-oxide-host and caramel-oxide-workflow only | the executor behind native effect performance, and behind the runner's instances; the core names none (decision 1) |
+| HTTP | reqwest, in caramel-oxide-host and caramel-oxide-workflow only | REST tools and the model dialect natively, and the runner's calls to the Kubernetes API and to an agent's intake; ows-rs does not compile without it; a WASM host brings its own |
+| workflow interpreter | ows-rs (MIT), unchanged and pinned at a commit, in caramel-oxide-workflow only, as the trial recommends; the owner's decision is pending | runs a workflow document's tasks behind the interpreter's interface (decision 14) |
+| workflow expressions | jaq, in caramel-oxide-workflow only | evaluates a document's expressions as jq does; the ones in ows-rs are a part of jq, and `..` gives a wrong answer there without an error (`facts::the_expressions_are_a_part_of_jq` in trials/ows-rs) |
 | an instance's state | one SQLite file, in caramel-oxide-workflow only | the runner's instances, their checkpoints, outputs, and agent steps, on a volume when the runner is a service |
 | CLI | clap (derive API) | argument parsing in caramel-oxide-cli |
 | tests | insta for record snapshots, proptest for checker invariants, assert_cmd for the CLI's process tests | the specification's fixtures stay the normative evidence |
@@ -430,7 +438,7 @@ A workflow reaches an agent with `call: agent`, a function the runner registers 
 <!-- field: project_structure -->
 ## Project structure
 
-Everything is in this repository, mesh-intelligence/caramel-oxide. It is a cargo workspace: Cargo.toml lists the members, today xtask, crates/caramel-oxide (the core), crates/caramel-oxide-cli (`caramel`), and crates/caramel-oxide-wasm-smoke, a test crate that runs the core's checker built for wasm32-wasip1; the host crate joins under crates/ as ft002 lands, and crates/caramel-oxide-workflow, the runner's, with the stories that build it. .cargo/config.toml holds the alias that makes `cargo xtask` resolve to the xtask crate and names wasmtime as the wasm32-wasip1 runner, and rust-toolchain.toml pins the toolchain, 1.97.1 with rustfmt and clippy and the wasm32-unknown-unknown and wasm32-wasip1 targets, so lints and builds fire identically everywhere. Crate versions are pinned in Cargo.toml as each crate lands; docs/external-pins.yaml pins the corpus format's parent release and is not a crate registry.
+Everything is in this repository, mesh-intelligence/caramel-oxide. It is a cargo workspace: Cargo.toml lists the members, today xtask, crates/caramel-oxide (the core), crates/caramel-oxide-cli (`caramel`), and crates/caramel-oxide-wasm-smoke, a test crate that runs the core's checker built for wasm32-wasip1; the host crate joins under crates/ as ft002 lands, and crates/caramel-oxide-workflow, the runner's, with the stories that build it. trials/ows-rs holds the trial of ows-rs, a crate outside this workspace that cargo xtask ci does not build. .cargo/config.toml holds the alias that makes `cargo xtask` resolve to the xtask crate and names wasmtime as the wasm32-wasip1 runner, and rust-toolchain.toml pins the toolchain, 1.97.1 with rustfmt and clippy and the wasm32-unknown-unknown and wasm32-wasip1 targets, so lints and builds fire identically everywhere. Crate versions are pinned in Cargo.toml as each crate lands; docs/external-pins.yaml pins the corpus format's parent release and is not a crate registry.
 
 The core crate's modules follow the components: src/syntax/, src/model/, src/check/, and src/engine/, with src/lib.rs holding module declarations, crate-level lints, and re-exports and no logic. The host crate holds one module per adapter, exec, rest, dialect, clock, and the scripted host beside them under test support. Integration tests go under each crate's tests/, named for the feature they prove.
 
@@ -439,18 +447,14 @@ xtask/ is the build automation, the test-release, ci, advisories, vendor-spec, a
 <!-- field: implementation_status -->
 ## Implementation status
 
-As of 2026-11-27 the first slice, ft001-the-verdict, is built: syntax, model, and check in the core, the Checked gate, `caramel check` in the cli crate, and the fixture sweep passing all 203 of Loom 2.0.0's fixtures across its 51 fixture-carrying statements; the results file waits on loom-specification's results format (caramel-oxide#112). The engine and the host are not implemented. sdlc-manager's check passes over the corpus, 19 SRDs, 14 use cases, and 15 test suites (GH-141). Of the workflow runner, nothing is built. Its components, runner, agent_step, and reply_endpoint, are specified by srd019 to srd022, which st015 to st018 bring under tpm's ep004-workflows-around-agents, and st019 amends them and this document from the trial's report. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
+As of 2026-11-27 the first slice, ft001-the-verdict, is built: syntax, model, and check in the core, the Checked gate, `caramel check` in the cli crate, and the fixture sweep passing all 203 of Loom 2.0.0's fixtures across its 51 fixture-carrying statements; the results file waits on loom-specification's results format (caramel-oxide#112). The engine and the host are not implemented. sdlc-manager's check passes over the corpus, 19 SRDs, 14 use cases, and 15 test suites (GH-141). Of the workflow runner, nothing is built. Its components, runner, agent_step, and reply_endpoint, are specified by srd019 to srd022 under tpm's ep004-workflows-around-agents, and those and this document are amended from the trial's report. The trial's own runner, trials/ows-rs, is evidence and not a start of the crate. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
 
-What this document assumes of the workflow runner was read and not tested. ows-rs was read at commit 3e62718, and air-apparent's operator at 7b66333cb. Each line names the story of the trial that would show it, and st019 empties the list or says what is still open.
+The trial settled most of what this document assumed of the workflow runner. docs/engineering/eng03-the-ows-rs-trial.md says what was run. These are still open, and each of srd019 to srd022 ends with a list of its own:
 
-- ows-rs runs unchanged behind the interface, and everything the interface names can be done from outside the crate (st009).
-- An instance can run under an id the runner chose. ows-rs makes its own ids, and the runner would give each instance a runtime whose id generator answers with the instance's id (st009).
-- The checkpoints the runner keeps for ows-rs are enough to resume an instance. They fall only between top-level tasks, so the steps of an interrupted task run again (st009).
-- A registered function can hold its wait for as long as an agent works (st010).
-- One document runs unchanged on a cluster and on one host, with the stand-in in the operator's place (st011).
-- One process holds several instances, and each reply finds its own (st012).
-- The operator can deploy the runner as a service. Whether as an Agent or as a Deployment of its own is open (st012).
-- The fallback has not been sized. Nobody has counted what the program's own interpreter would need for the language srd019 accepts (st013).
+- The choice of the interpreter, which is the owner's (decision 14).
+- One document that runs unchanged on a cluster and on one host, with the stand-in in the operator's place. The trial built no stand-in, and no story builds it yet (srd021 R5).
+- A runner whose state file is on a network volume. The trial's was on a volume of kind's one node (srd019 R3.5).
+- A workflow as a tool of an agent, which no story of the trial ran (srd022).
 
 <!-- field: related_documents -->
 ## Related documents

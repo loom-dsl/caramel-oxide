@@ -40,7 +40,7 @@ A suite that passes shows that its assertions hold, and not that two runs took t
 <!-- req: R1.1 -->
 ### R1.1
 
-`cargo xtask compare` takes a checkout of sdlc-manager and a home with its release installed. It puts a program named `agent-kernel` first on the `PATH`, which starts the engine under test and keeps the record of every run, child runs included. It runs the suite on agent-kernel and then on caramel-oxide.
+`cargo xtask compare` takes a checkout of sdlc-manager and a home with its release installed. It puts a program named `agent-kernel` first on the `PATH`, which starts the engine under test and keeps the record of every run, child runs included. It runs the suite on agent-kernel and then on caramel-oxide. A word with a model, which has the builtin `invoke_llm` among the tools that its profile selects, runs on agent-kernel both times, and what it starts runs on the engine whose turn it is.
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -50,7 +50,7 @@ For each run it compares the transitions in order, the report, and the exit stat
 <!-- req: R1.3 -->
 ### R1.3
 
-The result is a table with a row for each word: the same, different with the first difference, or not run with the reason. It counts a word as the same only when at least one of its runs was compared. A test of the suite that fails on agent-kernel too is listed apart.
+The result is a table with a row for each word: the same, different with the first difference, not run with the reason, or not compared because it has a model. It counts a word as the same only when at least one of its runs was compared. A test of the suite that fails on agent-kernel too is listed apart.
 
 <!-- req: R1.4 -->
 ### R1.4

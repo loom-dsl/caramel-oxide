@@ -39,6 +39,9 @@ pub enum Verdict {
     NotRun {
         reason: String,
     },
+    /// It has a model, so the first engine runs it in both runs and nothing of it
+    /// is compared.
+    WithModel,
 }
 
 /// The whole result of a comparison.
@@ -52,7 +55,7 @@ pub struct Table {
     pub tested: Vec<Tested>,
 }
 
-/// Judges one word by every run of it.
+/// Judges one word without a model by every run of it.
 ///
 /// A check of a word's profile can show a difference, and it is no run of the
 /// word. `why_not` says why the suite started none.
@@ -131,15 +134,16 @@ impl Table {
         }
         writeln!(
             text,
-            "- {} words: {} the same, {} different, {} not run\n",
+            "- {} words: {} the same, {} different, {} not run, {} with a model and not compared\n",
             self.rows.len(),
             self.count(|verdict| matches!(verdict, Verdict::Same { .. })),
             self.different(),
-            self.count(|verdict| matches!(verdict, Verdict::NotRun { .. }))
+            self.count(|verdict| matches!(verdict, Verdict::NotRun { .. })),
+            self.count(|verdict| matches!(verdict, Verdict::WithModel))
         )?;
         writeln!(
             text,
-            "| word | result | runs compared | first difference, or why not run |"
+            "| word | result | runs compared | first difference, or why not run or not compared |"
         )?;
         writeln!(text, "| --- | --- | --- | --- |")?;
         for (word, verdict) in &self.rows {
@@ -156,6 +160,11 @@ impl Table {
                     format!("{test}, {first} ({different} of its runs differ)"),
                 ),
                 Verdict::NotRun { reason } => ("not run", 0, reason.clone()),
+                Verdict::WithModel => (
+                    "has a model",
+                    0,
+                    format!("not compared: every run of it is on {first}"),
+                ),
             };
             writeln!(text, "| {word} | {result} | {runs} | {} |", cell(&why))?;
         }

@@ -11,12 +11,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
-use super::engine::{Engine, Transition};
+use super::engine::{Engine, Engines, Transition};
 use super::pairing::{self, Comparable, Compared, Subject};
-use super::record::{Exit, Run, Started};
+use super::record::{Exit, Recording, Run, Started};
 use super::suite::Outcome;
 use super::table::{self, Table, Tested, Verdict};
 use super::taken_out::Circumstances;
+use super::words::Words;
 
 const TEST_DIRECTORY: &str = "/work/first/TestClose";
 
@@ -83,8 +84,16 @@ fn run(request: &str) -> Run {
     }
 }
 
+/// `close`, and `design`, which has a model.
+fn words() -> Words {
+    Words {
+        all: vec!["close".to_owned(), "design".to_owned()],
+        with_model: vec!["design".to_owned()],
+    }
+}
+
 fn comparable(run: Run) -> Comparable {
-    Comparable::new(run, &["close".to_owned()], &here()).expect("the run names a profile")
+    Comparable::new(run, &words(), &here()).expect("the run names a profile")
 }
 
 /// The differences between two lists of runs of one test.
@@ -278,10 +287,45 @@ fn a_profile_is_a_word_by_its_place_and_its_name() {
     let mut version = run("{}");
     version.started.arguments = vec!["--version".to_owned()];
     assert_eq!(
-        Comparable::new(version, &[], &here()),
+        Comparable::new(version, &words(), &here()),
         None,
         "each engine answers --version with its own name"
     );
+}
+
+#[test]
+fn a_word_with_a_model_is_the_first_engines_in_both_runs_and_is_not_compared() {
+    let engines = Engines {
+        engine: engine("caramel-oxide"),
+        first: engine("agent-kernel"),
+        with_model: words().with_model,
+    };
+    let started = |profile: &str| {
+        let mut run = run("{}");
+        run.started.arguments[1] = profile.to_owned();
+        run
+    };
+    for profile in [
+        "/home/agents/design/profile.yaml",
+        ".sdlc-manager/agents/design/profile.yaml",
+        "/work/second/TestA/tmp/TestA9/002/plugin/agents/design/profile.yaml",
+    ] {
+        let run = started(profile);
+        assert_eq!(engines.of(&run.started), &engines.first, "{profile}");
+        assert_eq!(Comparable::new(run, &words(), &here()), None, "{profile}");
+    }
+    for profile in [
+        "/home/agents/close/profile.yaml",
+        "/work/second/TestA/tmp/TestA9/002/design/profile.yaml",
+    ] {
+        let run = started(profile);
+        assert_eq!(engines.of(&run.started), &engines.engine, "{profile}");
+        assert!(
+            Comparable::new(run, &words(), &here()).is_some(),
+            "{profile}"
+        );
+    }
+    assert_eq!(engines.of(&Started::default()), &engines.engine);
 }
 
 #[test]
@@ -426,6 +470,34 @@ fn the_transitions_of_both_engines_read_alike() {
 }
 
 #[test]
+fn a_run_is_read_in_the_way_of_the_engine_that_made_it() {
+    let runs: PathBuf = crate::workspace_root().join("target/compare-fixtures/runs");
+    // Best effort: a leftover of an earlier run may not be there.
+    let _ = fs::remove_dir_all(&runs);
+    fs::create_dir_all(&runs).expect("make the directory");
+    let attribute = |key: &str, value: &str| json!({"Key": key, "Value": {"Value": value}});
+    let span = json!({"Name": "invoke_agent design", "Events": [{
+        "Name": "state.transition",
+        "Attributes": [
+            attribute("from_state", "Idle"),
+            attribute("signal", "Seed"),
+            attribute("to_state", "Word"),
+        ],
+    }]});
+    let entry = json!({"type": "transition", "state": "Idle", "signal": "Seed", "next": "Word"});
+    for (name, line) in [("agent-kernel", span), ("caramel-oxide", entry)] {
+        let recording = Recording::begin(&runs, &Started::default(), &engine(name))
+            .expect("begin the recording");
+        fs::write(recording.transitions(), format!("{line}\n")).expect("write the transitions");
+        recording.end(Exit::Status(0)).expect("end the recording");
+    }
+    let read = Run::read_all(&runs).expect("both records are read");
+    let transitions: Vec<_> = read.into_iter().map(|run| run.transitions).collect();
+    let want = Some(vec![step("Idle", "Seed", "Word")]);
+    assert_eq!(transitions, [want.clone(), want]);
+}
+
+#[test]
 fn only_the_lines_that_the_trace_adds_are_no_part_of_a_run() {
     let kernel = engine("agent-kernel");
     let notice = "2026/12/03 07:47:05 telemetry: shutdown complete";
@@ -543,6 +615,7 @@ fn the_table_has_a_row_for_each_word_and_the_tests_that_say_nothing() {
                     reason: "no test".to_owned(),
                 },
             ),
+            ("design", Verdict::WithModel),
         ]
         .into_iter()
         .map(|(word, verdict)| (word.to_owned(), verdict))
@@ -569,10 +642,11 @@ fn the_table_has_a_row_for_each_word_and_the_tests_that_say_nothing() {
     table.markdown(&mut text).expect("a String takes the text");
     for line in [
         "- one: the suite's tests took 1 min 1 s added up, 2 at a time",
-        "- 3 words: 1 the same, 1 different, 1 not run",
+        "- 4 words: 1 the same, 1 different, 1 not run, 1 with a model and not compared",
         "| close | the same | 2 |  |",
         "| merge | different | 3 | TestB, line 1 of the report: `a\\|b` on one (1 of its runs differ) |",
         "| pop | not run | 0 | no test |",
+        "| design | has a model | 0 | not compared: every run of it is on one |",
         "- TestA: passed on one, failed (a_test.go:3: no) on two",
         "- bad (1): TestB",
         "- gh is not logged in (1): integration:pop",

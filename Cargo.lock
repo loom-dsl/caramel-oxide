@@ -1055,6 +1055,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "caramel-oxide",
  "clap",
  "serde",
  "serde_json",

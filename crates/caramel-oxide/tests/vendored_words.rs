@@ -12,9 +12,10 @@
 //!
 //! A profile that draws no finding yields the agent an engine runs, and no
 //! parameter reference is left in it. The engine builds every tool of such an
-//! agent that runs a program, compares values, or composes a text, so nothing
-//! it refuses on its own stands in a word (srd024-the-tool-kinds R1 to R3). It
-//! takes the whole agent too, unless that runs a builtin it does not have.
+//! agent that runs a program, compares values, composes a text, or calls a REST
+//! operation, so nothing it refuses on its own stands in a word
+//! (srd024-the-tool-kinds R1 to R3, R5). It takes the whole agent too, unless
+//! that runs a builtin it does not have.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -25,6 +26,7 @@ use caramel_oxide::engine::compose::Compose;
 use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
+use caramel_oxide::engine::rest::RestTool;
 use caramel_oxide::engine::{Engine, EngineError};
 use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
@@ -172,7 +174,7 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
                     let made = ExecTool::new(tool, exec, &agent.types);
                     ("exec", made.err().map(|error| error.to_string()))
                 }
-                Some(ToolKind::Builtin(builtin)) => match builtin_fault(name, builtin) {
+                Some(ToolKind::Builtin(builtin)) => match builtin_fault(name, builtin, agent) {
                     Some(made) => made,
                     None => continue,
                 },
@@ -184,7 +186,10 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     let kinds: Vec<&str> = built.into_keys().collect();
-    assert_eq!(kinds, ["compose", "exec", "value_predicate"]);
+    assert_eq!(
+        kinds,
+        ["compose", "exec", "rest_client_invoke", "value_predicate"]
+    );
 }
 
 #[test]
@@ -204,9 +209,14 @@ fn the_engine_takes_every_word_that_passes_and_runs_the_builtins_it_has() {
     assert!(taken > 0, "some word is taken");
 }
 
-/// Returns the kind of a builtin tool the core decides by itself, and what the
-/// engine refuses in its config, or `None` for a tool of another kind.
-fn builtin_fault(name: &str, builtin: &Builtin) -> Option<(&'static str, Option<String>)> {
+/// Returns the kind of a builtin tool that the engine builds from its config and
+/// the agent alone, and what the engine refuses in it, or `None` for a tool of
+/// another kind.
+fn builtin_fault(
+    name: &str,
+    builtin: &Builtin,
+    agent: &Agent,
+) -> Option<(&'static str, Option<String>)> {
     let config = builtin.config.as_ref().map(|config| &config.value);
     let config = config.map_or(json::Value::Null, json::declared);
     match builtin.init.as_ref()?.value.as_str() {
@@ -217,6 +227,13 @@ fn builtin_fault(name: &str, builtin: &Builtin) -> Option<(&'static str, Option<
         "value_predicate" => {
             let made = Predicate::new(name, &config);
             Some(("value_predicate", made.err().map(|error| error.to_string())))
+        }
+        "rest_client_invoke" => {
+            let made = RestTool::new(name, &config, &agent.rest);
+            Some((
+                "rest_client_invoke",
+                made.err().map(|error| error.to_string()),
+            ))
         }
         _ => None,
     }

@@ -476,6 +476,38 @@ async fn every_header_is_returned_with_its_bytes() {
 }
 
 #[tokio::test]
+async fn a_header_about_the_connection_alone_is_left_out() {
+    let chunks = "2\r\n{}\r\n0\r\n\r\n";
+    for (headers, body, left) in [
+        ("Transfer-Encoding: chunked", chunks, &[][..]),
+        (
+            "Trailer: X-T\r\nTransfer-Encoding: Chunked\r\nETag: a",
+            chunks,
+            &["etag"],
+        ),
+        (
+            "Trailer: X-T\r\nContent-Length: 2",
+            "{}",
+            &["content-length", "trailer"],
+        ),
+        ("Connection: close", "{}", &[]),
+        ("Connection: x-a, Close\r\nX-A: 1", "{}", &["x-a"]),
+        (
+            "Connection: keep-alive\r\nKeep-Alive: timeout=5\r\nContent-Length: 2",
+            "{}",
+            &["connection", "content-length", "keep-alive"],
+        ),
+    ] {
+        let sent = format!("HTTP/1.1 200 X\r\n{headers}\r\n\r\n{body}");
+        let got = whole(answered([sent.as_bytes()]).await);
+        assert_eq!(got.body, b"{}", "{headers}");
+        let mut names: Vec<&str> = got.headers.iter().map(|(name, _)| &name[..]).collect();
+        names.sort_unstable();
+        assert_eq!(names, left, "{headers}");
+    }
+}
+
+#[tokio::test]
 async fn a_compressed_answer_is_returned_as_what_was_compressed() {
     let text = br#"{"title":"T"}"#;
     let (first, second) = text.split_at(5);
@@ -495,7 +527,9 @@ async fn a_compressed_answer_is_returned_as_what_was_compressed() {
         chunks.extend([b"1\r\n", &[byte][..], b"\r\n"].concat());
     }
     chunks.extend(b"0\r\n\r\n");
-    assert_eq!(whole(answered([&chunks]).await).body, text);
+    let got = whole(answered([&chunks]).await);
+    assert_eq!(got.body, text);
+    assert_eq!(got.headers, []);
 }
 
 // The host asks for gzip alone, and an answer without a body has nothing that

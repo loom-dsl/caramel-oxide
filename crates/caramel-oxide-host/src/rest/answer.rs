@@ -9,7 +9,9 @@ use std::io::{self, Write};
 use caramel_oxide::engine::rest::{RestAnswer, RestEnd, RestRequest};
 use flate2::write::MultiGzDecoder;
 use reqwest::Response;
-use reqwest::header::{CONTENT_ENCODING, CONTENT_LENGTH, HeaderMap};
+use reqwest::header::{
+    CONNECTION, CONTENT_ENCODING, CONTENT_LENGTH, HeaderMap, HeaderName, TRAILER, TRANSFER_ENCODING,
+};
 use thiserror::Error;
 
 use crate::bounds::{Bounds, Stopped};
@@ -33,9 +35,12 @@ pub(super) async fn read(
         body.take(&bytes).map_err(|error| ended(&error))?;
         chunk = next(&mut answer, request, bounds).await?;
     }
-    let of_the_body = [CONTENT_ENCODING, CONTENT_LENGTH];
+    let mut left_out = of_the_connection(answer.headers());
+    if compressed {
+        left_out.extend([CONTENT_ENCODING, CONTENT_LENGTH]);
+    }
     let headers = answer.headers().iter();
-    let headers = headers.filter(|(name, _)| !compressed || !of_the_body.contains(name));
+    let headers = headers.filter(|(name, _)| !left_out.contains(name));
     Ok(RestAnswer {
         status: answer.status().as_u16(),
         headers: headers
@@ -63,6 +68,22 @@ async fn next(
 fn is_compressed(headers: &HeaderMap) -> bool {
     let encoding = headers.get(CONTENT_ENCODING);
     encoding.is_some_and(|encoding| encoding.as_bytes().eq_ignore_ascii_case(GZIP.as_bytes()))
+}
+
+/// Returns the headers that say how an answer came over its connection and
+/// nothing about the answer. agent-kernel v0.20261203.0 leaves out these, and
+/// `Connection` with another value, such as `keep-alive`, stays.
+fn of_the_connection(headers: &HeaderMap) -> Vec<HeaderName> {
+    let mut names = Vec::new();
+    if headers.contains_key(TRANSFER_ENCODING) {
+        names.extend([TRANSFER_ENCODING, TRAILER]);
+    }
+    let values = headers.get_all(CONNECTION).into_iter();
+    let mut options = values.flat_map(|value| value.as_bytes().split(|&byte| byte == b','));
+    if options.any(|option| option.trim_ascii().eq_ignore_ascii_case(b"close")) {
+        names.push(CONNECTION);
+    }
+    names
 }
 
 /// Returns the end of a step whose answer has a body that cannot be taken.

@@ -92,7 +92,7 @@ crates/
   caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, check, and engine
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results; `caramel-oxide`: runs a word with agent-kernel's flags
-  caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool as a process
+  caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool as a process, a REST tool as a request over HTTP
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin, compare
 trials/
@@ -107,7 +107,7 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-What builds today is the core crate's syntax, model, check, and engine components, the host for exec tools, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
+What builds today is the core crate's syntax, model, check, and engine components, the host for exec and REST tools, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
 
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
@@ -163,6 +163,14 @@ target/release/caramel-oxide --profile .sdlc-manager/agents/backlog-guide/profil
 
 The word's report goes to standard output, and everything about the run to standard error, which ends with the run's status and the machine's last state. The exit status is 0 for a run that succeeded, 2 for one that ended otherwise, and 1 when nothing ran: a wrong flag, a file that cannot be read, or a profile that the checker refuses. `--record <file>` writes the run's record as JSON Lines, and `--help` lists the other flags. SIGINT and SIGTERM cancel the run, with every process that its step started.
 
+A word that calls GitHub sends its requests itself, with the credential in `GH_TOKEN`. Without one it sends nothing:
+
+```bash
+export GH_TOKEN="$(gh auth token)"
+```
+
+It trusts the certificates that the system trusts. `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` count as they do for other programs.
+
 Some words start further words through the `agent-kernel` on the `PATH`. For those to run on caramel-oxide too, put a link of that name first on the `PATH`:
 
 ```bash
@@ -173,7 +181,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-These words do not run yet. A step that starts a child agent (caramel-oxide#203) or sends a REST request (caramel-oxide#204) ends with `CommandError` and says so. A word with a model is refused, and so is each word in which `caramel check` finds a fault.
+These words do not run yet. A step that starts a child agent (caramel-oxide#203) ends with `CommandError` and says so. A word with a model is refused, and so is each word in which `caramel check` finds a fault.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

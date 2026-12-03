@@ -19,6 +19,7 @@ use crate::syntax::{Content, Node};
 use super::located::{Located, Value};
 use super::parameter::{filled, is_open};
 use super::read::{Fields, Reader, plain};
+use super::selector::{OPEN, Selector, is_label};
 
 /// What a transition's `action` writes to let the model choose the tool.
 const CHOSEN_TOOL: &str = "$tool";
@@ -35,9 +36,6 @@ const KEYS: [&str; 9] = [
     "for_each",
     "expect",
 ];
-
-/// How a selector opens.
-const SELECTOR: &str = "$from(";
 
 /// The words a fan-out's `mode` takes (R-MACH-016).
 const MODES: [(&str, Mode); 2] = [
@@ -109,17 +107,6 @@ pub enum Action {
     Tool(String),
     /// `$tool`: the tool the model chooses (R-MACH-010).
     Chosen,
-}
-
-/// A selector, `$from(label).path` or `$from(label:Signal).path` (R-MACH-009).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Selector {
-    /// The label of the step it reads.
-    pub label: String,
-    /// The signal it narrows the read to.
-    pub signal: Option<String>,
-    /// The field path into that step's output.
-    pub path: Vec<String>,
 }
 
 /// A transition's fan-out (R-MACH-016).
@@ -247,35 +234,6 @@ pub struct Otherwise {
     pub signal: Option<Located<String>>,
     /// Whether the result is quarantined.
     pub quarantine: Option<Located<bool>>,
-}
-
-impl Selector {
-    /// Parses a selector, or returns `None` when `text` is not one.
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
-        let rest = text.strip_prefix(SELECTOR)?;
-        let (inside, path) = rest.split_once(')')?;
-        let (label, signal) = match inside.split_once(':') {
-            Some((label, signal)) => (label, Some(signal)),
-            None => (inside, None),
-        };
-        if !is_label(label) || signal.is_some_and(|signal| !is_label(signal)) {
-            return None;
-        }
-        let path: Vec<String> = path
-            .strip_prefix('.')?
-            .split('.')
-            .map(str::to_owned)
-            .collect();
-        if path.iter().any(String::is_empty) {
-            return None;
-        }
-        Some(Self {
-            label: label.to_owned(),
-            signal: signal.map(str::to_owned),
-            path,
-        })
-    }
 }
 
 /// Reads the machine's `transitions`, which are a sequence (R-MACH-001).
@@ -710,7 +668,7 @@ fn refuse_crossed_bounds<T: PartialOrd>(
 /// Refuses every selector in a refinement, which is static data (R-MACH-021).
 fn refuse_selectors(reader: &mut Reader, node: &Node, path: &NodePath) {
     match node.content() {
-        Content::Scalar(scalar) if scalar.text().contains(SELECTOR) => {
+        Content::Scalar(scalar) if scalar.text().contains(OPEN) => {
             let message = format!(
                 "a refinement is static data, and `{}` is a selector",
                 scalar.text()
@@ -732,36 +690,9 @@ fn refuse_selectors(reader: &mut Reader, node: &Node, path: &NodePath) {
     }
 }
 
-/// Reports whether `text` is a label: non-empty, with no dot, parenthesis,
-/// or white space.
-fn is_label(text: &str) -> bool {
-    !text.is_empty()
-        && !text
-            .chars()
-            .any(|c| c == '.' || c == '(' || c == ')' || c.is_whitespace())
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::tests_support::findings;
-    use super::*;
-
-    #[test]
-    fn selectors_parse_their_label_signal_and_path() {
-        let parsed = Selector::parse("$from(plan:Planned).body.steps").expect("a selector");
-        assert_eq!(parsed.label, "plan");
-        assert_eq!(parsed.signal.as_deref(), Some("Planned"));
-        assert_eq!(parsed.path, ["body", "steps"]);
-        for text in [
-            "pods",
-            "$from(plan)",
-            "$from(a.b).x",
-            "$from().x",
-            "$from(a).x..y",
-        ] {
-            assert!(Selector::parse(text).is_none(), "refuses {text:?}");
-        }
-    }
 
     #[test]
     fn a_label_is_judged_as_far_as_its_parameters_leave_it_written() {

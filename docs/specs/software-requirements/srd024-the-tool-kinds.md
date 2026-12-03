@@ -32,22 +32,24 @@ The engine builds the whole effect from the declaration and the step's input: th
 <!-- req: R1.2 -->
 ### R1.2
 
-The arguments are the entries of `args` as they are written, with no selector and no slot read in them, and then the values of `argv`. First come the entries of `argv` with a `position`, by that number; then the `positional` ones without it, in the order of the declaration; then the ones with a `flag` and without a position, by the field's name. An entry with a flag gives the flag and the value as two arguments. An entry with `bool_flag` gives the flag alone. (agent-kernel v0.20261127.0: entries c, g, d, h at position 1, a at 2, and e gave `--h h a c d --e e --g g`.)
+The arguments are the entries of `args` as they are written, with no selector and no slot read in them, and then the values of `argv`. First come the entries of `argv` with a `position` from 1 on, by that number, and then those without one; entries of the same position, and those without one, go by the field's name, whether `positional` or with a flag. The order of the declaration has no effect. An entry with a flag gives the flag and the value as two arguments. An entry with `bool_flag` gives the flag alone. One with neither `flag` nor `positional` gives no argument. (agent-kernel v0.20261127.0: entries c, g, d, h at position 1, a at 2, and e gave `--h h a c d --e e --g g`; `positional` ones z, y, x gave `x y z`; z `positional` and a with a flag gave `--a a z`.) A `position` below 0 is refused when the profile is loaded, because agent-kernel has no one order for it.
 
 <!-- req: R1.3 -->
 ### R1.3
 
-An entry's value is what its `source` reads (srd023-the-run R3), and without a `source` the field of that name in the step's message. It is a text, or for a field whose type is an array, a list of texts, and then each one is an argument, after its flag where there is one. Any other value ends the step with `CommandError`, with the text `<tool>: resolve exec input: parameter source: parameter "<field>" from "<source>" resolved to <kind>, want string`, where the kind is `float64`, `bool`, `<nil>`, `[]interface {}`, or `map[string]interface {}`. A `bool_flag` takes true or false for a field whose type is boolean. The words name these kinds in their reports, so they are kept as agent-kernel writes them. (agent-kernel v0.20261127.0: as shown, for a field without a type and for one of type string, integer, or number alike.)
+An entry's value is what its `source` reads (srd023-the-run R3). It is a text, or for a field whose type is an array, a list of texts and numbers, and then each one is an argument, after its flag where there is one. There a text or a number alone is a list of one, a number is written in decimal digits, and a null and an empty text are left out. Any other value ends the step with `CommandError`, with the text `<tool>: resolve exec input: parameter source: parameter "<field>" from "<source>" resolved to <kind>, want string`, and for an array `holds <kind>, want strings`, where the kind is `float64`, `bool`, `<nil>`, `[]interface {}`, or `map[string]interface {}`. A `bool_flag` is set by any text but the empty one, `false` among them, and a true or false is refused like any other value that is no text. The words name these kinds in their reports, so they are kept as agent-kernel writes them. (agent-kernel v0.20261127.0: as shown, for a field without a type and for one of type string, integer, number, or boolean alike.)
+
+Without a `source` the value is the field of that name in the step's message. A text stands for itself, a number is passed without its fraction, and a 0, a null, a true, and a false are as an empty text. Any other value ends the step with `ToolFailed` and `parameter <field> must be a string, got <kind>`, where the kind is `array` or `object`. For a field whose type is an array the value is a list as above, in which an element that is neither a text nor a number is left out, and a true, a false, or an object in the list's place is refused with `must be an array of strings, got boolean` or `object`. A `bool_flag` is set by true and by the text `true`, and an array and an object are refused with `must be a boolean`. These fields are read before any `source`, and the standard input last, each in the order of the arguments, and the first fault ends the step. (agent-kernel v0.20261127.0: 1.5 was passed as `1`; an array for a text ended the step with `ToolFailed` and `parameter f must be a string, got array`, also where the `source` of an entry before it failed.)
 
 <!-- req: R1.4 -->
 ### R1.4
 
-An entry marked `optional` whose value is absent takes its `default`, and without one it gives no argument, also where others follow it. An empty text is as if it were absent. An empty text for a field the input type requires ends the step with `CommandError`, `required parameter "<field>" from "<source>" resolved to an empty string`. A null is a value and not an absent one, so it is refused as R1.3 says. (agent-kernel v0.20261127.0: as shown.)
+An empty text takes the entry's `default`, and without one it gives no argument, also where others follow it. So does a value that is absent, for an entry marked `optional` or without a `source`; an absent value of any other `source` is a failed read (srd023-the-run R3.6). A null that a `source` reads is a value and not an absent one, so it is refused as R1.3 says. An array takes no `default`, and a `bool_flag` without a `source` takes one only for an absent field, when it is `true`. A field the input type requires, when nothing is left of it, ends the step: with a `source` by `CommandError` and `<tool>: resolve exec input: parameter source: required parameter "<field>" from "<source>" resolved to an empty string`, or `resolved to no elements` for an array, and without one by `ToolFailed` and `missing required parameter: <field>`. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R1.5 -->
 ### R1.5
 
-The program runs in the workspace, or in the directory `dir` names, which is absolute in every word. Its standard input is what `stdin_source` reads, byte for byte, and empty without one. A value that is no text ends the step with `CommandError`, and so does one longer than `stdin_max_bytes`, which is 1,048,576 where it is not given: `<tool>: resolve exec input: stdin_source "<source>" is <n> bytes, exceeds limit <limit>`. A program that does not read its input is no failure. (agent-kernel v0.20261127.0: as shown.)
+The program runs in the workspace, or in the directory `dir` names, which is absolute in every word; a relative one starts at the workspace. Its standard input is what `stdin_source` reads, byte for byte, and empty without one. A value that is no text ends the step with `CommandError` and `<tool>: resolve exec input: stdin_source "<source>" resolved to <kind>, want string`, an empty text with `resolved to an empty string`, and one longer than `stdin_max_bytes`, which is 1,048,576 where it is not given, with `is <n> bytes, exceeds limit <limit>`. A program that does not read its input is no failure. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R1.6 -->
 ### R1.6
@@ -62,17 +64,17 @@ The exit status gives the signal, by the table of R-TOOL-009. A program that a s
 <!-- req: R1.8 -->
 ### R1.8
 
-`precondition: git_repo` runs `git rev-parse --git-dir` in the tool's directory first. When that fails, the program does not start and the step ends with `ToolFailed` and `not a git repository: <directory>: <what git wrote>` (R-TOOL-009). No other precondition is used. (agent-kernel v0.20261127.0: as shown.)
+`precondition: git_repo` runs `git rev-parse --git-dir` in the tool's directory first. When that fails, the program does not start and the step ends with `ToolFailed` and `not a git repository: <directory>: <what git wrote>` (R-TOOL-009), with git's standard error without the white space at its ends, and without the last `: ` when that is empty. The directory is written as it was given, so a workspace `.` stays `.`. When git itself cannot start, the step ends with `ToolFailed` and `checking git repo <directory>: <the failure>`, with the failure as R1.9 writes it after the tool's name. No other precondition is used, and another one is refused when the profile is loaded. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R1.9 -->
 ### R1.9
 
-A program that cannot start ends the step with `CommandError`. The output is `<tool>: exec: "<binary>": executable file not found in $PATH` when the `PATH` does not hold it, and `<tool>: fork/exec <path>: <reason>` when its directory is missing. (agent-kernel v0.20261127.0: as shown.)
+A program that cannot start ends the step with `CommandError` and an empty output. The reason is for the line on standard error alone (srd023-the-run R2.3). It is `<tool>: exec: "<binary>": executable file not found in $PATH` when the `PATH` does not hold it, and `<tool>: fork/exec <path>: <reason>` when the system refuses to start it, with the system's own words for the reason: `no such file or directory` when its directory is missing, `not a directory`, `permission denied`, `invalid argument` for an argument with a NUL in it, or `argument list too long`. (agent-kernel v0.20261127.0: as shown; the next step read an empty text from `$from(a).$`, and the report was empty.)
 
 <!-- req: R1.10 -->
 ### R1.10
 
-At the time limit the host ends the program and every process it started, and the step ends with `CommandError` and `timeout: <tool>`, without what the program wrote. A program that ended while a process it started still holds its output is waited on for two to three seconds more. Then the host ends that process too, and the step ends with `CommandError` and what was written. (agent-kernel v0.20261127.0: `sleep 8 & echo hi` ended after 3.0 seconds with `CommandError` and `hi`, and `sleep 1 & echo hi` succeeded.)
+At the time limit the host ends the program and every process it started, and the step ends with `CommandError` and `timeout: <tool>`, without what the program wrote. A program that ended while a process it started still holds its output is waited on for two to three seconds more. Then the host ends that process too. When the program had exited with 0, the step ends with `CommandError` and what was written; when nothing was, the output is empty and the reason, as in R1.9, is `<tool>: exec: WaitDelay expired before I/O complete`. Any other status gives its signal as R1.7 says. The limit holds for the precondition too. (agent-kernel v0.20261127.0: `sleep 8 & echo hi` ended after 3.0 seconds with `CommandError` and `hi`, `sleep 1 & echo hi` succeeded, and `sleep 8 & exit 1` ended with `ToolFailed`.)
 
 <!-- req: R2 -->
 ## R2 - value_predicate
@@ -80,22 +82,22 @@ At the time limit the host ends the program and every process it started, and th
 <!-- req: R2.1 -->
 ### R2.1
 
-`config` holds `left`, `op`, `right`, `operand_type`, and the two signals `satisfied` and `unsatisfied`. An operand that is a selector is read (srd023-the-run R3), and any other text stands for itself. The core decides the step, with no effect for the host.
+`config` holds `left`, `op`, `right`, `operand_type`, and the two signals `satisfied` and `unsatisfied`. An operand that is a selector is read (srd023-the-run R3), and any other text stands for itself. An output that is no JSON object is read by `$.<path>` as the object `{"output": <the text>}`. The core decides the step, with no effect for the host. (agent-kernel v0.20261127.0: `left: "$.output"` read the text `a`.)
 
 <!-- req: R2.2 -->
 ### R2.2
 
-`op` is one of `eq`, `ne`, `lt`, `gt`, `lte`, `gte`, `empty`, and `non_empty`. The words use `eq`, `ne`, `gt`, `empty`, and `non_empty`. Another operator, or one that needs a `right` and has none or an empty one, is refused when the profile is loaded. (agent-kernel v0.20261127.0: `ge`, `le`, and `contains` were refused as outside a closed set, and so was `eq` with an empty `right`; the other eight ran.)
+`op` is one of `eq`, `ne`, `lt`, `gt`, `lte`, `gte`, `empty`, and `non_empty`. The words use `eq`, `ne`, `gt`, `empty`, and `non_empty`. Another operator, or one that needs a `right` and has none or an empty one, is refused when the profile is loaded, and so is an empty `left`, `satisfied`, or `unsatisfied`, and a field R2.1 does not name. (agent-kernel v0.20261127.0: `ge`, `le`, and `contains` were refused as outside a closed set, and so was `eq` with an empty `right`; the other eight ran.)
 
 <!-- req: R2.3 -->
 ### R2.3
 
-Under `operand_type: string` the operands are compared as plain text (srd023-the-run R3.7), with a number in decimal digits and no exponent. `eq` and `ne` compare the whole text, and `lt` and `gt` its order by code point. No word compares an array or an object. So true equals `true`, 3 equals `3` and not `3.0`, and null equals the empty text. (agent-kernel v0.20261127.0: as shown.)
+Under `operand_type: string` the operands are compared as plain text (srd023-the-run R3.7), with a number in decimal digits and no exponent. `eq` and `ne` compare the whole text, and `lt` and `gt` its order by code point. No word compares an array or an object, which is written here as agent-kernel's language prints it, `[1 a <nil>]` and `map[k:1]`. So true equals `true`, 3 equals `3` and not `3.0`, and null equals the empty text. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R2.4 -->
 ### R2.4
 
-Under `operand_type: number`, which holds also when it is absent, each operand is a number or a text that reads as one, so `"6.0"` equals 6. Any other operand ends the step with `CommandError` and `<tool>: left operand: <value> is not a number`, or `right operand`. (agent-kernel v0.20261127.0: `p: left operand: "str" is not a number`, and the same for null, true, and an empty text.)
+Under `operand_type: number`, which holds also when it is absent, each operand is a number or a text that reads as one, with or without white space at its ends, so `"6.0"` equals 6. Any other operand ends the step with `CommandError` and `<tool>: left operand: <value> is not a number`, or `right operand`. (agent-kernel v0.20261127.0: `p: left operand: "str" is not a number`, and the same for null, true, and an empty text.)
 
 <!-- req: R2.5 -->
 ### R2.5
@@ -118,7 +120,7 @@ A read that fails ends the step with `CommandError` and `<tool>: <the failure>`,
 <!-- req: R3.1 -->
 ### R3.1
 
-`config.template` is a text with slots `{{ name }}`, with or without the spaces, and `config.inputs` gives each name a selector. The core puts each value in the place of its slot, as plain text (srd023-the-run R3.7), and what it puts in is not searched for slots. A slot that `inputs` does not name is left as it is.
+`config.template` is a text with slots `{{name}}` or `{{ name }}`, with one space on each side or none, and `config.inputs` gives each name a selector. The core puts each value in the place of its slot, as plain text (srd023-the-run R3.7), and what it puts in is not searched for slots. A slot that `inputs` does not name, or with other white space, is left as it is. (agent-kernel v0.20261127.0: `{{ a}}` and `{{  a  }}` were left, and `{{{a}}}` gave the value in braces.)
 
 <!-- req: R3.2 -->
 ### R3.2
@@ -128,7 +130,7 @@ The step ends with the signal `config.signal` names, and with `Composed` without
 <!-- req: R3.3 -->
 ### R3.3
 
-A value that is absent is its entry in `config.fallbacks`, and the empty text without one (R-MACH-009 states the fallback). An empty text and a null are values and take no fallback. (agent-kernel v0.20261127.0: as shown.)
+A value that cannot be read is its entry in `config.fallbacks`, and the empty text without one (R-MACH-009 states the fallback). That holds for a step or a field that is absent and also for a field of an output that is no JSON object, so a composed text never fails. An empty text and a null are values and take no fallback. A fallback for a name that `inputs` lacks is refused when the profile is loaded. (agent-kernel v0.20261127.0: as shown.)
 
 <!-- req: R4 -->
 ## R4 - self_invoke

@@ -15,7 +15,8 @@ const MAKE: &str = "touch made";
 #[test]
 fn the_version_is_one_line_whatever_else_is_asked_for() {
     let desk = Desk::new();
-    let line = format!("caramel-oxide version {}\n", env!("CARGO_PKG_VERSION"));
+    // What follows the version names the commit, or says that the build has none.
+    let start = format!("caramel-oxide version {} (", env!("CARGO_PKG_VERSION"));
     for arguments in [
         &["--version"][..],
         &["-v"],
@@ -24,8 +25,17 @@ fn the_version_is_one_line_whatever_else_is_asked_for() {
         &["--version", "--validate-config", "--profile", "none.yaml"],
     ] {
         let done = run(desk.bare().args(arguments));
-        let printed = (done.code, &*done.stdout, &*done.stderr);
-        assert_eq!(printed, (Some(0), &*line, ""), "{arguments:?}");
+        let printed = (done.code, &*done.stderr);
+        assert_eq!(printed, (Some(0), ""), "{arguments:?}");
+        let line = done
+            .stdout
+            .strip_suffix(")\n")
+            .and_then(|line| line.strip_prefix(&start));
+        assert!(
+            line.is_some_and(|rest| !rest.contains('\n')),
+            "{}",
+            done.stdout
+        );
     }
 }
 

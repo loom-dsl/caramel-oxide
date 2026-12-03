@@ -207,6 +207,6 @@ fn the_program_is_the_same_under_another_name() {
     let path = std::env::var("PATH").expect("the tests have a PATH");
     let path = format!("{}:{path}", text(&desk.path("bin")));
     let done = run(desk.command(script, "").env("PATH", path));
-    let line = format!("caramel-oxide version {}\n", env!("CARGO_PKG_VERSION"));
-    assert_eq!(done.stdout, line);
+    // The version line is the program's own, whatever commit it was built from.
+    assert_eq!(done.stdout, run(desk.bare().arg("--version")).stdout);
 }

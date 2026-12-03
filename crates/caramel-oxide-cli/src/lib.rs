@@ -25,12 +25,14 @@
 
 mod args;
 mod load;
+mod model;
 mod moment;
 mod record;
 mod render;
 mod run;
 mod script;
 mod verdict;
+mod version;
 mod word;
 
 use std::process::ExitCode;

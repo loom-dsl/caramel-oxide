@@ -112,6 +112,63 @@ const CASES: [Case; 8] = [
     },
 ];
 
+/// How many words of the vendored release have a model.
+const WITH_A_MODEL: usize = 9;
+
+#[test]
+fn each_word_with_a_model_is_refused_with_the_way_back() {
+    let agents = Path::new(RELEASE).join("agents");
+    let mut refused = 0;
+    for entry in fs::read_dir(&agents).expect("the release has words") {
+        let word = entry.expect("it can be listed").path();
+        if !asks_a_model(&word) {
+            continue;
+        }
+        let name = word
+            .file_name()
+            .expect("a word has a name")
+            .to_string_lossy();
+        let desk = Desk::new();
+        symlink(RELEASE, desk.path(".sdlc-manager")).expect("a link");
+        let profile = format!(".sdlc-manager/agents/{name}/profile.yaml");
+        let done = run(desk
+            .bare()
+            .args(["--profile", &profile])
+            .args(["--core-root", ".sdlc-manager/agent-core"])
+            .args(["--directory", ".", "--validate-config"]));
+        done.is_refused(&format!(
+            "{name} has a model, and caramel-oxide has no tool that asks"
+        ));
+        assert!(
+            done.stderr.contains("AGENT_KERNEL_ENGINE=agent-kernel"),
+            "{}",
+            done.stderr
+        );
+        refused += 1;
+    }
+    assert_eq!(refused, WITH_A_MODEL);
+}
+
+/// Whether a file under the word declares the builtin that asks a model.
+fn asks_a_model(directory: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return false;
+    };
+    entries
+        .map(|entry| entry.expect("it can be listed").path())
+        .any(|path| {
+            if path.is_dir() {
+                return asks_a_model(&path);
+            }
+            let text = fs::read_to_string(&path).unwrap_or_default();
+            text.lines().any(|line| {
+                line.trim_start()
+                    .trim_start_matches("- ")
+                    .contains("init: invoke_llm")
+            })
+        })
+}
+
 #[test]
 fn the_three_words_are_the_same_on_both_programs() {
     if !is_there() {

@@ -185,7 +185,9 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-Every kind of tool that a word without a model uses is built. These words do not run yet: a word with a model, each word in which `caramel check` finds a fault, the words `corpus-read` and `corpus-critic`, whose builtins caramel-oxide does not have, and each word with a step that starts one of these.
+Every kind of tool that a word without a model uses is built, and so are `corpus-read` and `corpus-critic`. Only the words with a model do not run: a word whose profile selects the builtin `invoke_llm`, and each word that starts one. They are refused before they run, with a message that names the word and says to put `AGENT_KERNEL_ENGINE=agent-kernel` before the command to run it on the Go engine while the canary is on. The release sdlc-manager/v0.20261203.3 has nine: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks.
+
+`caramel-oxide --version` names the commit that the program was built from when the build was told one, in the variable `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`), and otherwise says that it is a build of no named commit.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

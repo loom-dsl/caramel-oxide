@@ -63,7 +63,7 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.8 -->
 ### R1.8
 
-`--version`, and `-v`, print one line with the program's name and version to standard output, `caramel-oxide version <version>`, and exit 0. (agent-kernel v0.20261127.0: `agent-kernel version v0.20261127.0 (commit ..., built ...)`.)
+`--version`, and `-v`, print one line with the program's name and version to standard output, `caramel-oxide version <version> (commit <commit>)`, or `caramel-oxide version <version> (build of no named commit)` when the build was told no commit, and exit 0. The words before the bracket are those that a comparison reads (st030-tpm-starts-the-rust-engine). (agent-kernel v0.20261127.0: `agent-kernel version v0.20261127.0 (commit ..., built ...)`.)
 
 <!-- req: R1.9 -->
 ### R1.9

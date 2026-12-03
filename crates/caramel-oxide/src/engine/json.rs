@@ -1,0 +1,184 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! Values and the two forms a value is written in (srd023-the-run R3.7).
+//!
+//! A word prints these texts, so each one is byte for byte what agent-kernel
+//! writes: names sorted, numbers as 64-bit floats in their shortest form.
+
+use std::fmt::Write as _;
+
+pub use serde_json::Value;
+
+/// The characters the JSON form escapes beside those JSON itself requires.
+const HTML: [char; 3] = ['<', '>', '&'];
+
+/// Parses `text` as one JSON value, or returns `None` when it is not JSON.
+#[must_use]
+pub fn parse(text: &str) -> Option<Value> {
+    serde_json::from_str(text).ok()
+}
+
+/// Writes `value` as compact JSON with `<`, `>`, and `&` escaped.
+#[must_use]
+pub fn json(value: &Value) -> String {
+    let mut out = String::new();
+    write_value(&mut out, value);
+    out
+}
+
+/// Writes `value` as plain text: a string as itself, null as the empty text,
+/// and anything else as its JSON.
+#[must_use]
+pub fn plain(value: &Value) -> String {
+    match value {
+        Value::Null => String::new(),
+        Value::String(text) => text.clone(),
+        Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => json(value),
+    }
+}
+
+/// Writes `text` as a JSON string, as [`json`] writes one.
+#[must_use]
+pub fn quoted(text: &str) -> String {
+    let mut out = String::new();
+    write_string(&mut out, text);
+    out
+}
+
+/// Writes a number as JSON does: an exponent only below 1e-6 or from 1e21 on.
+#[must_use]
+pub fn number(value: f64) -> String {
+    let size = value.abs();
+    if size != 0.0 && !(1e-6..1e21).contains(&size) {
+        let text = format!("{value:e}");
+        return if size < 1.0 {
+            text
+        } else {
+            text.replacen('e', "e+", 1)
+        };
+    }
+    value.to_string()
+}
+
+/// Returns a JSON number as the 64-bit float every number of a run is.
+pub(crate) fn float(number: &serde_json::Number) -> f64 {
+    number.as_f64().unwrap_or(f64::NAN)
+}
+
+fn write_value(out: &mut String, value: &Value) {
+    match value {
+        Value::Null => out.push_str("null"),
+        Value::Bool(held) => out.push_str(if *held { "true" } else { "false" }),
+        Value::Number(n) => out.push_str(&number(float(n))),
+        Value::String(text) => write_string(out, text),
+        Value::Array(items) => {
+            out.push('[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_value(out, item);
+            }
+            out.push(']');
+        }
+        Value::Object(fields) => {
+            // Sorted here, whatever order serde_json's map keeps: a crate that
+            // turns on its preserve_order feature must not change a report.
+            let mut fields: Vec<_> = fields.iter().collect();
+            fields.sort_by_key(|(name, _)| *name);
+            out.push('{');
+            for (index, (name, item)) in fields.into_iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_string(out, name);
+                out.push(':');
+                write_value(out, item);
+            }
+            out.push('}');
+        }
+    }
+}
+
+fn write_string(out: &mut String, text: &str) {
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            c if c < ' ' || matches!(c, '\u{2028}' | '\u{2029}') || HTML.contains(&c) => {
+                // Writing to a String cannot fail.
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{json, number, parse, plain};
+
+    #[test]
+    fn a_value_is_written_as_json_the_way_agent_kernel_writes_it() {
+        for (text, want) in [
+            (r#"{"z": 1, "a": "<"}"#, r#"{"a":"\u003c","z":1}"#),
+            (r#"{"b": [1.0, {"z": null}]}"#, r#"{"b":[1,{"z":null}]}"#),
+            ("12345678901234567890", "12345678901234567000"),
+            (r#""é\u2028\u0001\n/""#, r#""é\u2028\u0001\n/""#),
+            ("true", "true"),
+        ] {
+            assert_eq!(
+                parse(text).map(|v| json(&v)).as_deref(),
+                Some(want),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_value_is_written_as_plain_text_with_a_string_as_itself() {
+        for (text, want) in [
+            (r#""a<b>&""#, "a<b>&"),
+            ("null", ""),
+            ("false", "false"),
+            ("100000000.5", "100000000.5"),
+            (r#"{"b": "<", "a": [1.5]}"#, r#"{"a":[1.5],"b":"\u003c"}"#),
+        ] {
+            assert_eq!(
+                parse(text).map(|v| plain(&v)).as_deref(),
+                Some(want),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_number_takes_an_exponent_only_at_the_ends_of_the_scale() {
+        for (value, want) in [
+            (3.0, "3"),
+            (-0.5, "-0.5"),
+            (1e20, "100000000000000000000"),
+            (1e21, "1e+21"),
+            (1.5e22, "1.5e+22"),
+            (0.000_001, "0.000001"),
+            (1e-7, "1e-7"),
+            (0.0, "0"),
+        ] {
+            assert_eq!(number(value), want);
+        }
+    }
+
+    #[test]
+    fn text_that_is_no_json_has_no_value() {
+        assert!(parse("name: x").is_none());
+        assert!(parse("").is_none());
+    }
+}

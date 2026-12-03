@@ -9,6 +9,7 @@ mod server;
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
+use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
@@ -18,14 +19,14 @@ use caramel_oxide_host::exec::Interrupted;
 use caramel_oxide_host::rest::RestHost;
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::{join, task, time};
 
 use server::{Reply, Server, is_untouched, listener};
 
-/// Bounds every exchange that no test about the time is about.
+/// Bounds every wait that no test about the time is about.
 const HANG_GUARD: Duration = Duration::from_secs(300);
-
-/// The time limit of a test about the time limit.
-const LIMIT: Duration = Duration::from_secs(1);
 
 const VARIABLE: &str = "TOKEN";
 /// The value that stands for a credential.
@@ -238,11 +239,35 @@ async fn a_credential_that_comes_back_is_taken_out() {
     assert_eq!(whole(got).body, b"{ }");
 }
 
+// A credential can have each character that JSON escapes.
+#[tokio::test]
+async fn a_credential_that_comes_back_escaped_is_taken_out() {
+    let credential = r#"/a+b"c\dé😀"#;
+    let host = host_with(&[(VARIABLE, credential)]);
+    for (back, want) in [
+        (r#"{"a":"<\/a+b\"c\\dé😀>"}"#, r#"{"a":"<[redacted]>"}"#),
+        (
+            r#"["/a\u002bb\u0022c\u005Cd\u00e9\uD83D\ude00\/a\u002Bb\"c\\d\u00E9😀/"]"#,
+            r#"["[redacted][redacted]/"]"#,
+        ),
+        // An escape before it stays whole, so this is still JSON.
+        (r#"["\\/a+b\"c\\dé😀\\"]"#, r#"["\\[redacted]\\"]"#),
+        // This is no JSON, and its second half is not the credential.
+        (r#"\/a+b"c\dé😀 \/a+b\u"c \"#, r#"\[redacted] \/a+b\u"c \"#),
+    ] {
+        let server = Server::start([Reply::Ends(answer(200, "", back.as_bytes()))]);
+        let got = whole(perform(&host, &get(server.url("/x"))).await);
+        assert_eq!(String::from_utf8(got.body).expect("a text"), want, "{back}");
+    }
+}
+
 #[tokio::test]
 async fn a_redirect_on_the_same_host_is_followed() {
     for (method, code, sent) in [
         ("GET", 301, "GET"),
         ("GET", 308, "GET"),
+        ("HEAD", 301, "HEAD"),
+        ("HEAD", 307, "HEAD"),
         ("PATCH", 301, "GET"),
         ("POST", 302, "GET"),
         ("DELETE", 303, "GET"),
@@ -250,34 +275,27 @@ async fn a_redirect_on_the_same_host_is_followed() {
         ("PATCH", 308, "PATCH"),
     ] {
         let server = Server::start([redirect(code, "/y?a=b"), ends(OK)]);
-        let request = match method {
-            "GET" => get(server.url("/x")),
-            method => with_body(method, server.url("/x")),
-        };
+        let request = with_body(method, server.url("/x"));
         assert_eq!(status(perform(&host(), &request).await), 200);
         let requests = server.requests();
         let [first, second] = &requests[..] else {
             panic!("{requests:?}");
         };
-        // The request stays what it was, with its credential, or it is a GET
-        // that says nothing of a body.
-        let stayed = first.replacen("/x", "/y?a=b", 1);
-        let want = if sent == method {
-            stayed
-        } else {
-            as_get(&stayed)
-        };
+        // The request stays what it was, with its credential, or it says nothing
+        // of a body.
+        let mut want = first.replacen(&format!("{method} /x"), &format!("{sent} /y?a=b"), 1);
+        if code < 307 {
+            want = without_body(&want);
+        }
         assert_eq!(*second, want, "{method} {code}");
         assert!(second.contains(CREDENTIAL));
     }
 }
 
-/// Returns a request as a GET without a body.
-fn as_get(request: &str) -> String {
+fn without_body(request: &str) -> String {
     let (head, _) = request.split_once("\n\n").expect("a head");
-    let (_, rest) = head.split_once(' ').expect("a method");
-    let lines = rest.lines().filter(|line| !line.starts_with("content-"));
-    format!("GET {}\n\n", lines.collect::<Vec<_>>().join("\n"))
+    let lines = head.lines().filter(|line| !line.starts_with("content-"));
+    format!("{}\n\n", lines.collect::<Vec<_>>().join("\n"))
 }
 
 // What agent-kernel v0.20261203.0 sent for each.
@@ -356,14 +374,23 @@ async fn an_answer_that_leads_nowhere_else_counts() {
 async fn a_redirect_to_another_host_is_not_followed() {
     let elsewhere = listener();
     let port = elsewhere.local_addr().expect("an address").port();
-    for location in [
-        format!("http://127.0.0.1:{port}/y"),
-        format!("http://localhost:{port}/y"),
-        format!("//127.0.0.1:{port}/y"),
+    for (host, other) in [
+        ("127.0.0.1", Some(port)),
+        ("localhost", Some(port)),
+        // Another name of the host that the request went to, with its port.
+        ("localhost", None),
     ] {
-        let server = Server::start([redirect(307, &location)]);
-        let end = perform(&host(), &get(server.url("/x"))).await;
-        assert_eq!(status(end), 307, "{location}");
+        for scheme in ["http:", ""] {
+            let server = Server::start_with(|address| {
+                let port = other.unwrap_or(address.port());
+                vec![
+                    redirect(307, &format!("{scheme}//{host}:{port}/y")),
+                    ends(OK),
+                ]
+            });
+            let end = perform(&self::host(), &get(server.url("/x"))).await;
+            assert_eq!(status(end), 307, "{scheme}//{host}:{other:?}");
+        }
     }
     assert!(is_untouched(&elsewhere));
 }
@@ -604,35 +631,84 @@ async fn an_answer_that_breaks_off_is_no_answer_to_read() {
 
 const HALF: &str = "HTTP/1.1 200 X\r\nContent-Length: 9\r\n\r\n{";
 
-/// Returns how an exchange of a second ends whose last reply does not.
-async fn late(replies: Vec<Reply>) -> RestEnd {
-    let server = Server::start(replies);
+/// The time limit of an exchange, and how long its server takes for each answer,
+/// on a clock that stands.
+const LIMIT: Duration = Duration::from_secs(60);
+const EACH_ANSWER: Duration = Duration::from_secs(1);
+
+/// More bytes than a connection holds. A server has sent them only when its client
+/// has read the first ones.
+const MORE_THAN_IS_HELD: usize = 64 << 20;
+
+/// Returns how an exchange ends whose server sends `last`, after a redirect when
+/// the exchange `is_redirected`, and then no more.
+///
+/// The clock stands meanwhile, but for the time that the server takes, and then it
+/// is at the limit at once. So nothing here depends on how fast the machine is.
+async fn late(is_redirected: bool, last: &[u8]) -> RestEnd {
+    time::pause();
+    // While this waits, the clock does not go on by itself.
+    let (goes_on, stands) = channel::<()>();
+    task::spawn_blocking(move || stands.recv());
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await;
+    let listener = listener.expect("a free port");
+    let moved = answer(301, "Location: /y\r\n", b"");
+    let answers = [&moved, last];
+    let server = async {
+        let mut held = None;
+        for answer in &answers[usize::from(!is_redirected)..] {
+            let (mut stream, _) = listener.accept().await.expect("a connection");
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                request.push(stream.read_u8().await.expect("a request"));
+            }
+            time::advance(EACH_ANSWER).await;
+            stream.write_all(answer).await.expect("a client");
+            held = Some(stream);
+        }
+        drop(goes_on);
+        held.expect("a connection")
+    };
     let request = RestRequest {
         timeout: LIMIT,
-        ..get(server.url("/x"))
+        max_response_bytes: usize::MAX,
+        ..get(format!("http://{}/x", listener.local_addr().expect("one")))
     };
-    let end = perform(&host(), &request).await;
-    server.wait_for_the_clients_end().await;
+    let host = host();
+    let client = async {
+        let start = time::Instant::now();
+        let end = perform(&host, &request).await;
+        let took = start.elapsed();
+        time::resume();
+        // It is the one limit of all requests.
+        assert!(LIMIT <= took && took < LIMIT + EACH_ANSWER, "{took:?}");
+        end
+    };
+    let (end, mut held) = join!(client, server);
+    let left = time::timeout(HANG_GUARD, held.read(&mut [0])).await;
+    // The client may end the connection with a reset.
+    let _ = left.expect("the client ends the connection");
     end
 }
 
 #[tokio::test]
 async fn the_time_limit_ends_an_exchange_without_an_answer() {
-    for replies in [
-        vec![holds("")],
-        vec![holds("HTTP/1.1 200 X\r\n")],
-        // It is the one limit of all requests.
-        vec![redirect(301, "/y"), holds("")],
-    ] {
-        assert_eq!(no_answer(late(replies).await), "no answer within 1s");
+    for is_redirected in [false, true] {
+        for begun in ["", "HTTP/1.1 200 X\r\n"] {
+            let end = late(is_redirected, begun.as_bytes()).await;
+            assert_eq!(no_answer(end), "no answer within 60s");
+        }
     }
 }
 
 #[tokio::test]
 async fn the_time_limit_ends_an_answer_that_does_not() {
-    for replies in [vec![holds(HALF)], vec![redirect(301, "/y"), holds(HALF)]] {
-        let reason = broken(late(replies).await);
-        assert_eq!(reason, "no end of the answer within 1s");
+    let length = 2 * MORE_THAN_IS_HELD;
+    let mut half = format!("HTTP/1.1 200 X\r\nContent-Length: {length}\r\n\r\n").into_bytes();
+    half.resize(half.len() + MORE_THAN_IS_HELD, b' ');
+    for is_redirected in [false, true] {
+        let end = late(is_redirected, &half).await;
+        assert_eq!(broken(end), "no end of the answer within 60s");
     }
 }
 

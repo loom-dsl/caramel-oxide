@@ -62,12 +62,18 @@ impl Base {
     }
 }
 
-/// Says whether a path can stand in a URL as it is written.
+/// Says whether a path can stand in a URL as it is written. A library for URLs
+/// resolves `%2e%2e` as it does `..`, and agent-kernel v0.20261203.0 sends it.
 pub(super) fn is_path(path: &str) -> bool {
     let mut bytes = path.bytes();
+    let escapes_dots = |segment: &str| {
+        let plain = segment.replace("%2e", ".").replace("%2E", ".");
+        plain != segment && is_dots(&plain)
+    };
     path.starts_with('/')
         && !path.starts_with("//")
         && bytes.all(|b| b.is_ascii_alphanumeric() || PATH_DECLARED.contains(&b))
+        && !path.split('/').any(escapes_dots)
 }
 
 /// Writes a value as one segment of a path, so a slash in it is no separator.
@@ -169,11 +175,28 @@ mod tests {
 
     #[test]
     fn a_declared_path_begins_at_the_root_and_is_written_as_a_url_is() {
-        for path in ["/", "/user", "/repos/x%20y/a:b"] {
+        for path in [
+            "/",
+            "/user",
+            "/repos/x%20y/a:b",
+            "/a/../b",
+            "/a%2e%2e/%2e%2e%2E",
+        ] {
             assert!(is_path(path), "{path}");
         }
         for path in [
-            "", "user", "//host/x", "/a b", "/a?b=1", "/a#b", "/é", "/{a}",
+            "",
+            "user",
+            "//host/x",
+            "/a b",
+            "/a?b=1",
+            "/a#b",
+            "/é",
+            "/{a}",
+            "/a/%2e/b",
+            "/%2E.",
+            "/a/.%2e/b",
+            "/a/%2e%2E",
         ] {
             assert!(!is_path(path), "{path}");
         }

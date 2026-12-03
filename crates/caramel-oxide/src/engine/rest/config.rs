@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use thiserror::Error;
 
-use crate::model::{self, Client, Located, RestDefinition, RestProfile};
+use crate::model::{self, Client, Located, RestDefinition, RestProfile, ScalarKind};
 
 use super::super::json::{self, Value};
 use super::super::selector::Selector;
@@ -33,6 +33,8 @@ const PARAMS: [&str; 6] = [
 ];
 /// The one stage a row of `failures` may name (R-REST-001).
 const NETWORK_POLICY: &str = "network_policy";
+/// What an answer's output can say of a failure beside the signal.
+const DOMAIN_ERROR_CODE: &str = "domain_error_code";
 /// What begins a path into an answer.
 const ANSWER: &str = "$.";
 
@@ -64,8 +66,10 @@ pub enum RestConfigError {
     /// The `base_url` is not the URL of a host alone.
     #[error("base_url {0:?} must be http:// or https:// and a host, with no path")]
     BaseUrl(String),
-    /// The path is none a URL can have.
-    #[error("path {0:?} must begin with a slash and be written as in a URL")]
+    /// The path is none a URL can have, or none that is sent as it is written.
+    #[error(
+        "path {0:?} must begin with a slash and be written as in a URL, with no . or .. escaped"
+    )]
     Path(String),
     /// An entry of `input_mapping` gives nothing a value it can have.
     #[error("input_mapping {name:?} {why}")]
@@ -81,6 +85,9 @@ pub enum RestConfigError {
     /// A name in the body or in `carry_forward` is no parameter's.
     #[error("{0:?} is no declared parameter")]
     Undeclared(String),
+    /// Two entries of an operation, or one twice, map the same status or stage.
+    #[error("{0} is mapped more than once")]
+    Twice(String),
     /// An entry of `response.output` reads nothing.
     #[error("response output {0:?} must be a $.path selector")]
     Output(String),
@@ -99,12 +106,20 @@ pub(super) struct Operation {
     pub(super) credential: Option<String>,
     pub(super) params: Params,
     pub(super) body: Option<Part>,
-    /// The signal of each mapped status.
-    pub(super) statuses: BTreeMap<u64, String>,
+    /// What each mapped status gives.
+    pub(super) statuses: BTreeMap<u64, Given>,
     /// The signal of a URL the network policy does not permit.
     pub(super) denied: Option<String>,
     /// Each entry of `mapped`, with the path into the answer's body.
     pub(super) output: BTreeMap<String, String>,
+}
+
+/// What a mapped status gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Given {
+    pub(super) signal: String,
+    /// The `domain_error_code` of its entry, which is empty without one.
+    pub(super) code: String,
 }
 
 /// The parameters of an operation, and where each belongs.
@@ -206,23 +221,27 @@ impl Params {
     }
 }
 
-/// Refuses a mapping, when `value` is one, with a field that is none of `fields`.
+/// Refuses a value that is no mapping, and a mapping with a field that is none of
+/// `fields`.
 pub(super) fn known(
     value: &Value,
     place: &'static str,
     fields: &[&str],
 ) -> Result<(), RestConfigError> {
-    let mut names = value
-        .as_object()
-        .into_iter()
-        .flatten()
-        .map(|(name, _)| name);
-    match names.find(|name| !fields.contains(&name.as_str())) {
+    let names = names(Some(value)).ok_or(RestConfigError::Field(place))?;
+    match names
+        .into_keys()
+        .find(|name| !fields.contains(&name.as_str()))
+    {
         None => Ok(()),
-        Some(field) => Err(RestConfigError::Unknown {
-            place,
-            field: field.clone(),
-        }),
+        Some(field) => Err(unknown(place, field)),
+    }
+}
+
+fn unknown(place: &'static str, field: &str) -> RestConfigError {
+    RestConfigError::Unknown {
+        place,
+        field: field.to_owned(),
     }
 }
 
@@ -235,10 +254,11 @@ pub(super) fn list<T>(value: Option<&Value>, read: impl Fn(&Value) -> Option<T>)
     }
 }
 
-/// Returns the fields of a mapping, or none when there is no mapping.
+/// Returns the fields of a mapping, none when there is nothing or a null, or
+/// `None` for any other value.
 fn names(value: Option<&Value>) -> Option<BTreeMap<&String, &Value>> {
     match value {
-        None => Some(BTreeMap::new()),
+        None | Some(Value::Null) => Some(BTreeMap::new()),
         Some(value) => Some(value.as_object()?.iter().collect()),
     }
 }
@@ -283,10 +303,7 @@ fn nothing_other(
 ) -> Result<(), RestConfigError> {
     match other.first() {
         None => Ok(()),
-        Some((field, _)) => Err(RestConfigError::Unknown {
-            place,
-            field: field.value.clone(),
-        }),
+        Some((field, _)) => Err(unknown(place, &field.value)),
     }
 }
 
@@ -310,10 +327,7 @@ fn client<'a>(
     // A request is sent once (srd024-the-tool-kinds R5.12).
     match &client.retry_ref {
         None => Ok((definition, client)),
-        Some(_) => Err(RestConfigError::Unknown {
-            place: "a client",
-            field: "retry_ref".to_owned(),
-        }),
+        Some(_) => Err(unknown("a client", "retry_ref")),
     }
 }
 
@@ -389,6 +403,7 @@ fn literal(value: &Value) -> Option<String> {
 type Schema = (Vec<String>, BTreeMap<String, Option<String>>);
 
 fn schema(schema: Option<&Value>) -> Result<Schema, RestConfigError> {
+    names(schema).ok_or(RestConfigError::Field("params.body_schema"))?;
     let field = |name| schema.and_then(|schema| schema.get(name));
     let required = list(field("required"), |name| name.as_str().map(str::to_owned));
     let required = required.ok_or(RestConfigError::Field("params.body_schema.required"))?;
@@ -417,27 +432,53 @@ fn body(
     }
 }
 
-/// Returns the signal of each status, and that of a denied URL.
+/// Returns what each status gives, and the signal of a denied URL.
 fn signals(
     operation: &model::Operation,
-) -> Result<(BTreeMap<u64, String>, Option<String>), RestConfigError> {
+) -> Result<(BTreeMap<u64, Given>, Option<String>), RestConfigError> {
     let mut statuses = BTreeMap::new();
     let mut denied = None;
     for answer in operation.success.iter().chain(&operation.failures) {
         let answer = &answer.value;
         let signal = text(answer.signal.as_ref()).ok_or(RestConfigError::Field("signal"))?;
+        let given = Given {
+            signal,
+            code: code(answer)?,
+        };
         match text(answer.stage.as_ref()).as_deref() {
             None => {}
-            Some(NETWORK_POLICY) => denied = denied.or_else(|| Some(signal.clone())),
+            Some(NETWORK_POLICY) if denied.is_none() => denied = Some(given.signal.clone()),
+            Some(NETWORK_POLICY) => {
+                return Err(RestConfigError::Twice(format!("stage {NETWORK_POLICY:?}")));
+            }
             Some(_) => return Err(RestConfigError::Field("failures.stage")),
         }
         for status in &answer.status {
-            statuses
-                .entry(status.value)
-                .or_insert_with(|| signal.clone());
+            if statuses.insert(status.value, given.clone()).is_some() {
+                let status = format!("status {}", status.value);
+                return Err(RestConfigError::Twice(status));
+            }
         }
     }
     Ok((statuses, denied))
+}
+
+/// Returns the `domain_error_code` of an answer, the one field Loom gives no
+/// place in it.
+fn code(answer: &model::Answer) -> Result<String, RestConfigError> {
+    let mut code = "";
+    for (field, value) in &answer.other {
+        if field.value != DOMAIN_ERROR_CODE {
+            return Err(unknown("an answer", &field.value));
+        }
+        code = match &value.value {
+            model::Value::Scalar(scalar) if scalar.kind == ScalarKind::Null => "",
+            value => value
+                .text()
+                .ok_or(RestConfigError::Field(DOMAIN_ERROR_CODE))?,
+        };
+    }
+    Ok(code.to_owned())
 }
 
 /// Returns each entry of `response.output`, with its path and without the `$.`.

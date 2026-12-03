@@ -86,9 +86,14 @@ fn usual(operation: &str) -> Case {
 /// report shows the place of the credential.
 type Echo = (&'static str, &'static str, bool);
 
-const ECHOES: [Echo; 8] = [
+const ECHOES: [Echo; 9] = [
     (
         "200 X\r\nContent-Length: 25\r\n\r\n{\"title\":\"a not-a-token\"}",
+        "GitHubRead",
+        true,
+    ),
+    (
+        "200 X\r\nContent-Length: 35\r\n\r\n{\"title\":\"a not\\u002da\\u002Dtoken\"}",
         "GitHubRead",
         true,
     ),

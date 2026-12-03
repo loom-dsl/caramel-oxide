@@ -26,7 +26,7 @@ use super::selector::at;
 pub use config::RestConfigError;
 pub use limits::{Denied, Network, Redirects};
 
-use config::Operation;
+use config::{Given, Operation};
 use template::shown;
 
 const COMMAND_ERROR: &str = "CommandError";
@@ -163,7 +163,7 @@ impl RestTool {
         self.hold(&values).map_err(unbuilt)?;
         self.hold_path(&values).map_err(unbuilt)?;
         let body = self.operation.body.as_ref();
-        let body = body.map(|body| json::json(&body.fill(&values)).into_bytes());
+        let body = body.map(|body| body.json(&values).into_bytes());
         // agent-kernel holds a request to the policy before it measures it.
         let permitted = limits.network.permits(&base.scheme, &base.host, base.port);
         permitted.map_err(|denied| self.denied(&denied.to_string()))?;
@@ -217,8 +217,8 @@ impl RestTool {
 
     fn answered(&self, log: &StepLog, answer: RestAnswer) -> Decided {
         let status = u64::from(answer.status);
-        if let Some(signal) = self.operation.statuses.get(&status) {
-            return Decided::json(signal, json::json(&self.output(log, answer)));
+        if let Some(Given { signal, code }) = self.operation.statuses.get(&status) {
+            return Decided::json(signal, json::json(&self.output(log, answer, code)));
         }
         self.failed(STATUS_MAPPING, &format!("status {status} is not mapped"))
     }
@@ -297,9 +297,9 @@ impl RestTool {
         query
     }
 
-    /// Returns the output of an answer with a signal (srd024-the-tool-kinds
-    /// R5.9).
-    fn output(&self, log: &StepLog, answer: RestAnswer) -> Value {
+    /// Returns the output of an answer with a signal, and with the
+    /// `domain_error_code` that stands beside it (srd024-the-tool-kinds R5.9).
+    fn output(&self, log: &StepLog, answer: RestAnswer, code: &str) -> Value {
         let operation = &self.operation;
         let body = body(&answer.body);
         let mapped = operation.output.iter().map(|(name, path)| {
@@ -316,7 +316,7 @@ impl RestTool {
             ("rest_ref", operation.client.as_str().into()),
             ("operation", operation.name.as_str().into()),
             ("selected_authority", operation.base.origin.as_str().into()),
-            ("domain_error_code", "".into()),
+            ("domain_error_code", code.into()),
             ("resource", "".into()),
             ("resource_id", Value::Null),
             ("request_id", Value::Null),
@@ -433,6 +433,26 @@ mod tests {
             r#"field "params.body_source" is missing or has another type"#,
         ),
         (
+            "params: [none]",
+            r#"field "params" is missing or has another type"#,
+        ),
+        (
+            "params: {body_source: none, path: [p]}",
+            r#"field "params.path" is missing or has another type"#,
+        ),
+        (
+            "params: {body_source: none, query: [q]}",
+            r#"field "params.query" is missing or has another type"#,
+        ),
+        (
+            "params: {body_source: none, body_schema: [a]}",
+            r#"field "params.body_schema" is missing or has another type"#,
+        ),
+        (
+            "params: {body_source: none, input_mapping: [q]}",
+            r#"field "params.input_mapping" is missing or has another type"#,
+        ),
+        (
             "params: {body_source: none, headers: {X-A: {}}}",
             r#"params has an unknown field "headers""#,
         ),
@@ -446,6 +466,10 @@ mod tests {
         ),
         (
             "params: {body_source: command_state, query: {q: 1}, input_mapping: {q: $.q}}",
+            r#"input_mapping "q" must be a $from(label).path selector"#,
+        ),
+        (
+            "params: {body_source: command_state, query: {q: 1}, input_mapping: {q: value}}",
             r#"input_mapping "q" must be a $from(label).path selector"#,
         ),
         (
@@ -465,6 +489,10 @@ mod tests {
             r#"field "body" is missing or has another type"#,
         ),
         (
+            "params: {body_source: none}, response: [output]",
+            r#"field "response" is missing or has another type"#,
+        ),
+        (
             "params: {body_source: none}, response: {output: {a: login}}",
             r#"response output "a" must be a $.path selector"#,
         ),
@@ -477,6 +505,25 @@ mod tests {
             r#"field "failures.stage" is missing or has another type"#,
         ),
         (
+            "params: {body_source: none}, failures: [{stage: network_policy, signal: F}, \
+             {stage: network_policy, signal: F}]",
+            r#"stage "network_policy" is mapped more than once"#,
+        ),
+        (
+            "params: {body_source: none}, success: {status: [200], signal: S}, \
+             failures: [{status: [404, 200], signal: F}]",
+            "status 200 is mapped more than once",
+        ),
+        (
+            "params: {body_source: none}, failures: [{status: [404], signal: F, x: 1}]",
+            r#"an answer has an unknown field "x""#,
+        ),
+        (
+            "params: {body_source: none}, \
+             failures: [{status: [404], signal: F, domain_error_code: [gone]}]",
+            r#"field "domain_error_code" is missing or has another type"#,
+        ),
+        (
             "params: {body_source: none}, base_url_selector: $from(seed).url",
             r#"an operation has an unknown field "base_url_selector""#,
         ),
@@ -486,7 +533,7 @@ mod tests {
     fn with(limits: &str, client: &str, operation: &str) -> Result<RestTool, RestConfigError> {
         let text = format!(
             "kind: rest-definition\nschema_version: 1\nrest:\n  version: v1\n  \
-             auth: {{a: {{type: bearer, token_ref: TOKEN}}, b: {{type: basic}}}}\n  \
+             auth: {{a: {{type: bearer, token_ref: TOKEN}}, b: {{type: basic}}, d: [bearer]}}\n  \
              limits: {{l: {{{limits}}}}}\n  clients:\n    c:\n      \
              {{limits_ref: l, {client}, operations: {{o: {{side_effects: [], reversibility: {{}}, \
              {operation}}}}}}}\n"
@@ -556,6 +603,18 @@ mod tests {
             r#"{"a":"{\"p\":\"a b\",\"q\":null,\"b\":7.0}","b":[7],"c":null}"#
         );
         assert_eq!(request.credential, None, "the client names no profile");
+    }
+
+    #[test]
+    fn a_null_declares_what_nothing_does() {
+        let nulls = "path: null, query: null, body_schema: null, input_mapping: null";
+        assert_eq!(
+            tool(&format!(
+                "method: GET, path: /x, params: {{body_source: none, {nulls}}}, \
+                 response: {{output: null}}"
+            )),
+            tool("method: GET, path: /x, params: {body_source: none}, response: null")
+        );
     }
 
     #[test]
@@ -647,6 +706,26 @@ mod tests {
     }
 
     #[test]
+    fn a_value_of_dots_is_refused_before_the_network_policy() {
+        let tool = with(
+            "timeout: 5s, network: {hosts: [elsewhere]}",
+            "base_url: http://h:1",
+            "method: GET, path: '/x/{p}', params: {body_source: command_state, path: {p: {}}, \
+             input_mapping: {p: $from(seed).p}}",
+        );
+        let tool = tool.expect("a tool");
+        for (value, reason) in [
+            (
+                "..",
+                r#"request_rendering: path param "p" must not hold the path segment "..""#,
+            ),
+            ("y", r#"network_policy: host "h" is not allowed"#),
+        ] {
+            assert_eq!(unsent(&tool, &format!(r#"{{"p":"{value}"}}"#)), reason);
+        }
+    }
+
+    #[test]
     fn a_body_is_held_to_each_type_json_has() {
         let values = [
             ("null", "null"),
@@ -717,6 +796,34 @@ mod tests {
         assert_eq!(output.get("carried"), None, "nothing is carried forward");
     }
 
+    // agent-kernel v0.20261203.0 gave each of these codes.
+    #[test]
+    fn an_output_has_the_code_that_is_declared_beside_its_status() {
+        let tool = tool(
+            "method: GET, path: /x, params: {body_source: none}, \
+             success: {status: [200], signal: Done}, failures: [\
+             {status: [404, 410], signal: Failed, domain_error_code: gone}, \
+             {status: [409], signal: Failed, domain_error_code: 1.50}, \
+             {status: [500], signal: Failed, domain_error_code: null}]",
+        );
+        for (status, code) in [
+            (200, ""),
+            (404, "gone"),
+            (410, "gone"),
+            (409, "1.50"),
+            (500, ""),
+        ] {
+            let end = RestEnd::Answered(RestAnswer {
+                status,
+                headers: vec![],
+                body: vec![],
+            });
+            let decided = tool.decide(&StepLog::new(None), end);
+            let output = json::parse(&decided.output).expect("JSON");
+            assert_eq!(output["domain_error_code"], code, "{status}");
+        }
+    }
+
     #[test]
     fn an_end_the_operation_gives_no_signal_is_the_commands_failure() {
         let tool = with(
@@ -777,6 +884,10 @@ mod tests {
             Err(RestConfigError::Field("auth.type"))
         );
         assert_eq!(
+            with(LIMITS, "base_url: https://h, auth_ref: d", operation),
+            Err(RestConfigError::Field("auth"))
+        );
+        assert_eq!(
             refused("network: {}", "base_url: https://h", operation),
             r#"field "limits.timeout" is missing or has another type"#
         );
@@ -791,7 +902,7 @@ mod tests {
         let path = "method: GET, path: '/x/{p}?q=1', params: {body_source: none, path: {p: {}}}";
         assert_eq!(
             refused(LIMITS, "base_url: https://h", path),
-            r#"path "/x/{p}?q=1" must begin with a slash and be written as in a URL"#
+            r#"path "/x/{p}?q=1" must begin with a slash and be written as in a URL, with no . or .. escaped"#
         );
     }
 
@@ -802,6 +913,10 @@ mod tests {
             RestTool::new("g", &config, &[]).map_err(|error| error.to_string())
         };
         for (config, reason) in [
+            (
+                r#"["rest_ref"]"#,
+                r#"field "config" is missing or has another type"#,
+            ),
             (
                 r#"{"operation":"o"}"#,
                 r#"field "rest_ref" is missing or has another type"#,

@@ -96,6 +96,7 @@ Document {
                                             signal: Some(
                                                 "IssueRead" @ 25:48-25:57 /rest/clients/tracker/resources/issue/operations/get/success/signal,
                                             ),
+                                            other: [],
                                         } @ 25:24-25:58 /rest/clients/tracker/resources/issue/operations/get/success,
                                     ),
                                     failures: [
@@ -107,6 +108,7 @@ Document {
                                             signal: Some(
                                                 "IssueMissing" @ 27:43-27:55 /rest/clients/tracker/resources/issue/operations/get/failures/0/signal,
                                             ),
+                                            other: [],
                                         } @ 27:19-27:56 /rest/clients/tracker/resources/issue/operations/get/failures/0,
                                     ],
                                     side_effects: [
@@ -185,6 +187,7 @@ Document {
                                     signal: Some(
                                         "IssueClosed" @ 38:44-38:55 /rest/clients/tracker/operations/close_issue/success/signal,
                                     ),
+                                    other: [],
                                 } @ 38:20-38:56 /rest/clients/tracker/operations/close_issue/success,
                             ),
                             failures: [],

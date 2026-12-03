@@ -71,14 +71,52 @@ impl<'a> Credential<'a> {
         if value.is_empty() {
             return;
         }
-        let mut kept = 0;
-        while let Some(found) = bytes[kept..]
-            .windows(value.len())
-            .position(|at| at == value)
-        {
-            let start = kept + found;
-            bytes.splice(start..start + value.len(), REDACTED.iter().copied());
-            kept = start + REDACTED.len();
+        let mut kept = Vec::with_capacity(bytes.len());
+        let mut rest = &bytes[..];
+        while let [first, after @ ..] = rest {
+            if let Some(after) = without(value, rest) {
+                kept.extend_from_slice(REDACTED);
+                rest = after;
+                continue;
+            }
+            kept.push(*first);
+            rest = after;
+            // The second character of an escape begins no other one.
+            if let (b'\\', [second, after @ ..]) = (first, rest)
+                && !rest.starts_with(value)
+            {
+                kept.push(*second);
+                rest = after;
+            }
         }
+        *bytes = kept;
     }
+}
+
+/// Returns what follows the credential `value` at the start of `text`, where it
+/// stands as it is or with some of its characters as JSON escapes them.
+fn without<'a>(value: &[u8], text: &'a [u8]) -> Option<&'a [u8]> {
+    text.strip_prefix(value).or_else(|| {
+        let mut characters = str::from_utf8(value).ok()?.chars();
+        characters.try_fold(text, |text, character| after(character, text))
+    })
+}
+
+/// Returns what follows one character at the start of a JSON text.
+fn after(character: char, text: &[u8]) -> Option<&[u8]> {
+    let Some(escaped) = text.strip_prefix(b"\\") else {
+        return text.strip_prefix(character.encode_utf8(&mut [0; 4]).as_bytes());
+    };
+    if let ('"' | '\\' | '/', Some((&second, rest))) = (character, escaped.split_first())
+        && char::from(second) == character
+    {
+        return Some(rest);
+    }
+    let mut units = [0; 2];
+    let mut units = character.encode_utf16(&mut units).iter();
+    units.try_fold(text, |text, unit| {
+        let (digits, rest) = text.strip_prefix(b"\\u")?.split_at_checked(4)?;
+        let is_unit = digits.eq_ignore_ascii_case(format!("{unit:04x}").as_bytes());
+        is_unit.then_some(rest)
+    })
 }

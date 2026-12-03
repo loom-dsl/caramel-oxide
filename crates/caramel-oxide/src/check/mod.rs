@@ -17,6 +17,7 @@
 //! [`json_lines`] writes findings as srd018-the-verdict R3.2's records, so
 //! the wasm32 build's caller gets what `caramel check --format json` writes.
 
+mod agent;
 mod app;
 mod closure;
 mod compose;
@@ -39,6 +40,7 @@ mod tests_support;
 use crate::finding::{Finding, Statement};
 use crate::model::DocumentSet;
 
+pub use agent::Agent;
 pub use gate::{Checked, Refusal, check, check_texts};
 pub use record::{json_line, json_lines};
 

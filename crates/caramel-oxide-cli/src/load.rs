@@ -15,7 +15,7 @@ use std::io;
 
 use caramel_oxide::model::{DocumentSet, Listed, Loading, Need};
 
-use crate::args::Library;
+use crate::args::Roots;
 
 /// The path the core writes for the working directory, which it resolves
 /// `.` to.
@@ -51,12 +51,15 @@ pub(crate) enum Operation {
     List,
 }
 
-/// Loads the set `paths` name, with `libraries` as root overrides, answering
-/// every need the core raises until none is outstanding.
-pub(crate) fn load(paths: &[String], libraries: &[Library]) -> Loaded {
+/// Loads the set `paths` name, whose library and package paths resolve against
+/// `roots`, answering every need the core raises until none is outstanding.
+pub(crate) fn load(paths: &[String], roots: &Roots) -> Loaded {
     let mut loading = Loading::new();
-    for library in libraries {
+    for library in &roots.libraries {
         loading.library(&library.name, &library.path);
+    }
+    if let Some(core_root) = &roots.core_root {
+        loading.core_root(core_root);
     }
     for path in paths {
         if fs::metadata(path).is_ok_and(|metadata| metadata.is_dir()) {

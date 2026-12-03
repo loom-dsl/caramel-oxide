@@ -11,7 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use super::set::{DocumentSet, Listed, Loading, Need, normalize};
+use super::path::normalize;
+use super::set::{DocumentSet, Listed, Loading, Need};
 
 /// Gathers the set `files` make, each a path and its text: every file is an
 /// entry document, named in path order, and every document their references

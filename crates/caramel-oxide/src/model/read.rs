@@ -7,31 +7,39 @@
 //! the wrong form is refused under that statement, at that node's span and
 //! path. An alias is passed over without a second finding: R-INTRO-005
 //! already refuses it where it is written.
+//!
+//! A scalar that references a parameter is open: its text is decided only
+//! where the template or fragment is used, with the parameter bound. The
+//! reader refuses nothing at an open scalar, and a read that depends on one
+//! asks [`Reader::is_open`] first, so a document loaded on its own is refused
+//! only for what is wrong whatever its parameters are.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::finding::{Finding, NodePath, Statement};
-use crate::syntax::{Content, Entry, Node, ScalarStyle, Span};
+use crate::syntax::{self, Content, Entry, Node, ScalarStyle, Span};
 
-use super::located::{Located, Value};
+use super::located::{Located, Scalar, ScalarKind, Value};
 
-/// The plain scalars YAML's core schema reads as null.
-const NULLS: [&str; 4] = ["~", "null", "Null", "NULL"];
+/// How YAML names the tag of a scalar that is text whatever it looks like.
+const TEXT_TAG: &str = "tag:yaml.org,2002:str";
 
-/// The plain scalars YAML's core schema reads as true.
-const TRUES: [&str; 3] = ["true", "True", "TRUE"];
-
-/// The plain scalars YAML's core schema reads as false.
-const FALSES: [&str; 3] = ["false", "False", "FALSE"];
-
-/// The mapping's state: the document's file and the findings so far.
+/// The mapping's state: the document's file, whether it is read with its
+/// parameters bound, the findings so far, and the spans of the scalars a
+/// parameter leaves open.
 pub(super) struct Reader {
-    file: String,
+    file: Arc<str>,
+    bound: bool,
     findings: Vec<Finding>,
+    open: BTreeSet<Span>,
 }
 
-/// A mapping being read, with its path.
+/// A mapping being read, with its file and path.
 pub(super) struct Fields<'n> {
     pub(super) node: &'n Node,
     pub(super) path: NodePath,
+    file: Arc<str>,
     entries: &'n [Entry],
 }
 
@@ -40,22 +48,87 @@ pub(super) struct Field<'n> {
     pub(super) key: &'n Node,
     pub(super) value: &'n Node,
     pub(super) path: NodePath,
+    file: Arc<str>,
 }
 
 impl Reader {
     pub(super) fn new(file: &str) -> Self {
         Self {
-            file: file.to_owned(),
+            file: Arc::from(file),
+            bound: false,
             findings: Vec::new(),
+            open: BTreeSet::new(),
         }
+    }
+
+    /// Returns a reader of a document whose parameters are bound.
+    pub(super) fn of_bound(file: &str) -> Self {
+        Self {
+            bound: true,
+            ..Self::new(file)
+        }
+    }
+
+    /// Reports whether the document is a template or a fragment with its
+    /// parameters bound, a part of the document that uses it.
+    pub(super) fn is_bound(&self) -> bool {
+        self.bound
     }
 
     pub(super) fn file(&self) -> &str {
         &self.file
     }
 
-    /// Records a finding of `statement` at `span` and `node`.
+    /// Returns `value` located at `node`, whose path is `path`.
+    pub(super) fn located<T>(&self, node: &Node, path: &NodePath, value: T) -> Located<T> {
+        Located::new(value, &self.file, node.span(), path.clone())
+    }
+
+    /// Returns `node`, whose path is `path`, as the value it was written as.
+    pub(super) fn written(&self, node: &Node, path: &NodePath) -> Located<Value> {
+        value(&self.file, node, path)
+    }
+
+    /// Leaves the scalar at `span` open: a parameter decides its text.
+    pub(super) fn leave_open(&mut self, span: Span) {
+        self.open.insert(span);
+    }
+
+    /// Reports whether a parameter decides some scalar of `node`.
+    pub(super) fn is_open(&self, node: &Node) -> bool {
+        match node.content() {
+            Content::Scalar(_) => self.open.contains(&node.span()),
+            Content::Sequence(items) => items.iter().any(|item| self.is_open(item)),
+            Content::Mapping(entries) => entries.iter().any(|entry| self.is_open(entry.value())),
+            Content::Alias(_) => false,
+        }
+    }
+
+    /// Reports whether a parameter decides the value at `key`, in part or
+    /// whole.
+    pub(super) fn is_open_at(&self, fields: &Fields<'_>, key: &str) -> bool {
+        fields
+            .get(key)
+            .is_some_and(|field| self.is_open(field.value))
+    }
+
+    /// Records a finding of `statement` at `span` and `node`, unless a
+    /// parameter decides the scalar there.
     pub(super) fn refuse(
+        &mut self,
+        statement: Statement,
+        span: Span,
+        node: &NodePath,
+        message: String,
+    ) {
+        if !self.open.contains(&span) {
+            self.refuse_outright(statement, span, node, message);
+        }
+    }
+
+    /// Records a finding of `statement` that stands whatever a parameter of
+    /// the scalar at `span` is bound to.
+    pub(super) fn refuse_outright(
         &mut self,
         statement: Statement,
         span: Span,
@@ -85,6 +158,7 @@ impl Reader {
             Content::Mapping(entries) => Some(Fields {
                 node,
                 path: path.clone(),
+                file: Arc::clone(&self.file),
                 entries,
             }),
             Content::Alias(_) => None,
@@ -122,11 +196,11 @@ impl Reader {
         what: &str,
     ) -> Option<Located<String>> {
         match node.content() {
-            Content::Scalar(scalar) if is_null(scalar.text(), scalar.style()) => {
+            Content::Scalar(written) if scalar(node, written).kind == ScalarKind::Null => {
                 self.refuse(statement, node.span(), path, format!("{what} is empty"));
                 None
             }
-            Content::Scalar(scalar) => Some(located(node, path, scalar.text().to_owned())),
+            Content::Scalar(written) => Some(self.located(node, path, written.text().to_owned())),
             Content::Alias(_) => None,
             other => {
                 let message = format!("{what} is {}, not a scalar", describe(other));
@@ -173,7 +247,7 @@ impl Reader {
             let message = format!("`{key}` is `{}`, not a non-negative integer", text.value);
             self.refuse(statement, text.span, &text.node, message);
         }
-        parsed.map(|number| Located::new(number, text.span, text.node))
+        parsed.map(|number| text.with(number))
     }
 
     /// Reads the boolean at `key` when the mapping has one.
@@ -185,17 +259,12 @@ impl Reader {
     ) -> Option<Located<bool>> {
         let field = fields.get(key)?;
         let text = self.text(field.value, &field.path, statement, &format!("`{key}`"))?;
-        let parsed = plain(field.value).and_then(|plain| {
-            TRUES
-                .contains(&plain)
-                .then_some(true)
-                .or_else(|| FALSES.contains(&plain).then_some(false))
-        });
+        let parsed = field.written().value.boolean();
         if parsed.is_none() {
             let message = format!("`{key}` is `{}`, not true or false", text.value);
             self.refuse(statement, text.span, &text.node, message);
         }
-        parsed.map(|flag| Located::new(flag, text.span, text.node))
+        parsed.map(|flag| text.with(flag))
     }
 
     /// Reads a sequence's items, refusing any other node.
@@ -258,7 +327,7 @@ impl Reader {
             );
             self.refuse(statement, text.span, &text.node, message);
         }
-        chosen.map(|(_, choice)| Located::new(*choice, text.span, text.node))
+        chosen.map(|(_, choice)| text.with(*choice))
     }
 
     /// Refuses every key of the mapping outside `allowed`, which a statement
@@ -333,7 +402,7 @@ impl Reader {
         for (index, item) in items.iter().enumerate() {
             let path = field.path.index(index);
             if let Some(number) = plain(item).and_then(plain_integer) {
-                numbers.push(Located::new(number, item.span(), path));
+                numbers.push(self.located(item, &path, number));
             } else {
                 let message = format!("an entry of {what} is not a non-negative integer");
                 self.refuse(statement, item.span(), &path, message);
@@ -364,11 +433,7 @@ impl<'n> Fields<'n> {
         self.entries
             .iter()
             .find(|entry| key_text(entry.key()) == Some(key))
-            .map(|entry| Field {
-                key: entry.key(),
-                value: entry.value(),
-                path: self.path.key(key),
-            })
+            .map(|entry| self.field(entry, key))
     }
 
     /// Reports whether the mapping carries `key`.
@@ -380,42 +445,76 @@ impl<'n> Fields<'n> {
     pub(super) fn each(&self) -> impl Iterator<Item = (Option<&'n str>, Field<'n>)> + '_ {
         self.entries.iter().map(|entry| {
             let key = key_text(entry.key());
-            let field = Field {
-                key: entry.key(),
-                value: entry.value(),
-                path: self.path.key(key.unwrap_or_default()),
-            };
-            (key, field)
+            (key, self.field(entry, key.unwrap_or_default()))
         })
+    }
+
+    /// Returns the value at `key` as written, when the mapping has one.
+    pub(super) fn written_at(&self, key: &str) -> Option<Located<Value>> {
+        self.get(key).map(|field| field.written())
+    }
+
+    /// Returns each entry whose keyname is none of `read`, as written: what
+    /// the language gives no field here, which an engine may still read.
+    pub(super) fn others(&self, read: &[&str]) -> Vec<(Located<String>, Located<Value>)> {
+        self.each()
+            .filter_map(|(key, field)| {
+                let key = key.filter(|key| !read.contains(key))?;
+                Some((field.keyed(key.to_owned()), field.written()))
+            })
+            .collect()
     }
 
     /// Returns the span of the whole mapping.
     pub(super) fn span(&self) -> Span {
         self.node.span()
     }
+
+    fn field(&self, entry: &'n Entry, key: &str) -> Field<'n> {
+        Field {
+            key: entry.key(),
+            value: entry.value(),
+            path: self.path.key(key),
+            file: Arc::clone(&self.file),
+        }
+    }
+}
+
+impl Field<'_> {
+    /// Returns `value` located at the entry's value.
+    pub(super) fn located<T>(&self, value: T) -> Located<T> {
+        Located::new(value, &self.file, self.value.span(), self.path.clone())
+    }
+
+    /// Returns `value` located at the entry's keyname, whose path names the
+    /// value it holds (srd018-the-verdict R2.4).
+    pub(super) fn keyed<T>(&self, value: T) -> Located<T> {
+        Located::new(value, &self.file, self.key.span(), self.path.clone())
+    }
+
+    /// Returns the entry's value as written.
+    pub(super) fn written(&self) -> Located<Value> {
+        value(&self.file, self.value, &self.path)
+    }
 }
 
 /// Reads prose no statement gives a form, passing over anything but a scalar.
 pub(super) fn prose_at(fields: &Fields<'_>, key: &str) -> Option<Located<String>> {
     let field = fields.get(key)?;
-    match field.value.content() {
-        Content::Scalar(scalar) => {
-            Some(located(field.value, &field.path, scalar.text().to_owned()))
-        }
-        _ => None,
-    }
+    let text = key_text(field.value)?;
+    Some(field.located(text.to_owned()))
 }
 
-/// Reads any node as the value it was written as.
-pub(super) fn value(node: &Node, path: &NodePath) -> Located<Value> {
-    let value = match node.content() {
-        Content::Scalar(scalar) => Value::Scalar(scalar.text().to_owned()),
+/// Reads any node of `file` as the value it was written as.
+fn value(file: &Arc<str>, node: &Node, path: &NodePath) -> Located<Value> {
+    let written = match node.content() {
+        Content::Scalar(written) => Value::Scalar(scalar(node, written)),
         Content::Alias(name) => Value::Alias(name.clone()),
         Content::Sequence(items) => Value::Sequence(
             items
                 .iter()
                 .enumerate()
-                .map(|(index, item)| value(item, &path.index(index)))
+                .map(|(index, item)| value(file, item, &path.index(index)))
                 .collect(),
         ),
         Content::Mapping(entries) => Value::Mapping(
@@ -424,13 +523,29 @@ pub(super) fn value(node: &Node, path: &NodePath) -> Located<Value> {
                 .map(|entry| {
                     let key = key_text(entry.key()).unwrap_or_default();
                     let child = path.key(key);
-                    let name = Located::new(key.to_owned(), entry.key().span(), child.clone());
-                    (name, value(entry.value(), &child))
+                    let span = entry.key().span();
+                    let name = Located::new(key.to_owned(), file, span, child.clone());
+                    (name, value(file, entry.value(), &child))
                 })
                 .collect(),
         ),
     };
-    located(node, path, value)
+    Located::new(written, file, node.span(), path.clone())
+}
+
+/// Returns a scalar node's text with what the core schema reads it as: only
+/// a plain scalar that no `!!str` tag makes text is of another kind.
+fn scalar(node: &Node, written: &syntax::Scalar) -> Scalar {
+    let tagged = node.tag().is_some_and(|tag| tag.name() == TEXT_TAG);
+    let kind = if written.style() == ScalarStyle::Plain && !tagged {
+        ScalarKind::of_plain(written.text())
+    } else {
+        ScalarKind::Text
+    };
+    Scalar {
+        text: written.text().to_owned(),
+        kind,
+    }
 }
 
 /// Returns a keyname's text, when the key is a scalar.
@@ -485,14 +600,6 @@ pub(super) fn describe(content: &Content) -> &'static str {
         Content::Mapping(_) => "a mapping",
         Content::Alias(_) => "an alias",
     }
-}
-
-fn located<T>(node: &Node, path: &NodePath, value: T) -> Located<T> {
-    Located::new(value, node.span(), path.clone())
-}
-
-fn is_null(text: &str, style: ScalarStyle) -> bool {
-    style == ScalarStyle::Plain && (text.is_empty() || NULLS.contains(&text))
 }
 
 #[cfg(test)]

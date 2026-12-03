@@ -98,7 +98,7 @@ impl Tree {
 }
 
 impl Node {
-    pub(super) fn new(
+    pub(crate) fn new(
         span: Span,
         anchor: Option<Property>,
         tag: Option<Property>,
@@ -137,10 +137,41 @@ impl Node {
     pub fn content(&self) -> &Content {
         &self.content
     }
+
+    /// Returns the node with each scalar value that `replace` answers written
+    /// as its answer. Spans, properties, keys, and structure stay, so what a
+    /// parameter's substitution changes still points at its source.
+    pub(crate) fn with_scalars(&self, replace: &impl Fn(&Scalar) -> Option<Scalar>) -> Self {
+        let content = match &self.content {
+            Content::Scalar(scalar) => {
+                Content::Scalar(replace(scalar).unwrap_or_else(|| scalar.clone()))
+            }
+            Content::Sequence(items) => Content::Sequence(
+                items
+                    .iter()
+                    .map(|item| item.with_scalars(replace))
+                    .collect(),
+            ),
+            Content::Mapping(entries) => Content::Mapping(
+                entries
+                    .iter()
+                    .map(|entry| Entry {
+                        key: entry.key.clone(),
+                        value: entry.value.with_scalars(replace),
+                    })
+                    .collect(),
+            ),
+            Content::Alias(name) => Content::Alias(name.clone()),
+        };
+        Self {
+            content,
+            ..self.clone()
+        }
+    }
 }
 
 impl Scalar {
-    pub(super) fn new(text: String, style: ScalarStyle) -> Self {
+    pub(crate) fn new(text: String, style: ScalarStyle) -> Self {
         Self { text, style }
     }
 

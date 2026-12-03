@@ -4,17 +4,16 @@
 //! What the machine checks read of a machine: the names it declares, its
 //! final states, and which state routes which signal.
 //!
-//! A machine that composes templates also declares what they bring: each
-//! template's signals, which composition joins to the host's, and each of its
-//! states, by its own name and by the entry's `as` prefix written before it.
-//! R-MODEL-005 does not say how a prefix joins a name (loom-specification#47),
-//! so a host may name a composed state either way.
+//! A machine that composes templates is read composed, as one written by hand
+//! (R-MODEL-005), and a template also on its own, where a name that references
+//! a parameter is open and no rule decides it. A composed machine that lacks a
+//! template, one that could not be read, is partial, and what the template
+//! might declare or route is not decided either (srd018-the-verdict R1.5).
 
 use std::collections::BTreeSet;
 
-use crate::finding::{Finding, NodePath, Statement};
-use crate::model::{Body, Document, DocumentSet, Machine};
-use crate::syntax::Span;
+use crate::finding::Finding;
+use crate::model::{Body, Document, DocumentSet, Machine, is_open};
 
 /// The signals the loop raises in any state, whatever a word declares
 /// (R-MACH-005).
@@ -54,21 +53,45 @@ const ENGINE_SIGNALS: [&str; 15] = [
 
 /// A machine of the set, with the names it declares.
 pub(super) struct Facts<'s> {
-    pub(super) document: &'s Document,
     pub(super) machine: &'s Machine,
     pub(super) states: BTreeSet<&'s str>,
     pub(super) signals: BTreeSet<&'s str>,
     pub(super) terminal: BTreeSet<&'s str>,
+    /// Whether some template did not go into the machine.
+    pub(super) partial: bool,
 }
 
-/// Returns every machine document of the set, with its facts.
-pub(super) fn machines(set: &DocumentSet) -> Vec<Facts<'_>> {
-    set.documents()
-        .filter_map(|document| match &document.body {
-            Body::Machine(machine) => Some(Facts::new(set, document, machine)),
-            _ => None,
-        })
-        .collect()
+/// Returns the findings `rules` makes of every machine of the set: each as it
+/// is used, and one that a profile runs with its parameters at their defaults
+/// also so.
+///
+/// A composed machine repeats what its templates are found wrong in on their
+/// own, with composed names in the message. Such a finding is the same one,
+/// and is returned once, as the template drew it.
+pub(super) fn judge(set: &DocumentSet, rules: impl Fn(&Facts<'_>) -> Vec<Finding>) -> Vec<Finding> {
+    let mut own = Vec::new();
+    let mut composed = Vec::new();
+    for document in set.documents() {
+        let used = set.assembled(document);
+        let run = Some(set.run(document)).filter(|run| !std::ptr::eq(*run, used));
+        for document in [used].into_iter().chain(run) {
+            let Body::Machine(machine) = &document.body else {
+                continue;
+            };
+            let facts = Facts::new(set, document, machine);
+            for finding in rules(&facts) {
+                if finding.file() == document.file {
+                    own.push(finding);
+                } else {
+                    composed.push(finding);
+                }
+            }
+        }
+    }
+    let known: BTreeSet<_> = own.iter().map(Finding::identity).collect();
+    composed.retain(|finding| !known.contains(&finding.identity()));
+    own.extend(composed);
+    own
 }
 
 /// Reports whether the engine raises `signal` itself.
@@ -78,57 +101,26 @@ pub(super) fn is_engine_signal(signal: &str) -> bool {
 
 impl<'s> Facts<'s> {
     pub(super) fn new(set: &'s DocumentSet, document: &'s Document, machine: &'s Machine) -> Self {
-        let mut facts = Self {
-            document,
+        let states = machine.states.iter().map(|s| &s.value.name);
+        let signals = machine.signals.iter().map(|s| &s.value.name);
+        let terminal = machine.terminal_states.iter();
+        Self {
             machine,
-            states: machine
-                .states
-                .iter()
-                .map(|s| s.value.name.value.as_str())
-                .collect(),
-            signals: machine
-                .signals
-                .iter()
-                .map(|s| s.value.name.value.as_str())
-                .collect(),
-            terminal: machine
-                .terminal_states
-                .iter()
-                .map(|s| s.value.as_str())
-                .collect(),
-        };
-        for entry in &machine.compose {
-            let template = set.target(&document.file, &entry.value.template.node);
-            if let Some(Body::Machine(included)) = template.map(|template| &template.body) {
-                let redirected: BTreeSet<&str> = entry
-                    .value
-                    .exit
-                    .iter()
-                    .map(|exit| exit.from.value.as_str())
-                    .collect();
-                facts.compose(included, &redirected);
-            }
+            states: states.map(|s| s.value.as_str()).collect(),
+            signals: signals.map(|s| s.value.as_str()).collect(),
+            terminal: terminal.map(|s| s.value.as_str()).collect(),
+            partial: !set.is_whole(document),
         }
-        facts
     }
 
-    /// Adds what a composed template declares; a final state its entry's
-    /// `exit` redirects is final no longer.
-    fn compose(&mut self, included: &'s Machine, redirected: &BTreeSet<&str>) {
-        self.signals
-            .extend(included.signals.iter().map(|s| s.value.name.value.as_str()));
-        self.states
-            .extend(included.states.iter().map(|s| s.value.name.value.as_str()));
-        let finals = included.terminal_states.iter().map(|s| s.value.as_str());
-        self.terminal
-            .extend(finals.filter(|state| !redirected.contains(state)));
-    }
-
-    /// Reports whether some transition leaves `state` on `signal`.
+    /// Reports whether some transition leaves `state` on `signal`, or may.
     pub(super) fn routes(&self, state: &str, signal: &str) -> bool {
-        self.machine.transitions.iter().any(|transition| {
-            transition.value.state.value == state && transition.value.signal.value == signal
-        })
+        let may_be = |name: &str, wanted: &str| name == wanted || is_open(name) || is_open(wanted);
+        self.partial
+            || self.machine.transitions.iter().any(|transition| {
+                let step = &transition.value;
+                may_be(&step.state.value, state) && may_be(&step.signal.value, signal)
+            })
     }
 
     /// Reports whether `state` is final.
@@ -136,36 +128,27 @@ impl<'s> Facts<'s> {
         self.terminal.contains(state)
     }
 
-    /// Reports whether `state` is declared, by the machine or a template.
+    /// Reports whether `state` is known not to be final. A missing template
+    /// makes no state of the machine's own final.
+    pub(super) fn is_working(&self, state: &str) -> bool {
+        let known = !self.partial || self.states.contains(state);
+        let written = !is_open(state) && !self.terminal.iter().copied().any(is_open);
+        known && written && !self.is_final(state)
+    }
+
+    /// Reports whether `state` is declared, or may be.
     pub(super) fn declares_state(&self, state: &str) -> bool {
-        self.states.contains(state) || self.prefixed(state)
+        self.states.contains(state) || is_open(state) || !self.decides(&self.states)
     }
 
-    /// Reports whether `signal` is declared, by the machine or a template.
+    /// Reports whether `signal` is declared, or may be.
     pub(super) fn declares_signal(&self, signal: &str) -> bool {
-        self.signals.contains(signal)
+        self.signals.contains(signal) || is_open(signal) || !self.decides(&self.signals)
     }
 
-    /// Reports whether `state` is a composed template's state under its
-    /// entry's prefix.
-    fn prefixed(&self, state: &str) -> bool {
-        self.machine.compose.iter().any(|entry| {
-            entry.value.prefix.as_ref().is_some_and(|prefix| {
-                state
-                    .strip_prefix(prefix.value.as_str())
-                    .is_some_and(|rest| self.states.contains(rest.trim_start_matches(['.', '_'])))
-            })
-        })
-    }
-
-    /// Builds a finding of `statement` in this machine's document.
-    pub(super) fn finding(
-        &self,
-        statement: Statement,
-        span: Span,
-        node: &NodePath,
-        message: String,
-    ) -> Finding {
-        Finding::new(statement, &self.document.file, span, node.clone(), message)
+    /// Reports whether the names the machine declares are all there and all
+    /// written out, so a name outside them is none it declares.
+    fn decides(&self, names: &BTreeSet<&str>) -> bool {
+        !self.partial && !names.iter().copied().any(is_open)
     }
 }

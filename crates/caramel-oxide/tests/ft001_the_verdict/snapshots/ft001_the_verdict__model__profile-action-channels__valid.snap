@@ -25,6 +25,7 @@ Document {
             rest_config_dirs: [],
             directory: None,
             libraries: [],
+            packages: [],
             action_channels: [
                 ActionChannel {
                     action: "review_item" @ 11:14-11:25 /action_channels/0/action,

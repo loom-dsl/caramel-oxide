@@ -16,10 +16,10 @@
 //! suspension and an operator raise (R-MACH-014); and a state entered by an
 //! action whose signals the closure does not decide, `$tool`, a template's
 //! parameter, a tool it does not declare, or an action moved onto a network
-//! channel, may receive anything. A machine that composes templates is left
-//! unchecked, since its composed result is not built yet
-//! (loom-specification#47). A transition into a state the machine does not
-//! declare is R-MACH-011's finding alone: no routes are checked in it.
+//! channel, may receive anything. A machine is judged composed, and one that
+//! lacks a template is left unchecked. A transition into a state the machine
+//! does not declare is R-MACH-011's finding alone: no routes are checked in
+//! it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,10 +45,10 @@ pub(super) fn exhaustiveness(set: &DocumentSet) -> Vec<Finding> {
         let Some((document, machine)) = closure.machine else {
             continue;
         };
-        if !machine.compose.is_empty() {
+        let facts = Facts::new(set, document, machine);
+        if facts.partial {
             continue;
         }
-        let facts = Facts::new(set, document, machine);
         let arrivals = arrivals(&closure, &facts);
         for transition in &machine.transitions {
             let step = &transition.value;
@@ -57,12 +57,7 @@ pub(super) fn exhaustiveness(set: &DocumentSet) -> Vec<Finding> {
                     "`{}` cannot arrive in `{}`: no action entering it emits it, and the loop does not raise it there",
                     step.signal.value, step.state.value
                 );
-                findings.push(facts.finding(
-                    STATEMENT,
-                    step.signal.span,
-                    &step.signal.node,
-                    message,
-                ));
+                findings.push(step.signal.finding(STATEMENT, message));
             }
             findings.extend(unrouted(&closure, &facts, step));
         }
@@ -89,7 +84,7 @@ fn unrouted(closure: &Closure<'_>, facts: &Facts<'_>, step: &Transition) -> Vec<
             let message = format!(
                 "the action emits `{signal}` into `{next}`, which does not route it and is not final"
             );
-            facts.finding(Statement::Mach015, action.span, &action.node, message)
+            action.finding(Statement::Mach015, message)
         })
         .collect()
 }

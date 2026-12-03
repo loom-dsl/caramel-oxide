@@ -7,19 +7,15 @@
 //! a value or a `$param` of the including document's own parameter, or by
 //! the parameter's default, so a parameter nothing binds leaves the result
 //! open; an argument naming no parameter of the template is refused; and an
-//! inclusion chain is at most four deep. The rest of the statement needs the
-//! composed result, whose state names a template's `as` prefix forms, and
-//! the statement does not say how a prefix joins a name: an `exit` or
-//! `enter.from` naming a state the result lacks, and a state name two sources
-//! declare, wait for that.
+//! inclusion chain is at most four deep. The rest of the statement is refused
+//! where the machine is composed, in the model's assembly of the set: an
+//! `exit` or `enter.from` naming a state the result lacks, and a state name
+//! two sources declare.
 
 use std::collections::BTreeMap;
 
 use crate::finding::{Finding, Statement};
-use crate::model::{Body, Compose, Document, DocumentSet, Located, Machine};
-
-/// The deepest an inclusion chain may go.
-const MAX_DEPTH: usize = 4;
+use crate::model::{Body, Compose, Document, DocumentSet, Located, MAX_DEPTH, Machine};
 
 /// Checks every compose entry of every machine in the set.
 pub(super) fn binding(set: &DocumentSet) -> Vec<Finding> {
@@ -30,13 +26,13 @@ pub(super) fn binding(set: &DocumentSet) -> Vec<Finding> {
             continue;
         };
         for entry in &machine.compose {
-            let Some(template) = template(set, document, entry) else {
+            let Some(template) = template(set, entry) else {
                 continue;
             };
-            findings.extend(entry_binding(document, entry, template));
+            findings.extend(entry_binding(entry, template));
             let below = depth(set, template, &mut depths, &mut Vec::new());
             if below.is_none_or(|below| below + 1 > MAX_DEPTH) {
-                findings.push(too_deep(document, entry));
+                findings.push(too_deep(entry));
             }
         }
     }
@@ -45,22 +41,14 @@ pub(super) fn binding(set: &DocumentSet) -> Vec<Finding> {
 
 /// Returns the machine document a compose entry includes, when the set
 /// holds it.
-fn template<'s>(
-    set: &'s DocumentSet,
-    document: &Document,
-    entry: &Located<Compose>,
-) -> Option<&'s Document> {
-    let template = set.target(&document.file, &entry.value.template.node)?;
+fn template<'s>(set: &'s DocumentSet, entry: &Located<Compose>) -> Option<&'s Document> {
+    let template = set.target(&entry.value.template)?;
     matches!(template.body, Body::Machine(_)).then_some(template)
 }
 
 /// Refuses each argument naming no parameter of the template, and each
 /// parameter of the template the entry leaves unbound.
-fn entry_binding(
-    document: &Document,
-    entry: &Located<Compose>,
-    template: &Document,
-) -> Vec<Finding> {
+fn entry_binding(entry: &Located<Compose>, template: &Document) -> Vec<Finding> {
     let Body::Machine(included) = &template.body else {
         return Vec::new();
     };
@@ -76,7 +64,7 @@ fn entry_binding(
                 "`{}` names no parameter of the template {}",
                 name.value, template.file
             );
-            findings.push(finding(document, name.span, &name.node, message));
+            findings.push(name.finding(Statement::Model005, message));
         }
     }
     for param in &included.params {
@@ -92,7 +80,7 @@ fn entry_binding(
                  `args`, it has no default, and a value bound higher up never reaches it by name",
                 template.file
             );
-            findings.push(finding(document, entry.span, &entry.node, message));
+            findings.push(entry.finding(Statement::Model005, message));
         }
     }
     findings
@@ -116,7 +104,7 @@ fn depth<'s>(
     path.push(&document.file);
     let mut deepest = Some(0);
     if let Body::Machine(machine) = &document.body {
-        deepest = levels(set, document, machine, known, path);
+        deepest = levels(set, machine, known, path);
     }
     path.pop();
     known.insert(&document.file, deepest);
@@ -125,14 +113,13 @@ fn depth<'s>(
 
 fn levels<'s>(
     set: &'s DocumentSet,
-    document: &'s Document,
     machine: &'s Machine,
     known: &mut BTreeMap<&'s str, Option<usize>>,
     path: &mut Vec<&'s str>,
 ) -> Option<usize> {
     let mut deepest = 0;
     for entry in &machine.compose {
-        if let Some(template) = template(set, document, entry) {
+        if let Some(template) = template(set, entry) {
             let below = depth(set, template, known, path)?;
             deepest = deepest.max(below + 1);
         }
@@ -140,26 +127,11 @@ fn levels<'s>(
     (deepest <= MAX_DEPTH).then_some(deepest)
 }
 
-fn too_deep(document: &Document, entry: &Located<Compose>) -> Finding {
+fn too_deep(entry: &Located<Compose>) -> Finding {
     let message = format!(
         "the inclusion chain from this entry is deeper than {MAX_DEPTH}, or cycles back through it"
     );
-    finding(document, entry.span, &entry.node, message)
-}
-
-fn finding(
-    document: &Document,
-    span: crate::syntax::Span,
-    node: &crate::finding::NodePath,
-    message: String,
-) -> Finding {
-    Finding::new(
-        Statement::Model005,
-        &document.file,
-        span,
-        node.clone(),
-        message,
-    )
+    entry.finding(Statement::Model005, message)
 }
 
 #[cfg(test)]

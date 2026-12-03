@@ -3,16 +3,22 @@
 
 //! Parameters a template or a declaration fragment declares, the arguments a
 //! compose or expand entry binds, and where a `$param` reference may stand
-//! (R-MACH-008).
+//! (R-MACH-008); [`super::bind`] puts the arguments in the references' place.
 
 use crate::finding::{NodePath, Statement};
 use crate::syntax::{Content, Node};
 
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, key_text, prose_at, value};
+use super::read::{Fields, Reader, key_text, prose_at};
 
 /// How a parameter reference opens, `$param(name)`.
 const REFERENCE: &str = "$param(";
+
+/// How a parameter reference closes.
+const REFERENCE_END: char = ')';
+
+/// What stands for a reference where only the text around it is judged.
+const STAND_IN: &str = "x";
 
 /// A parameter a template or a declaration fragment declares under `params`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +42,15 @@ pub struct Argument {
     pub value: Located<Value>,
 }
 
+/// A piece of a scalar's text: what is written out, or a reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Piece<'t> {
+    /// Text that stands as written.
+    Text(&'t str),
+    /// `$param(name)`, by the parameter's name.
+    Reference(&'t str),
+}
+
 /// Reads the document's `params`.
 pub(super) fn params(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Param>> {
     const STATEMENT: Statement = Statement::Mach008;
@@ -57,12 +72,10 @@ pub(super) fn params(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Pa
         let param = Param {
             name,
             value_type: reader.text_at(&entry, "type", STATEMENT),
-            default: entry
-                .get("default")
-                .map(|field| value(field.value, &field.path)),
+            default: entry.written_at("default"),
             description: prose_at(&entry, "description"),
         };
-        params.push(Located::new(param, item.span(), path));
+        params.push(reader.located(item, &path, param));
     }
     params
 }
@@ -84,17 +97,18 @@ pub(super) fn arguments(
     };
     args.each()
         .filter_map(|(name, field)| {
-            let name = Located::new(name?.to_owned(), field.key.span(), field.path.clone());
-            let value = value(field.value, &field.path);
-            Some(Argument { name, value })
+            Some(Argument {
+                name: field.keyed(name?.to_owned()),
+                value: field.written(),
+            })
         })
         .collect()
 }
 
 /// Returns every `$param` reference written inside a scalar value, each the
-/// parameter's name at the scalar that holds it, and refuses every reference
-/// written as a mapping name, where substitution never reaches and an
-/// argument could add a key (R-MACH-008).
+/// parameter's name at the scalar that holds it, and leaves that scalar open.
+/// Refuses every reference written as a mapping name, where substitution
+/// never reaches and an argument could add a key (R-MACH-008).
 pub(super) fn references(
     reader: &mut Reader,
     node: &Node,
@@ -132,17 +146,87 @@ fn collect_references(
             }
         }
         Content::Scalar(scalar) => {
-            for name in referenced_names(scalar.text()) {
-                found.push(Located::new(name.to_owned(), node.span(), path.clone()));
+            for piece in pieces(scalar.text()) {
+                if let Piece::Reference(name) = piece {
+                    found.push(reader.located(node, path, name.to_owned()));
+                    reader.leave_open(node.span());
+                }
             }
         }
         Content::Alias(_) => {}
     }
 }
 
-/// Returns the name of each `$param(name)` in `text`, in order.
-fn referenced_names(text: &str) -> impl Iterator<Item = &str> {
-    text.split(REFERENCE)
-        .skip(1)
-        .filter_map(|rest| rest.split_once(')').map(|(name, _)| name))
+/// Reports whether `text` references a parameter, so that only the place a
+/// template or fragment is used decides it.
+pub(crate) fn is_open(text: &str) -> bool {
+    pieces(text)
+        .iter()
+        .any(|piece| matches!(piece, Piece::Reference(_)))
+}
+
+/// Returns `text` with a letter in each reference's place, for judging what
+/// stands around the references.
+pub(super) fn filled(text: &str) -> String {
+    pieces(text)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => text,
+            Piece::Reference(_) => STAND_IN,
+        })
+        .collect()
+}
+
+/// Returns the reference to the parameter `name`, as a document writes it.
+pub(super) fn reference(name: &str) -> String {
+    format!("{REFERENCE}{name}{REFERENCE_END}")
+}
+
+/// Splits `text` into what is written out and the references in it; a
+/// reference that never closes is text.
+pub(super) fn pieces(text: &str) -> Vec<Piece<'_>> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once(REFERENCE) {
+        let Some((name, after)) = after.split_once(REFERENCE_END) else {
+            break;
+        };
+        if !before.is_empty() {
+            found.push(Piece::Text(before));
+        }
+        found.push(Piece::Reference(name));
+        rest = after;
+    }
+    if !rest.is_empty() {
+        found.push(Piece::Text(rest));
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_splits_at_its_references() {
+        let cases: [(&str, &[Piece<'_>]); 4] = [
+            ("go", &[Piece::Text("go")]),
+            ("$param(a)", &[Piece::Reference("a")]),
+            (
+                "x.$param(a)-$param(b)",
+                &[
+                    Piece::Text("x."),
+                    Piece::Reference("a"),
+                    Piece::Text("-"),
+                    Piece::Reference("b"),
+                ],
+            ),
+            ("$param(a", &[Piece::Text("$param(a")]),
+        ];
+        for (text, want) in cases {
+            assert_eq!(pieces(text), want, "case: {text}");
+        }
+        assert_eq!(filled("a.$param(b)"), "a.x");
+        assert!(is_open("$param(a)") && !is_open("$from(a).b"));
+    }
 }

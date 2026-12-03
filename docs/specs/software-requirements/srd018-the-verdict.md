@@ -28,7 +28,7 @@ Where the specification at the tag leaves a question about the tool open, such a
 <!-- req: R1.1 -->
 ### R1.1
 
-`caramel check [--format text|json] [--library <name>=<path>]... <path>...` checks one declaration set. Each path names a file or a directory, and at least one path is required. A named file is an entry document whatever its name. A named directory contributes as entry documents every regular file beneath it, at any depth, whose name ends in `.yaml` or `.yml`, passing over files and directories whose names begin with a dot. The documents an invocation's paths reach form one set, and checking two sets takes two invocations. The CLI does the reading and the core decides what is read (decision 1).
+`caramel check [--format text|json] [--library <name>=<path>]... [--core-root <dir>] <path>...` checks one declaration set. Each path names a file or a directory, and at least one path is required. A named file is an entry document whatever its name. A named directory contributes as entry documents every regular file beneath it, at any depth, whose name ends in `.yaml` or `.yml`, passing over files and directories whose names begin with a dot. The documents an invocation's paths reach form one set, and checking two sets takes two invocations. The CLI does the reading and the core decides what is read (decision 1).
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -38,22 +38,27 @@ The set holds its entry documents and every document their references reach, tra
 <!-- req: R1.3 -->
 ### R1.3
 
-A reference resolves as R-PROF-007, R-PROF-008, and R-TOOL-005 state. A relative path resolves against the directory of the file that holds it, an absolute path stands as written, and a path under `/opt/<name>/` resolves against the directory of library root `<name>`, which a profile in the closure declares under `libraries` relative to its own file and `--library <name>=<path>` overrides for the run. Resolution is lexical: the core joins the path, removes `.` and `..` steps, writes `/` between steps, and consults no file system, so a reference resolves to the same path on every host. A named path keeps the form it was given in, normalized the same way. The resolved path is the document's identity in the set and the file its findings name. A reference the statements refuse, an import by any other absolute path (R-TOOL-005) or under a root no profile declares (R-PROF-008), is a finding of that statement and is not followed. caramel-oxide ships no standard library, so a path under `/opt/agent-core/` resolves only when `--library agent-core=<path>` names a directory for it (decisions 1 and 4).
+A reference resolves as R-PROF-007, R-PROF-008, and R-TOOL-005 state. A relative path resolves against the directory of the file that holds it, an absolute path stands as written, and a path under `/opt/<name>/` resolves against the directory of library root `<name>`, which a profile in the closure declares under `libraries` relative to its own file and `--library <name>=<path>` overrides for the run. Resolution is lexical: the core joins the path, removes `.` and `..` steps, writes `/` between steps, and consults no file system, so a reference resolves to the same path on every host. A named path keeps the form it was given in, normalized the same way. The resolved path is the document's identity in the set and the file its findings name. A reference the statements refuse, an import by any other absolute path (R-TOOL-005) or under a root no profile declares (R-PROF-008), is a finding of that statement and is not followed. caramel-oxide ships no standard library, so a path under `/opt/agent-core/` resolves only when `--core-root <dir>` names the directory of one, or `--library agent-core=<path>`, which wins over it. A path of the form `<package>:<path>` names a file of a package that a profile of the set lists under `packages`. The package `agent-core-tools` is the `tools` directory of the core root, and the command line names no other. Loom 2.0.0 states packages for an application alone (R-APP-019), so this form is the one `agent-kernel` takes when it runs (decisions 1 and 4).
 
 <!-- req: R1.4 -->
 ### R1.4
 
-The core reads no file. It takes each document as its path and its text, resolves every reference the document makes, and returns what it still needs, each a file to read or a directory to list. Its caller reads or lists each one and hands back the text, the listing, or the fact that it could not, and the exchange ends when nothing is outstanding. The CLI is that caller natively, the fixture harness is one in tests, and a wasm32 host supplies text it already holds. This is decision 1's effect exchange applied to loading, and decision 4 keeps the file system out of the core's manifest.
+The core reads no file. It takes each document as its path and its text, resolves every reference the document makes, and returns what it still needs, each a file to read or a directory to list. Its caller reads or lists each one and hands back the text, the listing, or the fact that it could not, and the exchange ends when nothing is outstanding. The CLI is that caller natively, the fixture harness is one in tests, and a wasm32 host supplies text it already holds. A caller gives the core the library roots and the core root of R1.3 as paths, and the core resolves against them without reading them. This is decision 1's effect exchange applied to loading, and decision 4 keeps the file system out of the core's manifest.
 
 <!-- req: R1.5 -->
 ### R1.5
 
-A named path that does not exist or cannot be read, and a named directory that cannot be listed, is an I/O error. A reference whose resolved path cannot be read is an unresolved reference, and it is not a finding, because no statement at the tag requires a referenced file to exist and the fixtures at the tag name files the fixture tree lacks: fixtures/specification/document-kind/valid.yaml names a machine.yaml and a tools.yaml beside it, and neither is there. The run reports each unresolved reference with the referring file, the span and node path of the reference, and the resolved path, and checks the rest of the set. A statement that needs a missing document yields no finding over the closure that lacks it; every other statement is checked as usual (decisions 1 and 6).
+A named path that does not exist or cannot be read, and a named directory that cannot be listed, is an I/O error. A reference whose resolved path cannot be read or listed is an unresolved reference, as is one to a package that no profile of the set lists, or to a package or a standard library that the command line places nowhere. It is not a finding, because no statement at the tag requires a referenced file to exist and the fixtures at the tag name files the fixture tree lacks: fixtures/specification/document-kind/valid.yaml names a machine.yaml and a tools.yaml beside it, and neither is there. The run reports each unresolved reference with the referring file, the span and node path of the reference, and the resolved path or the name that leads nowhere, and checks the rest of the set. A statement that needs a missing document yields no finding over the closure that lacks it; every other statement is checked as usual (decisions 1 and 6).
 
 <!-- req: R1.6 -->
 ### R1.6
 
 Text that does not parse as one YAML document, a syntax error or a stream of more than one document, breaches R-INTRO-001. Its finding's span starts and ends where the parser stopped or where the second document begins, and its node path is empty. saphyr does the parsing, and the syntax component turns its errors into this finding (decision 2).
+
+<!-- req: R1.7 -->
+### R1.7
+
+A machine with `compose` entries is checked as composition makes it (R-MODEL-005), and a declaration unit or a rest-definition with `expand` entries as expansion makes it (R-MODEL-002), each parameter bound to its argument or its default (R-MACH-008). A machine a profile names is checked with its parameters at their defaults. A template or a fragment is also checked on its own with its parameters open, and then yields only what is wrong whatever they are bound to. A finding that both readings yield is reported once. Where Loom 2.0.0 does not say how a template or a fragment joins what uses it, the core does what `agent-kernel` does when it runs, and the module that joins it lists each such point (decisions 2 and 6).
 
 <!-- req: R2 -->
 ## R2 - The finding
@@ -145,7 +150,7 @@ The core builds for wasm32-unknown-unknown, with the loading exchange of R1.4 an
 <!-- req: R5.3 -->
 ### R5.3
 
-check consumes the loaded set and returns either its findings or a Checked value of it, never both. A set with any finding, or with any unresolved reference, yields no Checked value. Checked values, `Checked<Machine>` among them, have no constructor outside check, and the engine's constructors accept nothing else, so running an unchecked machine does not compile (decision 3).
+check consumes the loaded set and returns either its findings or a Checked value of it, never both. A set with any finding, or with any unresolved reference, yields no Checked value. Checked values, `Checked<Machine>` among them, have no constructor outside check, and the engine's constructors accept nothing else, so running an unchecked machine does not compile. A Checked set offers for each agent-profile in it what the engine runs, as Checked values: the machine composed, the tools it selects expanded, the types they name, and its rest-definitions expanded, with every parameter bound (R1.7) and every field a declaration carries, so the engine reads no document again (decision 3).
 
 <!-- req: R5.4 -->
 ### R5.4
@@ -192,7 +197,7 @@ The conformance run writes the results file from the same findings, in loom-spec
 <!-- ac: AC1 -->
 ### AC1
 
-`caramel check` over files, directories, and both together loads the set R1 states: it follows references by the resolution rules, loads a document reached twice once, reports an unresolved reference without a finding, and refuses unparsable text with an R-INTRO-001 finding, while the core reads no file.
+`caramel check` over files, directories, and both together loads the set R1 states: it follows references by the resolution rules, loads a document reached twice once, reports an unresolved reference without a finding, refuses unparsable text with an R-INTRO-001 finding, and judges a template and a fragment where they are used, while the core reads no file.
 
 <!-- field: traces -->
 #### Traces
@@ -203,14 +208,16 @@ The conformance run writes the results file from the same findings, in loom-spec
 - [R1.4](#r14)
 - [R1.5](#r15)
 - [R1.6](#r16)
+- [R1.7](#r17)
 
 <!-- field: tests -->
 #### Tests
 
-- CLI tests over named files, a directory, a closure reached through references, a library root, and a --library override (R1.1, R1.2, R1.3)
+- CLI tests over named files, a directory, a closure reached through references, a library root, a --library override, and a package and a standard library under --core-root (R1.1, R1.2, R1.3)
 - core tests driving the loading exchange from text held in memory (R1.4)
-- CLI tests over a missing named path and an unresolved reference (R1.5)
+- CLI tests over a missing named path, an unresolved reference, and a package the command line places nowhere (R1.5)
 - negative-input tests over a YAML syntax error and a two-document stream (R1.6)
+- core tests over composed machines and expanded units and rest-definitions, and a test over every profile vendored under .sdlc-manager/agents against the list of the findings that stand (R1.7)
 
 <!-- field: applicability -->
 #### Applicability
@@ -312,7 +319,7 @@ The core builds for wasm32-unknown-unknown with no I/O dependency, a wasm32 call
 - cargo build --target wasm32-unknown-unknown for the core (R5.1, R5.2)
 - cargo tree over the core naming no tokio, reqwest, or file-system crate (R5.1)
 - a wasm32 smoke test calling the checker (R5.2)
-- unit tests constructing the Checked value from a clean set and getting none from a failing set (R5.3)
+- unit tests constructing the Checked value from a clean set, with each profile's agent in it, and getting none from a failing set (R5.3)
 - a proptest that the checker yields the same findings for the same set (R5.4)
 
 <!-- field: applicability -->

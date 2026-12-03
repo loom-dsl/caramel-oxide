@@ -13,13 +13,14 @@ use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
 use crate::model::{
-    Action, Builtin, Dispatch, DocumentSet, ForEach, Located, Selector, ToolKind, Transition, Value,
+    Action, Builtin, Dispatch, DocumentSet, ForEach, Located, Machine, Selector, ToolKind,
+    Transition, is_open,
 };
 
 use super::closure::{
     Closure, Lookup, Types, closures, emits, read_message, scalars, through_message,
 };
-use super::facts::{Facts, machines};
+use super::facts::{Facts, judge};
 use super::names::undeclared;
 
 /// What a row writes to let the model choose, which the model refuses.
@@ -37,21 +38,23 @@ const CALL_TOOLS: &str = "tools";
 /// R-MACH-016: each join signal is declared and routed from `join.next`
 /// unless that state is final; `join.next` is a declared state.
 pub(super) fn joins(set: &DocumentSet) -> Vec<Finding> {
+    judge(set, join_rules)
+}
+
+fn join_rules(facts: &Facts<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach016;
     let mut findings = Vec::new();
-    for facts in machines(set) {
-        for (_, each) in fan_outs(&facts) {
-            let Some(join) = &each.value.join else {
-                continue;
-            };
-            let join = &join.value;
-            let Some(next) = &join.next else { continue };
-            findings.extend(undeclared(&facts, next, "state", STATEMENT));
-            let signals = [&join.all_success, &join.failed, &join.empty, &join.partial];
-            for signal in signals.into_iter().flatten() {
-                findings.extend(undeclared(&facts, signal, "signal", STATEMENT));
-                findings.extend(unrouted(&facts, &next.value, signal, STATEMENT));
-            }
+    for (_, each) in fan_outs(facts.machine) {
+        let Some(join) = &each.value.join else {
+            continue;
+        };
+        let join = &join.value;
+        let Some(next) = &join.next else { continue };
+        findings.extend(undeclared(facts, next, "state", STATEMENT));
+        let signals = [&join.all_success, &join.failed, &join.empty, &join.partial];
+        for signal in signals.into_iter().flatten() {
+            findings.extend(undeclared(facts, signal, "signal", STATEMENT));
+            findings.extend(unrouted(facts, &next.value, signal, STATEMENT));
         }
     }
     findings
@@ -61,49 +64,50 @@ pub(super) fn joins(set: &DocumentSet) -> Vec<Finding> {
 /// and `refused` is declared and routed from the join's state unless it is
 /// terminal.
 pub(super) fn orders(set: &DocumentSet) -> Vec<Finding> {
+    judge(set, order_rules)
+}
+
+fn order_rules(facts: &Facts<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach020;
     let mut findings = Vec::new();
-    for facts in machines(set) {
-        for (_, each) in fan_outs(&facts) {
-            let each = &each.value;
-            let Some(order) = &each.order else { continue };
-            // An order without a dispatch is the model's refusal; its pairs
-            // have no kinds to name.
-            let Some(table) = &each.dispatch else {
-                continue;
-            };
-            let kinds: BTreeSet<&str> = table
-                .value
-                .actions
-                .iter()
-                .map(|row| row.kind.value.as_str())
-                .collect();
-            for pair in &order.value.precedes {
-                let (before, after) = (&pair.value.before, &pair.value.after);
-                for kind in [before, after]
-                    .into_iter()
-                    .filter(|kind| !kinds.contains(kind.value.as_str()))
-                {
-                    let message =
-                        format!("`{}` names no kind `dispatch.actions` routes", kind.value);
-                    findings.push(facts.finding(STATEMENT, kind.span, &kind.node, message));
-                }
-                if before.value == after.value {
-                    let message = format!(
-                        "the pair names `{}` twice; it names two kinds",
-                        before.value
-                    );
-                    findings.push(facts.finding(STATEMENT, pair.span, &pair.node, message));
-                }
+    for (_, each) in fan_outs(facts.machine) {
+        let each = &each.value;
+        let Some(order) = &each.order else { continue };
+        // An order without a dispatch is the model's refusal; its pairs
+        // have no kinds to name.
+        let Some(table) = &each.dispatch else {
+            continue;
+        };
+        let kinds: BTreeSet<&str> = table
+            .value
+            .actions
+            .iter()
+            .map(|row| row.kind.value.as_str())
+            .collect();
+        for pair in &order.value.precedes {
+            let (before, after) = (&pair.value.before, &pair.value.after);
+            for kind in [before, after]
+                .into_iter()
+                .filter(|kind| !kinds.contains(kind.value.as_str()) && !is_open(&kind.value))
+            {
+                let message = format!("`{}` names no kind `dispatch.actions` routes", kind.value);
+                findings.push(kind.finding(STATEMENT, message));
             }
-            let Some(refused) = &order.value.refused else {
-                continue;
-            };
-            findings.extend(undeclared(&facts, refused, "signal", STATEMENT));
-            let next = each.join.as_ref().and_then(|join| join.value.next.as_ref());
-            if let Some(next) = next {
-                findings.extend(unrouted(&facts, &next.value, refused, STATEMENT));
+            if before.value == after.value {
+                let message = format!(
+                    "the pair names `{}` twice; it names two kinds",
+                    before.value
+                );
+                findings.push(pair.finding(STATEMENT, message));
             }
+        }
+        let Some(refused) = &order.value.refused else {
+            continue;
+        };
+        findings.extend(undeclared(facts, refused, "signal", STATEMENT));
+        let next = each.join.as_ref().and_then(|join| join.value.next.as_ref());
+        if let Some(next) = next {
+            findings.extend(unrouted(facts, &next.value, refused, STATEMENT));
         }
     }
     findings
@@ -117,19 +121,18 @@ pub(super) fn dispatches(set: &DocumentSet) -> Vec<Finding> {
     let types = Types::new(set);
     let mut findings = Vec::new();
     for closure in closures(set) {
-        let Some((document, machine)) = closure.machine else {
+        let Some((_, machine)) = closure.machine else {
             continue;
         };
-        let facts = Facts::new(set, document, machine);
-        for (transition, each) in fan_outs(&facts) {
+        for (transition, each) in fan_outs(machine) {
             let Some(table) = &each.value.dispatch else {
                 continue;
             };
-            findings.extend(selected_rows(&facts, &closure, table));
-            findings.extend(policy_covers(&facts, &closure, &each.value, table));
-            let element = element(&closure, &types, &facts, transition, &each.value);
+            findings.extend(selected_rows(&closure, table));
+            findings.extend(policy_covers(&closure, &each.value, table));
+            let element = element(&closure, &types, machine, transition, &each.value);
             if let Some(field) = &table.value.field {
-                findings.extend(enum_matches_keys(&facts, &types, element, field, table));
+                findings.extend(enum_matches_keys(&types, element, field, table));
             }
         }
     }
@@ -143,19 +146,18 @@ pub(super) fn call_dispatches(set: &DocumentSet) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach019;
     let mut findings = Vec::new();
     for closure in closures(set) {
-        let Some((document, machine)) = closure.machine else {
+        let Some((_, machine)) = closure.machine else {
             continue;
         };
-        let facts = Facts::new(set, document, machine);
-        for (_, each) in fan_outs(&facts) {
+        for (_, each) in fan_outs(machine) {
             let each = &each.value;
             let Some(items) = &each.items else { continue };
-            let Some(word) = parse_calls_tools(&closure, &facts, &items.value) else {
+            let Some(word) = parse_calls_tools(&closure, machine, &items.value) else {
                 continue;
             };
             let Some(table) = &each.dispatch else {
                 let message = "a fan-out over a reply's calls dispatches on `tool`".to_owned();
-                findings.push(facts.finding(STATEMENT, items.span, &items.node, message));
+                findings.push(items.finding(STATEMENT, message));
                 continue;
             };
             if let Some(field) = table
@@ -168,7 +170,7 @@ pub(super) fn call_dispatches(set: &DocumentSet) -> Vec<Finding> {
                     "a fan-out over a reply's calls dispatches on `tool`, not `{}`",
                     field.value
                 );
-                findings.push(facts.finding(STATEMENT, field.span, &field.node, message));
+                findings.push(field.finding(STATEMENT, message));
             }
             let keys: BTreeSet<&str> = table
                 .value
@@ -179,7 +181,7 @@ pub(super) fn call_dispatches(set: &DocumentSet) -> Vec<Finding> {
             for tool in word.iter().filter(|tool| !keys.contains(*tool)) {
                 let message =
                     format!("the word lists `{tool}` among its tools, and no row runs it");
-                findings.push(facts.finding(STATEMENT, table.span, &table.node, message));
+                findings.push(table.finding(STATEMENT, message));
             }
             for row in &table.value.actions {
                 let (key, tool) = (&row.kind.value, &row.tool.value);
@@ -190,7 +192,7 @@ pub(super) fn call_dispatches(set: &DocumentSet) -> Vec<Finding> {
                 } else {
                     continue;
                 };
-                findings.push(facts.finding(STATEMENT, row.tool.span, &row.tool.node, message));
+                findings.push(row.tool.finding(STATEMENT, message));
             }
         }
     }
@@ -198,11 +200,8 @@ pub(super) fn call_dispatches(set: &DocumentSet) -> Vec<Finding> {
 }
 
 /// Returns each transition of the machine that fans out.
-pub(super) fn fan_outs<'s>(
-    facts: &Facts<'s>,
-) -> Vec<(&'s Located<Transition>, &'s Located<ForEach>)> {
-    facts
-        .machine
+pub(super) fn fan_outs(machine: &Machine) -> Vec<(&Located<Transition>, &Located<ForEach>)> {
+    machine
         .transitions
         .iter()
         .filter_map(|transition| {
@@ -222,21 +221,17 @@ pub(super) fn unrouted(
     signal: &Located<String>,
     statement: Statement,
 ) -> Option<Finding> {
-    (!facts.is_final(state) && !facts.routes(state, &signal.value)).then(|| {
+    (facts.is_working(state) && !facts.routes(state, &signal.value)).then(|| {
         let message = format!(
             "`{state}` does not route `{}`, and it is not final",
             signal.value
         );
-        facts.finding(statement, signal.span, &signal.node, message)
+        signal.finding(statement, message)
     })
 }
 
 /// Refuses each row whose tool the profile does not select.
-fn selected_rows(
-    facts: &Facts<'_>,
-    closure: &Closure<'_>,
-    table: &Located<Dispatch>,
-) -> Vec<Finding> {
+fn selected_rows(closure: &Closure<'_>, table: &Located<Dispatch>) -> Vec<Finding> {
     table
         .value
         .actions
@@ -250,19 +245,14 @@ fn selected_rows(
                 "the row `{}` runs `{}`, which the profile does not select",
                 row.kind.value, row.tool.value
             );
-            facts.finding(Statement::Mach018, row.tool.span, &row.tool.node, message)
+            row.tool.finding(Statement::Mach018, message)
         })
         .collect()
 }
 
 /// Refuses each signal a dispatched tool emits that the failure policy does
 /// not name, checked per tool.
-fn policy_covers(
-    facts: &Facts<'_>,
-    closure: &Closure<'_>,
-    each: &ForEach,
-    table: &Located<Dispatch>,
-) -> Vec<Finding> {
+fn policy_covers(closure: &Closure<'_>, each: &ForEach, table: &Located<Dispatch>) -> Vec<Finding> {
     let policy: BTreeSet<&str> = each
         .continue_on
         .iter()
@@ -275,7 +265,7 @@ fn policy_covers(
         let Some(tool) = closure.tools.get(row.tool.value.as_str()) else {
             continue;
         };
-        for signal in emits(tool)
+        for signal in emits(&tool.value)
             .into_iter()
             .filter(|signal| !policy.contains(signal))
         {
@@ -283,12 +273,7 @@ fn policy_covers(
                 "`{}` emits `{signal}`, which neither `continue_on`, `abort_on`, nor `fail_on` names",
                 row.tool.value
             );
-            findings.push(facts.finding(
-                Statement::Mach018,
-                row.tool.span,
-                &row.tool.node,
-                message,
-            ));
+            findings.push(row.tool.finding(Statement::Mach018, message));
         }
     }
     findings
@@ -297,7 +282,6 @@ fn policy_covers(
 /// Refuses a dispatch field that is not an enum of the element type equal to
 /// the table's keys in both directions, when the element type is decided.
 fn enum_matches_keys(
-    facts: &Facts<'_>,
     types: &Types<'_>,
     element: Lookup<'_>,
     field: &Located<String>,
@@ -317,7 +301,7 @@ fn enum_matches_keys(
             "the element's `{}` is not an enum, so data could name a tool",
             field.value
         );
-        return vec![facts.finding(STATEMENT, field.span, &field.node, message)];
+        return vec![field.finding(STATEMENT, message)];
     }
     let keys: BTreeSet<&str> = table
         .value
@@ -333,7 +317,7 @@ fn enum_matches_keys(
                 "the element's `{}` may be `{value}`, and no row routes it",
                 field.value
             );
-            facts.finding(STATEMENT, table.span, &table.node, message)
+            table.finding(STATEMENT, message)
         })
         .collect();
     for row in table
@@ -346,7 +330,7 @@ fn enum_matches_keys(
             "no element's `{}` is `{}`, so its row is dead",
             field.value, row.kind.value
         );
-        findings.push(facts.finding(STATEMENT, row.kind.span, &row.kind.node, message));
+        findings.push(row.kind.finding(STATEMENT, message));
     }
     findings
 }
@@ -356,7 +340,7 @@ fn enum_matches_keys(
 fn element<'s>(
     closure: &Closure<'s>,
     types: &Types<'s>,
-    facts: &Facts<'s>,
+    machine: &'s Machine,
     transition: &Located<Transition>,
     each: &ForEach,
 ) -> Lookup<'s> {
@@ -368,7 +352,7 @@ fn element<'s>(
         .signal
         .as_deref()
         .unwrap_or(&transition.value.signal.value);
-    let Some(message) = read_message(closure, facts.machine, &selector.label, signal) else {
+    let Some(message) = read_message(closure, machine, &selector.label, signal) else {
         return Lookup::Undecided;
     };
     match through_message(types, message, &selector.path) {
@@ -388,10 +372,10 @@ fn element<'s>(
 /// output of a step that runs one.
 fn parse_calls_tools<'s>(
     closure: &Closure<'s>,
-    facts: &Facts<'s>,
+    machine: &'s Machine,
     selector: &Selector,
 ) -> Option<Vec<&'s str>> {
-    let step = facts.machine.transitions.iter().find(|transition| {
+    let step = machine.transitions.iter().find(|transition| {
         match (&transition.value.label, &transition.value.action) {
             (Some(label), _) => label.value == selector.label,
             (None, Some(action)) => {
@@ -401,22 +385,19 @@ fn parse_calls_tools<'s>(
         }
     })?;
     let tool = closure.tool(step.value.action.as_ref())?;
-    let Some(ToolKind::Builtin(Builtin {
+    let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
+        return None;
+    };
+    let Builtin {
         init: Some(init),
         config,
-    })) = &tool.kind
+    } = builtin.as_ref()
     else {
         return None;
     };
     if init.value != PARSE_CALLS {
         return None;
     }
-    let Value::Mapping(entries) = &config.as_ref()?.value else {
-        return None;
-    };
-    let (_, listed) = entries.iter().find(|(key, _)| key.value == CALL_TOOLS)?;
-    let Value::Sequence(tools) = &listed.value else {
-        return None;
-    };
-    Some(scalars(tools))
+    let listed = config.as_ref()?.value.get(CALL_TOOLS)?;
+    Some(scalars(listed.value.items()))
 }

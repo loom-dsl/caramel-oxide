@@ -14,17 +14,27 @@
 //! language: application-profile, agent-profile, machine, tool-selection,
 //! tool-declaration, rest-definition, llm-configuration, and channel-schema.
 //! The deprecated machine kinds keep only their header. The model refuses
-//! shape: what a node's own form decides. Rules that relate one name to another, within a document
-//! or across a set, are the check component's; each module names the
-//! statements it leaves there.
+//! shape: what a node's own form decides.
+//!
+//! Once a set is loaded the model also gives its documents as they are used:
+//! a machine with its templates composed, a unit and a rest-definition with
+//! their fragments expanded, each parameter bound (`assemble`, `compose`,
+//! `expand`, `bind`), and it refuses what cannot be joined. Every other rule
+//! that relates one name to another, within a document or across a set, is the
+//! check component's; each module names the statements it leaves there.
 
 mod application;
+mod assemble;
+mod bind;
+mod compose;
 mod contract;
 mod dialect;
 mod document;
+mod expand;
 mod located;
 mod machine;
 mod parameter;
+mod path;
 mod profile;
 mod read;
 mod rest;
@@ -40,12 +50,15 @@ mod transport;
 mod tests_support;
 
 pub use application::{Application, Channel, Instances, Pattern, Reliability, Service};
+pub(crate) use compose::MAX_DEPTH;
 pub use contract::{Classification, Outcome, Outcomes, Parse, SideEffect, Undo};
 pub use dialect::{Dialect, Reply};
 pub use document::{Body, Document, Header, Kind, Mapped, map};
-pub use located::{Located, Value};
+pub use located::{Located, Scalar, ScalarKind, Value};
 pub use machine::{Budget, Compose, Enter, Exit, FailurePolicy, Form, Machine, Signal, State};
+pub(crate) use parameter::is_open;
 pub use parameter::{Argument, Param};
+pub(crate) use profile::STANDARD_LIBRARY;
 pub use profile::{ActionChannel, Assurance, Library, Profile, Selection};
 pub use rest::{
     Answer, Client, Endpoint, Operation, Resource, RestDefinition, RestProfile, RestReversibility,

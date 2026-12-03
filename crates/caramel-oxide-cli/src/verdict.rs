@@ -55,7 +55,7 @@ pub(crate) fn run(arguments: &Check) -> Status {
         set,
         texts,
         failures,
-    } = load::load(&arguments.paths, &arguments.libraries);
+    } = load::load(&arguments.paths, &arguments.roots);
     let Err(refusal) = check::check(set) else {
         return Status::Clean;
     };
@@ -142,8 +142,9 @@ fn unreadable(path: &str, failure: Option<&Failure>) -> String {
     }
 }
 
-/// The message for a reference whose file could not be read: the referring
-/// file, the reference's span and node path, and the resolved path (R1.5).
+/// The message for a reference that leads to no document: the referring file,
+/// the reference's span and node path, and the resolved path with why it could
+/// not be read, or why there is no path (R1.5).
 fn unresolved(reference: &Reference, failures: &BTreeMap<String, Failure>) -> String {
     let (start, end) = (reference.span.start(), reference.span.end());
     let at = format!(
@@ -155,14 +156,29 @@ fn unresolved(reference: &Reference, failures: &BTreeMap<String, Failure>) -> St
         end.column(),
         reference.node
     );
-    let path = match &reference.target {
-        Target::Path(path) | Target::UndeclaredRoot(path) => path,
+    let names = match &reference.target {
+        Target::Path(path) => {
+            let why = match failures.get(path) {
+                Some(failure) => {
+                    format!("cannot {} it: {}", verb(failure.operation), failure.error)
+                }
+                None => "it cannot be read".to_owned(),
+            };
+            format!("{path}, and {why}")
+        }
+        Target::UndeclaredRoot(root) => {
+            format!("the library root {root}, which no profile's `libraries` declares")
+        }
+        Target::UndeclaredPackage(package) => {
+            format!("the package {package}, which no profile's `packages` declares")
+        }
+        Target::NoDirectory(name) => {
+            format!(
+                "{name}, which has no directory in this run; --core-root <dir> gives the standard library's"
+            )
+        }
     };
-    let why = match failures.get(path) {
-        Some(failure) => format!("cannot {} it: {}", verb(failure.operation), failure.error),
-        None => "it cannot be read".to_owned(),
-    };
-    format!("unresolved reference: {at} names {path}, and {why}")
+    format!("unresolved reference: {at} names {names}")
 }
 
 fn verb(operation: Operation) -> &'static str {

@@ -155,7 +155,7 @@ pub struct Suite {
     /// The program of the Go tests, and that of the targets.
     go_tests: PathBuf,
     targets: PathBuf,
-    /// The program every test has a link to ([`wrapper`]).
+    /// The program every test gets as a file of its own ([`wrapper`]).
     wrapper: PathBuf,
     environment: BTreeMap<OsString, OsString>,
     path: OsString,

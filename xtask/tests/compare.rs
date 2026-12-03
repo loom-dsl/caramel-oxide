@@ -58,8 +58,13 @@ impl Station {
                 .to_string(),
         )
         .expect("name the engine");
-        fs::hard_link(env!("CARGO_BIN_EXE_xtask"), root.join("bin/agent-kernel"))
-            .expect("link the wrapper");
+        // As the command places it, whose source says why.
+        let (xtask, place) = (env!("CARGO_BIN_EXE_xtask"), root.join("bin/agent-kernel"));
+        if cfg!(target_os = "macos") {
+            fs::copy(xtask, place).expect("copy the wrapper");
+        } else {
+            fs::hard_link(xtask, place).expect("link the wrapper");
+        }
         Self { root }
     }
 
@@ -161,7 +166,7 @@ fn compare_keeps_the_order_of_both_outputs_in_one_file() {
             .stderr(both)
             .status()
             .expect("the wrapper runs");
-        assert!(status.success());
+        assert!(status.success(), "{status}");
         // The caller reads the file as soon as the wrapper has ended.
         assert_eq!(
             fs::read_to_string(&path).expect("read the file"),
@@ -183,7 +188,7 @@ fn compare_finds_its_directory_through_a_link_and_with_no_environment() {
         .stderr(Stdio::null())
         .status()
         .expect("the wrapper runs");
-    assert!(status.success());
+    assert!(status.success(), "{status}");
     assert_eq!(station.json("000000", "ended.json"), json!({"status": 0}));
 }
 
@@ -205,7 +210,7 @@ fn compare_records_a_child_that_no_flag_of_the_run_names() {
         .args(["--profile", "first"])
         .status()
         .expect("start the wrapper");
-    assert!(status.success());
+    assert!(status.success(), "{status}");
     let profile = |run| station.json(run, "started.json")["arguments"][1].clone();
     assert_eq!([profile("000000"), profile("000001")], ["first", "last"]);
 }
@@ -291,7 +296,8 @@ fn compare_numbers_runs_that_start_side_by_side() {
         })
         .collect();
     for child in children {
-        assert!(ended(child).success());
+        let status = ended(child);
+        assert!(status.success(), "{status}");
     }
     for number in 0..8 {
         station.json(&format!("{number:06}"), "ended.json");

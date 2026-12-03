@@ -17,7 +17,7 @@
 //! 2. Each test runs as a process of its own, first on one engine and then on the
 //!    other, so that two runs that are compared are close in time and no other
 //!    test's run is taken for one of them. Several tests run side by side.
-//! 3. Each test finds, first on its `PATH`, its own link to [`wrapper`], which is
+//! 3. Each test finds, first on its `PATH`, its own file of [`wrapper`], which is
 //!    named `agent-kernel`, starts the engine, and keeps a [`record`] of the run.
 //!    So the directory a record lies in says which test it belongs to, also for a
 //!    child run whose environment the test made itself.

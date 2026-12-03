@@ -11,7 +11,7 @@
 //!
 //! Where its files go must not depend on the environment, because the suite
 //! starts some runs with one it made itself. Each test of the suite has its own
-//! link to the wrapper, and the directory above the link's holds the engine's
+//! file of the wrapper, and the directory above the file's holds the engine's
 //! name and the records ([`Station`]).
 //!
 //! Both outputs can be one pipe, and then their order can matter to the caller.
@@ -59,7 +59,7 @@ impl Station {
     pub const RUNS: &str = "runs";
     const ENGINE: &str = "engine.json";
 
-    /// Lays the directory down, with a link to `wrapper` in it.
+    /// Lays the directory down, with `wrapper` in it.
     ///
     /// # Errors
     ///
@@ -71,8 +71,8 @@ impl Station {
         fs::create_dir_all(station.bin())?;
         fs::create_dir_all(station.runs())?;
         fs::write(root.join(Self::ENGINE), serde_json::to_vec(engine)?)?;
-        fs::hard_link(wrapper, station.bin().join(NAME))
-            .with_context(|| format!("linking {}", wrapper.display()))?;
+        give_its_own(wrapper, &station.bin().join(NAME))
+            .with_context(|| format!("placing {}", wrapper.display()))?;
         Ok(station)
     }
 
@@ -103,6 +103,21 @@ impl Station {
         let path = self.root.join(Self::ENGINE);
         let written = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         Ok(serde_json::from_slice(&written)?)
+    }
+}
+
+/// Puts `wrapper` at `place`.
+///
+/// macOS now and then ends a program with SIGKILL as it starts, when another
+/// process makes or removes a link to the same file at that moment: 4 of 824 runs
+/// of tests/compare.rs, and none of 1300 with a file for each. There a copy
+/// shares its blocks. On Linux a file that was just written can be busy, and a link
+/// cannot.
+fn give_its_own(wrapper: &Path, place: &Path) -> io::Result<()> {
+    if cfg!(target_os = "macos") {
+        fs::copy(wrapper, place).map(drop)
+    } else {
+        fs::hard_link(wrapper, place)
     }
 }
 

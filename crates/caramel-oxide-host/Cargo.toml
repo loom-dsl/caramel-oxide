@@ -1,0 +1,27 @@
+[package]
+name = "caramel-oxide-host"
+version = "0.1.0"
+edition = "2024"
+description = "The host of the Loom 2.0 engine: performs the effects the core asks for, with real I/O"
+license = "MIT"
+publish = false
+
+# Versions are pinned exactly (ARCHITECTURE project_structure). Every process,
+# pipe, and timer of a run lives here and never in the core (decisions 1 and 4).
+[dependencies]
+caramel-oxide = { path = "../caramel-oxide" }
+# The process group an exec tool runs in is ended whole, and neither the
+# standard library nor tokio can signal a group. rustix does it without unsafe
+# code here, and it is in the tree already, under tempfile. `fs` asks whether a
+# file on the PATH may be run.
+rustix = { version = "=1.1.6", features = ["fs", "process"] }
+thiserror = "=2.0.20"
+# The async runtime of the host (technology_choices, async runtime). `signal`
+# takes SIGINT and SIGTERM, which cancel a run.
+tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process", "rt", "signal", "time"] }
+# CancellationToken, by which the command interrupts an effect in flight (the
+# Rust style constitution, standard_crates).
+tokio-util = { version = "=0.7.20", default-features = false }
+
+[dev-dependencies]
+tempfile = "=3.27.0"

@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/caramel-oxide",
     "crates/caramel-oxide-cli",
+    "crates/caramel-oxide-host",
     "crates/caramel-oxide-wasm-smoke",
     "xtask",
 ]

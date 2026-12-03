@@ -18,7 +18,9 @@ caramel-oxide's second role is to run a document of the Open Workflow Specificat
 
 The language's meaning is the specification's, at its release 1.0.3, and is not restated here. This SRD states only what the runner adds or refuses. The agent step and its reply are srd020's, an agent's creation and deletion srd021's, and a workflow as an agent's tool srd022's.
 
-The interpreter behind the runner is ows-rs, subject to the trial of tpm's ep003-ows-rs-trial (decision 14). Several requirements hold the runner to more than ows-rs does. Each says what the runner promises, whichever interpreter runs the document. Nothing here has been built or tested, and R6 lists what it assumes.
+The interpreter behind the runner is ows-rs, which the program's trial ran and recommends. The owner's decision on it is pending (decision 14). Several requirements hold the runner to more than ows-rs does. Each says what the runner promises, whichever interpreter runs the document.
+
+The runner is not built. Where a requirement rests on what ows-rs or the agent operator does, it names the trial's test or run that showed it. `facts::name` is a test in trials/ows-rs/tests/facts.rs, and the other test files are named the same way. `kind.sh runs deleted` is a run on a cluster, which trials/ows-rs/README.md describes. docs/engineering/eng03-the-ows-rs-trial.md reports them all, at ows-rs 3e62718 and the operator 7b66333cb. R6 lists what is still open. Its items keep the numbers by which the report names them, so a number that is missing there held.
 
 <!-- field: goals -->
 ## Goals
@@ -43,7 +45,7 @@ The command writes one JSON value to standard output and nothing else: the insta
 <!-- req: R1.3 -->
 ### R1.3
 
-`caramel workflow serve --state <file> --listen <address> <document>...` is the service, the same binary in the same cluster as the agents. It loads every document at its start and does not start when it refuses one. No two of them may have the same namespace and name. It stays up until it is stopped, and holds several instances at once, of one document or of several.
+`caramel workflow serve --state <file> --listen <address> <document>...` is the service, the same binary in the same cluster as the agents. On a cluster the operator starts it, with flags of its own (R1.7). It loads every document at its start and does not start when it refuses one. No two of them may have the same namespace and name. It stays up until it is stopped, and holds several instances at once, of one document or of several. There is no limit on their number. The trial held two on a cluster (`kind.sh runs concurrent`), and 1,000 in one process against a stub agent (`design::a_thousand_instances_wait_for_an_agent_at_once`). More were not tried.
 
 <!-- req: R1.4 -->
 ### R1.4
@@ -58,7 +60,12 @@ The service's HTTP surface is three operations and a health route, with JSON bod
 <!-- req: R1.6 -->
 ### R1.6
 
-An instance's `status` is `running`, `completed`, or `failed`. A completed one has `output`, the workflow's output. A failed one has `error`, the specification's error object, with status 408 when the workflow's `timeout` ended it. The status is the runner's own record and not the interpreter's.
+An instance's `status` is `running`, `completed`, or `failed`. A completed one has `output`, the workflow's output. A failed one has `error`, the specification's error object, with status 408 when the workflow's `timeout` ended it. The status and the output are the runner's own record and not the interpreter's. ows-rs leaves an instance that was cancelled, or that ran out of time, recorded as running (`facts::a_late_run_stays_recorded_as_running_and_resumes_without_its_timeout`), and keeps no output (`facts::a_finished_run_keeps_no_output_in_the_store`).
+
+<!-- req: R1.7 -->
+### R1.7
+
+The operator starts the service with the flags it gives every engine in service mode, and the service takes them. `--profile <document>` is a document, and `--channel-listen <address>` stands for `--listen`. `--root` names the runner's root (srd020 R3.1). It takes `--directory`, `--application`, `--bindings`, and the telemetry flags, and does nothing with them. The operator passes no command, so the runner's image has `caramel workflow serve` as its entry point. What the operator has no flag for comes from the Agent's `env`: `CARAMEL_WORKFLOW_STATE` for `--state`, `CARAMEL_WORKFLOW_KEEP` for `--keep`, `CARAMEL_WORKFLOW_ALLOW_HOST` for `--allow-host` (srd021 R1.4), and `CARAMEL_WORKFLOW_DOCUMENTS` for more documents, the last two with commas between the values. A flag wins over its variable. The operator makes one Service for the reply channel, and callers and agents both use it. The trial's runner was deployed this way (`kind.sh runs`, trials/ows-rs/kind/runner.yaml).
 
 <!-- req: R2 -->
 ## R2 - The language
@@ -66,12 +73,12 @@ An instance's `status` is `running`, `completed`, or `failed`. A completed one h
 <!-- req: R2.1 -->
 ### R2.1
 
-The runner accepts documents whose `document.dsl` is exactly `1.0.3`. Any other version is refused, a later one too, until an issue here raises the version.
+The runner accepts documents whose `document.dsl` is exactly `1.0.3`. Any other version is refused, a later one too, until an issue here raises the version. ows-rs takes every version that starts with `1.` (`design::another_version_and_a_misspelt_field_are_taken`), so this check is the runner's own.
 
 <!-- req: R2.2 -->
 ### R2.2
 
-The document is checked against the specification's published JSON Schema of that version before the interpreter sees it. The schema closes its objects, so a misspelt field is refused and not dropped.
+The document is checked against the specification's published JSON Schema of that version before the interpreter sees it. The schema closes its objects, so a misspelt field is refused and not dropped, as ows-rs does with it (the same test). The trial's four documents, which ows-rs ran, are valid against that schema. This was checked once by hand.
 
 <!-- req: R2.3 -->
 ### R2.3
@@ -81,17 +88,22 @@ Of the language's tasks the runner accepts `call`, `do`, `for`, `raise`, `set`, 
 <!-- req: R2.4 -->
 ### R2.4
 
-A `switch` must have a default case, the one with no `when`. The specification does not say what happens when no case matches, and an interpreter that goes on to the next task would hide a forgotten case. An author who expects no other case raises an error in the default.
+A `switch` must have a default case, the one with no `when`. The specification does not say what happens when no case matches, and an interpreter that goes on to the next task would hide a forgotten case. ows-rs goes on (`design::a_switch_in_which_no_case_matches_goes_on_to_the_next_task`). An author who expects no other case raises an error in the default.
 
 <!-- req: R2.5 -->
 ### R2.5
 
-An expression that reads `$workflow.input` or `$workflow.startedAt` is refused, because they do not hold across a restart (R4.4). An author exports what later tasks need into `$context` in the first task.
+An expression that reads `$workflow.input` or `$workflow.startedAt` is refused, because they do not hold across a restart (R4.4). In a resumed instance ows-rs gives a null for the first (`facts::a_cancelled_run_stays_recorded_as_running_and_resumes_without_its_input`) and the time of the resume for the second (`design::a_resumed_run_has_a_new_start_time`). An author exports what later tasks need into `$context` in the first task.
 
 <!-- req: R2.6 -->
 ### R2.6
 
 A refusal names the document, the JSON pointer of the node, and the reason, and a load reports every refusal it finds.
+
+<!-- req: R2.7 -->
+### R2.7
+
+Expressions are jq, as the language asks of every runtime. A document whose `evaluate` names another language is refused. The runner gives the interpreter its own evaluator, which is jaq, an implementation of jq in Rust. The evaluator in ows-rs knows a part of jq, and it takes `..` as `.` without an error (`facts::the_expressions_are_a_part_of_jq`). ows-rs accepts another one from its embedder (`design::jaq_can_take_the_place_of_the_expressions`).
 
 <!-- req: R3 -->
 ## R3 - An instance's state
@@ -104,7 +116,7 @@ The runner keeps its state in one SQLite file, the one `--state` names. In a clu
 <!-- req: R3.2 -->
 ### R3.2
 
-The runner makes the instance's id, a random UUID, before it starts the instance. The same id names the instance to a caller, in the state file, to the interpreter, and to the document as `$workflow.id`.
+The runner makes the instance's id, a random UUID, before it starts the instance. The same id names the instance to a caller, in the state file, to the interpreter, and to the document as `$workflow.id`. ows-rs takes the id from its embedder (R5.3).
 
 <!-- req: R3.3 -->
 ### R3.3
@@ -114,12 +126,12 @@ An instance is in the state file before its first task runs and before the servi
 <!-- req: R3.4 -->
 ### R3.4
 
-A write that fails ends the instance with an error of the specification's type `runtime`, and no later task of it runs. If the error cannot be written either, the service answers `failed` for the instance as long as it runs, and a later start resumes the instance from the last state that was written. The service's health route answers 503 until a write succeeds.
+A write that fails ends the instance with an error of the specification's type `runtime`, and no later task of it runs. If the error cannot be written either, the service answers `failed` for the instance as long as it runs, and a later start resumes the instance from the last state that was written. The service's health route answers 503 until a write succeeds. ows-rs goes on when a checkpoint is not written, and only the runner's store sees the failure (`facts::a_run_goes_on_when_its_checkpoints_are_not_written`), so the runner ends the instance as in R4.6. The trial showed each half and did not join them.
 
 <!-- req: R3.5 -->
 ### R3.5
 
-One runner uses a state file at a time. It holds a lock on the file. Another one that starts waits for the lock, resumes nothing and answers no request while it waits, since a replaced pod may still be ending. The lock goes with the process that held it.
+One runner uses a state file at a time. It holds a lock on the file. Another one that starts waits for the lock, resumes nothing and answers no request while it waits, since a replaced pod may still be ending. The lock goes with the process that held it. The trial's runner locked a file beside its store, and on kind the new pod had the store half a second after the old one was asked to end (`service::one_service_at_a_time_has_the_store`, `kind.sh runs deleted`). An update of the runner's Agent does not complete today, because the operator keeps the old pod until the new one is ready, and the new one waits for the lock (`kind.sh runs limits`, mesh-intelligence/air-apparent#1038). Until that is mended, the old pod is deleted by hand.
 
 <!-- req: R3.6 -->
 ### R3.6
@@ -132,7 +144,7 @@ The service removes an instance that ended more than seven days ago. `--keep <da
 <!-- req: R4.1 -->
 ### R4.1
 
-When the service starts, it resumes every instance in its state file whose status is `running`. It does so after it has begun to take replies, so no reply is lost. An instance that ended, also by its timeout, is never resumed. The service answers for each instance under the id it gave before the restart.
+When the service starts, it resumes every instance in its state file whose status is `running`. It does so after it has begun to take replies, so no reply is lost. An instance that ended, also by its timeout, is never resumed. The service answers for each instance under the id it gave before the restart. On kind, a runner whose pod was deleted during a step did so (`kind.sh runs deleted`).
 
 <!-- req: R4.2 -->
 ### R4.2
@@ -147,7 +159,7 @@ An instance is resumed with the text of the document it started with, also when 
 <!-- req: R4.4 -->
 ### R4.4
 
-A resumed instance goes on at the first top-level task that had not finished, with that task's input and with `$context` as they were. A task inside a top-level task is not a point to resume at. When a `try` at the top level is interrupted, all its steps run again in order.
+A resumed instance goes on at the first top-level task that had not finished, with that task's input and with `$context` as they were. A task inside a top-level task is not a point to resume at. When a `try` at the top level is interrupted, all its steps run again in order. This is what the checkpoints of ows-rs give (`facts::a_checkpoint_falls_only_after_a_task_of_the_top_level`, `one_host::a_run_killed_between_two_tasks_does_not_repeat_the_one_that_finished`, `one_host::a_run_killed_inside_a_task_repeats_that_task_and_no_other`).
 
 <!-- req: R4.5 -->
 ### R4.5
@@ -157,7 +169,7 @@ What runs again is safe in these cases. An agent step that already has an outcom
 <!-- req: R4.6 -->
 ### R4.6
 
-A workflow's `timeout` counts from the instance's first start, restarts included. The runner applies it, also while an instance is being resumed.
+A workflow's `timeout` counts from the instance's first start, restarts included. The runner applies it with a timer of its own, also to a resumed instance. It ends the instance by dropping its run, after which no later task of it runs, and writes the end itself (`design::a_timer_of_the_runners_ends_a_resumed_run`). The interpreter gets the document without the workflow's `timeout`. ows-rs does not apply it to a resumed instance as a whole, and gives it to each task that has none of its own (`facts::a_late_run_stays_recorded_as_running_and_resumes_without_its_timeout`), where a `catch` could take it for the task's.
 
 <!-- req: R5 -->
 ## R5 - The interpreter's boundary
@@ -170,60 +182,35 @@ The runner drives the interpreter only through the interface docs/ARCHITECTURE.m
 <!-- req: R5.2 -->
 ### R5.2
 
-The interpreter gets no network, process, or file access of its own. A document reaches the outside only through the functions the runner registers.
+The interpreter gets no network, process, or file access of its own. A document reaches the outside only through the functions the runner registers. ows-rs refuses a call of its own until its policy allows the network (`facts::http_is_refused_until_the_policy_allows_network_scheme_and_host`), and the runner leaves that policy closed. A function the runner registers is not under it (`design::a_function_of_the_runners_takes_the_place_of_http`).
+
+<!-- req: R5.3 -->
+### R5.3
+
+The module for ows-rs keeps one runtime for all instances, since one that is dropped is never freed (`facts::a_dropped_runtime_is_never_freed`). It sets the runtime's id generator to the instance's id before it starts an instance, and starts one at a time, so the handle, the stored record, and `$workflow.id` have the runner's id (`design::an_instance_can_have_the_id_the_runner_chose`). It empties the runtime's list of the tasks that ran, which otherwise grows as long as the service is up (`facts::the_log_of_task_names_grows_until_it_is_taken`).
 
 <!-- req: R6 -->
-## R6 - What is assumed and not tested
-
-<!-- req: R6.1 -->
-### R6.1
-
-ows-rs makes its instance ids itself. A runtime for each instance, whose id generator always answers with the instance's id, is assumed to make `$workflow.id` and its stored record carry the runner's id (R3.2). Read in ows-rs at 3e62718; st009 would show it.
-
-<!-- req: R6.2 -->
-### R6.2
-
-Its store is an interface the runner can implement, so checkpoints land in the runner's file (R3.1). It only logs a failed write, so the runner is assumed to see the failure in its own code and to cancel the instance (R3.4). Read in ows-rs at 3e62718; st009 would show it.
-
-<!-- req: R6.3 -->
-### R6.3
-
-Its checkpoint holds the next top-level task, that task's input, and the context, and is assumed to be enough to resume from (R4.4). On resume its `$workflow.input` is null and its start time is new, which is why R2.5 refuses both. Read in ows-rs at 3e62718; st009 would show it.
-
-<!-- req: R6.4 -->
-### R6.4
-
-It does not apply the workflow's timeout to a resumed run, and a timer of the runner's own is assumed to be able to end one (R4.6). Read in ows-rs at 3e62718; st009 would show it.
-
-<!-- req: R6.5 -->
-### R6.5
-
-ows-rs accepts any `dsl` that starts with `1.` and drops unknown fields, so R2.1 and R2.2 are the runner's own checks. The published schema of 1.0.3 is assumed to accept each document that ows-rs runs. Read in both; st009 would show it.
+## R6 - What the trial left open
 
 <!-- req: R6.6 -->
 ### R6.6
 
-The HTTP surface is assumed to suit its callers: its paths, its bodies, the 202 before the instance runs, and reading a result by polling (R1.4). It is this SRD's proposal; st012 would show it.
-
-<!-- req: R6.7 -->
-### R6.7
-
-One process is assumed to hold several instances, and to need no limit on their number, since none was measured (R1.3). st012 would show the first and not the second.
-
-<!-- req: R6.8 -->
-### R6.8
-
-The operator is assumed to be able to deploy the service, with its probe satisfied by the health route (R1.5). It starts an Agent's image with flags of its own, which this command line does not have, so whether the service is an Agent or a Deployment is the trial's to say. Read in air-apparent's operator at 7b66333cb; st012 would show it.
+Open. The paths of R1.4 with a document's namespace and name were not run, nor was a service with more than one document, which the operator's flags do not give (R1.7). The trial's service had one document. Its callers on kind got a 202 and then read the result by polling, and that suited them (`kind.sh runs passing`).
 
 <!-- req: R6.9 -->
 ### R6.9
 
-A lock on a file on a cluster volume is assumed to go when its pod dies, and to keep a second pod out while the first is ending (R3.5). st012 would show it.
+Open. A lock on a file on a network volume is assumed to go when its pod dies, and to keep a second pod out while the first is ending (R3.5). The trial had a volume of kind's one node.
 
 <!-- req: R6.10 -->
 ### R6.10
 
-Seven days is a guess at how long a caller may come back for a result (R3.6). No story of the trial would show it.
+Open. Seven days is a guess at how long a caller may come back for a result (R3.6). The trial did not try it.
+
+<!-- req: R6.11 -->
+### R6.11
+
+Open. jaq is assumed to give what jq gives for each expression a document uses (R2.7). The trial tried a recursive descent, `?`, `as`, a slice, `reduce`, `any`, and a regular expression. Its adapter takes a string that is one expression, and no text with an expression inside it.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -240,13 +227,14 @@ Seven days is a guess at how long a caller may come back for a result (R3.6). No
 <!-- ac: AC1 -->
 ### AC1
 
-`caramel workflow run` runs a document to its end on one host, prints its output or its error alone, and exits by R1.2 for an instance that completed, failed, ran out of time, or never ran.
+`caramel workflow run` runs a document to its end on one host with its expressions evaluated as jq does, prints its output or its error alone, and exits by R1.2 for an instance that completed, failed, ran out of time, or never ran.
 
 <!-- field: traces -->
 #### Traces
 
 - [R1.1](#r11)
 - [R1.2](#r12)
+- [R2.7](#r27)
 - [R5.2](#r52)
 
 <!-- field: tests -->
@@ -255,6 +243,7 @@ Seven days is a guess at how long a caller may come back for a result (R3.6). No
 - CLI tests over a passing document, one that raises, one whose `timeout` passes, and a refused one, asserting standard output and the exit code (R1.1, R1.2)
 - a CLI test with the input as an argument, from a file, from standard input, given twice, and absent (R1.1)
 - a test whose document calls a function the runner does not register (R5.2)
+- a test over a document with a recursive descent, a slice, `reduce`, and a regular expression, and text with an expression inside it, compared with what jq 1.6 gives (R2.7)
 
 <!-- field: applicability -->
 #### Applicability
@@ -273,6 +262,7 @@ local
 - [R1.4](#r14)
 - [R1.5](#r15)
 - [R1.6](#r16)
+- [R1.7](#r17)
 
 <!-- field: tests -->
 #### Tests
@@ -280,6 +270,7 @@ local
 - an HTTP test that starts two instances with different inputs, reads both until they end, and compares the outputs (R1.3, R1.4, R1.6)
 - HTTP tests over an unknown document, an unknown instance, and the health route (R1.4, R1.5)
 - a start with two documents of one namespace and name (R1.3)
+- a start with the operator's flags and the four variables, and one on kind as an Agent in service mode (R1.7)
 
 <!-- field: applicability -->
 #### Applicability
@@ -289,7 +280,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-A document of another version, with an unknown field, with a refused task, with a `switch` that has no default, or with a refused expression is refused with the place of each fault, and nothing of it runs.
+A document of another version, with an unknown field, with a refused task, with a `switch` that has no default, with a refused expression, or with another expression language is refused with the place of each fault, and nothing of it runs.
 
 <!-- field: traces -->
 #### Traces
@@ -304,7 +295,7 @@ A document of another version, with an unknown field, with a refused task, with 
 <!-- field: tests -->
 #### Tests
 
-- negative tests, one document for each refusal, asserting the pointer and the reason (R2.1 to R2.5)
+- negative tests, one document for each refusal, asserting the pointer and the reason (R2.1 to R2.5, R2.7)
 - a test over a document with several faults, asserting each is reported (R2.6)
 
 <!-- field: applicability -->
@@ -360,7 +351,7 @@ A runner that is killed in the middle of a task resumes each unfinished instance
 
 - a test that kills the service in a top-level `try`, starts it again with a newer document, and compares the order of the steps that ran and the result under the old id (R4.1, R4.3, R4.4, R4.5)
 - a CLI test that kills the command and runs it again on its state file, with and without an input (R4.2)
-- a test whose workflow `timeout` passes while the runner is down (R4.6)
+- a test whose workflow `timeout` passes while the runner is down, and one where it passes in a step whose `catch` names status 408, asserting the instance ended (R4.6)
 
 <!-- field: applicability -->
 #### Applicability
@@ -370,17 +361,19 @@ local
 <!-- ac: AC6 -->
 ### AC6
 
-No type of ows-rs appears outside its one module.
+No type of ows-rs appears outside its one module, and that module keeps one runtime for all instances.
 
 <!-- field: traces -->
 #### Traces
 
 - [R5.1](#r51)
+- [R5.3](#r53)
 
 <!-- field: tests -->
 #### Tests
 
 - a search of the runner's crate for the name of the ows crates, and cargo tree over the workspace (R5.1)
+- a test that starts many instances at once, asserting each one's id and that the list of tasks is empty when they have ended (R5.3)
 
 <!-- field: applicability -->
 #### Applicability
@@ -390,26 +383,20 @@ local
 <!-- ac: AC7 -->
 ### AC7
 
-What nothing has tested is listed, with the story that would show it.
+What the trial left open is listed.
 
 <!-- field: traces -->
 #### Traces
 
-- [R6.1](#r61)
-- [R6.2](#r62)
-- [R6.3](#r63)
-- [R6.4](#r64)
-- [R6.5](#r65)
 - [R6.6](#r66)
-- [R6.7](#r67)
-- [R6.8](#r68)
 - [R6.9](#r69)
 - [R6.10](#r610)
+- [R6.11](#r611)
 
 <!-- field: tests -->
 #### Tests
 
-- owner review, and a read against docs/engineering/eng03-the-ows-rs-trial.md when st019 runs (R6.1 to R6.10)
+- owner review, and a read against docs/engineering/eng03-the-ows-rs-trial.md (R6.6 to R6.11)
 
 <!-- field: applicability -->
 #### Applicability

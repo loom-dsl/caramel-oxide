@@ -16,7 +16,7 @@ authors: petar-djukic
 
 An agent's machine may need an answer that takes several agents to give. The owner's position is that calling a workflow through the runner is then a tool like any other: the machine dispatches it, waits, and goes on with its output. This SRD states that tool for st018-the-workflow-tool-spec: how it is declared, which signals it gives the machine, what it returns, and when to use it.
 
-It needs no new kind of tool. Loom 2.0 has the exec tool, whose exit code chooses its signal and whose output can be read as JSON (R-TOOL-006, R-TOOL-009), and the runner's command already ends that way (srd019 R1.2). The tool is therefore a declaration and a convention, and the engine runs it as it runs any program. Nothing here has been built or tested, and R4 lists what it assumes.
+It needs no new kind of tool. Loom 2.0 has the exec tool, whose exit code chooses its signal and whose output can be read as JSON (R-TOOL-006, R-TOOL-009), and the runner's command already ends that way (srd019 R1.2). The tool is therefore a declaration and a convention, and the engine runs it as it runs any program. Nothing here has been built. The trial of ows-rs ran no workflow as a tool (docs/engineering/eng03-the-ows-rs-trial.md), so what R4 lists is open.
 
 <!-- field: goals -->
 ## Goals
@@ -94,7 +94,7 @@ Work that passes from one agent to the next belongs in the outer workflow. The s
 A workflow used as a tool sends nothing to the agent that waits for it, nor to an agent that waits for that one. An agent in service mode would wait for itself. Nothing checks this: the calls are in two documents, and Loom 2.0's rule against such a cycle covers an application's channels only (R-APP-005). The time limits end the wait.
 
 <!-- req: R4 -->
-## R4 - What is assumed and not tested
+## R4 - What is open
 
 <!-- req: R4.1 -->
 ### R4.1
@@ -114,7 +114,7 @@ An agent's pod is assumed to reach the runner's service, and the image it runs t
 <!-- req: R4.4 -->
 ### R4.4
 
-One service is assumed to hold an instance and, at the same time, the instance that a tool of one of its agents started. They are two instances like any others (srd019 R1.3), and the wait of one does not stop the other. st012 would show two instances at once and not this nesting.
+One service is assumed to hold an instance and, at the same time, the instance that a tool of one of its agents started. They are two instances like any others (srd019 R1.3), and the wait of one does not stop the other, which the trial showed for two instances on a cluster (`kind.sh runs concurrent`). It did not run one that an agent of the other had started.
 
 <!-- req: R4.5 -->
 ### R4.5
@@ -124,7 +124,7 @@ Nothing compares the type a tool declares for its success with what the workflow
 <!-- req: R4.6 -->
 ### R4.6
 
-No story of the trial runs a workflow as a tool, so its report says nothing of R1 to R3. They stay open when st019 amends the other documents, until the engine's exec tool is built (ft003) and one is tried.
+No run of the trial says anything of R1 to R3. They stay open until the engine's exec tool is built (ft003) and a workflow is tried as one.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -231,7 +231,7 @@ local
 <!-- ac: AC5 -->
 ### AC5
 
-What nothing has tested is listed.
+What is open is listed.
 
 <!-- field: traces -->
 #### Traces
@@ -246,7 +246,7 @@ What nothing has tested is listed.
 <!-- field: tests -->
 #### Tests
 
-- owner review, and a read against docs/engineering/eng03-the-ows-rs-trial.md when st019 runs (R4.1 to R4.6)
+- owner review, and a read against docs/engineering/eng03-the-ows-rs-trial.md (R4.1 to R4.6)
 
 <!-- field: applicability -->
 #### Applicability

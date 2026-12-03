@@ -63,8 +63,8 @@ impl<'s> Form<'s> {
     }
 
     /// Returns the form of the output a REST operation leaves, whatever its
-    /// answer was (srd024-the-tool-kinds R5.9). Its signature does not decide
-    /// it (R-TOOL-001).
+    /// end was (srd023-the-run R2.5, srd024-the-tool-kinds R5.9). Its signature
+    /// does not decide it (R-TOOL-001).
     pub(super) fn answer(operation: &'s Operation) -> Self {
         let names = |at: Option<&'s Value>, key: &str| at.and_then(|at| at.get(key));
         let output = names(operation.response.as_ref().map(|at| &at.value), "output");

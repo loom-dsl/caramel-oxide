@@ -10,9 +10,11 @@
 //! - `compose` reads its `inputs` alone. Its template and its fallbacks are the
 //!   texts it renders.
 //! - `rest_client_invoke` reads the `input_mapping` of the operation it calls,
-//!   which a rest-definition holds.
+//!   which a rest-definition holds. The texts of the operation's `query` and
+//!   `body` are sent as they are.
 //! - Every other builtin reads whatever value of its `config` is a selector as
-//!   a whole, at any depth.
+//!   a whole, at any depth: the operands of a `value_predicate`, and the
+//!   parameters of a child's `seed` and its `request_from`.
 //!
 //! A text that opens as a selector and is none is refused where it is read, and
 //! a `$.path` addresses no label.

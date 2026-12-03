@@ -455,7 +455,7 @@ mod tests {
         let run = ["state: A, signal: Seed, next: B, action: read"];
         let of =
             |init: &str, config: &str| format!("type: builtin, init: {init}, config: {config}");
-        let cases: [(String, &[&str]); 8] = [
+        let cases: [(String, &[&str]); 9] = [
             (
                 program("source: $from(no).a}, {field: g, default: $from(no).a, flag: $from(no).a"),
                 &["/tools/8/argv/0/source"],
@@ -486,6 +486,13 @@ mod tests {
                 &["/tools/8/config/seed/parameters/p"],
             ),
             (
+                of(
+                    "self_invoke",
+                    "{profile: c.yaml, request_from: $from(no).a}",
+                ),
+                &["/tools/8/config/request_from"],
+            ),
+            (
                 of("any", "{list: [$.a, {deep: $from(no).a}]}"),
                 &["/tools/8/config/list/1/deep"],
             ),
@@ -500,7 +507,8 @@ mod tests {
         }
 
         let get = ["state: A, signal: Seed, next: B, action: get"];
-        let found = findings("", &program("source: $from(no).a"), "$from(no).a", &get);
+        let mapped = "$from(no).a}, query: {q: $from(no).b";
+        let found = findings("", &program("source: $from(no).a"), mapped, &get);
         let nodes: Vec<String> = found.iter().map(|at| at.node().to_string()).collect();
         let parameter = "/rest/clients/hub/operations/issue/params/input_mapping/n";
         assert_eq!(

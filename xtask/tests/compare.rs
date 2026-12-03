@@ -44,20 +44,33 @@ struct Station {
 
 impl Station {
     fn new(name: &str, engine: &str) -> Self {
+        Self::with_model(name, engine, "caramel-oxide", engine)
+    }
+
+    /// The station of a second run, where `first`, which is the program of that
+    /// name, runs the word `design`.
+    fn with_model(name: &str, script: &str, first_name: &str, first: &str) -> Self {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         // Best effort: a leftover of an earlier run may not be there.
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("bin")).expect("make bin");
         fs::create_dir_all(root.join("runs")).expect("make runs");
-        let program = root.join("engine");
-        fs::write(&program, format!("#!/bin/sh\n{engine}")).expect("write the engine");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
-        fs::write(
-            root.join("engine.json"),
-            json!({"program": program, "version": "caramel-oxide 0", "dialect": "CaramelOxide"})
-                .to_string(),
-        )
-        .expect("name the engine");
+        let engine = |file: &str, name: &str, script: &str| {
+            let program = root.join(file);
+            fs::write(&program, format!("#!/bin/sh\n{script}")).expect("write the engine");
+            fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
+            let dialect = match name {
+                "agent-kernel" => "AgentKernel",
+                _ => "CaramelOxide",
+            };
+            json!({"program": program, "version": format!("{name} 0"), "dialect": dialect})
+        };
+        let engines = json!({
+            "engine": engine("engine", "caramel-oxide", script),
+            "first": engine("first", first_name, first),
+            "with_model": ["design"],
+        });
+        fs::write(root.join("engines.json"), engines.to_string()).expect("name the engines");
         // As the command places it, whose source says why.
         let (xtask, place) = (env!("CARGO_BIN_EXE_xtask"), root.join("bin/agent-kernel"));
         if cfg!(target_os = "macos") {
@@ -213,6 +226,66 @@ fn compare_records_a_child_that_no_flag_of_the_run_names() {
     assert!(status.success(), "{status}");
     let profile = |run| station.json(run, "started.json")["arguments"][1].clone();
     assert_eq!([profile("000000"), profile("000001")], ["first", "last"]);
+}
+
+/// A word with a model, which starts the model-free word of its own copy of the
+/// release twice, from a script and as the engine starts a child, and then ends.
+const DESIGN: &str = r#"
+    child=agent-kernel
+    for argument; do
+        case $before in
+            --profile) agents=${argument%/design/profile.yaml} ;;
+            --child-agent-binary) child=$argument ;;
+        esac
+        before=$argument
+    done
+    agent-kernel --profile "$agents/close/profile.yaml" --directory by-a-script
+    "$child" --profile "$agents/close/profile.yaml" --directory as-a-child
+"#;
+
+#[test]
+fn compare_runs_a_word_with_a_model_on_the_first_engine_and_what_it_starts_on_the_second() {
+    for first in ["agent-kernel", "caramel-oxide"] {
+        // The suite names the program of a child for some runs.
+        for named in [false, true] {
+            for agents in ["agents", "/work/second/TestA/tmp/TestA1/001/plugin/agents"] {
+                let station = Station::with_model("with-a-model", RUNS, first, DESIGN);
+                let bin = station.root.join("bin");
+                let mut command = station.wrapper();
+                command
+                    .arg("--profile")
+                    .arg(format!("{agents}/design/profile.yaml"))
+                    .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+                if named {
+                    command
+                        .arg("--child-agent-binary")
+                        .arg(bin.join("agent-kernel"));
+                }
+                let output = command.output().expect("the wrapper runs");
+                let case = format!("{first}, {named}, {agents}");
+                assert!(output.status.success(), "{case}: {output:?}");
+
+                let on = |run| {
+                    let started = station.json(run, "started.json");
+                    let profile = started["arguments"][1].as_str().map(str::to_owned);
+                    let program = started["engine"]["program"].as_str().map(str::to_owned);
+                    (profile.expect("a profile"), program.expect("a program"))
+                };
+                let want = |word: &str, engine: &str| {
+                    let program = station.root.join(engine);
+                    let profile = format!("{agents}/{word}/profile.yaml");
+                    (profile, program.to_string_lossy().into_owned())
+                };
+                assert_eq!(on("000000"), want("design", "first"), "{case}");
+                assert_eq!(on("000001"), want("close", "engine"), "{case}");
+                assert_eq!(on("000002"), want("close", "engine"), "{case}");
+                // The second engine's script wrote them.
+                for run in ["000001", "000002"] {
+                    assert_eq!(station.file(run, "stdout"), "the report\n", "{case}");
+                }
+            }
+        }
+    }
 }
 
 #[test]

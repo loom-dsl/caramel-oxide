@@ -92,7 +92,7 @@ crates/
   caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, check, and engine
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results; `caramel-oxide`: runs a word with agent-kernel's flags
-  caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool as a process, a REST tool as a request over HTTP
+  caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool or a child as a process, a REST tool as a request over HTTP
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin, compare
 trials/
@@ -107,7 +107,7 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-What builds today is the core crate's syntax, model, check, and engine components, the host for exec and REST tools, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
+What builds today is the core crate's syntax, model, check, and engine components, the host for every kind of tool that a word without a model uses, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
 
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
@@ -132,6 +132,8 @@ cargo fmt --check
 The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
 
 `cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
+
+A word with a model is not compared, because `caramel-oxide` has no builtin that asks one. The command finds these words in the release, by the builtin `invoke_llm` among the tools that a word's profile selects. They run on the first engine in both runs, and what they start runs on the engine whose run it is. Each has a row that says so, and the exit status does not depend on them.
 
 ```bash
 cargo xtask compare --engine "$(command -v agent-kernel)"   # agent-kernel twice
@@ -171,7 +173,9 @@ export GH_TOKEN="$(gh auth token)"
 
 It trusts the certificates that the system trusts. `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` count as they do for other programs.
 
-Some words start further words through the `agent-kernel` on the `PATH`. For those to run on caramel-oxide too, put a link of that name first on the `PATH`:
+A step that runs another word starts this same program again, or the one that `--child-agent-binary` names. The word is refused before it runs when one of the words it would start is.
+
+Some words start further words from a shell script, through the `agent-kernel` on the `PATH`. For those to run on caramel-oxide too, put a link of that name first on the `PATH`:
 
 ```bash
 mkdir -p target/as-agent-kernel
@@ -181,7 +185,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-These words do not run yet. A step that starts a child agent (caramel-oxide#203) ends with `CommandError` and says so. A word with a model is refused, and so is each word in which `caramel check` finds a fault.
+Every kind of tool that a word without a model uses is built. These words do not run yet: a word with a model, each word in which `caramel check` finds a fault, the words `corpus-read` and `corpus-critic`, whose builtins caramel-oxide does not have, and each word with a step that starts one of these.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

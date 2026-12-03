@@ -135,8 +135,9 @@ fn goals_push_until(ops: &str) -> Vec<Scripted> {
     ]
 }
 
-/// A Sprint Goal to file, and one to update.
-const WRITES: &str = r#"{"op": "file", "owner": "o", "repo": "r"}, {"op": "update", "owner": "o", "repo": "r", "issue": "7", "issue_body": "b"}"#;
+/// A Sprint Goal to file, with each field its child's request takes, and one to
+/// update.
+const WRITES: &str = r#"{"op": "file", "owner": "o", "repo": "r", "project": "o/r", "title": "t", "text": "b", "labels": [], "milestone": "", "due": "", "control": "", "ref": "", "system": ""}, {"op": "update", "owner": "o", "repo": "r", "issue": "7", "issue_body": "b"}"#;
 
 /// The comment of a planned event.
 const EVENT: &str =

@@ -53,6 +53,11 @@ const KEYS: [&str; 22] = [
     "output_cap",
 ];
 
+/// The builtin whose tool runs a child, a run of another profile, and the field
+/// of its `config` that names the profile.
+pub(crate) const SELF_INVOKE: &str = "self_invoke";
+const CHILD: &str = "profile";
+
 /// The words a tool's `type` takes, absent meaning exec (R-TOOL-006).
 const TOOL_TYPES: [(&str, ToolType); 2] =
     [("builtin", ToolType::Builtin), ("exec", ToolType::Exec)];
@@ -177,6 +182,18 @@ pub struct Builtin {
     pub init: Option<Located<String>>,
     /// The configuration the factory decodes, as written.
     pub config: Option<Located<Value>>,
+}
+
+impl Builtin {
+    /// Returns the path of the profile the tool runs a child of, as written,
+    /// when it is such a tool and names one.
+    pub(crate) fn child(&self) -> Option<&Located<Value>> {
+        let init = self.init.as_ref()?;
+        let config = self.config.as_ref()?;
+        (init.value == SELF_INVOKE)
+            .then(|| config.value.get(CHILD))
+            .flatten()
+    }
 }
 
 /// An exec tool's fields (R-TOOL-009). No statement gives `dir`, the `stdin`

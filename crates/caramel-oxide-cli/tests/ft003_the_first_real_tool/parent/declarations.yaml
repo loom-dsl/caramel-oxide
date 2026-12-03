@@ -1,0 +1,23 @@
+kind: tool-declaration
+schema_version: 1
+unit: one-child
+tools:
+  - name: child
+    type: builtin
+    init: self_invoke
+    description: Runs the two scripts.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: child_agent_execution, target: the word, description: What the scripts do.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+    config:
+      profile: ../word/profile.yaml
+      seed:
+        parameters: {first: $from(seed).first, second: $from(seed).second}

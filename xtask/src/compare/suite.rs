@@ -29,8 +29,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use super::engine::Engine;
+use super::engine::Engines;
 use super::fence::Fence;
+use super::words::{LIBRARY, Words};
 use super::wrapper::{self, Station};
 
 /// The variable that puts the suite into its installed mode.
@@ -51,8 +52,8 @@ const MAGE: &str = "github.com/magefile/mage";
 const GO_ENGINE: &str = "declarative-agents/agent-core";
 const GO_ENGINE_COMMAND: &str = "cmd/agent-kernel";
 
-/// The declarations of the engine's library, which a home holds too.
-const LIBRARY: &str = "agent-core/tools";
+/// The declarations in the engine's library, which a home holds too.
+const LIBRARY_TOOLS: &str = "tools";
 
 /// The prefix of the targets that test.
 const INTEGRATION: &str = "integration:";
@@ -162,7 +163,7 @@ pub struct Suite {
     /// The copy of the home that every test reads.
     home: PathBuf,
     pub release: String,
-    pub words: Vec<String>,
+    pub words: Words,
     pub tests: Vec<Test>,
     /// The suite's source files, each with the tests it holds.
     files: Vec<(String, Vec<String>)>,
@@ -192,7 +193,7 @@ impl Suite {
         fs::copy(std::env::current_exe()?, &wrapper).context("copying the wrapper")?;
         let mut suite = Self {
             fence,
-            words: words(&copied_home)?,
+            words: Words::of(&copied_home)?,
             go_tests: work.join("suite.test"),
             targets: work.join("suite.mage"),
             environment: environment(&copied_home)?,
@@ -296,7 +297,7 @@ impl Suite {
         command
     }
 
-    /// Runs one test on `engine`, with its files in `directory`, of which the
+    /// Runs one test on `engines`, with its files in `directory`, of which the
     /// records stay.
     ///
     /// # Errors
@@ -306,11 +307,11 @@ impl Suite {
     pub fn run(
         &self,
         test: &Test,
-        engine: &Engine,
+        engines: &Engines,
         directory: &Path,
         stop: &AtomicBool,
     ) -> Result<Outcome> {
-        let station = Station::lay_down(directory, &self.wrapper, engine)?;
+        let station = Station::lay_down(directory, &self.wrapper, engines)?;
         let (home, scratch) = (directory.join("home"), directory.join("tmp"));
         fs::create_dir_all(&home)?;
         fs::create_dir_all(&scratch)?;
@@ -463,21 +464,8 @@ fn clone(checkout: &Path, objects: &str, release: &str, target: &Path) -> Result
 fn lay_beside(parent: &Path, home: &Path) -> Result<()> {
     let engine = parent.join(GO_ENGINE);
     fs::create_dir_all(engine.join(GO_ENGINE_COMMAND))?;
-    copy_tree(&home.join(LIBRARY), &engine.join("tools"))
-}
-
-/// The words of a home: the name of each directory under agents/ with a profile.
-fn words(home: &Path) -> Result<Vec<String>> {
-    let agents = home.join("agents");
-    let mut words = Vec::new();
-    for entry in fs::read_dir(&agents).with_context(|| format!("listing {}", agents.display()))? {
-        let entry = entry?;
-        if entry.path().join("profile.yaml").is_file() {
-            words.push(entry.file_name().to_string_lossy().into_owned());
-        }
-    }
-    words.sort();
-    Ok(words)
+    let library = home.join(LIBRARY);
+    copy_tree(&library.join(LIBRARY_TOOLS), &engine.join(LIBRARY_TOOLS))
 }
 
 /// The variables of every test, made from nothing: what Go needs to build from

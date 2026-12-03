@@ -7,6 +7,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use super::child::{ChildEnd, ChildRequest};
 use super::exec::{ExecEnd, ExecRequest};
 use super::rest::{RestEnd, RestRequest};
 
@@ -39,9 +40,8 @@ pub struct Effect {
 pub enum Request {
     /// Run a program (srd024-the-tool-kinds R1).
     Exec(ExecRequest),
-    /// Run a child (srd024-the-tool-kinds R4). The core does not build its
-    /// request yet, so only a host that knows the step's result can answer.
-    Child,
+    /// Run a child (srd024-the-tool-kinds R4).
+    Child(ChildRequest),
     /// Send a REST request (srd024-the-tool-kinds R5).
     Rest(RestRequest),
 }
@@ -51,6 +51,8 @@ pub enum Request {
 pub enum Outcome {
     /// How a program ended, for [`Request::Exec`].
     Exec(ExecEnd),
+    /// How a child ended, for [`Request::Child`].
+    Child(ChildEnd),
     /// How a request ended, for [`Request::Rest`].
     Rest(RestEnd),
     /// The signal and the output of the step, for an effect of any kind that

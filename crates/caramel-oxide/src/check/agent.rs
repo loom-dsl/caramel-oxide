@@ -13,7 +13,8 @@
 use std::collections::BTreeMap;
 
 use crate::model::{
-    Body, DocumentSet, Located, Machine, Profile, RestDefinition, Tool, TypeDecl, normalize,
+    Body, DocumentSet, Located, Machine, Profile, RestDefinition, Target, Tool, ToolKind, TypeDecl,
+    normalize,
 };
 
 use super::closure::{Closure, closures};
@@ -38,6 +39,10 @@ pub struct Agent {
     pub machine: Machine,
     /// Each tool its selections list, by name.
     pub tools: BTreeMap<String, Located<Tool>>,
+    /// Where the profile leads that each of them names which runs a child, by
+    /// the tool's name. A child has a closure of its own, so its profile is no
+    /// document of this set (srd024-the-tool-kinds R4.2).
+    pub children: BTreeMap<String, Target>,
     /// Each type its declaration units declare, by qualified name,
     /// `<unit>.<Name>`.
     pub types: BTreeMap<String, Located<TypeDecl>>,
@@ -87,9 +92,13 @@ fn agent(set: &DocumentSet, closure: &Closure<'_>) -> Option<Agent> {
         return None;
     }
     let mut tools = BTreeMap::new();
+    let mut children = BTreeMap::new();
     for name in &closure.selected {
         let tool = *closure.tools.get(name)?;
         tools.insert((*name).to_owned(), tool.clone());
+        if let Some(child) = child(set, &tool.value) {
+            children.insert((*name).to_owned(), child);
+        }
     }
     let mut types = BTreeMap::new();
     for document in &closure.units {
@@ -120,16 +129,27 @@ fn agent(set: &DocumentSet, closure: &Closure<'_>) -> Option<Agent> {
         workspace: named.and_then(|at| set.workspace(at)).map(str::to_owned),
         machine: machine.clone(),
         tools,
+        children,
         types,
         rest,
     })
+}
+
+/// Returns where the profile leads that `tool` runs a child of, if it does. A
+/// relative path starts at the file that declares the tool.
+fn child(set: &DocumentSet, tool: &Tool) -> Option<Target> {
+    let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
+        return None;
+    };
+    let profile = builtin.child()?;
+    Some(set.resolve(&profile.file, profile.value.text()?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::gate::check;
     use super::*;
-    use crate::model::{Action, ToolKind, Value, gather};
+    use crate::model::{Action, Value, gather};
 
     const PROFILE: &str = "kind: agent-profile\nschema_version: 1\nname: a\nmachine: m.yaml\n\
                            tools: [s.yaml]\ntool_declarations: [u.yaml]\nrest_definitions: [r.yaml]\n\

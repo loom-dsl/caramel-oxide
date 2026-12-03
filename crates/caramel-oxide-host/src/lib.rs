@@ -7,14 +7,15 @@
 //! as data, and this crate performs it on tokio and gives back how it ended,
 //! which the core reads. The host decides nothing that the declaration did not
 //! state. [`Host`] takes a run from its first effect to its end, [`exec`] runs
-//! the program of an exec tool, and [`rest`] sends the request of a REST tool
-//! (srd024-the-tool-kinds R1, R5).
+//! the program of an exec tool (srd024-the-tool-kinds R1), [`child`] runs a child
+//! (R4 there), and [`rest`] sends the request of a REST tool (R5).
 
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
 #![deny(unsafe_code)]
 
 mod bounds;
+pub mod child;
 pub mod exec;
 pub mod rest;
 mod run;

@@ -392,6 +392,16 @@ fn what_the_engine_does_not_run_is_refused_before_a_run() {
         ),
         (
             "type: exec, binary: b,",
+            "type: builtin, init: self_invoke, config: {seed: {}},",
+            "tool b: config field \"profile\" is missing, empty, or of another type".to_owned(),
+        ),
+        (
+            "type: exec, binary: b,",
+            "type: builtin, init: self_invoke, config: {profile: child.yaml},",
+            "tool b may take 10m0s, and the command_timeout of 1m30s has to be longer".to_owned(),
+        ),
+        (
+            "type: exec, binary: b,",
             "type: exec, binary: b, argv: [{field: zz}],",
             "tool b: ".to_owned(),
         ),

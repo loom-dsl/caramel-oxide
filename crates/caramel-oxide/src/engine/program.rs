@@ -9,17 +9,18 @@
 //! what Loom has and no word without a model uses, so that nothing a machine
 //! asks for is left out in silence (srd023-the-run R2.5, non-goals).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use thiserror::Error;
 
 use crate::check::{Agent, Types};
 use crate::model::{
-    Action, Budget, Builtin, Failure, ForEach, Located, Machine, Mode, RestDefinition, Tool,
-    ToolKind, Transition, TypeDecl,
+    Action, Budget, Builtin, Failure, ForEach, Located, Machine, Mode, SELF_INVOKE, Tool, ToolKind,
+    Transition, TypeDecl,
 };
 
+use super::child::{ChildConfigError, ChildTool};
 use super::compose::{Compose, ComposeConfigError};
 use super::duration;
 use super::exec::{ExecConfigError, ExecTool};
@@ -34,7 +35,6 @@ use EngineError::{Incomplete, Unsupported};
 /// The builtins the engine runs, by their `init`.
 const VALUE_PREDICATE: &str = "value_predicate";
 const COMPOSE: &str = "compose";
-const SELF_INVOKE: &str = "self_invoke";
 const REST_CLIENT_INVOKE: &str = "rest_client_invoke";
 
 /// Why the engine does not run a checked agent. The profile is refused, as one
@@ -65,6 +65,14 @@ pub enum EngineError {
         /// What is wrong with its `config`.
         error: ComposeConfigError,
     },
+    /// A `self_invoke` has a `config` that starts no child.
+    #[error("tool {tool}: {error}")]
+    Child {
+        /// The tool.
+        tool: String,
+        /// What is wrong with its `config`.
+        error: ChildConfigError,
+    },
     /// A `rest_client_invoke` names an operation that cannot be sent as it is
     /// declared.
     #[error("tool {tool}: {error}")]
@@ -74,8 +82,8 @@ pub enum EngineError {
         /// What is wrong with its `config` or with the operation.
         error: RestConfigError,
     },
-    /// A tool has a limit of its own that does not end it before the machine's
-    /// does (srd024-the-tool-kinds R5.11).
+    /// A tool that a transition runs has a limit of its own that does not end it
+    /// before the machine's does (srd024-the-tool-kinds R4.6, R5.11).
     #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
     Limit {
         /// The tool.
@@ -125,9 +133,21 @@ pub(super) enum Runner {
     /// The core builds a text.
     Compose(Compose),
     /// A host runs a child.
-    Child,
+    Child(ChildTool),
     /// A host sends a request.
     Rest(Box<RestTool>),
+}
+
+impl Runner {
+    /// Returns how long the tool may take by itself, when it has such a limit
+    /// beside the machine's.
+    fn limit(&self) -> Option<Duration> {
+        match self {
+            Self::Child(_) => Some(ChildTool::limit()),
+            Self::Rest(rest) => Some(rest.longest()),
+            Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) => None,
+        }
+    }
 }
 
 /// A tool of the agent, with its declaration, whose signature its messages are
@@ -224,14 +244,12 @@ impl Program {
     pub(super) fn new(agent: Agent) -> Result<Self, EngineError> {
         let machine = &agent.machine;
         unsupported(&agent)?;
-        let budget = machine.budget.as_ref().map(|budget| &budget.value);
-        let (max_iterations, command_timeout) = limits(budget)?;
         let mut tools = Vec::new();
         let mut named = BTreeMap::new();
         for (name, tool) in &agent.tools {
             named.insert(name.as_str(), ToolId(tools.len()));
             tools.push(Runnable {
-                runner: runner(&tool.value, &agent.types, &agent.rest, command_timeout)?,
+                runner: runner(&tool.value, &agent)?,
                 declared: tool.value.clone(),
             });
         }
@@ -243,7 +261,9 @@ impl Program {
             leaving.insert(transition.signal.value.clone(), RouteId(routes.len()));
             routes.push(route(transition, &named)?);
         }
-        Ok(Self {
+        let budget = machine.budget.as_ref().map(|budget| &budget.value);
+        let (max_iterations, command_timeout) = limits(budget)?;
+        let program = Self {
             initial: text(machine.initial_state.as_ref()).ok_or(Incomplete("initial state"))?,
             terminal: terminal(machine)?,
             routes,
@@ -253,7 +273,36 @@ impl Program {
             command_timeout,
             summary_signal: text(machine.summary_signal.as_ref()),
             types: agent.types,
-        })
+        };
+        let too_long = program.run().find_map(|tool| {
+            let own = tool.runner.limit().filter(|own| *own >= command_timeout)?;
+            Some(EngineError::Limit {
+                tool: tool.declared.name.value.clone(),
+                own: duration::write(own),
+                limit: duration::write(command_timeout),
+            })
+        });
+        too_long.map_or(Ok(program), Err)
+    }
+
+    /// Returns the profiles of the children its transitions start. A tool that
+    /// none of them runs starts no child.
+    pub(super) fn children(&self) -> BTreeSet<&str> {
+        let children = self.run().filter_map(|tool| match &tool.runner {
+            Runner::Child(child) => Some(child.profile()),
+            _ => None,
+        });
+        children.collect()
+    }
+
+    /// Returns each tool that a transition runs, as often as one does.
+    fn run(&self) -> impl Iterator<Item = &Runnable> {
+        let tools = self.routes.iter().flat_map(|route| match &route.runs {
+            Runs::Nothing => Vec::new(),
+            Runs::Tool(tool) => vec![*tool],
+            Runs::Each(each) => each.action.tools(),
+        });
+        tools.map(|tool| self.tool(tool))
     }
 
     /// Returns the status a run has that ends in `state`, when it is terminal.
@@ -310,16 +359,11 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
     }
 }
 
-fn runner(
-    tool: &Tool,
-    types: &BTreeMap<String, Located<TypeDecl>>,
-    rest: &[RestDefinition],
-    limit: Duration,
-) -> Result<Runner, EngineError> {
+fn runner(tool: &Tool, agent: &Agent) -> Result<Runner, EngineError> {
     let name = || tool.name.value.clone();
     let Builtin { init, config } = match &tool.kind {
         Some(ToolKind::Exec(exec)) => {
-            let built = ExecTool::new(tool, exec, types);
+            let built = ExecTool::new(tool, exec, &agent.types);
             let refused = |error| EngineError::Exec {
                 tool: name(),
                 error,
@@ -346,23 +390,21 @@ fn runner(
                 tool: name(),
                 error,
             }),
-        SELF_INVOKE => Ok(Runner::Child),
-        REST_CLIENT_INVOKE => {
-            let built = RestTool::new(&tool.name.value, &config(), rest);
-            let rest = built.map_err(|error| EngineError::Rest {
+        SELF_INVOKE => {
+            let name = &tool.name.value;
+            ChildTool::new(name, &config(), agent.children.get(name))
+                .map(Runner::Child)
+                .map_err(|error| EngineError::Child {
+                    tool: name.clone(),
+                    error,
+                })
+        }
+        REST_CLIENT_INVOKE => RestTool::new(&tool.name.value, &config(), &agent.rest)
+            .map(|rest| Runner::Rest(Box::new(rest)))
+            .map_err(|error| EngineError::Rest {
                 tool: name(),
                 error,
-            })?;
-            let own = rest.longest();
-            if own >= limit {
-                return Err(EngineError::Limit {
-                    tool: name(),
-                    own: duration::write(own),
-                    limit: duration::write(limit),
-                });
-            }
-            Ok(Runner::Rest(Box::new(rest)))
-        }
+            }),
         init => Err(EngineError::Builtin {
             tool: name(),
             init: init.to_owned(),

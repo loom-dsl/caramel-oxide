@@ -5,6 +5,7 @@
 //! ends from results in a script, with no process and no network
 //! (srd023-the-run).
 
+mod children;
 mod composed;
 mod fan_out;
 mod helpers;

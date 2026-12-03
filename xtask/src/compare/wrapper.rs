@@ -11,8 +11,9 @@
 //!
 //! Where its files go must not depend on the environment, because the suite
 //! starts some runs with one it made itself. Each test of the suite has its own
-//! file of the wrapper, and the directory above the file's holds the engine's
-//! name and the records ([`Station`]).
+//! file of the wrapper, and the directory above the file's holds the names of the
+//! engines and the records ([`Station`]). The wrapper picks the engine by the
+//! profile it was started with ([`Engines`]), for a child run as for any other.
 //!
 //! Both outputs can be one pipe, and then their order can matter to the caller.
 //! An engine writes its report after everything but the last two lines of
@@ -31,7 +32,7 @@ use anyhow::{Context, Result};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2};
 use signal_hook::iterator::Signals;
 
-use super::engine::Engine;
+use super::engine::{Engine, Engines};
 use super::record::{Exit, Recording, Started, is_last_line};
 
 /// The name the suite and the words know the engine by.
@@ -57,20 +58,20 @@ pub struct Station {
 impl Station {
     const BIN: &str = "bin";
     pub const RUNS: &str = "runs";
-    const ENGINE: &str = "engine.json";
+    const ENGINES: &str = "engines.json";
 
     /// Lays the directory down, with `wrapper` in it.
     ///
     /// # Errors
     ///
     /// Returns an error when a file cannot be written.
-    pub fn lay_down(root: &Path, wrapper: &Path, engine: &Engine) -> Result<Self> {
+    pub fn lay_down(root: &Path, wrapper: &Path, engines: &Engines) -> Result<Self> {
         let station = Self {
             root: root.to_owned(),
         };
         fs::create_dir_all(station.bin())?;
         fs::create_dir_all(station.runs())?;
-        fs::write(root.join(Self::ENGINE), serde_json::to_vec(engine)?)?;
+        fs::write(root.join(Self::ENGINES), serde_json::to_vec(engines)?)?;
         give_its_own(wrapper, &station.bin().join(NAME))
             .with_context(|| format!("placing {}", wrapper.display()))?;
         Ok(station)
@@ -99,8 +100,8 @@ impl Station {
         self.root.join(Self::RUNS)
     }
 
-    fn engine(&self) -> Result<Engine> {
-        let path = self.root.join(Self::ENGINE);
+    fn engines(&self) -> Result<Engines> {
+        let path = self.root.join(Self::ENGINES);
         let written = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         Ok(serde_json::from_slice(&written)?)
     }
@@ -147,9 +148,10 @@ pub fn main() -> ExitCode {
 
 fn wrap() -> Result<Exit> {
     let station = Station::of_this_program()?;
-    let engine = station.engine()?;
+    let engines = station.engines()?;
     let started = started()?;
-    let recording = Recording::begin(&station.runs(), &started)?;
+    let engine = engines.of(&started);
+    let recording = Recording::begin(&station.runs(), &started, engine)?;
 
     let mut command = Command::new(&engine.program);
     command
@@ -183,7 +185,7 @@ fn wrap() -> Result<Exit> {
         }
     });
 
-    pass_through(&mut child, &engine, &recording)?;
+    pass_through(&mut child, engine, &recording)?;
     let status = child.wait()?;
     if let Some(mut over) = watch.stdin.take() {
         // The watch ends with this line, and it has ended already if this fails.

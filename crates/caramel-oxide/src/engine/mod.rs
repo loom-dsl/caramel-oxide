@@ -13,10 +13,12 @@
 //! has taken, and [`selector`] reads them. [`predicate`] and [`compose`] are the
 //! two kinds of tool the core decides by itself (srd024-the-tool-kinds R2, R3).
 //! For a tool that runs a program, [`exec`] builds the whole effect and reads
-//! how the program ended (R1 there), and for one that calls a REST operation
-//! [`rest`] does the same with a request and its answer (R5).
+//! how the program ended (R1 there). For one that runs a child [`child`] does the
+//! same with the child (R4), and for one that calls a REST operation [`rest`] does
+//! with a request and its answer (R5).
 
 mod argv;
+pub mod child;
 pub mod compose;
 mod duration;
 mod effect;

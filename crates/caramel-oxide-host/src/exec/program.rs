@@ -40,18 +40,20 @@ static START: Mutex<()> = Mutex::new(());
 
 /// Which of its two outputs a program's output is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Captured {
+pub(crate) enum Captured {
     /// Standard output and standard error, as one stream in the order the
     /// program wrote them (srd024-the-tool-kinds R1.6).
     Both,
     /// Standard error alone.
     Error,
+    /// Standard output alone.
+    Output,
 }
 
 /// A program that was started. When it is dropped before its end, its process
 /// group is killed.
 #[derive(Debug)]
-pub(super) struct Program {
+pub(crate) struct Program {
     child: Child,
     group: Group,
     output: Receiver,
@@ -59,7 +61,7 @@ pub(super) struct Program {
 
 /// How a program ended.
 #[derive(Debug)]
-pub(super) struct Ended {
+pub(crate) struct Ended {
     /// Its exit status, or `None` when a signal ended it.
     pub status: Option<i32>,
     /// Whether the host ended a process that still held its output.
@@ -89,12 +91,17 @@ impl Program {
         let _start = START.lock().unwrap_or_else(PoisonError::into_inner);
         let (output, written) = io::pipe()?;
         let output = Receiver::from_owned_fd(OwnedFd::from(output))?;
-        command.process_group(0).stdout(match captured {
-            Captured::Both => written.try_clone()?.into(),
-            Captured::Error => Stdio::null(),
-        });
+        let (stdout, stderr) = match captured {
+            Captured::Both => (written.try_clone()?.into(), written.into()),
+            Captured::Error => (Stdio::null(), written.into()),
+            Captured::Output => (written.into(), Stdio::null()),
+        };
         // `command` is dropped at the end, and the pipe's writing ends in it.
-        let child = command.stderr(written).spawn()?;
+        let child = command
+            .process_group(0)
+            .stdout(stdout)
+            .stderr(stderr)
+            .spawn()?;
         Ok(Self {
             group: Group::led_by(&child),
             child,
@@ -109,16 +116,59 @@ impl Program {
     /// When `bounds` are reached first, or the output is held for too long,
     /// every process of the group has been ended.
     pub async fn end(mut self, input: &[u8], bounds: &Bounds<'_>) -> Result<Ended, Stopped> {
-        let ended = bounds.within(self.wait(input)).await;
-        match &ended {
-            Ok(Ended { held: false, .. }) => self.group.release(),
+        let mut output = Vec::new();
+        let ended = bounds.within(self.wait(input, &mut output)).await;
+        match ended {
+            Ok((_, false)) => self.group.release(),
             Ok(_) | Err(_) => self.kill().await,
         }
-        ended
+        ended.map(|(status, held)| Ended {
+            status,
+            held,
+            output,
+        })
     }
 
-    async fn wait(&mut self, input: &[u8]) -> Ended {
+    /// Waits as [`Program::end`] does, for a program without an input that ends
+    /// what it has started when it is asked to end. When `bounds` are reached
+    /// first, its group gets SIGTERM and `grace` to end in, and whatever is left
+    /// of it then is killed. Returns what was reached beside the end, whose
+    /// status is none for a program that had to be killed.
+    pub async fn end_in(
+        mut self,
+        bounds: &Bounds<'_>,
+        grace: Duration,
+    ) -> (Ended, Option<Stopped>) {
         let mut output = Vec::new();
+        let group = self.group.leader;
+        let (ended, stopped) = {
+            let mut wait = pin!(self.wait(&[], &mut output));
+            match bounds.within(&mut wait).await {
+                Ok(ended) => (Some(ended), None),
+                Err(stopped) => {
+                    signal_group(group, Signal::TERM);
+                    (timeout(grace, wait).await.ok(), Some(stopped))
+                }
+            }
+        };
+        let (status, held) = ended.unwrap_or((None, true));
+        if held || stopped.is_some() {
+            self.kill().await;
+        } else {
+            self.group.release();
+        }
+        let ended = Ended {
+            status,
+            held,
+            output,
+        };
+        (ended, stopped)
+    }
+
+    /// Returns the exit status, or `None` without one, and whether the output
+    /// was held for too long. What was read is in `output`, also when the future
+    /// is dropped.
+    async fn wait(&mut self, input: &[u8], output: &mut Vec<u8>) -> (Option<i32>, bool) {
         let stdin = self.child.stdin.take();
         // The input is written beside everything else, and nothing waits for
         // it: a program that does not read it is no failure (R1.5).
@@ -129,7 +179,7 @@ impl Program {
             pending::<Infallible>().await
         };
         let end = async {
-            let mut read = pin!(read_all(&mut self.output, &mut output));
+            let mut read = pin!(read_all(&mut self.output, output));
             let mut closed = false;
             let status = loop {
                 tokio::select! {
@@ -141,14 +191,9 @@ impl Program {
             // A status that the system does not give is none, too.
             (status.ok().and_then(|status| status.code()), held)
         };
-        let (status, held) = tokio::select! {
+        tokio::select! {
             end = end => end,
             never = write => match never {},
-        };
-        Ended {
-            status,
-            held,
-            output,
         }
     }
 
@@ -175,6 +220,11 @@ async fn read_all(pipe: &mut Receiver, output: &mut Vec<u8>) {
     while pipe.read_buf(output).await.is_ok_and(|read| read > 0) {}
 }
 
+/// Sends `signal` to the group `leader` leads, and says whether there was one.
+fn signal_group(leader: Option<Pid>, signal: Signal) -> bool {
+    leader.is_some_and(|leader| kill_process_group(leader, signal).is_ok())
+}
+
 /// The process group of a program, which is killed when this is dropped.
 #[derive(Debug)]
 struct Group {
@@ -196,10 +246,7 @@ impl Group {
 
     /// Kills every process of the group, and says whether there was one.
     fn kill(&self) -> bool {
-        let killed = self
-            .leader
-            .map(|leader| kill_process_group(leader, Signal::KILL));
-        killed.is_some_and(|killed| killed.is_ok())
+        signal_group(self.leader, Signal::KILL)
     }
 }
 

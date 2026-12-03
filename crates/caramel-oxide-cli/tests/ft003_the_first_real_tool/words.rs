@@ -21,7 +21,7 @@ use super::desk::{Desk, run};
 /// The vendored release.
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.sdlc-manager");
 
-const AGENT_KERNEL: &str = "agent-kernel";
+pub const AGENT_KERNEL: &str = "agent-kernel";
 
 /// A report that breaks nothing under the one name, and is refused under the
 /// other.
@@ -159,7 +159,7 @@ fn on_one_day<T>(both: impl Fn() -> T) -> T {
 }
 
 /// Whether there is an agent-kernel that is not caramel-oxide under its name.
-fn is_there() -> bool {
+pub fn is_there() -> bool {
     let asked = Command::new(AGENT_KERNEL).arg("--version").output();
     asked.is_ok_and(|output| output.stdout.starts_with(AGENT_KERNEL.as_bytes()))
 }

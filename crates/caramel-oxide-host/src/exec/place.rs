@@ -22,7 +22,7 @@ pub(super) fn directory(workspace: &Path, dir: Option<&str>) -> PathBuf {
 /// Returns the value of the variable `PWD` for a process in `directory`
 /// (srd023-the-run R1.9). `pwd` is the command's own, which names the directory
 /// it was started in by the links that lead there.
-pub(super) fn absolute(directory: &Path, pwd: Option<&OsStr>) -> Option<PathBuf> {
+pub(crate) fn absolute(directory: &Path, pwd: Option<&OsStr>) -> Option<PathBuf> {
     if directory.is_absolute() {
         return Some(clean(directory));
     }

@@ -1,0 +1,20 @@
+kind: machine
+schema_version: 1
+name: one-child
+purpose: Runs a child, with a state for each way its step ends.
+external_labels: [seed]
+initial_state: Idle
+budget: {command_timeout: 1h, max_iterations: 10}
+states:
+  - {name: Idle, meaning: Nothing has run.}
+  - {name: Started, meaning: The child runs.}
+  - {name: Done, run_status: succeeded, meaning: The child has succeeded.}
+  - {name: Refused, run_status: failed, meaning: The child has failed.}
+  - {name: Failed, run_status: failed, meaning: No child could start.}
+terminal_states: [Done, Refused, Failed]
+signals: [{name: Seed}, {name: ToolDone}, {name: ToolFailed}, {name: CommandError}]
+transitions:
+  - {state: Idle, signal: Seed, next: Started, action: child, summary: true}
+  - {state: Started, signal: ToolDone, next: Done}
+  - {state: Started, signal: ToolFailed, next: Refused}
+  - {state: Started, signal: CommandError, next: Failed}

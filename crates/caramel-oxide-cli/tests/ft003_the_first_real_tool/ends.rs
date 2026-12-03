@@ -28,7 +28,7 @@ fn a_run_that_succeeds_prints_its_report_and_exits_0() {
     );
     let lines: Vec<&str> = done.stderr.lines().collect();
     assert_eq!(lines.len(), 3, "{}", done.stderr);
-    let end = " run complete: status=succeeded iterations=2 duration=";
+    let end = " run complete: status=succeeded iterations=2 tokens_in=0 tokens_out=0 duration=";
     assert!(lines[0].contains(end), "{}", done.stderr);
 }
 

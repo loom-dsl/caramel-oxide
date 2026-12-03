@@ -25,7 +25,7 @@ struct TakenOut {
 }
 
 /// The first entry that finds its value at a place takes it.
-const TAKEN_OUT: [TakenOut; 8] = [
+const TAKEN_OUT: [TakenOut; 10] = [
     TakenOut {
         sign: "<jv>",
         reason: "corpus-view cuts what the program jv says of a document to 400 bytes, the \
@@ -71,6 +71,18 @@ const TAKEN_OUT: [TakenOut; 8] = [
         sign: "<port>",
         reason: "the suite's stand-ins listen on any free port of this machine",
         find: port,
+    },
+    TakenOut {
+        sign: "<now>",
+        reason: "backlog-reviewer repeats what a run that it starts wrote to standard error, and \
+                 the line `run complete` there begins with the time, which agent-kernel writes as \
+                 the local one",
+        find: moment_of_a_run,
+    },
+    TakenOut {
+        sign: "<duration>",
+        reason: "the same line ends with how long that run took",
+        find: duration_of_a_run,
     },
 ];
 
@@ -374,6 +386,24 @@ fn port<'a>(_: &Circumstances, text: &Text<'a>) -> Option<Found<'a>> {
         .any(|host| text.before.ends_with(host));
     let length = span(text.rest, |c| c.is_ascii_digit());
     (local && length > 0).then(|| Found::whole(length))
+}
+
+/// What follows the time in an engine's line about a run that ended.
+const RUN_COMPLETE: &str = " run complete: status=";
+
+fn moment_of_a_run<'a>(_: &Circumstances, text: &Text<'a>) -> Option<Found<'a>> {
+    const FORM: &str = "YYYY/oo/DD hh:mm:ss";
+    let begins = text.before.is_empty() || text.before.ends_with('\n');
+    (begins && read_moment(FORM, text.rest).is_some())
+        .then(|| Found::whole(FORM.len()))
+        .filter(|found| text.rest[found.length..].starts_with(RUN_COMPLETE))
+}
+
+fn duration_of_a_run<'a>(_: &Circumstances, text: &Text<'a>) -> Option<Found<'a>> {
+    let line = text.before.rsplit('\n').next()?;
+    let begins = line.strip_prefix("<now>")?.starts_with(RUN_COMPLETE);
+    let length = span(text.rest, |c| !c.is_whitespace());
+    (begins && line.ends_with(" duration=") && length > 0).then(|| Found::whole(length))
 }
 
 /// The rest of `<document> fails <kind>.schema.yaml: schema <path>: ok  instance`,

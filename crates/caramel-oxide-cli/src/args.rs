@@ -119,8 +119,7 @@ pub(crate) struct Word {
     #[arg(long, value_name = "FILE", allow_hyphen_values = true)]
     pub(crate) request: Option<OsString>,
 
-    /// The program that a child run is started with.
-    #[expect(dead_code, reason = "caramel-oxide#203 starts child runs")]
+    /// The program that a child run is started with [default: this one].
     #[arg(long, value_name = "FILE", allow_hyphen_values = true)]
     pub(crate) child_agent_binary: Option<OsString>,
 

@@ -165,7 +165,9 @@ target/release/caramel-oxide --profile .sdlc-manager/agents/backlog-guide/profil
 
 The word's report goes to standard output, and everything about the run to standard error, which ends with the run's status and the machine's last state. The exit status is 0 for a run that succeeded, 2 for one that ended otherwise, and 1 when nothing ran: a wrong flag, a file that cannot be read, or a profile that the checker refuses. `--record <file>` writes the run's record as JSON Lines, and `--help` lists the other flags. SIGINT and SIGTERM cancel the run, with every process that its step started.
 
-Some words start further words through the `agent-kernel` on the `PATH`. For those to run on caramel-oxide too, put a link of that name first on the `PATH`:
+A step that runs another word starts this same program again, or the one that `--child-agent-binary` names. The word is refused before it runs when one of the words it would start is.
+
+Some words start further words from a shell script, through the `agent-kernel` on the `PATH`. For those to run on caramel-oxide too, put a link of that name first on the `PATH`:
 
 ```bash
 mkdir -p target/as-agent-kernel
@@ -175,7 +177,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-These words do not run yet. A step that starts a child agent (caramel-oxide#203) or sends a REST request (caramel-oxide#204) ends with `CommandError` and says so. A word with a model is refused, and so is each word in which `caramel check` finds a fault.
+These words do not run yet. A step that sends a REST request (caramel-oxide#204) ends with `CommandError` and says so. A word with a model is refused, and so is each word in which `caramel check` finds a fault, or that starts such a word.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

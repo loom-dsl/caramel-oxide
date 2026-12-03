@@ -316,7 +316,7 @@ fn escaped(c: char) -> String {
 #[cfg(test)]
 mod tests {
     use super::super::json;
-    use super::super::log::StepLog;
+    use super::super::log::{LogStep, StepLog};
     use super::super::selector::Malformed;
     use super::{Predicate, PredicateConfigError};
 
@@ -445,6 +445,76 @@ mod tests {
         let want = r#"p: selector "$from(seed).no": path "no" not found in step "seed" output"#;
         for (op, right) in [("empty", None), ("non_empty", None), ("eq", Some("x"))] {
             assert_eq!(signal("no", op, right, "string"), want, "{op}");
+        }
+    }
+
+    /// The five operators that sdlc-manager/v0.20261203.2 uses, each in the form
+    /// its words declare it in (st025-predicates-and-children AC1).
+    #[test]
+    fn each_operator_of_the_release_takes_a_missing_value_and_a_number_in_a_text() {
+        for (field, rest, three, zero) in [
+            // admit_moves, admit_creates, assign_nobody, cleanup_has_worktree, and
+            // approve_not_author.
+            (
+                "change_count",
+                r#""op": "gt", "right": 0, "operand_type": "number""#,
+                "Yes",
+                "No",
+            ),
+            (
+                "create",
+                r#""op": "eq", "right": "3", "operand_type": "string""#,
+                "Yes",
+                "No",
+            ),
+            (
+                "mapped.assignees",
+                r#""op": "empty", "operand_type": "string""#,
+                "No",
+                "No",
+            ),
+            (
+                "worktree",
+                r#""op": "non_empty", "operand_type": "string""#,
+                "Yes",
+                "Yes",
+            ),
+            (
+                "mapped.login",
+                r#""op": "ne", "right": "3", "operand_type": "string""#,
+                "No",
+                "Yes",
+            ),
+        ] {
+            let config = format!(
+                r#"{{"left": "$from(facts).{field}", {rest}, "satisfied": "Yes", "unsatisfied": "No"}}"#
+            );
+            let config = json::parse(&config).expect("a config");
+            let predicate = Predicate::new("p", &config).expect("a predicate");
+            let decide = |facts: &str| {
+                let mut log = StepLog::default();
+                log.push(LogStep {
+                    tool: "facts".to_owned(),
+                    label: None,
+                    signal: "ToolDone".to_owned(),
+                    output: facts.into(),
+                });
+                predicate.decide(&log)
+            };
+            let given = |value: &str| {
+                let facts = match field.split_once('.') {
+                    Some((outer, inner)) => format!(r#"{{"{outer}": {{"{inner}": {value}}}}}"#),
+                    None => format!(r#"{{"{field}": {value}}}"#),
+                };
+                decide(&facts).signal
+            };
+            assert_eq!(given(r#""3""#).as_deref(), Some(three), "{rest}");
+            assert_eq!(given(r#""0""#).as_deref(), Some(zero), "{rest}");
+            let missing = decide("{}");
+            assert_eq!(missing.signal, None, "{rest}");
+            let reason = format!(r#"p: selector "$from(facts).{field}": path "#);
+            let said = json::text(&missing.output).into_owned();
+            assert!(said.starts_with(&reason), "{said}");
         }
     }
 

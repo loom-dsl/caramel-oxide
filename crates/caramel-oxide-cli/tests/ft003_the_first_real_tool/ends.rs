@@ -14,7 +14,7 @@ use std::time::Duration;
 use super::desk::{Desk, Run, ending, run, text};
 
 /// Bounds every wait that no test is about.
-const HANG_GUARD: Duration = Duration::from_secs(300);
+pub const HANG_GUARD: Duration = Duration::from_secs(300);
 
 #[test]
 fn a_run_that_succeeds_prints_its_report_and_exits_0() {
@@ -104,36 +104,9 @@ fn a_report_that_cannot_be_written_is_no_success() {
     run(desk.command(":", "").stdout(read_only)).ended(0, "succeeded", "Done");
 }
 
-#[test]
-fn a_step_of_a_kind_that_is_not_built_ends_with_its_reason() {
-    let desk = Desk::new();
-    let declared = desk.read("word/declarations.yaml");
-    let (_, second) = declared
-        .split_once("  - name: second\n")
-        .expect("the second tool");
-    let (_, signature) = second
-        .split_once("    signature:\n")
-        .expect("its signature");
-    let (signature, _) = signature.split_once("    outcomes:").expect("its outcomes");
-    let child = format!(
-        "  - name: second\n    type: builtin\n    init: self_invoke\n    \
-         config: {{profile: profile.yaml}}\n    description: Starts a child.\n    \
-         category: boundary\n    visibility: internal\n    signature:\n{signature}"
-    );
-    desk.change(
-        "word/declarations.yaml",
-        &format!("  - name: second\n{second}"),
-        &child,
-    );
-    let done = run(&mut desk.command("echo one", ""));
-    done.ended(2, "failed", "Refused");
-    let reason = "second failed: second: caramel-oxide does not yet perform a child run\n";
-    assert!(done.stderr.contains(reason), "{}", done.stderr);
-}
-
 /// What the processes of a script that holds a named pipe write to it. It ends
 /// when the last of them has.
-fn held(desk: &Desk) -> Receiver<String> {
+pub fn held(desk: &Desk) -> Receiver<String> {
     let made = Command::new("mkfifo").arg(desk.path("held")).status();
     assert!(made.expect("mkfifo runs").success());
     let (path, (tell, heard)) = (desk.path("held"), mpsc::channel());

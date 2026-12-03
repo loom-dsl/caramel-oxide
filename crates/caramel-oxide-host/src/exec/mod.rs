@@ -6,12 +6,10 @@
 //!
 //! [`ExecHost::perform`] takes the [`ExecRequest`] the core built and gives
 //! back the [`ExecEnd`] the core decides the step from. `place` says where a
-//! process runs, `find` looks for its program, `program` runs it, and `bounds`
-//! says for how long.
+//! process runs, `find` looks for its program, and `program` runs it.
 
-mod bounds;
 mod find;
-mod place;
+pub(crate) mod place;
 mod program;
 
 use std::collections::BTreeMap;
@@ -28,14 +26,15 @@ use thiserror::Error;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use bounds::{Bounds, Stopped};
-use program::{Captured, Program};
+use crate::bounds::{Bounds, Stopped};
+
+pub(crate) use program::{Captured, Ended, Program};
 
 const GIT: &str = "git";
 /// What `git_repo` asks of git (srd024-the-tool-kinds R1.8).
 const GIT_DIR: [&str; 2] = ["rev-parse", "--git-dir"];
 const PATH: &str = "PATH";
-const PWD: &str = "PWD";
+pub(crate) const PWD: &str = "PWD";
 
 /// The command was interrupted before the effect ended. What ran for it has
 /// been ended, and there is no result to resume the engine with.
@@ -127,7 +126,13 @@ impl ExecHost {
         let input = &request.stdin;
         let streams = Captured::Both;
         bounds.check()?;
-        match self.start(&request.program, arguments, &directory, input, streams) {
+        match self.start(
+            request.program.as_ref(),
+            arguments,
+            &directory,
+            input,
+            streams,
+        ) {
             Err(error) => Ok(ExecEnd::NotStarted(error)),
             Ok(program) => Ok(program.end(input, bounds).await?.into()),
         }
@@ -143,7 +148,7 @@ impl ExecHost {
         let arguments = GIT_DIR.map(OsStr::new);
         let written = directory.to_string_lossy().into_owned();
         bounds.check()?;
-        let git = match self.start(GIT, arguments, directory, &[], Captured::Error) {
+        let git = match self.start(GIT.as_ref(), arguments, directory, &[], Captured::Error) {
             Ok(git) => git.end(&[], bounds).await?,
             Err(error) => {
                 return Ok(Some(ExecEnd::GitNotStarted {
@@ -159,9 +164,9 @@ impl ExecHost {
     }
 
     /// Starts a program in `directory`, with `input` to read when there is any.
-    fn start<'a>(
+    pub(crate) fn start<'a>(
         &self,
-        program: &str,
+        program: &OsStr,
         arguments: impl IntoIterator<Item = &'a OsStr>,
         directory: &Path,
         input: &[u8],
@@ -188,17 +193,31 @@ impl ExecHost {
             .map_err(|error| refused(&path, &error))
     }
 
-    fn variable(&self, name: &str) -> Option<&OsStr> {
+    /// Returns the workspace as a child of the run gets it.
+    pub(crate) fn workspace(&self) -> &Path {
+        &self.workspace
+    }
+
+    /// Returns a variable of the command's environment.
+    pub(crate) fn variable(&self, name: &str) -> Option<&OsStr> {
         self.environment
             .get(OsStr::new(name))
             .map(OsString::as_os_str)
     }
 }
 
-/// Returns the failure of a program the system did not start, in the system's
-/// own words as agent-kernel writes them, with a small letter in front and
-/// without the number (srd024-the-tool-kinds R1.9).
+/// Returns the failure of a program the system did not start
+/// (srd024-the-tool-kinds R1.9).
 fn refused(path: &Path, error: &io::Error) -> StartError {
+    StartError::Refused {
+        path: path.to_string_lossy().into_owned(),
+        reason: reason(error),
+    }
+}
+
+/// Returns the system's own words for an error as agent-kernel writes them, with
+/// a small letter in front and without the number.
+pub(crate) fn reason(error: &io::Error) -> String {
     // The standard library itself refuses a text with a NUL in it, without a
     // number. The system calls that an invalid argument.
     let code = error.raw_os_error().unwrap_or(Errno::INVAL.raw_os_error());
@@ -209,8 +228,5 @@ fn refused(path: &Path, error: &io::Error) -> StartError {
     if let Some(first) = reason.get_mut(..1) {
         first.make_ascii_lowercase();
     }
-    StartError::Refused {
-        path: path.to_string_lossy().into_owned(),
-        reason,
-    }
+    reason
 }

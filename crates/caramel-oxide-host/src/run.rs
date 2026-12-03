@@ -18,6 +18,7 @@ use tokio::runtime;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_util::sync::CancellationToken;
 
+use crate::child::ChildHost;
 use crate::exec::{ExecHost, Interrupted};
 
 /// The signal of a step that the engine or its host ends (R-MACH-005).
@@ -27,6 +28,7 @@ const COMMAND_ERROR: &str = "CommandError";
 #[derive(Debug, Clone)]
 pub struct Host {
     exec: ExecHost,
+    children: ChildHost,
 }
 
 /// What a run added since it was last followed, oldest first.
@@ -51,10 +53,11 @@ pub enum RunError {
 }
 
 impl Host {
-    /// Creates the host of a run whose programs `exec` starts.
+    /// Creates the host of a run whose programs `exec` starts, and whose
+    /// children `children` does.
     #[must_use]
-    pub fn new(exec: ExecHost) -> Self {
-        Self { exec }
+    pub fn new(exec: ExecHost, children: ChildHost) -> Self {
+        Self { exec, children }
     }
 
     /// Runs `engine` to its end and waits for it. `follow` gets what the run
@@ -145,14 +148,17 @@ impl Host {
                 let end = self.exec.perform(request, effect.limit, interrupt).await?;
                 Ok(Outcome::Exec(end))
             }
-            Request::Child => Ok(not_built(effect, "a child run")),
+            Request::Child(request) => {
+                let end = self.children.perform(request, interrupt).await?;
+                Ok(Outcome::Child(end))
+            }
             Request::Rest => Ok(not_built(effect, "a REST request")),
         }
     }
 }
 
 /// Returns the outcome of an effect that this host does not perform yet
-/// (caramel-oxide#203, caramel-oxide#204).
+/// (caramel-oxide#204).
 fn not_built(effect: &Effect, what: &str) -> Outcome {
     let reason = format!("{}: caramel-oxide does not yet perform {what}", effect.tool);
     Outcome::Raised {

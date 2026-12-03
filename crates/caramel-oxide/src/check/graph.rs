@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::finding::{Finding, Statement};
-use crate::model::{DocumentSet, Machine};
+use crate::model::{DocumentSet, Machine, Transition};
 
 use super::facts::{BUDGET_EXHAUSTED, COMMAND_ERROR, Facts, judge};
 
@@ -18,7 +18,9 @@ const REQUIRED_ROUTES: [&str; 2] = [COMMAND_ERROR, BUDGET_EXHAUSTED];
 /// R-MACH-013's last sentence: once the budget is spent a run walks only the
 /// `BudgetExhausted` transitions, so those transitions must not cycle through
 /// working states. A depth-first search over that subgraph finds each cycle,
-/// reported once at the transition that closes it.
+/// reported once at the transition that closes it. A transition that carries
+/// `for_each` leads to its join's state, and to its own `next` when the budget is
+/// spent on an element (srd023-the-run R4.4).
 ///
 /// Its first sentence, the budget's five limits and nothing else, is the
 /// model's refusal. Its run conditions, a positive `max_iterations` and a
@@ -28,18 +30,24 @@ pub(super) fn exhaustion_cycles(set: &DocumentSet) -> Vec<Finding> {
     judge(set, exhaustion_rules)
 }
 
+/// The transitions by the state they leave, each with a state it leads to.
+type Edges<'m> = BTreeMap<&'m str, Vec<(usize, &'m str)>>;
+
 fn exhaustion_rules(facts: &Facts<'_>) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let mut edges: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    let mut edges: Edges<'_> = BTreeMap::new();
     for (index, transition) in facts.machine.transitions.iter().enumerate() {
         let step = &transition.value;
-        let working = facts.is_working(&step.state.value) && facts.is_working(&step.next.value);
-        if step.signal.value == BUDGET_EXHAUSTED && working {
-            edges
-                .entry(step.state.value.as_str())
-                .or_default()
-                .push(index);
+        if step.signal.value != BUDGET_EXHAUSTED || !facts.is_working(&step.state.value) {
+            continue;
         }
+        let working = leads_to(step)
+            .into_iter()
+            .filter(|next| facts.is_working(next));
+        edges
+            .entry(step.state.value.as_str())
+            .or_default()
+            .extend(working.map(|next| (index, next)));
     }
     let mut done = BTreeSet::new();
     for state in edges.keys().copied().collect::<Vec<_>>() {
@@ -53,7 +61,7 @@ fn exhaustion_rules(facts: &Facts<'_>) -> Vec<Finding> {
 /// to a state on the current path.
 fn close_cycles<'m>(
     facts: &Facts<'m>,
-    edges: &BTreeMap<&'m str, Vec<usize>>,
+    edges: &Edges<'m>,
     state: &'m str,
     path: &mut Vec<&'m str>,
     done: &mut BTreeSet<&'m str>,
@@ -63,9 +71,8 @@ fn close_cycles<'m>(
         return;
     }
     path.push(state);
-    for &index in edges.get(state).map_or(&[][..], Vec::as_slice) {
+    for &(index, next) in edges.get(state).map_or(&[][..], Vec::as_slice) {
         let transition = &facts.machine.transitions[index];
-        let next = transition.value.next.value.as_str();
         if let Some(start) = path.iter().position(|on_path| *on_path == next) {
             let mut cycle: Vec<&str> = path[start..].to_vec();
             cycle.push(next);
@@ -160,18 +167,20 @@ pub(super) fn reachable(machine: &Machine) -> BTreeSet<&str> {
             .iter()
             .filter(|t| t.value.state.value == state)
         {
-            let step = &transition.value;
-            queue.push_back(&step.next.value);
-            let join = step
-                .for_each
-                .as_ref()
-                .and_then(|each| each.value.join.as_ref());
-            if let Some(next) = join.and_then(|join| join.value.next.as_ref()) {
-                queue.push_back(&next.value);
-            }
+            queue.extend(leads_to(&transition.value));
         }
     }
     reached
+}
+
+/// Returns the states a transition leads to: its own `next`, and that of its join
+/// when it carries `for_each`.
+fn leads_to(step: &Transition) -> BTreeSet<&str> {
+    let each = step.for_each.as_ref();
+    let join = each.and_then(|each| each.value.join.as_ref());
+    let joined = join.and_then(|join| join.value.next.as_ref());
+    let next = [&step.next].into_iter().chain(joined);
+    next.map(|next| next.value.as_str()).collect()
 }
 
 #[cfg(test)]
@@ -213,5 +222,28 @@ mod tests {
             found(Statement::Mach013, "m.yaml", &files),
             ["m.yaml 11:5 /transitions/2"]
         );
+    }
+
+    // agent-kernel v0.20261203.0 refuses the first three and takes the last one.
+    #[test]
+    fn an_exhaustion_cycle_may_lead_through_a_join() {
+        for (next, joined, after, want) in [
+            ("B", "C", "A", &["m.yaml 10:5 /transitions/1"][..]),
+            ("A", "B", "B", &["m.yaml 9:5 /transitions/0"]),
+            // Both ways are one cycle.
+            ("C", "C", "A", &["m.yaml 10:5 /transitions/1"]),
+            ("B", "C", "B", &[]),
+        ] {
+            let text = format!(
+                "{MACHINE}signals: [BudgetExhausted]\ntransitions:\n\
+                 \x20 - {{state: A, signal: BudgetExhausted, next: {next}, action: x, \
+                 for_each: {{items: $from(l).of, as: item, join: {{next: {joined}}}}}}}\n\
+                 \x20 - {{state: C, signal: BudgetExhausted, next: {after}, action: y}}\n"
+            );
+            let text = text.replace("states: [A, {name", "states: [A, C, {name");
+            let files = [("m.yaml", text.as_str())];
+            let found = found(Statement::Mach013, "m.yaml", &files);
+            assert_eq!(found, want, "{next} {joined} {after}");
+        }
     }
 }

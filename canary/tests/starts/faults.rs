@@ -1,0 +1,68 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! What a start does when a file of the canary is not as it should be.
+
+use std::fs;
+
+use canary::log::{Chooser, Exit};
+use canary::{Engine, NAMED};
+
+use super::home::{CANARY, Home, SAYS_ITS_NAME, TPM, facts, run, text};
+
+#[test]
+fn an_engine_that_is_missing_is_a_failure_and_never_the_other_one() {
+    for engine in Engine::ALL {
+        let home = Home::new(SAYS_ITS_NAME);
+        let program = home.prefix.engine(engine);
+        fs::remove_file(&program).expect("remove the engine");
+        let mut command = home.command(&home.repository("tpm", TPM));
+        let output = run(command.env(NAMED, engine.name()));
+        assert_eq!(output.status.code(), Some(125));
+        assert_eq!(text(&output.stdout), "", "no engine ran");
+        let said = text(&output.stderr);
+        let want = format!("{CANARY}cannot start {engine}, {}: ", program.display());
+        assert!(said.starts_with(&want) && said.ends_with(")\n"), "{said}");
+        let want = (engine, Chooser::Person, Exit::Status(125));
+        assert_eq!(facts(&home.only_start()), want);
+    }
+}
+
+#[test]
+fn a_log_that_cannot_be_written_leaves_the_result_as_it_is() {
+    let home = Home::new("echo the report; echo the last line >&2; exit 2");
+    let log = home.prefix.log();
+    fs::create_dir(&log).expect("make a directory in its place");
+    let output = run(&mut home.command(&home.path("")));
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(text(&output.stdout), "the report\n");
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    let want = format!("{CANARY}cannot write the log {}: ", log.display());
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(
+        lines[0] == "the last line" && lines[1].starts_with(&want),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_state_that_cannot_be_read_leaves_the_result_as_it_is() {
+    let home = Home::new(SAYS_ITS_NAME);
+    let state = home.prefix.state();
+    fs::write(&state, "{}").expect("write another state");
+    let output = run(&mut home.command(&home.repository("tpm", TPM)));
+    assert!(output.status.success());
+    assert_eq!(text(&output.stdout), "caramel-oxide\n");
+    let said = text(&output.stderr);
+    let want = format!(
+        "{CANARY}cannot read the engines' versions, {}: ",
+        state.display()
+    );
+    assert!(
+        said.starts_with(&want) && said.lines().count() == 1,
+        "{said}"
+    );
+    let start = home.only_start();
+    assert_eq!(start.begun.version, None);
+    assert_eq!(start.begun.engine, Engine::CaramelOxide);
+}

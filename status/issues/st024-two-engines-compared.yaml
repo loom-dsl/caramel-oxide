@@ -8,4 +8,5 @@ issues:
     title: cargo xtask compare runs sdlc-manager's suite on both engines and compares each run
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

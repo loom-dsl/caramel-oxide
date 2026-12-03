@@ -5,26 +5,27 @@
 //! written to standard output in R3.3's order, its I/O errors and unresolved
 //! references reported on standard error, the references in the order of
 //! their files and spans, and the exit status (srd018-the-verdict R3, R4).
+//! `caramel run` checks its profile in the same way before it runs it.
 
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
-use anyhow::{Context, Result};
+use anyhow::Context;
 use caramel_oxide::Finding;
-use caramel_oxide::check;
-use caramel_oxide::model::{Reference, Target};
+use caramel_oxide::check::{self, Checked};
+use caramel_oxide::model::{DocumentSet, Reference, Target};
 
-use crate::args::{Check, Format};
+use crate::args::{Check, Format, Roots};
 use crate::load::{self, Failure, Loaded, Operation};
 use crate::render::{self, Theme};
 
 /// What each message on standard error opens with.
 const PREFIX: &str = "caramel";
 
-/// What a failure to write the findings is reported as.
-const WRITING: &str = "cannot write standard output";
+/// What a failure to write standard output is reported as.
+pub(crate) const WRITING: &str = "cannot write standard output";
 
 /// How a run exits (srd018-the-verdict R4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,22 +50,59 @@ impl From<Status> for ExitCode {
     }
 }
 
+/// Where a command writes the findings of a set that is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stream {
+    /// Standard output, for a command whose result they are.
+    Output,
+    /// Standard error.
+    Error,
+}
+
 /// Runs `caramel check` with `arguments`, returning how it exits.
 pub(crate) fn run(arguments: &Check) -> Status {
+    let Check {
+        format,
+        roots,
+        paths,
+    } = arguments;
+    checked(paths, roots, *format, Stream::Output)
+        .err()
+        .unwrap_or(Status::Clean)
+}
+
+/// Loads and checks the set that `paths` name. The findings of a set that is
+/// refused go to `stream` in `format`, and each error to standard error.
+///
+/// # Errors
+///
+/// Returns how a command exits that is given such a set: `Findings` or
+/// `Error`.
+pub(crate) fn checked(
+    paths: &[String],
+    roots: &Roots,
+    format: Format,
+    stream: Stream,
+) -> Result<Checked<DocumentSet>, Status> {
     let Loaded {
         set,
         texts,
         failures,
-    } = load::load(&arguments.paths, &arguments.roots);
-    let Err(refusal) = check::check(set) else {
-        return Status::Clean;
+    } = load::load(paths, roots);
+    let refusal = match check::check(set) {
+        Ok(set) => return Ok(set),
+        Err(refusal) => refusal,
     };
-    let mut status = if refusal.findings().is_empty() {
-        Status::Clean
-    } else {
-        Status::Findings
+    let mut status = Status::Findings;
+    let findings = refusal.findings();
+    let written = match stream {
+        Stream::Output => standard_output()
+            .and_then(|out| write_findings(findings, &texts, format, out))
+            .context(WRITING),
+        Stream::Error => write_findings(findings, &texts, format, io::stderr())
+            .context("cannot write standard error"),
     };
-    if let Err(error) = write_findings(refusal.findings(), &texts, arguments.format) {
+    if let Err(error) = written {
         report(&format!("{error:#}"));
         status = Status::Error;
     }
@@ -78,23 +116,23 @@ pub(crate) fn run(arguments: &Check) -> Status {
         report(&unresolved(reference, &failures));
         status = Status::Error;
     }
-    status
+    Err(status)
 }
 
-/// Writes every finding to standard output in `format`, rendering text with
-/// colour only for a terminal.
+/// Writes every finding to `out` in `format`, rendering text with colour only
+/// for a terminal.
 fn write_findings(
     findings: &[Finding],
     texts: &BTreeMap<String, String>,
     format: Format,
-) -> Result<()> {
-    let stdout = standard_output().context(WRITING)?;
-    let theme = if stdout.is_terminal() {
+    out: impl Write + IsTerminal,
+) -> io::Result<()> {
+    let theme = if out.is_terminal() {
         Theme::Colour
     } else {
         Theme::Plain
     };
-    let mut out = io::BufWriter::new(stdout);
+    let mut out = io::BufWriter::new(out);
     for finding in findings {
         match format {
             Format::Json => writeln!(out, "{}", render::json(finding)?),
@@ -102,29 +140,28 @@ fn write_findings(
                 let text = texts.get(finding.file()).map(String::as_str);
                 writeln!(out, "{}", render::text(finding, text, theme))
             }
-        }
-        .context(WRITING)?;
+        }?;
     }
-    out.flush().context(WRITING)
+    out.flush()
 }
 
 /// Returns standard output as a file of its own, so that a write its
 /// descriptor refuses is an error: std's handle passes over the errors of a
 /// closed descriptor as if the write had been made (R4.3).
 #[cfg(unix)]
-fn standard_output() -> io::Result<impl Write + IsTerminal> {
+pub(crate) fn standard_output() -> io::Result<impl Write + IsTerminal> {
     use std::os::fd::AsFd;
     io::stdout().as_fd().try_clone_to_owned().map(File::from)
 }
 
 /// Returns standard output, where no descriptor of its own can be taken.
 #[cfg(not(unix))]
-fn standard_output() -> io::Result<impl Write + IsTerminal> {
+pub(crate) fn standard_output() -> io::Result<impl Write + IsTerminal> {
     Ok(io::stdout())
 }
 
 /// Writes one message to standard error.
-fn report(message: &str) {
+pub(crate) fn report(message: &str) {
     // Best effort: when standard error cannot be written, nothing is left to
     // tell, and the exit status still says the run did not finish.
     let _ = writeln!(io::stderr(), "{PREFIX}: {message}");

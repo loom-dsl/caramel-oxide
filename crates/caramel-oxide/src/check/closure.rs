@@ -295,7 +295,7 @@ pub(crate) fn body(message: &TypeRef) -> Option<&TypeRef> {
 }
 
 /// Returns the message a tool's signal carries, when it declares the signal.
-pub(super) fn message<'t>(tool: &'t Tool, signal: &str) -> Option<&'t TypeRef> {
+pub(crate) fn message<'t>(tool: &'t Tool, signal: &str) -> Option<&'t TypeRef> {
     let signature = tool.signature.as_ref()?;
     let emit = signature
         .value

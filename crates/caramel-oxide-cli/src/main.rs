@@ -7,9 +7,11 @@
 //! `caramel check` reads a declaration set from the file system, answering
 //! the core's loading exchange, runs the core's check over it, and writes
 //! each finding to standard output, as text through miette or as JSON Lines,
-//! and every error to standard error. The CLI parses arguments, does the
-//! I/O, and renders; every decision about what is read and what is found
-//! belongs to the core (decisions 1 and 4).
+//! and every error to standard error. `caramel run --script` runs a checked
+//! profile against results from a file and writes the run's record
+//! (ft002-the-scripted-run R1.2). The CLI parses arguments, does the I/O, and
+//! renders; every decision about what is read, what is found, and what a run
+//! does belongs to the core (decisions 1 and 4).
 
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
@@ -18,6 +20,8 @@
 mod args;
 mod load;
 mod render;
+mod run;
+mod script;
 mod verdict;
 
 use std::process::ExitCode;
@@ -31,5 +35,6 @@ use args::{Cli, Command};
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Check(check) => verdict::run(&check).into(),
+        Command::Run(run) => run::run(&run).into(),
     }
 }

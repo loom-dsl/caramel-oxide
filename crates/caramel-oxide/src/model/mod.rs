@@ -58,6 +58,7 @@ pub use located::{Located, Scalar, ScalarKind, Value};
 pub use machine::{Budget, Compose, Enter, Exit, FailurePolicy, Form, Machine, Signal, State};
 pub(crate) use parameter::is_open;
 pub use parameter::{Argument, Param};
+pub(crate) use path::normalize;
 pub(crate) use profile::STANDARD_LIBRARY;
 pub use profile::{ActionChannel, Assurance, Library, Profile, Selection};
 pub use rest::{

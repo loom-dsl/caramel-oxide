@@ -1,36 +1,48 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! Support for the unit tests of an exec tool, which build one from the text
-//! of its declaration.
+//! Support for unit tests, which build a tool from the text of its declaration.
 
 use std::collections::BTreeMap;
 
-use crate::model::{Body, Declarations, ToolKind, map};
+use crate::model::{Body, Declarations, Located, Tool, ToolKind, TypeDecl, map};
 
 use super::exec::{ExecConfigError, ExecTool};
+
+/// The types of an agent, by qualified name.
+pub(super) type Declared = BTreeMap<String, Located<TypeDecl>>;
 
 /// Creates the exec tool `a` that runs `sh` with the `fields` of a flow
 /// mapping, over an input type with the `schema` given.
 pub(super) fn exec(fields: &str, schema: &str) -> Result<ExecTool, ExecConfigError> {
-    let types = unit(&format!(
-        "unit: t\ntypes:\n  - {{name: In, schema: {schema}}}\n  \
-         - {{name: Texts, schema: {{type: array, items: {{type: string}}}}}}\n"
-    ));
-    let tools = unit(&format!(
-        "unit: u\ntools:\n  - {{name: a, binary: sh, {fields} signature: {{input: \
-         \"builtin.Message<t.In>\", emits: [{{signal: ToolDone, message: builtin.Message}}]}}}}\n"
-    ));
-    let types: BTreeMap<_, _> = types
-        .types
-        .into_iter()
-        .map(|declared| (format!("t.{}", declared.value.name.value), declared))
-        .collect();
-    let tool = &tools.tools[0].value;
+    let (tool, types) = declared(
+        &format!(
+            "binary: sh, {fields} signature: {{input: \"builtin.Message<t.In>\", \
+             emits: [{{signal: ToolDone, message: builtin.Message}}]}}"
+        ),
+        &[
+            ("In", schema),
+            ("Texts", "{type: array, items: {type: string}}"),
+        ],
+    );
     let Some(ToolKind::Exec(exec)) = &tool.kind else {
         panic!("an exec tool");
     };
-    ExecTool::new(tool, exec, &types)
+    ExecTool::new(&tool, exec, &types)
+}
+
+/// Returns the tool `a` with the `fields` of a flow mapping, and the types `t`
+/// declares, each by its name and its schema.
+pub(super) fn declared(fields: &str, types: &[(&str, &str)]) -> (Tool, Declared) {
+    let types: Vec<String> = types
+        .iter()
+        .map(|(name, schema)| format!("  - {{name: {name}, schema: {schema}}}\n"))
+        .collect();
+    let types = unit(&format!("unit: t\ntypes:\n{}", types.concat()));
+    let mut tools = unit(&format!("unit: u\ntools:\n  - {{name: a, {fields}}}\n"));
+    let types = types.types.into_iter();
+    let types = types.map(|declared| (format!("t.{}", declared.value.name.value), declared));
+    (tools.tools.remove(0).value, types.collect())
 }
 
 /// Maps a declaration unit that the model refuses nothing of.

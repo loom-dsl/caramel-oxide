@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Two templates: the order is looked at, and what is sound leaves the first one
+# straight into the second.
+kind: machine
+schema_version: 1
+name: desk
+purpose: Look at an order and post it.
+external_labels: [seed]
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 10}
+states:
+  - {name: Idle, meaning: An order came.}
+  - {name: Done, meaning: The order is with the post., run_status: succeeded}
+  - {name: Returned, meaning: The order is damaged., run_status: failed}
+  - {name: Kept, meaning: The order is too heavy for the post., run_status: failed}
+  - {name: Failed, meaning: A word failed., run_status: failed}
+terminal_states: [Done, Returned, Kept, Failed]
+signals:
+  - {name: Seed, trigger: The run starts.}
+  - {name: CommandError, trigger: A word failed.}
+transitions:
+  - {state: Idle, signal: CommandError, next: Failed}
+compose:
+  - template: inspect.yaml
+    as: Check
+    args: {next_action: weigh, next_label: weighed}
+    enter: {from: Idle, on: Seed, action: look, label: order}
+    exit: {Passed: ShipWeighed, Damaged: Returned, Failed: Failed}
+  - template: ship.yaml
+    as: Ship
+    args: {carrier: post}
+    exit: {Sent: Done, Refused: Kept, Failed: Failed}

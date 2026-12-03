@@ -1,0 +1,8 @@
+---
+source: crates/caramel-oxide/tests/ft002_the_scripted_run/words.rs
+expression: played.record
+---
+{"type":"transition","state":"Idle","signal":"Seed","tool":"backlog_template","label":null,"next":"Word"}
+{"type":"step","tool":"backlog_template","label":null,"signal":"ToolDone"}
+{"type":"transition","state":"Word","signal":"ToolDone","tool":null,"label":null,"next":"Done"}
+{"type":"end","state":"Done","status":"succeeded","iterations":1}

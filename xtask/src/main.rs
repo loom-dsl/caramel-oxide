@@ -11,18 +11,24 @@
 #![warn(clippy::pedantic)]
 #![deny(unsafe_code)]
 
+mod compare;
 mod tasks;
 mod vendor;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::str::FromStr;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
-fn main() -> Result<()> {
-    Cli::parse().command.run()
+fn main() -> Result<ExitCode> {
+    // The comparison's suite starts this binary under the engine's name.
+    if compare::wrapper::is_called() {
+        return Ok(compare::wrapper::main());
+    }
+    Cli::parse().command.run().map(|()| ExitCode::SUCCESS)
 }
 
 /// Returns the workspace root, one level above the xtask crate.
@@ -74,6 +80,15 @@ enum Command {
 
     /// Check the vendored Loom specification against its pin.
     SpecPin,
+
+    /// Run sdlc-manager's suite on two engines and say for each word whether its
+    /// runs do the same on both.
+    Compare(compare::Options),
+
+    /// Try to leave the fence that `compare` puts around the suite, which starts
+    /// this before any test.
+    #[command(name = compare::TRIAL, hide = true)]
+    TryTheFence,
 }
 
 impl Command {
@@ -84,6 +99,8 @@ impl Command {
             Self::Advisories => tasks::advisories(),
             Self::VendorSpec { checkout } => vendor::vendor_spec(checkout),
             Self::SpecPin => vendor::check_pin(),
+            Self::Compare(options) => compare::compare(&options),
+            Self::TryTheFence => compare::try_from_behind(),
         }
     }
 }
@@ -193,8 +210,10 @@ mod tests {
     }
 
     // Every subcommand is implemented, so no test asserts otherwise. Each is
-    // covered where it lives: `test-release` and `ci` in `tasks`, `vendor-spec` and `spec-pin` in `vendor`. A test here that called `Command::Ci.run()` would spawn
-    // the whole pipeline, including a nested `cargo test`.
+    // covered where it lives: `test-release` and `ci` in `tasks`, `vendor-spec` and
+    // `spec-pin` in `vendor`, `compare` in `compare` and in tests/compare.rs. A test
+    // here that called `Command::Ci.run()` would spawn the whole pipeline, including
+    // a nested `cargo test`.
 
     #[test]
     fn cli_parses_each_subcommand() {
@@ -207,6 +226,10 @@ mod tests {
         assert!(Cli::try_parse_from(["xtask", "spec-pin"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "vendor-spec"]).is_ok());
         assert!(Cli::try_parse_from(["xtask", "vendor-spec", "--checkout", "../spec"]).is_ok());
+        assert!(Cli::try_parse_from(["xtask", "compare"]).is_ok());
+        let all = "xtask compare --sdlc-manager suite --home home --engine one --engine other \
+                   --word close --word merge";
+        assert!(Cli::try_parse_from(all.split_whitespace()).is_ok());
     }
 
     #[test]

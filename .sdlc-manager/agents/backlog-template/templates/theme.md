@@ -9,7 +9,7 @@ authors: your-tracker-username
 ## Context
 
 - owner: technical program manager
-- horizon: 2026-W43..2027-W26
+- horizon: 2026-10-19..2027-07-04
 - architecture:
   1. grader
 

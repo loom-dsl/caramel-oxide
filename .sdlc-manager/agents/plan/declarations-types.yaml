@@ -39,7 +39,7 @@ types:
       required: [version, tag, items, milestone, issue, system, control, ref, artifact]
       properties:
         version:
-          description: 'The release''s version, such as 01.2.'
+          description: 'The release''s version, such as 01.2, or its last day, such as 2026-12-15, where sprints are named by date.'
           type: string
         tag:
           description: 'The tag that publishes the plan.'

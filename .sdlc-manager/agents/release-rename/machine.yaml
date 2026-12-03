@@ -1,0 +1,104 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: release-rename
+purpose: |-
+  Rename a release already planned or released (GH-399), everywhere the
+  words wrote its name: the road map, its milestone in every registered
+  repository, the titles and markers of its Sprint, Sprint Goal, and
+  sprint-end issues, and its sprint-end summary. Use when a program turns
+  to naming its sprints by date and its numbered releases should take
+  their last days' names too, or when a sprint's last day changes while it
+  runs, whose issues plan-push then dates.
+
+  Run it in an issue's worktree of the system repository. The request's
+  version names the release, 02.0, and its name the new one; left empty, it
+  is the last day of the release's period, its milestone's due date, where
+  control/policy.yaml names sprints by date. There a milestone due on
+  another day than the new name takes that day. The run is dry: it lists each
+  change and writes nothing. With apply "true" it writes them, GitHub's
+  first and then the checkout's, which the issue's commit and merge land; a
+  run that stops on the way is finished by the same request. What it leaves
+  is listed as well: a member's own sprint-end summary, renamed by an issue
+  of that repository, and each line of docs/ that still names the release in
+  prose. The events in the issues' comments and the corpus tags hold the
+  name they were written with.
+configuration:
+  machine: plugin/agents/release-rename/machine.yaml
+  tools: plugin/agents/release-rename/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- Nothing is written unless the request's apply is true
+- What is already renamed is left as it is, so a second run changes nothing
+lifecycle: |-
+  1. Idle → Request (Seed): rename_request reads the release, its new name, and whether to apply
+  2. Request → Control (RequestRead): read_control reads the program's sprint, its system repository, and its registered repositories
+  3. Control → Facts (ControlRead): rename_facts reads the road map, each repository's milestones and issues, and the summary, and lists each change
+  4. Facts → Report (Listed): a dry run reports the changes
+  5. Facts → Apply (Planned): rename_apply writes the milestones, the issues, and then the checkout's files
+  6. Apply → Report (Renamed): rename_report reports what was renamed
+  7. Report → Done (Reported)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 16m
+  max_iterations: 14
+states:
+- {name: Idle, meaning: Initial state before the first word.}
+- {name: Request, meaning: rename_request reads the run's request.}
+- {name: Control, meaning: read_control reads the control files and the subsystem SRDs.}
+- {name: Facts, meaning: rename_facts lists each change.}
+- {name: Apply, meaning: rename_apply writes the changes.}
+- {name: Report, meaning: rename_report reports the changes and what is left.}
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. The changes are listed, and written where the request's apply
+    is true; the report's apply says which.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. Nothing was written: the request, the control files, the road
+    map, or what GitHub holds is not one the release can be renamed from,
+    and the signal that ended the run names why.
+- name: Partial
+  run_status: failed
+  meaning: Terminal. GitHub refused a write; the same request renames the rest.
+- {name: Failed, run_status: failed, meaning: Terminal. An infrastructure error outside the words' refusals.}
+terminal_states:
+- Done
+- Refused
+- Partial
+- Failed
+signals:
+- {name: Seed, trigger: Loop initialization.}
+- {name: RequestRead, trigger: The request names the release.}
+- {name: RequestRefused, trigger: 'The request names no release, or a new name no file can take.'}
+- {name: ControlRead, trigger: The control files and subsystem SRDs are read.}
+- {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
+- {name: Listed, trigger: The changes are listed and the run is dry.}
+- {name: Planned, trigger: The changes are listed and the request applies them.}
+- {name: RenameRefused, trigger: 'The road map holds no such release, the new name is taken or not known, or GitHub could not be read.'}
+- {name: Renamed, trigger: Every change is written.}
+- {name: RenameStopped, trigger: GitHub refused a write.}
+- {name: Reported, trigger: The report is written.}
+- {name: CommandError, trigger: Infrastructure-level error.}
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: rename_request, label: request}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Control, signal: ControlRead, next: Facts, action: rename_facts, label: rename}
+- {state: Control, signal: ControlRefused, next: Refused}
+- {state: Control, signal: CommandError, next: Failed}
+- {state: Facts, signal: Listed, next: Report, action: rename_report, summary: true}
+- {state: Facts, signal: Planned, next: Apply, action: rename_apply}
+- {state: Facts, signal: RenameRefused, next: Refused}
+- {state: Facts, signal: CommandError, next: Failed}
+- {state: Apply, signal: Renamed, next: Report, action: rename_report, summary: true}
+- {state: Apply, signal: RenameStopped, next: Partial}
+- {state: Apply, signal: CommandError, next: Failed}
+- {state: Report, signal: Reported, next: Done}
+- {state: Report, signal: CommandError, next: Failed}

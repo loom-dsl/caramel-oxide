@@ -18,7 +18,7 @@ properties:
     description: The tracker username of the person the report is about; it matches the file name.
     $ref: common.schema.yaml#/$defs/name
   sprint:
-    description: The week the report covers, named for the ISO week its first day is in; it matches the file name.
+    description: The week the report covers, named for the ISO week its first day is in, or for its last day where sprints are named by date; it matches the file name.
     $ref: common.schema.yaml#/$defs/week
   components:
     description: Every component an entry of Work or Blockers names, sorted, without repeats.

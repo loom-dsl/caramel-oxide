@@ -45,18 +45,20 @@ tools:
         tag=
         if git rev-parse --is-inside-work-tree > /dev/null 2>&1 && [ -f docs/road-map.yaml ]; then
           yq -o=json -I=0 '.' docs/road-map.yaml > "$work/road.json"
-          jq -r '.releases[]? | select(.status == "released" and (.release.publication.tag // "") != "") | [(.version | tostring), (.release.publication.tag | tostring)] | @tsv' "$work/road.json" > "$work/released.tsv"
-          while IFS="$(printf '\t')" read -r version t; do
+          jq -r '.releases[]? | select(.status == "released" and (.release.publication.tag // "") != "") | .release.publication.tag | tostring' "$work/road.json" > "$work/released"
+          while IFS= read -r t; do
             git rev-parse --verify -q "$t^{commit}" > /dev/null 2>&1 || continue
             if git cat-file -e "$t:docs/road-map.yaml" 2> /dev/null; then
               git show "$t:docs/road-map.yaml" | yq -o=json -I=0 '.' > "$work/then" 2> /dev/null || echo '{}' > "$work/then"
-              if jq -e --arg v "$version" --arg t "$t" 'first(.releases[]? | select((.version | tostring) == $v)) // null
-                  | . != null and (.release.publication.tag // "" | tostring) == $t and (.status // "") != "released"' "$work/then" > /dev/null; then
+              # The release is found there by its tag, since it may have been
+              # renamed since then (GH-399).
+              if jq -e --arg t "$t" 'first(.releases[]? | select((.release.publication.tag // "" | tostring) == $t)) // null
+                  | . != null and (.status // "") != "released"' "$work/then" > /dev/null; then
                 continue
               fi
             fi
             tag=$t
-          done < "$work/released.tsv"
+          done < "$work/released"
         fi
         # ARCHITECTURE is docs/ARCHITECTURE.md, else docs/ARCHITECTURE.yaml
         # (st007, ARCHITECTURE decision 17).
@@ -256,8 +258,16 @@ tools:
             else
               ("Release \($q.version) delivers \($pick.place | join(", ")), on milestone \($milestone), tagged \($q.tag).") as $proves
               | ($road.releases // []) as $releases
-              | ([$releases | to_entries[] | select((.value.version | text) == $q.version) | .key] | first // null) as $at
-              | (if $at == null then null else $releases[$at] end) as $old
+              | ([$releases | to_entries[] | select((.value.version | text) == $q.version) | .key] | first // null) as $same
+              # Named by date, a release takes the place of the last one when
+              # that is numbered and nothing is planned in it, as init lays the
+              # first one down (GH-399).
+              | (if $same == null and $r.naming == "date" and ($releases | length) > 0
+                    and ($releases[-1] | (.deliverables // [] | length) == 0 and (.release.publication.tag | text) == "" and (.version | text | test("^[0-9]+[.][0-9]+$")))
+                 then ($releases | length) - 1 else $same end) as $at
+              | (if $at == null then null else $releases[$at] end) as $listed
+              | (if $same == $at then $listed
+                 else $listed + {version: $q.version} | .name = (.name | text | if . == "Release \($listed.version)" then "Release \($q.version)" else . end) end) as $old
               | ($old.release.publication.tag | text) as $old_tag
               | (if $old == null then $proves
                  else ($old.description | text)

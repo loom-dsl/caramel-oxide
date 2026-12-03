@@ -77,13 +77,16 @@ def tree_page($nodes):
     end;
 
 # sprints(facts): the program's sprints, one per release with a sprint
-# (sprintsOf).
+# (sprintsOf), each titled by its weeks and release, or, named by date, by its
+# last day, with the release of one that is named otherwise (GH-399).
 def sprint_weeks($start; $end; $sprint):
   ({start: $start, end: $end} | period_weeks($sprint)) as $w
   | ($w.from | split("-W")) as $s | ($w.to | split("-W")) as $e
   | if $sprint.set and $s == $e then "W\($s[1])"
     elif $s[0] == $e[0] then "W\($s[1])–\($e[1])" else "\($s[0])-W\($s[1])–\($e[0])-W\($e[1])" end;
-def sprints($f): [$f.releases[] | select(.sprint != null and (.sprint.start // "") != "" and (.sprint.end // "") != "") | {release: ., page: ("sprints/" + .version + ".md"), title: ("Sprint " + sprint_weeks(.sprint.start; .sprint.end; $f | program_sprint) + ", release " + .version)}];
+def sprints($f): [$f.releases[] | select(.sprint != null and (.sprint.start // "") != "" and (.sprint.end // "") != "") | {release: ., page: ("sprints/" + .version + ".md"), title: (($f | program_sprint) as $sprint
+  | if $sprint.naming == "date" then "Sprint " + .sprint.end + (if .version == .sprint.end then "" else ", release " + .version end)
+    else "Sprint " + sprint_weeks(.sprint.start; .sprint.end; $sprint) + ", release " + .version end)}];
 
 def points_cell: if .points == 0 then "" else "\(.points_done) of \(.points)" end;
 def span_cell: if . == null then "" else "\(.start) to \(.end // "")" end;

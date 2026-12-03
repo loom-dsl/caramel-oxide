@@ -379,7 +379,9 @@ tools:
         # The program's sprint (control/policy.yaml, GH-351): its length in
         # days, a whole number of weeks, and the days from Monday to the
         # weekday it and each week start on; three weeks from Monday without one.
+        # Named by date, a release is named for its sprint's last day (GH-399).
         (($ARGS.positional[3] // "{}" | fromjson).sprint // {length_days: 21, start_offset: 0}) as $sprint
+        | ($sprint.naming == "date") as $by_date
         # The first day of a day's week, or with after the first such day on or after it.
         | def week_start($after): . as $d | ((($d | wday) + 13 - $sprint.start_offset) % 7) as $back
           | if $after and $back > 0 then $d + (7 - $back) * 86400 else $d - $back * 86400 end;
@@ -397,10 +399,12 @@ tools:
           | if . == null or .w < 1 or .w > weeks_in(.y) then null else . end;
         # The program's week named for an ISO week, the one its first day is in.
         def named_week($y; $w): week_monday($y; $w) + $sprint.start_offset * 86400;
-        # A milestone named for its weeks, 2026-W43..W45 (timeline.ParseWeekRange).
+        # A milestone named for its sprint's last day, 2026-12-08, or for its
+        # weeks, 2026-W43..W45 (timeline.ParseWeekRange).
         def week_range:
           trim as $s
-          | ($s | split("..")) as $parts
+          | if ($s | is_date) and ($s | try day catch null) != null then {end: ($s | day)} else
+          ($s | split("..")) as $parts
           | (if $s == "" then null else ($parts[0] | parse_week(0)) end) as $a
           | if $a == null then null
             elif ($parts | length) == 1 then {start: named_week($a.y; $a.w), end: (named_week($a.y; $a.w) + 6 * 86400 | last_workday)}
@@ -410,7 +414,7 @@ tools:
                 else (if ($last | contains("-W") | not) and $b.w < $a.w then {y: ($b.y + 1), w: $b.w} else $b end) as $b
                   | if $b.w > weeks_in($b.y) then null
                     else {start: named_week($a.y; $a.w), end: (named_week($b.y; $b.w) + 6 * 86400 | last_workday)}
-                    | if .end < .start then null else . end end end end;
+                    | if .end < .start then null else . end end end end end;
         # The road map's next minor version: 01.1 is followed by 01.2, and an empty one starts at 01.0.
         def next_version:
           if test("\\.") then
@@ -458,7 +462,10 @@ tools:
         | [$open[] | select((.missing | length) > 0)] as $held
         # Slipped first, then by due date, an item with none last, else as written (srd031 R3.1).
         | ([$open[] | select((.missing | length) == 0)] | sort_by([(if .slipped then 0 else 1 end), (if .due == "" then 1 else 0 end), .due])) as $items
-        | (if $n > 0 and ($releases[-1] | (.objectives | length) == 0 and .tag == "") then
+        # The last release when it is listed with nothing planned, the next number after the last planned one, or,
+        # named by date, the next sprint's last day, which is known below (GH-399).
+        | ($n > 0 and ($releases[-1] | (.objectives | length) == 0 and .tag == "")) as $listed
+        | (if $listed then
              {version: $releases[-1].version, latest: (if $n > 1 then $releases[-2].version else "" end)}
            else (if $n > 0 then $releases[-1].version else "" end) as $l | {latest: $l, version: ($l | next_version)} end) as $v
         # The next period's last day: the sprint's length from the first start weekday after the latest milestone,
@@ -474,7 +481,9 @@ tools:
              first($items[] | select(.placed == "" and (.due | is_date)) | (.due | try day catch null) as $d
                    | select($d != null and ($d | period_start | period_end) == $d and $d >= $today and ($d | period_start) <= $s.start) | .due) // null
            else null end) as $due_end
-        | ($due_end // ($s.start | period_end | ymd)) as $end_date
+        # A release listed by date ends on its name, and one to be named takes its end's.
+        | (if $by_date and $listed and ($v.version | is_date) then $v.version else $due_end // ($s.start | period_end | ymd) end) as $end_date
+        | (if $by_date then $v | .version = $end_date else $v end) as $v
         | ([$latest.candidates[]? | select(.bump == "minor" or .bump == "date") | .tag | text] | last // "") as $tag
         # A team's sprint is the system's period: its release is the system's open one (srd031 R6.4, GH-141).
         | (if $c.team then
@@ -509,6 +518,7 @@ tools:
             + (if ($held | length) > 0 then {without_evidence: [$held[] | item_json]} else {} end)
             + (if $backlog != null then {backlog: $backlog} else {} end)),
            agreed: [$all[].id]}
+          + (if $by_date then {naming: "date"} else {} end)
       - --args
     stdin_source: $from(corpus).$
     argv:

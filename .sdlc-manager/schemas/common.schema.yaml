@@ -49,9 +49,13 @@ $defs:
     description: A hierarchy document's status (design.md status_values).
     enum: [to_be_agreed, agreed, retired]
   horizon:
-    description: The ISO weeks a theme, initiative, or epic spans, first..last.
+    description: >-
+      What a theme, initiative, or epic spans, first..last, each a day,
+      YYYY-MM-DD, or an ISO week, YYYY-Www. Where control/policy.yaml names
+      sprints by date, a first day that one closes on names that sprint, and
+      the horizon starts with it (GH-399).
     type: string
-    pattern: '^[0-9]{4}-W[0-9]{2}\.\.[0-9]{4}-W[0-9]{2}$'
+    pattern: '^[0-9]{4}-(W[0-9]{2}|[0-9]{2}-[0-9]{2})\.\.[0-9]{4}-(W[0-9]{2}|[0-9]{2}-[0-9]{2})$'
   goals:
     description: The goals, G1, G2, G3, each a one-entry map from its id to its text.
     type: array
@@ -181,9 +185,12 @@ $defs:
     type: string
     pattern: '^#[0-9a-fA-F]{6}$'
   week:
-    description: An ISO week, YYYY-Www.
+    description: >-
+      One of the program's weeks, named for the ISO week its first day is in,
+      YYYY-Www, or for its last day, YYYY-MM-DD, where control/policy.yaml
+      names sprints by date (GH-399).
     type: string
-    pattern: '^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$'
+    pattern: '^[0-9]{4}-(W(0[1-9]|[1-4][0-9]|5[0-3])|(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]))$'
   issue_reference:
     description: An issue by its project and number, project#iid.
     type: string

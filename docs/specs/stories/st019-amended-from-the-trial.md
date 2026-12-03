@@ -17,6 +17,8 @@ authors: petar-djukic
 - so_that: "nobody builds on an assumption that the trial refuted"
 - points: 2
 - rank: 19
+- blocked_by:
+  1. st013-the-trial-report
 - depends_on:
   1. st014-the-architecture-names-the-runner
   1. st015-the-workflow-runner-spec
@@ -31,7 +33,7 @@ authors: petar-djukic
 
 st014 to st018 are written from reading alone, and each document lists what it assumes that nothing has tested. The trial that tpm's ep003-ows-rs-trial plans runs ows-rs and two agents on a cluster, and ends in a report, docs/engineering/eng03-the-ows-rs-trial.md.
 
-This story waits for that report. mesh-intelligence/caramel-oxide#156 drafts the trial's stories, and the last of them, st013-the-trial-report, brings it. The link is not in this story's context because st013 is not on main yet.
+This story waits for that report, which st013-the-trial-report brings.
 
 <!-- field: goals -->
 ## Goals

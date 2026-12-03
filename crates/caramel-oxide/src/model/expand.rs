@@ -10,8 +10,8 @@
 //! fragment declares names its types as it does where it was written.
 //!
 //! Loom 2.0 gives an expand entry its keynames and says nothing of what it
-//! makes. Each rule here is agent-kernel's, read from what it accepts and
-//! refuses when it runs over caramel-oxide#194's probes:
+//! makes (loom-specification#84). Each rule here is agent-kernel's, read from
+//! what it accepts and refuses when it runs over caramel-oxide#194's probes:
 //!
 //! - An `as` prefix is joined to a name by an underscore. In a
 //!   rest-definition it covers the fragment's profiles, clients, and servers,

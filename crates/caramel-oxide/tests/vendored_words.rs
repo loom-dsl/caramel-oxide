@@ -59,7 +59,7 @@ const UNNAMED: [&str; 19] = [
 ];
 
 /// The issue each unnamed template's finding belongs to.
-const UNNAMED_ISSUE: &str = "mesh-intelligence/sdlc-manager#TBD-template-names";
+const UNNAMED_ISSUE: &str = "mesh-intelligence/sdlc-manager#420";
 
 /// Every other finding that stands: its statement, file under .sdlc-manager,
 /// and node path, and the issue it belongs to.
@@ -68,25 +68,25 @@ const STANDING: [(&str, &str, &str, &str); 4] = [
         "R-MODEL-005",
         "agents/release/machine.yaml",
         "/compose/2",
-        "mesh-intelligence/sdlc-manager#TBD-gate-failed",
+        "mesh-intelligence/sdlc-manager#421",
     ),
     (
         "R-MODEL-005",
         "agents/release-gate/machine.yaml",
         "/compose/1",
-        "mesh-intelligence/sdlc-manager#TBD-gate-failed",
+        "mesh-intelligence/sdlc-manager#421",
     ),
     (
         "R-TOOL-001",
         "units/plan-write.yaml",
         "/tools/2/signature/emits/0/message",
-        "mesh-intelligence/sdlc-manager#TBD-plan-write-import",
+        "mesh-intelligence/sdlc-manager#422",
     ),
     (
         "R-TOOL-001",
         "units/plan-write.yaml",
         "/tools/2/signature/emits/1/message",
-        "mesh-intelligence/sdlc-manager#TBD-plan-write-import",
+        "mesh-intelligence/sdlc-manager#422",
     ),
 ];
 

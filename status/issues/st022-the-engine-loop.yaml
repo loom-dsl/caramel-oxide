@@ -22,4 +22,5 @@ issues:
     title: The machines of pop and merge run from scripted results
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

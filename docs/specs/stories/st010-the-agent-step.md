@@ -51,7 +51,7 @@ The crate registers the function `agent` through ows-rs's builder. Its arguments
 <!-- req: R1.2 -->
 ### R1.2
 
-The runner serves an endpoint at the path an agent's output channel posts to, and takes a reply of three fields: the item's id, the agent's terminal state, and its output. The function's result is the terminal state and the output. The runner keeps a reply whose id no step waits for until a step asks for it, takes the first reply for an id, and logs each later one (ep003 R2.1).
+The runner serves an endpoint at the path an agent's output channel posts to, and takes a reply of three fields: the item's id, the agent's terminal state, and its output. The function's result is the terminal state and the output. Steps of several instances may wait at once, and each gets only the reply that carries its own id. The runner keeps a reply whose id no step waits for until a step asks for it, takes the first reply for an id, and logs each later one (ep003 R2.1).
 
 <!-- req: R1.3 -->
 ### R1.3
@@ -96,6 +96,7 @@ On one host, a document calls `agent` against a stub intake, and its `switch` ta
 
 - the crate's tests with a stub that answers 202 and replies later, in the container (R1.1, R1.2)
 - a test whose stub replies before it answers the post (R1.1)
+- a test of two instances that wait at once, whose stub replies to the second first (R1.2)
 - the five-minute test, which the script runs by name since it is too long for every run (R1.5)
 
 <!-- field: applicability -->

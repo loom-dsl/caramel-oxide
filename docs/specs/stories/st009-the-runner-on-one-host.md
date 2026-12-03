@@ -72,6 +72,7 @@ The trial's notes record what each fact of the problem was found to be when run.
 
 - A change to ows-rs, or a copy of it in this repository.
 - The agent step, which st010-the-agent-step brings, and anything on Kubernetes.
+- A runner that stays up and takes requests. This command runs one document on one host and is the trial's first step, and st012-two-agents-on-kind runs the same crate as a service on the cluster.
 - A store fit for production, which tpm's ep004-workflows-around-agents specifies.
 - Any part of caramel-oxide's engine. The crate uses none of it, and a session that builds the trial does not write the engine, since the trial reads air-apparent's operator and the engine is built from loom-specification alone.
 

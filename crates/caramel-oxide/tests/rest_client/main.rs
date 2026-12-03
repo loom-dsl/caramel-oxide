@@ -1,0 +1,207 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The core's REST client beside agent-kernel's, over each operation of the
+//! vendored .sdlc-manager/units/github.yaml (srd024-the-tool-kinds R5).
+//!
+//! [`cases`](mod@cases) holds what each step reads and how its server answers, and
+//! recorded.json what agent-kernel sent and how the step ended. The tests hold
+//! the core to the record and run no program. Another release of sdlc-manager or
+//! agent-kernel, or another case, needs another record:
+//!
+//! ```text
+//! cargo test -p caramel-oxide --test rest_client -- --ignored record
+//! ```
+
+mod agent_kernel;
+mod cases;
+mod documents;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::time::Duration;
+
+use caramel_oxide::engine::json::{self, Value};
+use caramel_oxide::engine::log::{Decided, StepLog};
+use caramel_oxide::engine::rest::{Network, Redirects, RestAnswer, RestEnd, RestRequest, RestTool};
+
+use cases::{Case, Reply, cases, origin};
+use documents::{agent, config, operations, vendored};
+
+/// What agent-kernel did in each case, by the case's name.
+const RECORD: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/rest_client/recorded.json"
+);
+
+/// How many operations the vendored unit has, so one that reads as empty is no
+/// pass.
+const OPERATIONS: usize = 26;
+
+/// A field every entry of the record has, and null where there is nothing.
+const SENT: &str = "sent";
+
+#[test]
+fn the_core_builds_each_request_that_agent_kernel_sends() {
+    let recorded = recorded();
+    let mut problems = Vec::new();
+    for case in cases() {
+        let request = tool(&case).request(&log(&case));
+        // Without a credential agent-kernel sends nothing, and the host has to
+        // see that.
+        let request = request.ok().filter(|_| !case.credential.is_empty());
+        let built = request.map_or(Value::Null, |request| sent(&case, &request));
+        let want = &recorded[&case.name][SENT];
+        if built != *want {
+            problems.push(format!("{}: {built}\n  agent-kernel: {want}", case.name));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn each_end_gives_the_signal_and_the_output_of_agent_kernel() {
+    let recorded = recorded();
+    let mut problems = Vec::new();
+    for case in cases() {
+        let want = &recorded[&case.name];
+        let (tool, log) = (tool(&case), log(&case));
+        let decided = match tool.request(&log) {
+            Ok(request) => tool.decide(&log, end(&case, &request, want)),
+            Err(decided) => decided,
+        };
+        let got = ended(&decided);
+        for (field, value) in [("signal", got.0), ("output", got.1)] {
+            if want[field] != value {
+                let want = &want[field];
+                problems.push(format!("{}: {value}\n  agent-kernel: {want}", case.name));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn every_operation_is_built_as_it_is_vendored_and_has_a_usual_and_an_awkward_case() {
+    let operations = operations();
+    assert_eq!(operations.len(), OPERATIONS);
+    let cases = cases();
+    for name in operations.keys() {
+        let agent = agent(&vendored(), name);
+        let tool = RestTool::new("g", &config(name), &agent.rest);
+        let request = tool.expect("a tool").request(&log(&cases[0]));
+        let request = request.expect("a request");
+        assert!(request.url.starts_with("https://api.github.com/"), "{name}");
+        assert_eq!(request.credential.as_deref(), Some("GH_TOKEN"), "{name}");
+        let network = Network {
+            schemes: vec!["https".to_owned()],
+            hosts: vec!["api.github.com".to_owned()],
+            ports: vec![443],
+        };
+        assert_eq!(request.network, network, "{name}");
+        assert_eq!(request.redirects, Redirects::SameHost { requests: 3 });
+        assert_eq!(request.timeout, Duration::from_secs(30));
+        assert_eq!(request.max_response_bytes, 8_388_608);
+        let its = cases.iter().filter(|case| case.operation == *name);
+        assert!(its.count() >= 2, "{name} has its cases");
+    }
+}
+
+#[test]
+#[ignore = "runs agent-kernel, and writes recorded.json"]
+fn record() {
+    let recorded: Vec<String> = agent_kernel::run(&cases())
+        .iter()
+        .map(|(name, entry)| format!("{}: {}", json::quoted(name), json::json(entry)))
+        .collect();
+    fs::write(RECORD, format!("{{\n{}\n}}\n", recorded.join(",\n")))
+        .expect("the record is written");
+}
+
+fn recorded() -> BTreeMap<String, Value> {
+    let text = fs::read(RECORD).expect("there is a record");
+    let record = json::parse(text).expect("the record is JSON");
+    let Value::Object(entries) = record else {
+        panic!("the record is an object");
+    };
+    let entries: BTreeMap<String, Value> = entries.into_iter().collect();
+    let names: Vec<String> = cases().into_iter().map(|case| case.name).collect();
+    for name in &names {
+        assert!(entries.contains_key(name), "{name} is not recorded");
+    }
+    assert_eq!(entries.len(), names.len(), "each entry has its case");
+    entries
+}
+
+fn tool(case: &Case) -> RestTool {
+    let agent = agent(&case.definition(), &case.operation);
+    let tool = RestTool::new("g", &config(&case.operation), &agent.rest);
+    tool.unwrap_or_else(|error| panic!("{}: {error}", case.name))
+}
+
+fn log(case: &Case) -> StepLog {
+    StepLog::new(Some(case.request.as_bytes()))
+}
+
+/// Returns a request as the record holds what was sent: with the credential
+/// that a host adds, and without the headers that are a program's own.
+fn sent(case: &Case, request: &RestRequest) -> Value {
+    let target = request.url.strip_prefix(&origin());
+    let mut headers: BTreeMap<String, String> = request
+        .headers
+        .iter()
+        .map(|(name, value)| (name.to_ascii_lowercase(), value.clone()))
+        .collect();
+    if request.credential.is_some() {
+        let value = format!("Bearer {}", case.credential);
+        headers.insert("authorization".to_owned(), value);
+    }
+    let body = request.body.as_deref().map(json::text);
+    Value::from_iter([
+        ("method", Value::from(request.method.as_str())),
+        ("target", target.expect("a URL of the client").into()),
+        ("headers", headers.into_iter().collect()),
+        ("body", body.map_or(Value::Null, Value::from)),
+    ])
+}
+
+/// Does what a host does with a request, up to the words that are its own,
+/// which are agent-kernel's here.
+fn end(case: &Case, request: &RestRequest, recorded: &Value) -> RestEnd {
+    if case.credential.is_empty() {
+        return RestEnd::NoCredential;
+    }
+    let reason = || {
+        let output = recorded["output"].as_str().and_then(json::parse);
+        let message = output.and_then(|output| output["message"].as_str().map(str::to_owned));
+        message.expect("a reason")
+    };
+    match &case.reply {
+        Reply::Nothing => RestEnd::NoAnswer { reason: reason() },
+        Reply::Half => RestEnd::BrokenAnswer { reason: reason() },
+        Reply::Answer { body, .. } if body.len() > request.max_response_bytes => RestEnd::TooLong,
+        Reply::Answer {
+            status,
+            headers,
+            body,
+        } => RestEnd::Answered(RestAnswer {
+            status: *status,
+            headers: cases::headers(*status, headers, body),
+            body: body.clone(),
+        }),
+        Reply::Redirect { scheme, host, port } => RestEnd::Denied {
+            url: cases::location(scheme, host, *port),
+            denied: request
+                .network
+                .permits(scheme, host, *port)
+                .expect_err("a redirect to elsewhere"),
+        },
+    }
+}
+
+/// Returns the signal and the output of a step, as the record holds them.
+fn ended(decided: &Decided) -> (Value, Value) {
+    assert_eq!(decided.reason, None, "the output says why");
+    let signal = decided.signal.as_deref().unwrap_or("CommandError");
+    (signal.into(), json::text(&decided.output).into())
+}

@@ -90,7 +90,8 @@ impl FanOut {
         if !text.is_empty() {
             let _ = write!(out, r#","output":{}"#, json::quoted(&text));
         }
-        if let Some(error) = &decided.error {
+        // A child that failed has no `error` (srd023-the-run R6.5).
+        if let (None, Some(error)) = (&decided.signal, &decided.error) {
             let _ = write!(out, r#","error":{}"#, json::quoted(error));
         }
         let _ = write!(
@@ -136,6 +137,14 @@ impl ElementAction {
         match self {
             Self::Tool(tool) => Some(*tool),
             Self::Dispatch { .. } => None,
+        }
+    }
+
+    /// Returns every tool that may run for an element.
+    pub(super) fn tools(&self) -> Vec<ToolId> {
+        match self {
+            Self::Tool(tool) => vec![*tool],
+            Self::Dispatch { actions, .. } => actions.values().copied().collect(),
         }
     }
 
@@ -204,6 +213,7 @@ mod tests {
                 Decided::broken(Vec::new(), "gone".to_owned()),
                 r#""error":"gone","#,
             ),
+            (Decided::raised("Done", "").because("gone"), ""),
         ] {
             let mut fan_out = fan_out();
             fan_out.write("{}", "t", "Done", &decided, time);

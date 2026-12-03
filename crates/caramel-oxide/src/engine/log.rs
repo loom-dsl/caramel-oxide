@@ -16,9 +16,10 @@ pub struct Decided {
     /// Whether the tool holds its output to be JSON. A join writes such an
     /// output a second time, as the value it is (srd023-the-run R6.5).
     pub json: bool,
-    /// What went wrong, for `CommandError` alone. It is the output too, unless
-    /// that is what a program wrote, or nothing (srd024-the-tool-kinds R1.9,
-    /// R1.10). It is for a join and for the run's lines on standard error.
+    /// What went wrong, for `CommandError`. It is the output too, unless that
+    /// is what a program wrote, or nothing (srd024-the-tool-kinds R1.9, R1.10).
+    /// It is for a join and for the run's lines on standard error, and for a
+    /// child without an output of its own for those lines alone (R4.5 there).
     pub error: Option<String>,
 }
 
@@ -38,6 +39,15 @@ impl Decided {
         Self {
             json: true,
             ..Self::raised(signal, output)
+        }
+    }
+
+    /// Returns the same end with the reason for it, which the run's reader is
+    /// told when the step has no output.
+    pub(super) fn because(self, reason: impl Into<String>) -> Self {
+        Self {
+            error: Some(reason.into()),
+            ..self
         }
     }
 

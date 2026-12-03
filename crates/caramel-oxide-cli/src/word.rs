@@ -7,17 +7,18 @@
 //! and R2).
 
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::slice;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, anyhow};
 use caramel_oxide::check::{Agent, Checked};
+use caramel_oxide::engine::child::{ChildError, check_children};
 use caramel_oxide::engine::{self, Engine, Finished, LastStep, json};
+use caramel_oxide_host::child::ChildHost;
 use caramel_oxide_host::exec::ExecHost;
 use caramel_oxide_host::{Host, RunError};
 use clap::CommandFactory;
@@ -42,6 +43,10 @@ const VERSION: &str = concat!("caramel-oxide version ", env!("CARGO_PKG_VERSION"
 /// (srd023-the-run R2.3).
 const SHOWN_MAX: usize = 400;
 const CUT: &str = "...";
+
+/// The program's name, which a child is started by when the system does not say
+/// where the program is.
+const PROGRAM: &str = "caramel-oxide";
 
 /// How `caramel-oxide` exits (srd023-the-run R2.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,11 +104,15 @@ pub(crate) fn usage(error: &clap::Error) -> Status {
 /// Returns why no run started.
 fn start(arguments: &Word) -> Result<Status> {
     let profile = given(arguments.profile.as_ref()).context("--profile is required")?;
-    let agent = agent(profile, given(arguments.core_root.as_ref()))?;
+    let core_root = given(arguments.core_root.as_ref());
+    let agent = agent(profile, core_root)?;
     let engine = |agent, request| {
-        Engine::new(agent, request)
-            .map_err(|error| anyhow!(error))
-            .with_context(|| format!("{profile} is refused"))
+        let engine = Engine::new(agent, request).map_err(|error| anyhow!(error));
+        let engine = engine.and_then(|engine| {
+            children(profile, &engine, core_root)?;
+            Ok(engine)
+        });
+        engine.with_context(|| format!("{profile} is refused"))
     };
     if arguments.validate_config {
         engine(agent, None)?;
@@ -114,7 +123,10 @@ fn start(arguments: &Word) -> Result<Status> {
         let path = Path::new(path);
         fs::read(path).with_context(|| format!("cannot read the request {}", path.display()))
     });
-    let host = Host::new(programs(arguments, agent.get()));
+    let programs = programs(arguments, agent.get());
+    let children = ChildHost::new(programs.clone(), child_program(arguments))
+        .with_core_root(core_root.map(PathBuf::from));
+    let host = Host::new(programs, children);
     let engine = engine(agent, request.transpose()?.as_deref())?;
     let record = given(arguments.record.as_ref()).map(|path| RecordFile::create(path.into()));
     let record = record.transpose()?;
@@ -193,16 +205,33 @@ fn failure(last: &LastStep) -> String {
 
 /// Loads and checks the agent of `profile`, whose findings go to standard error
 /// when it is refused (srd023-the-run R2.5).
-fn agent(profile: &String, core_root: Option<&String>) -> Result<Checked<Agent>> {
+fn agent(profile: &str, core_root: Option<&String>) -> Result<Checked<Agent>> {
     let roots = Roots {
         libraries: Vec::new(),
         core_root: core_root.cloned(),
     };
-    let paths = slice::from_ref(profile);
-    verdict::checked(paths, &roots, Format::Text, Stream::Error, report)
+    let paths = [profile.to_owned()];
+    verdict::checked(&paths, &roots, Format::Text, Stream::Error, report)
         .map_err(|_| anyhow!("{profile} is refused"))?
         .agent(profile)
         .with_context(|| format!("{profile} is no agent-profile"))
+}
+
+/// Checks the profile of each child that a run of `engine` would start, and of
+/// each that those would, as that of the run itself (srd024-the-tool-kinds R4.2).
+fn children(profile: &str, engine: &Engine, core_root: Option<&String>) -> Result<()> {
+    let checked = check_children(profile, engine, |child| agent(child, core_root));
+    checked.map_err(|error| match error {
+        ChildError::Profile { error, .. } => error.context("it starts a child"),
+        ChildError::Engine { .. } | ChildError::Cycle(_) => anyhow!("{error}"),
+    })
+}
+
+/// Returns the program that children are started with: the one the command
+/// names, or else its own (srd024-the-tool-kinds R4.1).
+fn child_program(arguments: &Word) -> OsString {
+    let named = given(arguments.child_agent_binary.as_ref()).cloned();
+    named.unwrap_or_else(|| env::current_exe().map_or_else(|_| PROGRAM.into(), PathBuf::into))
 }
 
 /// Returns the host of the run's programs, in the directory that the command

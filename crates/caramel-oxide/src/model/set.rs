@@ -105,6 +105,8 @@ pub struct DocumentSet {
     roots: BTreeMap<String, String>,
     positions: BTreeMap<String, &'static [Kind]>,
     assembled: Assembled,
+    /// What a path that is no reference of the set resolves against.
+    paths: Roots,
 }
 
 /// The exchange that gathers a declaration set.
@@ -127,7 +129,7 @@ pub struct Loading {
 
 /// The directories that paths in a document's library and package forms
 /// resolve against.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Roots {
     /// Library roots by name: the run's overrides first, then the roots
     /// profiles declare, relative to their files.
@@ -245,6 +247,12 @@ impl DocumentSet {
                 Target::Path(path) => Some(path.as_str()),
                 _ => None,
             })
+    }
+
+    /// Returns where the path `written` in `file` leads, as a reference written
+    /// there would, though the set need hold nothing of it.
+    pub(crate) fn resolve(&self, file: &str, written: &str) -> Target {
+        self.paths.resolve(file, &Written::read(written))
     }
 
     /// Reports whether a reference written at `at` leads to no document the
@@ -473,6 +481,7 @@ impl Loading {
             .collect();
         self.set.references.extend(workspaces);
         self.set.roots = self.roots.directories();
+        self.set.paths = self.roots;
         self.set
     }
 
@@ -556,15 +565,15 @@ impl Roots {
     }
 
     /// Returns each library root that has a directory, by name.
-    fn directories(self) -> BTreeMap<String, String> {
-        let declared = self.declared.into_iter().filter_map(|(name, target)| {
+    fn directories(&self) -> BTreeMap<String, String> {
+        let declared = self.declared.iter().filter_map(|(name, target)| {
             let Target::Path(directory) = target else {
                 return None;
             };
-            Some((name, directory))
+            Some((name.clone(), directory.clone()))
         });
         let mut directories: BTreeMap<String, String> = declared.collect();
-        directories.extend(self.overrides);
+        directories.extend(self.overrides.clone());
         directories
     }
 }

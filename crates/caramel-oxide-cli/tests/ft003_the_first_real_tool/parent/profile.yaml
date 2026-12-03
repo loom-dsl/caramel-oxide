@@ -1,0 +1,7 @@
+# A word of one step, which runs the word beside it with its own request.
+kind: agent-profile
+schema_version: 1
+name: one-child
+machine: machine.yaml
+tools: [tools.yaml]
+tool_declarations: [declarations.yaml]

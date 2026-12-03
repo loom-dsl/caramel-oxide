@@ -9,17 +9,18 @@
 //! what Loom has and no word without a model uses, so that nothing a machine
 //! asks for is left out in silence (srd023-the-run R2.5, non-goals).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use thiserror::Error;
 
 use crate::check::{Agent, Types};
 use crate::model::{
-    Action, Budget, Builtin, Failure, ForEach, Located, Machine, Mode, Tool, ToolKind, Transition,
-    TypeDecl,
+    Action, Budget, Builtin, Failure, ForEach, Located, Machine, Mode, SELF_INVOKE, Target, Tool,
+    ToolKind, Transition, TypeDecl,
 };
 
+use super::child::{ChildConfigError, ChildTool};
 use super::compose::{Compose, ComposeConfigError};
 use super::duration;
 use super::exec::{ExecConfigError, ExecTool};
@@ -33,7 +34,6 @@ use EngineError::{Incomplete, Unsupported};
 /// The builtins the engine runs, by their `init`.
 const VALUE_PREDICATE: &str = "value_predicate";
 const COMPOSE: &str = "compose";
-const SELF_INVOKE: &str = "self_invoke";
 const REST_CLIENT_INVOKE: &str = "rest_client_invoke";
 
 /// Why the engine does not run a checked agent. The profile is refused, as one
@@ -63,6 +63,25 @@ pub enum EngineError {
         tool: String,
         /// What is wrong with its `config`.
         error: ComposeConfigError,
+    },
+    /// A `self_invoke` has a `config` that starts no child.
+    #[error("tool {tool}: {error}")]
+    Child {
+        /// The tool.
+        tool: String,
+        /// What is wrong with its `config`.
+        error: ChildConfigError,
+    },
+    /// A tool has a limit of its own that does not end it before the machine's
+    /// does (srd024-the-tool-kinds R4.6).
+    #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
+    Limit {
+        /// The tool.
+        tool: String,
+        /// Its own limit.
+        own: String,
+        /// The machine's.
+        limit: String,
     },
     /// A tool is of a kind the engine does not have.
     #[error("tool {tool} is a builtin {init:?}, which the engine does not have")]
@@ -104,7 +123,7 @@ pub(super) enum Runner {
     /// The core builds a text.
     Compose(Compose),
     /// A host runs a child.
-    Child,
+    Child(ChildTool),
     /// A host sends a request.
     Rest,
 }
@@ -208,7 +227,7 @@ impl Program {
         for (name, tool) in &agent.tools {
             named.insert(name.as_str(), ToolId(tools.len()));
             tools.push(Runnable {
-                runner: runner(&tool.value, &agent.types)?,
+                runner: runner(&tool.value, &agent.types, agent.children.get(name))?,
                 declared: tool.value.clone(),
             });
         }
@@ -222,7 +241,7 @@ impl Program {
         }
         let budget = machine.budget.as_ref().map(|budget| &budget.value);
         let (max_iterations, command_timeout) = limits(budget)?;
-        Ok(Self {
+        let program = Self {
             initial: text(machine.initial_state.as_ref()).ok_or(Incomplete("initial state"))?,
             terminal: terminal(machine)?,
             routes,
@@ -232,6 +251,38 @@ impl Program {
             command_timeout,
             summary_signal: text(machine.summary_signal.as_ref()),
             types: agent.types,
+        };
+        let starts = program.started().next().map(|(tool, _)| tool.to_owned());
+        match starts {
+            Some(tool) if ChildTool::limit() >= command_timeout => Err(EngineError::Limit {
+                tool,
+                own: duration::write(ChildTool::limit()),
+                limit: duration::write(command_timeout),
+            }),
+            _ => Ok(program),
+        }
+    }
+
+    /// Returns the profiles of the children its transitions start. A tool that
+    /// none of them runs starts no child.
+    pub(super) fn children(&self) -> BTreeSet<&str> {
+        self.started().map(|(_, child)| child.profile()).collect()
+    }
+
+    /// Returns each tool that a transition runs and that runs a child, with its
+    /// name.
+    fn started(&self) -> impl Iterator<Item = (&str, &ChildTool)> {
+        let tools = self.routes.iter().flat_map(|route| match &route.runs {
+            Runs::Nothing => Vec::new(),
+            Runs::Tool(tool) => vec![*tool],
+            Runs::Each(each) => each.action.tools(),
+        });
+        tools.filter_map(|tool| match self.tool(tool) {
+            Runnable {
+                declared,
+                runner: Runner::Child(child),
+            } => Some((declared.name.value.as_str(), child)),
+            _ => None,
         })
     }
 
@@ -289,7 +340,11 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
     }
 }
 
-fn runner(tool: &Tool, types: &BTreeMap<String, Located<TypeDecl>>) -> Result<Runner, EngineError> {
+fn runner(
+    tool: &Tool,
+    types: &BTreeMap<String, Located<TypeDecl>>,
+    child: Option<&Target>,
+) -> Result<Runner, EngineError> {
     let name = || tool.name.value.clone();
     let Builtin { init, config } = match &tool.kind {
         Some(ToolKind::Exec(exec)) => {
@@ -320,7 +375,12 @@ fn runner(tool: &Tool, types: &BTreeMap<String, Located<TypeDecl>>) -> Result<Ru
                 tool: name(),
                 error,
             }),
-        SELF_INVOKE => Ok(Runner::Child),
+        SELF_INVOKE => ChildTool::new(&tool.name.value, &config(), child)
+            .map(Runner::Child)
+            .map_err(|error| EngineError::Child {
+                tool: name(),
+                error,
+            }),
         REST_CLIENT_INVOKE => Ok(Runner::Rest),
         init => Err(EngineError::Builtin {
             tool: name(),

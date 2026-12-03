@@ -319,6 +319,45 @@ mod tests {
         );
     }
 
+    /// The crates of the advisories that `.cargo/audit.toml` sets aside, which
+    /// the program that gets a credential must not have
+    /// (st029-writes-to-the-real-github R1.5).
+    const SET_ASIDE: [(&str, &str); 1] = [("RUSTSEC-2024-0449", "unsafe-libyaml")];
+
+    #[test]
+    fn an_advisory_is_set_aside_only_for_a_crate_that_the_engine_lacks() {
+        let root = crate::workspace_root();
+        let settings = fs::read_to_string(root.join(".cargo/audit.toml")).expect("the settings");
+        let ignored: Vec<&str> = settings
+            .lines()
+            .filter(|line| !line.trim_start().starts_with('#'))
+            .flat_map(|line| line.split('"'))
+            .filter(|text| text.starts_with("RUSTSEC-"))
+            .collect();
+        assert_eq!(ignored, SET_ASIDE.map(|(advisory, _)| advisory));
+
+        let tree = |package: &str| {
+            let output = Command::new(env!("CARGO"))
+                .args(["tree", "--locked", "--target", "all", "--prefix", "none"])
+                .args(["--edges", "normal,build", "--package", package])
+                .current_dir(&root)
+                .output()
+                .expect("cargo tree starts");
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8(output.stdout).expect("cargo tree writes UTF-8")
+        };
+        let has = |tree: &str, name: &str| {
+            tree.lines()
+                .any(|line| line.split(' ').next() == Some(name))
+        };
+        let (engine, tasks) = (tree("caramel-oxide-cli"), tree("xtask"));
+        assert!(has(&engine, "caramel-oxide-host"), "{engine}");
+        for (advisory, name) in SET_ASIDE {
+            assert!(!has(&engine, name), "{advisory} holds for the engine");
+            assert!(has(&tasks, name), "{advisory} need not be set aside");
+        }
+    }
+
     #[test]
     fn the_wasm32_smoke_stage_fails_when_its_runner_is_absent() {
         let err = wasm32_smoke_with("definitely-not-wasmtime-xyz")

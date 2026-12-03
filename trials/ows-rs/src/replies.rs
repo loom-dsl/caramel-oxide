@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use serde::Deserialize;
 use serde_json::Value;
@@ -126,14 +126,22 @@ impl Replies {
     }
 }
 
-async fn receive(State(replies): State<Arc<Replies>>, body: Bytes) -> (StatusCode, String) {
+async fn receive(
+    State(replies): State<Arc<Replies>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> (StatusCode, String) {
+    // An agent names its root, as any emitter does (Loom 2.0, R-RUN-007). The
+    // trial takes a reply from any root and says which it was.
+    let root = headers.get("Loom-Root").and_then(|root| root.to_str().ok());
     match serde_json::from_slice::<Reply>(&body) {
         Ok(reply) => {
+            tracing::info!(id = reply.id, root, "a reply came");
             replies.take(reply);
             (StatusCode::ACCEPTED, String::new())
         }
         Err(error) => {
-            tracing::warn!(%error, "a post that is no reply is refused");
+            tracing::warn!(root, %error, "a post that is no reply is refused");
             (StatusCode::BAD_REQUEST, format!("not a reply: {error}\n"))
         }
     }

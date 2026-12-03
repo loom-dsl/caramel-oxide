@@ -7,7 +7,13 @@
 #
 #   kind.sh up         bring up the cluster and the operator
 #   kind.sh lifecycle  create, await, and delete one agent from a document
-#   kind.sh runs ..    move a request through two agents: passing, failing
+#   kind.sh runs ..    move requests through two agents, each run by its name:
+#                      passing     one request, printed
+#                      failing     one request, undone when the printer jams
+#                      concurrent  two requests at once
+#                      deleted     the runner's pod deleted during the print
+#                      missed      the same, with the reply due while it is away
+#                      limits      what the operator does not do for a runner
 #   kind.sh down       delete the cluster
 #
 # AIR_APPARENT names a checkout of air-apparent at the commit below. The
@@ -253,6 +259,50 @@ answered() {
         'jsonpath={.status.containerStatuses[0].state.terminated.message}' | jq . >"$evidence/$name.json"
 }
 
+# Creates an agent <name> of a root, which replies to the runner or to <peer>.
+agent() {
+    local namespace=$1 agents=$2 name=$3 root=$4 channel=$5 peer=${6:-workflow-runner}
+    sed -e "s|AGENT_NAME|$name|" -e "s|AGENT_ROOT|$root|" -e "s|AGENT_CHANNEL|$channel|" \
+        -e "s|peer: workflow-runner|peer: $peer|" \
+        -e "s|RUNTIME_IMAGE|$(staged runtime)|" -e "s|AGENTS_IMAGE|$agents|" kind/agent.yaml |
+        k apply --namespace "$namespace" --filename -
+}
+
+both_agents() {
+    agent "$1" "$2" drafter drafter drafts
+    agent "$1" "$2" printer printer prints
+    k wait agent/drafter agent/printer --namespace "$1" --for condition=Ready --timeout 2m
+}
+
+# Waits until a tool ran with the arguments of a pattern.
+tool_ran() {
+    for _ in $(seq 600); do
+        if k exec workshop --namespace "$1" -- cat /workshop/tools.log 2>/dev/null | grep -q "$2"; then
+            return
+        fi
+        sleep 0.1
+    done
+    fail "no tool ran with $2"
+}
+
+# What the runner and the agents said, in the order of their clocks, which are
+# the one node's.
+timeline() {
+    sed -nE 's|^\[pod/([^/]+)/([^]]+)\] ([^ ]+) (.*)|\3 \1/\2 \4|p' "$1"/*.log |
+        grep -E 'ows-trial: |ows_trial::|deliver|run complete|final machine state|caller' |
+        sed -E 's/ [0-9T:.-]+Z +(INFO|WARN) ows_trial::[a-z]+:/ /' | sort
+}
+
+# Each Job as it was when it was last seen.
+jobs_seen() {
+    jq -rs 'group_by(.object.metadata.name)[] | last
+        | "\(.object.metadata.ownerReferences[0].name) \(.object.metadata.name): \(
+            if (.object.status.succeeded // 0) > 0 then "succeeded"
+            elif any(.object.status.conditions[]?; .type == "Failed") then "failed"
+            else "\(.object.status.active // 0) at work" end
+          ), \(.object.status.failed // 0) attempts failed, last seen \(.type)"' "$1/jobs.json"
+}
+
 # How many Jobs an Agent had, as the watch saw them.
 jobs_of() {
     jq -r --arg agent "$2" 'select(any(.object.metadata.ownerReferences[]; .name == $agent))
@@ -308,10 +358,13 @@ run() {
     k get agents,deployments,services,pods --namespace "$namespace" --output yaml \
         >"$evidence/runner.yaml"
 
-    "run_$name" "$namespace" "$evidence"
+    "run_$name" "$namespace" "$evidence" "$agents"
 
-    k exec workshop --namespace "$namespace" -- sh -c 'cat /workshop/tools.log' >"$evidence/tools.log"
-    k exec workshop --namespace "$namespace" -- sh -c 'cd /workshop/drafts && ls' >"$evidence/drafts.txt"
+    k exec workshop --namespace "$namespace" -- \
+        sh -c 'cat /workshop/tools.log || true' >"$evidence/tools.log"
+    k exec workshop --namespace "$namespace" -- \
+        sh -c 'ls /workshop/drafts || true' >"$evidence/drafts.txt"
+    timeline "$evidence" >"$evidence/timeline.txt"
     "saw_$name" "$evidence"
 
     # Neither Agent is left, nor anything of theirs.
@@ -328,7 +381,7 @@ run() {
     kill $(jobs -p) || true
     wait 2>/dev/null || true
     trap - EXIT
-    echo "$name gave what it should; its evidence is in $evidence"
+    echo "$name is done; its evidence is in $evidence"
 }
 
 run_passing() {
@@ -367,9 +420,129 @@ saw_failing() {
     expect "the drafts there are" "" "$(cat "$1/drafts.txt")"
 }
 
+run_concurrent() {
+    both_agents "$1" "$3"
+    request "$1" one '{text: "one", seconds: "8", there: true}'
+    request "$1" two '{text: "two", seconds: "4", there: true}'
+    answered "$1" "$2" one
+    answered "$1" "$2" two
+    k delete agents drafter printer --namespace "$1"
+}
+
+saw_concurrent() {
+    local name id waited
+    for name in one two; do
+        expect "the output of $name" "*** $(echo "$name" | tr '[:lower:]' '[:upper:]') ***" \
+            "$(jq -r .output.text "$1/$name.json")"
+        id=$(jq -r .id "$1/$name.json")
+        grep -E "(step waits|has its reply) id=\"$id" "$1/timeline.txt" |
+            sed "s/$id/$name/; s/ url=.*//; s/^/    /"
+    done
+    # Both waited for the printer before either had its reply.
+    waited=$(grep -E '(step waits|has its reply) id="[^"]*#print"' "$1/timeline.txt" |
+        sed -E 's/.*(waits|reply) id.*/\1/' | tr '\n' ' ')
+    expect "the printer's waits and replies" "waits waits reply reply " "$waited"
+    expect "the runner's pods" 1 "$(find "$1" -name 'workflow-runner-*.log' | wc -l | tr -d ' ')"
+}
+
+# Deletes the runner's pod while the printer works.
+delete_runner() {
+    tool_ran "$1" 'print HELLO'
+    k delete pod --namespace "$1" --selector "$(runner_label)" --wait=false
+}
+
+runner_label() { echo declarative-agents.meshintelligence.ca/agent=workflow-runner; }
+
+# What became of an instance whose runner was deleted. It is recorded and not
+# expected, but for the instance's end.
+saw_restart() {
+    local id
+    id=$(jq -r .id "$1/caller.json")
+    expect "the instance's output" '{"result":"printed","text":"*** HELLO ***"}' \
+        "$(jq -c .output "$1/caller.json")"
+    {
+        echo "the runner's pods: $(find "$1" -name 'workflow-runner-*.log' | wc -l | tr -d ' ')"
+        echo "times it was drafted: $(ran "$1" "draft write $id")"
+        echo "times it was printed: $(ran "$1" "print HELLO")"
+        jobs_seen "$1"
+        grep -E '^[^ ]+ workflow-runner|run complete|final machine state' "$1/timeline.txt" |
+            sed "s/$id/ID/; s/ url=.*//"
+    } | tee "$1/restart.txt" | sed 's/^/    /'
+}
+
+run_deleted() {
+    request "$1" caller '{text: "hello", seconds: "20"}'
+    delete_runner "$1"
+    answered "$1" "$2" caller
+}
+
+saw_deleted() { saw_restart "$1"; }
+
+run_missed() {
+    both_agents "$1" "$3"
+    request "$1" caller '{text: "hello", seconds: "1", there: true}'
+    delete_runner "$1"
+    answered "$1" "$2" caller
+    # The replies to both items come, one of them after the instance's end.
+    k wait jobs --all --namespace "$1" --for condition=Complete --timeout 2m
+    k delete agents drafter printer --namespace "$1"
+}
+
+saw_missed() { saw_restart "$1"; }
+
+# An Agent's conditions that are not as they should be.
+conditions() {
+    k get agent "$2" --namespace "$1" --output json | jq -r '.status.conditions[]
+        | select((.type == "Ready") != (.status == "True"))
+        | "\(.type)=\(.status) \(.reason): \(.message)"'
+}
+
+# What the operator does where the trial's runner would need something else. It
+# is recorded and not expected.
+run_limits() {
+    local namespace=$1 evidence=$2 agents=$3 job
+    agent "$namespace" "$agents" drafter drafter drafts
+    k wait agent/drafter --namespace "$namespace" --for condition=Ready --timeout 2m
+    {
+        echo "== an item from a root the manifest does not name"
+        k run stranger --namespace "$namespace" --image "$(staged runtime)" --restart Never --command -- \
+            wget -S -O- --header 'Loom-Root: stranger' \
+            --post-data '{"id": "i#draft", "input": {"do": "write", "key": "k", "text": "t"}}' \
+            "http://drafter-drafts.$namespace.svc:8080/channels/drafts"
+        k wait pod/stranger --namespace "$namespace" --for 'jsonpath={.status.phase}=Succeeded'
+        k logs stranger --namespace "$namespace" | grep -E 'HTTP/|item'
+        job=$(k get jobs --namespace "$namespace" --output name)
+        k wait "$job" --namespace "$namespace" --for condition=Failed --timeout 5m
+        sed -n 's/^.*deliver\] [^ ]* //p' "$evidence"/drafter-*.log
+        conditions "$namespace" drafter
+
+        echo "== a second Agent of a root in the namespace"
+        agent "$namespace" "$agents" another-drafter drafter drafts
+        sleep 10
+        conditions "$namespace" another-drafter
+
+        echo "== an Agent whose replies go to a root no Agent has"
+        agent "$namespace" "$agents" printer printer prints nobody
+        sleep 10
+        k get agent printer --namespace "$namespace" --output json |
+            jq -r '.status.conditions[] | "\(.type)=\(.status) \(.reason): \(.message)"'
+
+        echo "== an update of the runner's Agent"
+        k patch agent workflow-runner --namespace "$namespace" --type json --patch \
+            '[{"op": "add", "path": "/spec/env/-", "value": {"name": "UPDATED", "value": "yes"}}]'
+        sleep 60
+        k get pods --namespace "$namespace" --selector "$(runner_label)"
+        k logs --namespace "$namespace" --selector "$(runner_label)" --prefix | grep ows-trial:
+        conditions "$namespace" workflow-runner
+    } >"$evidence/limits.txt" 2>&1
+    k delete agents drafter printer another-drafter --namespace "$namespace"
+}
+
+saw_limits() { sed 's/^/    /' "$1/limits.txt"; }
+
 runs() {
     local name agents service from
-    [ $# != 0 ] || fail "name a run: passing, failing"
+    [ $# != 0 ] || fail "name a run: passing, failing, concurrent, deleted, missed, limits"
     for name in "$@"; do
         [ "$(type -t "run_$name")" = function ] || fail "there is no run $name"
     done

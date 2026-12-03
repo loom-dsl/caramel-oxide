@@ -87,6 +87,7 @@ Document {
                     signal: Some(
                         "ProviderUnauthorized" @ 23:34-23:54 /failures/0/signal,
                     ),
+                    other: [],
                 } @ 23:5-23:55 /failures/0,
                 Answer {
                     status: [
@@ -96,6 +97,7 @@ Document {
                     signal: Some(
                         "ProviderThrottled" @ 24:29-24:46 /failures/1/signal,
                     ),
+                    other: [],
                 } @ 24:5-24:47 /failures/1,
                 Answer {
                     status: [
@@ -108,6 +110,7 @@ Document {
                     signal: Some(
                         "ProviderUnavailable" @ 25:44-25:63 /failures/2/signal,
                     ),
+                    other: [],
                 } @ 25:5-25:64 /failures/2,
             ],
         },

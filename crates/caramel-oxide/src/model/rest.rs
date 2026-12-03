@@ -39,6 +39,7 @@ const OPERATION_KEYS: [&str; 9] = [
     "side_effects",
     "reversibility",
 ];
+const ANSWER_KEYS: [&str; 3] = ["status", "stage", "signal"];
 const SERVER_KEYS: [&str; 3] = ["address", "allow_public_listener", "endpoints"];
 const ENDPOINT_KEYS: [&str; 6] = ["method", "path", "binding", "signal", "request", "response"];
 
@@ -161,6 +162,8 @@ pub struct Answer {
     pub stage: Option<Located<String>>,
     /// The signal raised.
     pub signal: Option<Located<String>>,
+    /// Every other keyname it carries, such as `domain_error_code`, as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// An operation's reversibility.
@@ -428,6 +431,7 @@ fn answer(
         status: reader.integers_at(&entry, "status", statement),
         stage: reader.text_at(&entry, "stage", statement),
         signal: reader.required_text(&entry, "signal", statement, "an answer"),
+        other: entry.others(&ANSWER_KEYS),
     };
     Some(reader.located(node, path, answer))
 }

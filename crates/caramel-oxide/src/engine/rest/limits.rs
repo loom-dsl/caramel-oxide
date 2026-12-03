@@ -103,15 +103,18 @@ impl Limits {
             "network",
         ];
         known(profile, "limits", &fields)?;
-        let time = |field| profile.get(field).and_then(Value::as_str);
-        let timeout = time("timeout").and_then(duration::parse);
+        let time = |value: &Value| value.as_str().and_then(duration::parse);
+        let timeout = profile.get("timeout").and_then(time);
         let timeout = timeout.ok_or(RestConfigError::Field("limits.timeout"))?;
-        let read = time("read_timeout").and_then(duration::parse);
+        let read = match profile.get("read_timeout") {
+            None | Some(Value::Null) => timeout,
+            Some(read) => time(read).ok_or(RestConfigError::Field("limits.read_timeout"))?,
+        };
         Ok(Self {
             network: network(profile.get("network"))?,
             redirects: redirects(profile.get("redirect"))?,
             timeout,
-            longest: read.map_or(timeout, |read| read.max(timeout)),
+            longest: read.max(timeout),
             max_request: positive(profile, "max_request_bytes")
                 .map_err(|()| RestConfigError::Field("limits.max_request_bytes"))?,
             max_response: positive(profile, "max_response_bytes")
@@ -148,7 +151,7 @@ fn network(policy: Option<&Value>) -> Result<Network, RestConfigError> {
 }
 
 fn redirects(rule: Option<&Value>) -> Result<Redirects, RestConfigError> {
-    let Some(rule) = rule else {
+    let Some(rule) = rule.filter(|rule| !rule.is_null()) else {
         return Ok(Redirects::Never);
     };
     known(rule, "limits.redirect", &["mode", "max_redirects"])?;
@@ -182,8 +185,13 @@ mod tests {
         assert_eq!(least.redirects, Redirects::Never);
         assert_eq!(least.max_request, None);
         assert_eq!(least.max_response, 1_048_576);
-        let never = limits(r#"{"timeout":"1s","redirect":{"mode":"none"}}"#);
-        assert_eq!(never, Ok(least));
+        for other in [
+            r#""redirect":{"mode":"none"}"#,
+            r#""redirect":null,"network":null,"read_timeout":null"#,
+        ] {
+            let profile = format!(r#"{{"timeout":"1s",{other}}}"#);
+            assert_eq!(limits(&profile).as_ref(), Ok(&least), "{other}");
+        }
     }
 
     #[test]
@@ -192,6 +200,14 @@ mod tests {
         for (fields, refused) in [
             ("", field("limits.timeout")),
             (r#""timeout":"soon""#, field("limits.timeout")),
+            (
+                r#""timeout":"1s","read_timeout":"soon""#,
+                field("limits.read_timeout"),
+            ),
+            (
+                r#""timeout":"1s","read_timeout":["1s"]"#,
+                field("limits.read_timeout"),
+            ),
             (
                 r#""timeout":"1s","max_request_bytes":0"#,
                 field("limits.max_request_bytes"),
@@ -209,6 +225,18 @@ mod tests {
                 field("limits.redirect.max_redirects"),
             ),
             (
+                r#""timeout":"1s","redirect":["same_host"]"#,
+                field("limits.redirect"),
+            ),
+            (
+                r#""timeout":"1s","network":["elsewhere"]"#,
+                field("limits.network"),
+            ),
+            (
+                r#""timeout":"1s","network":"elsewhere""#,
+                field("limits.network"),
+            ),
+            (
                 r#""timeout":"1s","network":{"ports":["443"]}"#,
                 field("limits.network.ports"),
             ),
@@ -222,6 +250,7 @@ mod tests {
         ] {
             assert_eq!(limits(&format!("{{{fields}}}")), refused, "{fields}");
         }
+        assert_eq!(limits(r#"["timeout"]"#), field("limits"));
     }
 
     #[test]

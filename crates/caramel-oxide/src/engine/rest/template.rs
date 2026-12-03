@@ -79,25 +79,33 @@ impl Part {
         })
     }
 
-    /// Puts the parameters' `values` in their places. A parameter without one
-    /// is null, and what is put in a text is not searched for slots.
-    pub(super) fn fill(&self, values: &BTreeMap<&str, Value>) -> Value {
-        let value = |name: &str| values.get(name).cloned().unwrap_or_default();
+    /// Writes the JSON with the parameters' `values` in their places. A parameter
+    /// without one is null, and what is put in a text is not searched for slots.
+    pub(super) fn json(&self, values: &BTreeMap<&str, Value>) -> String {
+        let value = |name: &str| values.get(name).unwrap_or(&Value::Null);
         match self {
-            Self::Literal(value) => value.clone(),
-            Self::Param(name) => value(name),
+            // A declared whole number keeps its digits, as no value that was read
+            // does.
+            Self::Literal(Value::Number(number)) if !number.is_f64() => number.to_string(),
+            Self::Literal(value) => json::json(value),
+            Self::Param(name) => json::json(value(name)),
             Self::Text(pieces) => {
                 let pieces = pieces.iter().map(|piece| match piece {
                     Piece::Literal(text) => text.clone(),
-                    Piece::Param(name) => shown(&value(name)),
+                    Piece::Param(name) => shown(value(name)),
                 });
-                pieces.collect::<String>().into()
+                json::quoted(&pieces.collect::<String>())
             }
-            Self::List(parts) => parts.iter().map(|part| part.fill(values)).collect(),
-            Self::Object(parts) => parts
-                .iter()
-                .map(|(name, part)| (name.clone(), part.fill(values)))
-                .collect(),
+            Self::List(parts) => {
+                let parts: Vec<String> = parts.iter().map(|part| part.json(values)).collect();
+                format!("[{}]", parts.join(","))
+            }
+            Self::Object(parts) => {
+                let parts = parts.iter();
+                let parts = parts
+                    .map(|(name, part)| format!("{}:{}", json::quoted(name), part.json(values)));
+                format!("{{{}}}", parts.collect::<Vec<_>>().join(","))
+            }
         }
     }
 }
@@ -152,18 +160,19 @@ mod tests {
         json::parse(text).expect("JSON")
     }
 
-    /// Returns the JSON of a body with the parameters `n`, `s`, `z`, and `l`,
-    /// or the name in a slot that is none of them.
+    /// Returns the JSON of a body with the parameters `n`, `s`, `z`, `l`, and
+    /// `i`, or the name in a slot that is none of them.
     fn filled(body: &str) -> Result<String, String> {
-        let declared = ["n", "s", "z", "l", "unread"].map(str::to_owned);
+        let declared = ["n", "s", "z", "l", "i", "unread"].map(str::to_owned);
         let part = Part::parse(&value(body), &BTreeSet::from(declared))?;
         let values = BTreeMap::from([
             ("n", value("1234567")),
             ("s", value(r#""{{ params.n }}<""#)),
             ("z", Value::Null),
+            ("i", value("[9007199254740993]")),
             ("l", value(r#"["x",1,null,{"b":true,"a":"c d"}]"#)),
         ]);
-        Ok(json::json(&part.fill(&values)))
+        Ok(part.json(&values))
     }
 
     // Each is what agent-kernel v0.20261203.0 sent, but for the value that holds
@@ -188,6 +197,14 @@ mod tests {
             (r#"{"a":"{{params.n}}"}"#, r#"{"a":"{{params.n}}"}"#),
             (r#"{"a":"{{ params.n"}"#, r#"{"a":"{{ params.n"}"#),
             (r#"{"a":""}"#, r#"{"a":""}"#),
+            (
+                r#"{"a":[9007199254740993,"{{ params.i }}"],"<":-9007199254740993}"#,
+                r#"{"\u003c":-9007199254740993,"a":[9007199254740993,[9007199254740992]]}"#,
+            ),
+            (
+                "[18446744073709551615,18446744073709551616]",
+                "[18446744073709551615,18446744073709552000]",
+            ),
             (
                 r#"{"b":{"f":1.0,"e":{}},"a":"$from(seed).x"}"#,
                 r#"{"a":"$from(seed).x","b":{"e":{},"f":1}}"#,

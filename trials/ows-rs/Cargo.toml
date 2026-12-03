@@ -1,0 +1,49 @@
+# The ows-rs trial (tpm ep003-ows-rs-trial). A workspace of its own, which the
+# repository's workspace excludes: ows-rs is outside code, so it is fetched,
+# built, and run only by trial.sh, in a container that holds no credential
+# (st009-the-runner-on-one-host R1.1 and R1.2).
+[workspace]
+
+[package]
+name = "ows-trial"
+version = "0.1.0"
+edition = "2024"
+description = "The trial of ows-rs: a runner that embeds it unchanged"
+license = "MIT"
+publish = false
+
+[lib]
+name = "ows_trial"
+
+[[bin]]
+name = "ows-trial"
+path = "src/main.rs"
+
+# ows-rs by git URL and full commit. Cargo.lock started as ows-rs's own lock
+# file at that commit, so what it was published with is what is built here.
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+clap = { version = "4", features = ["derive"] }
+ows = { git = "https://github.com/dinosath/ows-rs", rev = "3e62718bb250fe4b34f944f6337f385daf74bc5c" }
+ows-core = { git = "https://github.com/dinosath/ows-rs", rev = "3e62718bb250fe4b34f944f6337f385daf74bc5c" }
+ows-dsl = { git = "https://github.com/dinosath/ows-rs", rev = "3e62718bb250fe4b34f944f6337f385daf74bc5c" }
+ows-stores = { git = "https://github.com/dinosath/ows-rs", rev = "3e62718bb250fe4b34f944f6337f385daf74bc5c" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+# The stub the tests serve.
+axum = "0.8"
+tempfile = "3"
+tokio = { version = "1", features = ["net", "process"] }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# ows-rs's WorkflowError is 144 bytes and is in every signature here.
+result_large_err = "allow"

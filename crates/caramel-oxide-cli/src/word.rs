@@ -28,16 +28,13 @@ use crate::args::{Format, Roots, Word};
 use crate::moment;
 use crate::record::RecordFile;
 use crate::verdict::{self, Stream, WRITING, say};
+use crate::{model, version};
 
 /// What a message opens with that says why there is no run.
 const PREFIX: &str = "Error";
 
 /// What clap opens such a message with.
 const PREFIX_OF_CLAP: &str = "error: ";
-
-/// The program's name and version, as `cargo xtask compare` asks for them too
-/// (srd023-the-run R1.8).
-const VERSION: &str = concat!("caramel-oxide version ", env!("CARGO_PKG_VERSION"));
 
 /// The most bytes of an output that the line about a failed run holds, without
 /// the white space around it, and what stands after a longer one
@@ -77,7 +74,7 @@ pub(crate) fn run(arguments: &Word) -> Status {
         let help = Word::command().render_long_help().to_string();
         print(help.trim_end())
     } else if arguments.version {
-        print(VERSION)
+        print(&version::line())
     } else {
         start(arguments)
     };
@@ -107,6 +104,9 @@ fn start(arguments: &Word) -> Result<Status> {
     let profile = given(arguments.profile.as_ref()).context("--profile is required")?;
     let core_root = given(arguments.core_root.as_ref());
     let agent = agent(profile, core_root)?;
+    if let Some(refusal) = model::refusal(profile, &agent, |child| self::agent(child, core_root)) {
+        return Err(anyhow!(refusal));
+    }
     let engine = |agent, request| {
         let engine = Engine::new(agent, request).map_err(|error| anyhow!(error));
         let engine = engine.and_then(|engine| {

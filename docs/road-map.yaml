@@ -248,6 +248,7 @@ releases:
       - srd002-tool-contract
       - srd009-checkpoint-port
       - srd019-the-workflow-runner
+      - srd020-the-agent-step
     use_cases:
       - id: rel99.0-uc001-rollback-execution
         summary: Walk the execution backward, calling undo on each tool with its recorded result (deferred).

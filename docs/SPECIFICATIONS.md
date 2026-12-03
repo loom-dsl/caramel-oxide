@@ -70,6 +70,7 @@ The corpus is Markdown in the program's format (GH-141): the foundation document
 | [srd017-declarative-rest-tools](specs/software-requirements/srd017-declarative-rest-tools.md) | docs/specs/software-requirements/srd017-declarative-rest-tools.md | Declarative REST Tools (HTTP Port, Load-Time Generation from Configuration) | 99.2 |
 | [srd018-the-verdict](specs/software-requirements/srd018-the-verdict.md) | docs/specs/software-requirements/srd018-the-verdict.md | The verdict: the contract of caramel check | 99.0 |
 | [srd019-the-workflow-runner](specs/software-requirements/srd019-the-workflow-runner.md) | docs/specs/software-requirements/srd019-the-workflow-runner.md | The workflow runner: one document, as a command and as a service | 99.0 |
+| [srd020-the-agent-step](specs/software-requirements/srd020-the-agent-step.md) | docs/specs/software-requirements/srd020-the-agent-step.md | The agent step and the reply: one item out, one outcome back | 99.0 |
 
 <!-- field: config_format_index -->
 ## Config format index

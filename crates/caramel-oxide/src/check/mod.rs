@@ -25,13 +25,18 @@ mod exhaustive;
 mod expect;
 mod facts;
 mod fanout;
+mod fields;
 mod gate;
 mod graph;
+mod messages;
 mod names;
 mod params;
 mod profiles;
+mod reach;
+mod reads;
 mod record;
 mod rest;
+mod selectors;
 mod tools;
 
 #[cfg(test)]
@@ -74,6 +79,7 @@ const REGISTRY: &[(Statement, Implementation)] = &[
         Statement::Mach008,
         Implementation::Check(params::references),
     ),
+    (Statement::Mach009, Implementation::Check(selectors::reads)),
     (
         Statement::Mach011,
         Implementation::Check(names::transitions),

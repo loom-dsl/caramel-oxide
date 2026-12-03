@@ -14,8 +14,7 @@ use super::log::StepLog;
 pub(super) const FROM: &str = "$from(";
 const PREVIOUS: &str = "$.";
 const WHOLE: &str = "$";
-/// The envelope's fields (R-TOOL-001), which a path's first segment names.
-const BODY: &str = "body";
+/// The envelope's fields that a body may have one of the same name of.
 const SOURCE: &str = "source";
 const REQUEST_ID: &str = "request_id";
 /// The one field of the object that stands for an output that is none.
@@ -125,12 +124,13 @@ enum Part {
     Field(String),
 }
 
-impl Part {
-    fn new(path: &[&str]) -> Self {
-        match path {
-            [WHOLE | BODY] | [BODY, WHOLE] => Self::Whole,
-            [SOURCE] => Self::Source,
-            [BODY, path @ ..] | path => Self::Field(path.join(".")),
+impl From<model::Part<'_>> for Part {
+    fn from(part: model::Part<'_>) -> Self {
+        match part {
+            model::Part::Whole => Self::Whole,
+            model::Part::Source => Self::Source,
+            model::Part::RequestId => Self::Field(REQUEST_ID.to_owned()),
+            model::Part::Field(path) => Self::Field(path.join(".")),
         }
     }
 }
@@ -173,22 +173,12 @@ impl Selector {
 
     /// Creates the selector that a declaration holds, as it is written there.
     pub(super) fn declared(selector: &model::Selector) -> Self {
-        let model::Selector {
-            label,
-            signal,
-            path,
-        } = selector;
-        let step = match signal {
-            Some(signal) => format!("{label}:{signal}"),
-            None => label.clone(),
-        };
-        let path: Vec<&str> = path.iter().map(String::as_str).collect();
         Self {
-            text: format!("{FROM}{step}).{}", path.join(".")),
+            text: selector.to_string(),
             reads: Reads::Labelled {
-                label: label.clone(),
-                signal: signal.clone(),
-                part: Part::new(&path),
+                label: selector.label.clone(),
+                signal: selector.signal.clone(),
+                part: selector.part().into(),
             },
         }
     }
@@ -301,9 +291,7 @@ pub fn at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
     path.split('.')
         .try_fold(value, |value, segment| match value {
             Value::Object(fields) => fields.get(segment),
-            // `usize` also reads `+0`, which is no element's number.
-            Value::Array(_) if segment.starts_with('+') => None,
-            Value::Array(items) => items.get(segment.parse::<usize>().ok()?),
+            Value::Array(items) => items.get(model::element(segment)?),
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
         })
 }

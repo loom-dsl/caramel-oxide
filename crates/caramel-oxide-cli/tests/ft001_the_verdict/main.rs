@@ -8,3 +8,4 @@
 mod exits;
 mod findings;
 mod helpers;
+mod release;

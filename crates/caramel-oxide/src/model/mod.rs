@@ -39,6 +39,7 @@ mod profile;
 mod read;
 mod rest;
 mod schema;
+mod selector;
 mod set;
 mod signature;
 mod texts;
@@ -58,7 +59,7 @@ pub use located::{Located, Scalar, ScalarKind, Value};
 pub use machine::{Budget, Compose, Enter, Exit, FailurePolicy, Form, Machine, Signal, State};
 pub(crate) use parameter::is_open;
 pub use parameter::{Argument, Param};
-pub(crate) use path::normalize;
+pub(crate) use path::{join, normalize, parent};
 pub(crate) use profile::STANDARD_LIBRARY;
 pub use profile::{ActionChannel, Assurance, Library, Profile, Selection};
 pub use rest::{
@@ -66,6 +67,8 @@ pub use rest::{
     Server,
 };
 pub use schema::{ChannelSchema, JsonType, NamedSchema, Schema, Shape, TypeDecl, Union};
+pub use selector::Selector;
+pub(crate) use selector::{Part, element};
 #[cfg(test)]
 pub(crate) use set::gather;
 pub use set::{DocumentSet, Listed, Loading, Need, Reference, Target};
@@ -75,6 +78,6 @@ pub(crate) use tool::SELF_INVOKE;
 pub use tool::{Builtin, Declarations, Exec, Expansion, Import, Tool, ToolKind, Visibility};
 pub use transition::{
     Action, Condition, Dispatch, DispatchRow, Expect, Failure, ForEach, Join, Mode, Order,
-    Otherwise, Precedence, Selector, Transition,
+    Otherwise, Precedence, Transition,
 };
 pub use transport::Transport;

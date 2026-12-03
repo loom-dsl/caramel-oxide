@@ -80,13 +80,13 @@ fn stays_below(path: &str) -> bool {
 }
 
 /// Returns the directory of `path`, empty for a path with none.
-pub(super) fn parent(path: &str) -> &str {
+pub(crate) fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(directory, _)| directory)
 }
 
 /// Joins `path` to `directory` and normalizes the result; an absolute
 /// `path` stands as written.
-pub(super) fn join(directory: &str, path: &str) -> String {
+pub(crate) fn join(directory: &str, path: &str) -> String {
     if path.starts_with('/') || directory.is_empty() {
         return normalize(path);
     }

@@ -131,6 +131,12 @@ fn what_is_wrong_with_a_child_refuses_its_parent() {
             "gone/profile.yaml",
         ),
         (
+            DECLARATIONS,
+            "$from(seed).second",
+            "$from(nobody).second",
+            "no step on a path to `Idle` on `Seed` publishes `nobody`",
+        ),
+        (
             "word/machine.yaml",
             "next: Two",
             "next: Three",

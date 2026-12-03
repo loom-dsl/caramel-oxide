@@ -230,7 +230,7 @@ types:
     schema:
       type: object
       required: [l]
-      properties: {l: {type: array, items: {type: object, required: [op], properties: {n: {type: string}, op: {type: string, enum: [x, y]}}}}, m: {type: array, items: {type: string}}, s: {type: string}, n: {type: integer}, ok: {type: boolean}}
+      properties: {l: {type: array, items: {type: object, required: [op], properties: {n: {type: string}, op: {type: string, enum: [x, y]}}}}, m: {type: array, items: {type: string}}, o: {type: array, items: {type: object, properties: {n: {type: string}}}}, s: {type: string}, n: {type: integer}, ok: {type: boolean}}
 ";
 
 /// The tools a small machine has, as each transition needs them.

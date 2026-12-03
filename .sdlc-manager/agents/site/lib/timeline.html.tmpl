@@ -276,7 +276,7 @@ svg text { font-family: system-ui, sans-serif; }
     return cols;
   }
   function lowerLabel(d) {
-    if (state.mode === "Week") return "W" + isoWeek(d);
+    if (state.mode === "Week") return {{.WeekLabel}};
     if (state.mode === "Sprint") return {{.ColumnWeeks}};
     return "Q" + (Math.floor(d.getMonth() / 3) + 1);
   }
@@ -539,7 +539,7 @@ svg text { font-family: system-ui, sans-serif; }
   // full span; ?from= and ?to= open the page clipped (GH-2841).
   var fromSel = document.getElementById("from"), toSel = document.getElementById("to");
   sprints.forEach(function (r) {
-    var s = day(r.sprint.start), label = {{.SprintWeeks}} + " · " + r.version;
+    var s = day(r.sprint.start), label = {{.SprintLabel}};
     [fromSel, toSel].forEach(function (sel) {
       var o = document.createElement("option");
       o.value = r.version; o.textContent = label;

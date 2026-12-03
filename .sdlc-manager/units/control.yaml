@@ -149,17 +149,19 @@ tools:
             refuse "control/$f.md in $control is Markdown; convert it to control/$f.yaml with mage convert"
           fi
         done
-        # The sprint's length and start weekday (GH-351): the length a whole
-        # number of weeks, so each sprint starts on that weekday.
+        # The sprint's length and start weekday (GH-351), the length a whole
+        # number of weeks, so each sprint starts on that weekday; and how a
+        # sprint is named, by number or by its last day (GH-399).
         wrong=$(jq -r '
           ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as $weekdays
           | (.sprint? // null) as $s
           | if $s == null then empty
-            elif ($s | type) != "object" then "sprint is no map of length_days and start_weekday"
+            elif ($s | type) != "object" then "sprint is no map of length_days, start_weekday, and naming"
             else
-              ($s | keys - ["length_days", "start_weekday"] | if length > 0 then "sprint holds \(join(", ")), and takes only length_days and start_weekday" else empty end),
+              ($s | keys - ["length_days", "start_weekday", "naming"] | if length > 0 then "sprint holds \(join(", ")), and takes only length_days, start_weekday, and naming" else empty end),
               ($s.length_days | select(. != null) | if type == "number" and . >= 7 and . % 7 == 0 and . == floor then empty else "sprint.length_days \(tojson) is not a whole number of weeks, 7, 14, 21" end),
-              ($s.start_weekday | select(. != null) | . as $d | if ($weekdays | index([$d])) then empty else "sprint.start_weekday \(tojson) is not a weekday, monday to sunday" end)
+              ($s.start_weekday | select(. != null) | . as $d | if ($weekdays | index([$d])) then empty else "sprint.start_weekday \(tojson) is not a weekday, monday to sunday" end),
+              ($s.naming | select(. != null) | if . == "number" or . == "date" then empty else "sprint.naming \(tojson) is not number or date" end)
             end' "$work/policy.json" | head -n 1)
         if [ -n "$wrong" ]; then refuse "control/policy.yaml in $control: $wrong"; fi
         : > "$work/srds.json"
@@ -229,7 +231,7 @@ tools:
                 ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as $weekdays
                 | ($policy[0].sprint // null) as $s
                 | ($s.start_weekday // "monday") as $d
-                | {set: ($s != null and $s != {}), length_days: ($s.length_days // 21), start_weekday: $d, start_offset: ($weekdays | index([$d]))}),
+                | {set: ($s != null and $s != {}), length_days: ($s.length_days // 21), start_weekday: $d, start_offset: ($weekdays | index([$d])), naming: ($s.naming // "number")}),
               components_read: ($control != ""),
               components: [$subs[].components[].name],
               subsystems: $subs

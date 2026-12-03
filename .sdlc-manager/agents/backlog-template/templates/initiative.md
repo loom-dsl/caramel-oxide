@@ -9,7 +9,7 @@ authors: your-tracker-username
 ## Context
 
 - owner: technical program manager
-- horizon: 2026-W43..2027-W03
+- horizon: 2026-10-19..2027-01-24
 - parent: th001-dependable-agents
 - architecture:
   1. grader

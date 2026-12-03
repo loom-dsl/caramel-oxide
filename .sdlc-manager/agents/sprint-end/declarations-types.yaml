@@ -15,13 +15,13 @@ types:
           description: The checkout of the program's system repository, holding control/; empty finds it beside the worktree.
           type: string
         from:
-          description: The period's first week, YYYY-Www, the ISO week its first day is in.
+          description: The period's first week, by its last day, YYYY-MM-DD, or the ISO week its first day is in, YYYY-Www.
           type: string
         project:
           description: The repository the sprint-end issue is in.
           type: string
         to:
-          description: The period's last week, YYYY-Www; the first again for a one-week sprint.
+          description: The period's last week, named as the first; the first again for a one-week sprint.
           type: string
       required:
         - project

@@ -95,17 +95,32 @@ def parse_week($year):
 
 # program_sprint: the program's sprint (GH-351) from what holds its sprint
 # setting, control/policy.yaml or the timeline's facts: whether it sets one,
-# its length, the weekday it and each week start on, and start_offset, the
-# days from Monday to that weekday; three weeks from Monday without one.
+# its length, the weekday it and each week start on, start_offset, the days
+# from Monday to that weekday, and whether a sprint is named by number or by
+# date, its last day (GH-399); three weeks from Monday, by number, without one.
 def program_sprint:
   ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as $weekdays
   | ((.sprint? // {}) | if type == "object" then . else {} end) as $s
   | ($s.start_weekday // "monday") as $d
-  | {set: ($s != {}), length_days: ($s.length_days // 21), start_weekday: $d, start_offset: ($weekdays | index([$d]) // 0)};
+  | {set: ($s != {}), length_days: ($s.length_days // 21), start_weekday: $d, start_offset: ($weekdays | index([$d]) // 0), naming: ($s.naming // "number")};
+
+# is_day: whether a text is a day, YYYY-MM-DD.
+def is_day: test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") and ((try (day_seconds | seconds_day) catch null) == .);
+
+# week_first(sprint): the first day of the program's week a day is in, in
+# seconds both.
+def week_first($sprint): . - ((((gmtime | .[6]) + 13 - $sprint.start_offset) % 7) * 86400);
+
+# week_close: the days from a week's first day to the one it closes on, its
+# last, or the Friday before when that is a weekend's.
+def week_close: 6 - ([(.start_offset + 6) % 7 - 4, 0] | max);
 
 # week_name(sprint): the program's week a day is in, named for the ISO week
-# its first day is in, YYYY-Www.
-def week_name($sprint): day_seconds - $sprint.start_offset * 86400 | strftime("%G-W%V");
+# its first day is in, YYYY-Www, or, by date, for the day it closes on, so a
+# sprint's last week has the sprint's name.
+def week_name($sprint):
+  if $sprint.naming == "date" then day_seconds | week_first($sprint) + ($sprint | week_close) * 86400 | seconds_day
+  else day_seconds - $sprint.start_offset * 86400 | strftime("%G-W%V") end;
 
 # period_weeks(sprint): the weeks of a period {start, end}, as their names:
 # where the program sets its sprint, the weeks that start in it, so one
@@ -119,13 +134,31 @@ def period_weeks($sprint):
 # day is a weekend's.
 def last_workday: (((gmtime | .[6]) + 6) % 7) as $d | if $d > 4 then . - ($d - 4) * 86400 else . end;
 
+# day_range(sprint): a range with a day in it (GH-399), as {start, end}: a
+# sprint named for its last day, 2026-12-08, which starts the set length
+# before, or a horizon from one day to another, 2026-12-02..2027-01-26, either
+# of which may be an ISO week instead. Where sprints are named by date, a first
+# day that one closes on names that sprint, and the horizon starts with it.
+def day_range($sprint):
+  def week_first_day: parse_week(0) | if . == null then null else week_monday(.[0]; .[1]) + $sprint.start_offset * 86400 end;
+  def sprint_first: week_first($sprint) - ($sprint.length_days - 7) * 86400;
+  split("..") as $parts
+  | (if ($parts | length) == 1 then $parts[0] | day_seconds | sprint_first
+     elif ($parts[0] | is_day) then $parts[0] | day_seconds
+       | if $sprint.naming == "date" and . == week_first($sprint) + ($sprint | week_close) * 86400 then sprint_first else . end
+     else $parts[0] | week_first_day end) as $start
+  | (if ($parts | last | is_day) then $parts | last | day_seconds
+     else $parts[1] | week_first_day | if . == null then null else . + 6 * 86400 | last_workday end end) as $end
+  | if $start == null or $end == null or $end < $start then null else {start: ($start | seconds_day), end: ($end | seconds_day)} end;
+
 # week_range(sprint): a sprint's weeks, 2026-W43..W45, 2026-W52..2027-W02, or
 # 2026-W43, as {start, end}, the first day of the first and the last working
-# day of the last, Monday and Friday by default; null when it does not read
-# (timeline.ParseWeekRange).
+# day of the last, Monday and Friday by default, or a range of days; null when
+# it does not read (timeline.ParseWeekRange).
 def week_range($sprint):
   (if type == "string" then . else "" end | trim) as $s
-  | ($s | index("..")) as $i
+  | if any($s | split("..")[]; is_day) then $s | day_range($sprint) else
+  ($s | index("..")) as $i
   | (if $i == null then [$s, null] else [$s[:$i], $s[$i + 2:]] end) as $parts
   | ($parts[0] | parse_week(0)) as $first
   | if $first == null then null
@@ -142,7 +175,7 @@ def week_range($sprint):
           | (week_monday($last[0]; $last[1]) + ($sprint.start_offset + 6) * 86400 | last_workday) as $end
           | if $end < $start then null else {start: ($start | seconds_day), end: ($end | seconds_day)} end
         end
-    end;
+    end end;
 
 # milestone_titles(policy): the milestones whose dates the releases need, each
 # one named by a title, and, where the program sets its sprint, every one.
@@ -223,5 +256,6 @@ def sprint_backlog:
     | .out
   end;
 
-# version_key: a release's numbers, so 01.2 sorts before 01.10.
+# version_key: a release's numbers, so 01.2 sorts before 01.10, and a number
+# before a date.
 def version_key: split(".") | map(tonumber? // .);

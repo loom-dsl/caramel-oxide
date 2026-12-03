@@ -16,7 +16,7 @@ types:
         level: {type: string, description: 'team or program.'}
         subsystem: {type: string, description: 'The team''s subsystem SRD id; empty is the one naming project.'}
         project: {type: string, description: 'The repository the rollup is written in.'}
-        from: {type: string, description: 'The first of the program''s weeks, YYYY-Www; empty is this week.'}
+        from: {type: string, description: 'The first of the program''s weeks, by its last day, YYYY-MM-DD, or its ISO week, YYYY-Www; empty is this week.'}
         to: {type: string, description: 'The last of the program''s weeks; empty is from.'}
   - name: ReportsAggregateInput
     schema:
@@ -27,7 +27,7 @@ types:
         level: {type: string, description: 'team or program.'}
         subsystem: {type: string, description: 'The team''s subsystem SRD id; empty is the one naming project.'}
         project: {type: string, description: 'The repository the rollup is written in.'}
-        from: {type: string, description: 'The first of the program''s weeks, YYYY-Www; empty is this week.'}
+        from: {type: string, description: 'The first of the program''s weeks, by its last day, YYYY-MM-DD, or its ISO week, YYYY-Www; empty is this week.'}
         to: {type: string, description: 'The last of the program''s weeks; empty is from.'}
         push: {type: string, description: 'true files each actionable signal once as an issue in the system repository; empty files none.'}
   - name: ReportsPathInput

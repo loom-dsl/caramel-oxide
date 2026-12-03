@@ -4,7 +4,7 @@ status: to_be_agreed
 authors: your-tracker-username
 context:
   owner: Product Owner, po-1
-  horizon: 2026-W43..2026-W51
+  horizon: 2026-10-19..2026-12-20
   parent: in001-reliable-agents
   depends_on:
     - https://github.example.com/program/platform/blob/v1.0.0/docs/specs/epics/ep002-run-records.md#R1

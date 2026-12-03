@@ -25,7 +25,9 @@ purpose: |-
   from the other by the length and start weekday control/policy.yaml's
   sprint sets, three weeks from Monday by default. With neither, a program
   that sets its sprint starts the period after the previous release's
-  (GH-351). The system parameter names the system repository, owner/name,
+  (GH-351). Where control/policy.yaml names sprints by date, a release named
+  for its last day, 2026-12-15, ends on it, and starts after the previous
+  release's last day, or where its own milestone says already (GH-399). The system parameter names the system repository, owner/name,
   when the checkout's origin does not; the group parameter the program
   group, when control/trackers.yaml names none; the web_base parameter the
   web root Cites lines are pinned under, when the origin is no https or ssh

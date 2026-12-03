@@ -47,22 +47,29 @@ tools:
         own=$(git config --get remote.origin.url 2> /dev/null || true)
         # With neither a start nor an end named, a program that sets its
         # sprint starts the period after the previous release's, whose
-        # milestone in the system repository says when it ended (GH-351).
-        echo null > "$work/previous.json"
-        before=$(jq -r --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" '
+        # milestone in the system repository says when it ended (GH-351). One
+        # named by date ends on its name, and one pushed before starts where
+        # its own milestone says, whatever length is set since (GH-399).
+        echo '{"start": "", "previous": null}' > "$work/known.json"
+        jq -c --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" '
           $q[0] as $q
-          | if ($c[0].sprint.set // false) and $q.version != "" and ($q.start // "") == "" and $q.end == "" then
+          | ($c[0].sprint.naming == "date" and ($q.version | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))) as $by_date
+          | def milestone: .release.publication.milestone // "" | tostring;
+          if ($c[0].sprint.set // false) and $q.version != "" and ($q.start // "") == "" and ($q.end == "" or $by_date) then
               [.road_map.releases[]?] as $r
               | ([range(0; $r | length) | select(($r[.].version // "" | tostring) == $q.version)] | first // 0) as $i
-              | if $i > 0 then $r[$i - 1].release.publication.milestone // "" | tostring else "" end
-            else "" end' "$work/corpus.json")
+              | {own: (if $by_date then $r[$i] | milestone else "" end), before: (if $i > 0 then $r[$i - 1] | milestone else "" end)}
+            else {own: "", before: ""} end' "$work/corpus.json" > "$work/titles.json"
         system=$(jq -r --slurpfile c "$work/control.json" 'if .system != "" then .system else $c[0].system // "" end' "$work/request.json")
-        if [ -n "$before" ] && echo "$system" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
-          gh api --paginate "repos/$system/milestones?state=all&per_page=100" --jq '.[] | {title, due_on} | tojson' > "$work/milestones" 2> "$work/err" \
+        if jq -e '.own + .before != ""' "$work/titles.json" > /dev/null && echo "$system" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+          gh api --paginate "repos/$system/milestones?state=all&per_page=100" --jq '.[] | {title, due_on, description} | tojson' > "$work/milestones" 2> "$work/err" \
             || refuse "the milestones of $system, which say when the previous release ended, could not be read: $(cat "$work/err")"
-          jq -s -c --arg name "$before" '{milestone: $name, due: ([.[] | select(.title == $name) | .due_on // "" | .[0:10]] | first // "")}' "$work/milestones" > "$work/previous.json"
+          jq -s -c --slurpfile t "$work/titles.json" '. as $all | $t[0] as $t
+            | {start: ([$all[] | select($t.own != "" and .title == $t.own) | .description // "" | capture("(?m)^Start: (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})") | .d] | first // ""),
+               previous: (if $t.before == "" then null else {milestone: $t.before, due: ([$all[] | select(.title == $t.before) | .due_on // "" | .[0:10]] | first // ($t.before | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) // ""))} end)}' \
+            "$work/milestones" > "$work/known.json"
         fi
-        jq -n -c --slurpfile previous "$work/previous.json" --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" --slurpfile corpus "$work/corpus.json" \
+        jq -n -c --slurpfile known "$work/known.json" --slurpfile q "$work/request.json" --slurpfile c "$work/control.json" --slurpfile corpus "$work/corpus.json" \
           --arg origin "$origin" --arg own "$own" '
           def text: if . == null then "" else tostring end;
           def trim: gsub("^\\s+|\\s+$"; "");
@@ -96,19 +103,27 @@ tools:
           # day is in.
           def week_name: . - $sprint.start_offset * 86400 | strftime("%G-W%V");
           # The period, from the request'"'"'s start and end, else the one derived
-          # from the other, else the one after the previous release'"'"'s.
+          # from the other, else the one after the previous release'"'"'s. Named
+          # by date, a release ends on the day it is named for, and starts the
+          # set length before, though not before the first sprint day after
+          # the previous one'"'"'s last (GH-399).
+          def is_date: test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") and ((try day catch null) != null);
+          ($sprint.naming == "date" and ($q[0].version | is_date)) as $by_date
+          | def first_day: . + 6 * 86400 | week_start;
+          def back: week_start - ($sprint.length_days - 7) * 86400;
+          def named_start($known): if $known.start != "" then $known.start
+            else [(day | back), ($known.previous.due // "" | select(. != "") | day + 86400 | first_day)] | max | ymd end;
           def period($q; $previous):
-            def first_day: . + 6 * 86400 | week_start;
             if ($q.start // "") != "" and $q.end != "" then {start: ($q.start | day), end: ($q.end | day)}
               | if .end < .start then {refused: "the period ends at \($q.end) before it starts at \($q.start)"} else . end
-            elif $q.end != "" then ($q.end | day) | {start: (week_start - ($sprint.length_days - 7) * 86400), end: .}
+            elif $q.end != "" then ($q.end | day) | {start: back, end: .}
             elif ($q.start // "") != "" then ($q.start | day)
               | if . == week_start then {start: ., end: period_end}
                 else {refused: "a sprint starts on \($sprint.start_weekday // "monday"), which \($q.start) is not; name the end with it for a period of another length"} end
             elif $previous == null then {refused: "release \($q.version) follows no release with a milestone; name the period'"'"'s start or end"}
             elif $previous.due == "" then {refused: "milestone \($previous.milestone), of the release before \($q.version), has no due date to start from; name the period'"'"'s start or end"}
             else ($previous.due | day) + 86400 | first_day | {start: ., end: period_end} end;
-          $q[0] as $q | $c[0] as $c | $corpus[0] as $corpus
+          ($q[0] | if $by_date then (if .end == "" then .end = .version else . end) | (if (.start // "") == "" then .start = (.version | named_start($known[0])) else . end) else . end) as $q | $c[0] as $c | $corpus[0] as $corpus
           | (if $q.system != "" then $q.system else ($c.system // "") end) as $system
           | (first($corpus.road_map.releases[]? | select((.version | text) == $q.version)) // null) as $r
           | (if $q.web_base != "" then $q.web_base | sub("/+$"; "") else ($own | web_root) end) as $web
@@ -120,7 +135,8 @@ tools:
               {refused: "release \($q.version) has no milestone or tag in release.publication"}
             elif $web == "" then
               {refused: "no web base for citations: set web_base to the web root repositories are cited under, or run from a checkout whose origin is an https or ssh URL"}
-            else period($q; $previous[0]) as $period | if $period.refused != null then $period else
+            elif $by_date and $q.end != $q.version then {refused: "release \($q.version) is named for its last day, and the request ends it on \($q.end); plan it as \($q.end), or rename it with the release-rename profile"}
+            else period($q; $known[0].previous) as $period | if $period.refused != null then $period else
               ($r.deliverables | list) as $items
               | $period.start as $start | $period.end as $end
               | ([$corpus.hierarchy[] | select(.kind == "initiative")] | map({key: (.data.id | text), value: .}) | from_entries) as $by
@@ -167,8 +183,10 @@ tools:
                      + (if ($repos | index([$system])) then [] else ["\($system): no subsystem SRD declares it as a component, so it has no sprint-end issue"] end)),
                    milestone_spec: {title: ($r.release.publication.milestone | text), start: ($start | ymd), due: ($end | ymd),
                      description: (($end | week_name) as $last
-                       # The weeks that start in the period, where the program sets its sprint.
-                       | if $sprint.set then ([($start + 6 * 86400 | week_name), $last] | min) as $first
+                       # Its days alone where a sprint is named by date, and else the
+                       # weeks that start in the period, where the program sets its sprint.
+                       | if $sprint.naming == "date" then "Release \($q.version), \($start | ymd) to \($end | ymd)."
+                         elif $sprint.set then ([($start + 6 * 86400 | week_name), $last] | min) as $first
                            | "Release \($q.version), \($start | ymd) to \($end | ymd) (\(if $first == $last then $first else "\($first) to \($last)" end))."
                          else "Release \($q.version), \($start | week_name) to \($last)." end)},
                    milestone_targets: $targets, web_base: $web, control: ($c.control // ""), ref: ($c.ref // ""),

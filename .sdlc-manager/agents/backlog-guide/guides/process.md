@@ -313,7 +313,12 @@ objects of the data plane.
 The program sets its sprint's length and the weekday it starts on once, as
 `sprint` in `control/policy.yaml`: `length_days`, a whole number of weeks, and
 `start_weekday`. Without it a period is three weeks from Monday. A report week
-starts on the same weekday, so a one-week sprint is one report week.
+starts on the same weekday, so a one-week sprint is one report week. With
+`naming: date` there, a sprint and a report week are each named for their
+last day, `2026-12-08`, instead of a number and an ISO week. A sprint longer
+than a week still has a report every week, and the last one has its name. The
+next sprint starts after the last one's name and takes the length set then, so
+a change of `length_days` changes no sprint planned before it.
 
 ### Product Owner (management plane): requirements and review
 

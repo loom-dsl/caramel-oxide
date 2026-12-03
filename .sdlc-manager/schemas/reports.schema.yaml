@@ -30,7 +30,7 @@ properties:
     description: The weekday the status issue's reminder arrives; it is due report_due_days after.
     enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
   status_issue_title:
-    description: The status issue's title, {week} the program's week, named for the ISO week its first day is in.
+    description: The status issue's title, {week} the program's week, named for the ISO week its first day is in, or for its last day where sprints are named by date.
     type: string
     pattern: '\{week\}'
   system:
@@ -41,7 +41,7 @@ properties:
     type: string
     pattern: '\{week\}'
   program_rollup_title:
-    description: The program rollup issue's title, {week} the program's week, named for the ISO week its first day is in.
+    description: The program rollup issue's title, {week} the program's week, named for the ISO week its first day is in, or for its last day where sprints are named by date.
     type: string
     pattern: '\{week\}'
   program_lead:

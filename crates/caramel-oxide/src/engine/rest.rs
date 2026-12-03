@@ -267,9 +267,12 @@ impl RestTool {
 
     /// Refuses a value that would lead the request to another resource than the
     /// declared one. agent-kernel v0.20261203.0 does not, and both engines do by
-    /// the owner's decision (srd024-the-tool-kinds R5.2).
+    /// the owner's decision (srd024-the-tool-kinds R5.2). Of two such values the
+    /// first one in the path is named.
     fn hold_path(&self, values: &BTreeMap<&str, Value>) -> Result<(), String> {
-        for name in &self.operation.params.path {
+        let mut names: Vec<&String> = self.operation.params.path.iter().collect();
+        names.sort_by_key(|name| self.operation.path.find(&format!("{{{name}}}")));
+        for name in names {
             let value = values.get(name.as_str()).map(shown).unwrap_or_default();
             if url::is_dots(&value) {
                 return Err(format!(
@@ -614,6 +617,33 @@ mod tests {
         let unmapped = posted("a: $from(seed).a");
         let reason = r#"request_rendering: path param "p" is required"#;
         assert_eq!(unsent(&unmapped, r#"{"a":1}"#), reason);
+    }
+
+    #[test]
+    fn of_two_values_of_dots_the_first_one_in_the_path_is_named() {
+        let tool = tool(
+            "method: GET, path: '/x/{z}/{a}', params: {body_source: command_state, \
+             path: {a: {}, z: {}}, input_mapping: {a: $from(seed).a, z: $from(seed).z}}",
+        );
+        for (request, reason) in [
+            (
+                r#"{"a":".","z":".."}"#,
+                r#"path param "z" must not hold the path segment "..""#,
+            ),
+            (
+                r#"{"a":".","z":"y"}"#,
+                r#"path param "a" must not hold the path segment ".""#,
+            ),
+        ] {
+            assert_eq!(
+                unsent(&tool, request),
+                format!("request_rendering: {reason}")
+            );
+        }
+        assert_eq!(
+            built(&tool, r#"{"a":"../x","z":"..."}"#).url,
+            "http://h:1/x/.../..%2Fx"
+        );
     }
 
     #[test]

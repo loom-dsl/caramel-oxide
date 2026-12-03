@@ -51,7 +51,7 @@ These facts were measured on 2026-12-03 over sdlc-manager/v0.20261203.1, the rel
 
 **Loom 2.0 does not state all that sdlc-manager needs from an engine.** It states the machine, the loop, exec tools, REST clients, and exit status. It does not state the command's flags, the report, or the builtins `value_predicate`, `compose`, and `self_invoke`. sdlc-manager depends on what `agent-kernel` does there.
 
-**sdlc-manager's own test suite is most of a gate.** Its magefiles hold 347 Go tests, which name every word, and a stand-in for GitHub. In its installed mode it runs the `agent-kernel` that comes first on the `PATH` (its magefiles/kernel.go). This was read and not run. With `--otel-log-file`, `agent-kernel` writes each transition of a run into a file, which was tried on one word.
+**sdlc-manager's own test suite is most of a gate.** Its magefiles hold 347 Go tests, which name every word, and a stand-in for GitHub. In its installed mode it runs the `agent-kernel` that comes first on the `PATH` (its magefiles/kernel.go). To name a word is not to start it. The comparison ran the suite for the first time on 2026-12-03 (mesh-intelligence/caramel-oxide#202), and the tests that run offline started 50 of the 75 model-free words. Of the other 25, 17 are started only by targets that need the real GitHub, and eight only by tests that need the Go engine's source to make their corpus. With `--otel-log-file`, `agent-kernel` writes each transition of a run into a file, which was tried on one word.
 
 The epic builds on ft002-the-scripted-run, ft003-the-first-real-tool, and ft004-the-declared-wire, in the part these words need. The features stay open and close on their own criteria. The specifications of 2025 and early 2026 stay as the record, and st020-the-run-spec says for each whether the run follows it:
 
@@ -142,18 +142,23 @@ sdlc-manager's suite runs twice, once on each engine, and a report says for each
 
 The report shows no model-free word that differs and none that was not run (st027-every-model-free-word; in004 R3.2).
 
+<!-- req: R5.3 -->
+### R5.3
+
+sdlc-manager's suite starts every model-free word of a release in a test that runs offline: with no credential, no network but the suite's stand-in, and no source of the Go engine (st028-every-word-starts-offline).
+
 <!-- req: R6 -->
 ## R6 - The plan
 
 <!-- req: R6.1 -->
 ### R6.1
 
-The stories st020 to st027 are 34 points, all in the sprint that ends on 2026-12-08. st020 and st021 start side by side, and so does the work of R1 in the other two repositories. Then come st022 and st023. st024, st025, and st026 can run side by side after that, and st027 closes the gate.
+The stories st020 to st028 are 39 points, all in the sprint that ends on 2026-12-08. st020 and st021 start side by side, and so does the work of R1 in the other two repositories. Then come st022 and st023. st024, st025, and st026 can run side by side after that. st028 is work in sdlc-manager and runs beside all of them. st027 closes the gate.
 
 <!-- req: R6.2 -->
 ### R6.2
 
-The first risk is R1, because it needs a release of air-apparent and then one of sdlc-manager, and the sprint gets 20 of the 75 words without it. Its two issues start on the first day. If the week runs short, st026-the-rest-client is cut first, which leaves 44 of the 75 words. Then st025-predicates-and-children is cut. The comparison of the engines, st024, is never cut. A word that needs a cut tool is listed as not yet run. The sprint then delivers in004 R3.1 and a part of R3.2, and the sprint review says which part.
+The first risk is R1, because it needs a release of air-apparent and then one of sdlc-manager, and the sprint gets 20 of the 75 words without it. Its two issues start on the first day. If the week runs short, st026-the-rest-client is cut first, which leaves 44 of the 75 words. Then st025-predicates-and-children is cut. The comparison of the engines, st024, is never cut. The second risk is R5.3, because the comparison runs the suite of the release that is installed, so the tests have to be in a release of sdlc-manager too. A word whose test misses that release is listed as not yet run, and the gate stays open for it. A word that needs a cut tool is listed as not yet run. The sprint then delivers in004 R3.1 and a part of R3.2, and the sprint review says which part.
 
 <!-- req: R6.3 -->
 ### R6.3
@@ -219,7 +224,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-`caramel check` over the 84 profiles of the release gives no finding that is not settled in writing.
+`caramel check` over every profile of the release gives no finding that is not settled in writing.
 
 <!-- field: traces -->
 #### Traces
@@ -250,13 +255,14 @@ The comparison over an sdlc-manager release reports every model-free word as the
 - [R4.4](#r44)
 - [R5.1](#r51)
 - [R5.2](#r52)
+- [R5.3](#r53)
 - [R6.1](#r61)
 - [R6.2](#r62)
 
 <!-- field: tests -->
 #### Tests
 
-- the comparison over sdlc-manager's suite (R4.1, R4.2, R4.3, R4.4, R5.1, R5.2, R6.1, R6.2)
+- the comparison over sdlc-manager's suite (R4.1, R4.2, R4.3, R4.4, R5.1, R5.2, R5.3, R6.1, R6.2)
 
 <!-- field: applicability -->
 #### Applicability

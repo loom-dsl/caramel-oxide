@@ -435,6 +435,7 @@ A workflow reaches an agent with `call: agent`, a function the runner registers 
 | CLI | clap (derive API) | argument parsing in caramel-oxide-cli |
 | tests | insta for record snapshots, proptest for checker invariants, assert_cmd for the CLI's process tests | the specification's fixtures stay the normative evidence |
 | wasm32 smoke test | wasmtime, a host tool, as Cargo's target runner for wasm32-wasip1 | runs the core's checker inside a 32-bit wasm build in cargo xtask ci's wasm32-smoke stage; it is a prerequisite on every machine that runs the gate (README, Build and test), and the stage fails rather than skips without it; wasm-bindgen-test under Node was rejected for its crates and toolchain |
+| signals in xtask | signal-hook, in xtask only | cargo xtask compare puts a wrapper around an engine and passes signals on to it; the standard library has no handler for a signal, and a handler without this crate needs unsafe code |
 | build system | cargo, with composite gates in the xtask workspace crate | plain cargo builds and tests; xtask chains gates and audits the docs tree |
 | version control | git | replay and the differential runner rely on serialized records |
 
@@ -445,7 +446,7 @@ Everything is in this repository, mesh-intelligence/caramel-oxide. It is a cargo
 
 The core crate's modules follow the components: src/syntax/, src/model/, src/check/, and src/engine/, with src/lib.rs holding module declarations, crate-level lints, and re-exports and no logic. The host crate holds one module per adapter, exec, rest, dialect, clock, and the scripted host beside them under test support. Integration tests go under each crate's tests/, named for the feature they prove.
 
-xtask/ is the build automation, the test-release, ci, advisories, vendor-spec, and spec-pin tasks, a workspace binary outside the engine's component graph. docs/ holds the corpus: these Markdown foundation documents, the epics, the features recording the tracer use cases, and beside them the spindle-era corpus, its SRDs, use cases and test suites in Markdown since GH-141 and its interface declarations in YAML, which sdlc-manager's check gates, the interface declarations aside, until the features replace it slice by slice. .sdlc-manager/ vendors the program's sdlc-manager release, which agent-kernel runs.
+xtask/ is the build automation, the test-release, ci, advisories, vendor-spec, spec-pin, and compare tasks, a workspace binary outside the engine's component graph. docs/ holds the corpus: these Markdown foundation documents, the epics, the features recording the tracer use cases, and beside them the spindle-era corpus, its SRDs, use cases and test suites in Markdown since GH-141 and its interface declarations in YAML, which sdlc-manager's check gates, the interface declarations aside, until the features replace it slice by slice. .sdlc-manager/ vendors the program's sdlc-manager release, which agent-kernel runs.
 
 <!-- field: implementation_status -->
 ## Implementation status

@@ -14,6 +14,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-release-tag-machine
+name: release-tag
 purpose: |-
   release tag: tag and push the candidate at HEAD once the latest gate run
   for it passed every declared check there, comment the tag and its class

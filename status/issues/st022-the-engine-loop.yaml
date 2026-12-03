@@ -20,5 +20,7 @@ issues:
   mesh-intelligence/caramel-oxide#206:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/206
     title: The machines of pop and merge run from scripted results
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

@@ -11,6 +11,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-open-branch-machine
+name: open-branch
 purpose: |-
   The branch word: it creates the issue's branch from the default branch
   with one empty commit of its own, or reuses one already there, and finds

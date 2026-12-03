@@ -6,6 +6,7 @@ issues:
   mesh-intelligence/caramel-oxide#215:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/215
     title: Every model-free word of a release does the same on both engines
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
     state: open
   mesh-intelligence/caramel-oxide#216:

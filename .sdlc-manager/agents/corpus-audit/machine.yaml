@@ -73,8 +73,9 @@ states:
 - name: Refused
   run_status: failed
   meaning: |
-    Terminal. The audit could not run: the corpus-critic profile or
-    agent-kernel was not found, and its reason is the run's last output.
+    Terminal. The audit could not run: the corpus-critic profile,
+    agent-kernel, or spec-corpus was not found, and its reason is the run's
+    last output.
 terminal_states:
 - Passed
 - Skipped

@@ -65,7 +65,10 @@ lifecycle: |-
   5. Deliver → Close (Merged): close-delivered, a child, closes the issue and
      each closes on the merge commit and reports complete each closed Sprint
      Goal
-  6. Close → Skills (ToolDone): merge_skills_back copies the worktree's
+  6. Close → SkillsWanted (ToolDone): when the merge changed .sdlc-manager,
+     refresh-skills, a child, installs the merged release's skills in the
+     worktree, which pop gave the main checkout's old ones (GH-439)
+  6a. → Skills: merge_skills_back copies the worktree's
      installed skills into the main checkout when the merge changed
      .sdlc-manager (GH-158), so the check there reads no drift, merges the
      hook entries into its .claude/settings.json, writes nothing tracked or
@@ -110,6 +113,12 @@ states:
     (srd038 R2.2).
 - name: Partial
   meaning: merge_partial says what merged and what a re-run of close-delivered finishes.
+- name: SkillsWanted
+  meaning: merge_skills_wanted asks whether the merge changed .sdlc-manager.
+- name: RefreshSkills
+  meaning: |
+    refresh-skills, run as a child, installs the merged release's skills in
+    the worktree (GH-439). A failure never blocks the delivery.
 - name: Skills
   meaning: |
     merge_skills_back copies the worktree's installed skills into the main
@@ -176,6 +185,8 @@ signals:
 - {name: CleanUp, trigger: The request leaves clean-up on.}
 - {name: KeepWorktree, trigger: The request turns clean-up off.}
 - {name: Kept, trigger: The worktree and the branch are kept.}
+- {name: ReleaseMerged, trigger: The merge changed .sdlc-manager.}
+- {name: NoReleaseMerged, trigger: It did not.}
 - {name: SkillsRefreshed, trigger: 'The main checkout has the worktree''s skills, or the merge changed no .sdlc-manager.'}
 - {name: Reported, trigger: The report is written.}
 - {name: CommandError, trigger: Infrastructure-level error (not a tool failure).}
@@ -183,11 +194,17 @@ transitions:
 - {state: DryRun, signal: DryRunAsked, next: Done}
 - {state: DryRun, signal: NotDryRun, next: DeliverNeeded, action: deliver_needed}
 - {state: DryRun, signal: CommandError, next: Failed}
-- {state: Close, signal: ToolDone, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: Close, signal: ToolDone, next: SkillsWanted, action: merge_skills_wanted}
 - {state: Close, signal: ToolFailed, next: Partial, action: merge_partial, label: partial, summary: true}
 - {state: Close, signal: CommandError, next: Failed}
 - {state: Partial, signal: Explained, next: PartiallyDelivered}
 - {state: Partial, signal: CommandError, next: Failed}
+- {state: SkillsWanted, signal: ReleaseMerged, next: RefreshSkills, action: refresh_skills, label: skills}
+- {state: SkillsWanted, signal: NoReleaseMerged, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: SkillsWanted, signal: CommandError, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: RefreshSkills, signal: ToolDone, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: RefreshSkills, signal: ToolFailed, next: Skills, action: merge_skills_back, label: refreshed}
+- {state: RefreshSkills, signal: CommandError, next: Skills, action: merge_skills_back, label: refreshed}
 - {state: Skills, signal: SkillsRefreshed, next: Record, action: backlog_record, label: recorded}
 - {state: Skills, signal: CommandError, next: Record, action: backlog_record, label: recorded}
 - {state: Record, signal: ToolDone, next: CleanUpAsked, action: merge_clean_up_wanted}

@@ -178,6 +178,47 @@ tools:
         parameters:
           branch: $from(deliver).branch
 
+  - name: merge_skills_wanted
+    type: builtin
+    init: value_predicate
+    visibility: internal
+    category: word
+    description: Whether the merge changed .sdlc-manager, so the skills installed here may be another release's (GH-439).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ReleaseMerged, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
+        - {signal: NoReleaseMerged, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config: {left: $from(branch).sdlc_manager_changed, op: eq, right: "true", operand_type: string, satisfied: ReleaseMerged, unsatisfied: NoReleaseMerged}
+
+  - name: refresh_skills
+    type: builtin
+    init: self_invoke
+    visibility: internal
+    category: boundary
+    description: Run refresh-skills, installing the merged release's skills in the worktree for the agents whose skills are installed there (GH-439).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: refresh-skills's report — the agents and each skill file's action.
+    side_effects:
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the refresh-skills machine, which writes the skill files git ignores and the clone''s exclude block.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The skill files are untracked and ignored; a re-run rewrites only what differs.}
+    errors:
+      - {signal: ToolFailed, condition: 'the skills cannot be rendered, read, or written', message_shape: '<refresh-skills''s reason>', state_after_failure: the delivery stands; the worktree keeps the skills it had}
+      - {signal: CommandError, condition: the child cannot start, message_shape: '<tool>: <error>', state_after_failure: the delivery stands}
+    config:
+      profile: ../refresh-skills/profile.yaml
+      seed:
+        parameters:
+          dry_run: "false"
+
   - name: merge_skills_back
     type: exec
     binary: sh

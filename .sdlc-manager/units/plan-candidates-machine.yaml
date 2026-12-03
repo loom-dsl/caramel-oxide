@@ -16,6 +16,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-plan-candidates-machine
+name: plan-candidates
 purpose: |-
   plan candidates: the agreed initiative items the next release could
   prove, slipped first, those whose criteria lack a test or an environment

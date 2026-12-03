@@ -13,6 +13,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-merge-gate-machine
+name: merge-gate
 purpose: |-
   The merge gates, writing nothing (srd013 R5.3, R5.5, R11.2): the issue and
   each closes open, the branch not the default and with commits of its own

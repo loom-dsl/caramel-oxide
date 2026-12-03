@@ -31,8 +31,8 @@ invariants:
 lifecycle: |-
   1. Idle → Facts (Seed): read_request, release_request, read_control, release_policy, read_code, and release_checks read the release and its gate
   2. Facts → Chosen (ChecksRead): release_chosen names the version and its tag
-  3. Chosen → Gate (Recommended): tree_status, then release gate's template runs the checks and posts their evidence
-  4. Gate → Reported (GateHeld): gate_summary reports the gate
+  3. Chosen → Checks (Recommended): tree_status, then release gate's template runs the checks and posts their evidence
+  4. Checks → Reported (GateHeld): gate_summary reports the gate
   5. Reported → Done (GateSummarized)
 external_labels:
 - seed
@@ -50,7 +50,7 @@ compose:
   enter: {from: Idle, on: Seed, action: read_request, label: request}
   exit: {Read: Chosen, Refused: Refused, Failed: Failed}
 - template: ../../units/release-gate-machine.yaml
-  as: Gate
+  as: Checks
   args: {next_action: gate_summary, next_label: summary}
   exit: {Gated: Reported, GateFailed: GateFailed, Refused: Refused, Unposted: Unposted, Failed: Failed}
 states:
@@ -102,7 +102,7 @@ signals:
 - name: CommandError
   trigger: Infrastructure-level error.
 transitions:
-- {state: Chosen, signal: Recommended, next: GateTree, action: tree_status, label: tree}
+- {state: Chosen, signal: Recommended, next: ChecksTree, action: tree_status, label: tree}
 - {state: Chosen, signal: NothingToRelease, next: Refused}
 - {state: Chosen, signal: CommandError, next: Failed}
 - {state: Reported, signal: GateSummarized, next: Done}

@@ -9,6 +9,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-people-machine
+name: people
 purpose: |-
   A people word over the system repository's control/people.yaml: the
   request, the system checkout, and the word.

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # The corpus_view word (st003, ARCHITECTURE decision 17, eng06): sh over git,
 # yq, jq, awk, and jv, with agent-kernel from PATH running corpus-read, the
-# engine's own format parser through its read_resource builtin; no
+# engine's own format parser as the command spec-corpus (sdlc-manager#414); no
 # sdlc-manager binary. Its parameters come from the run's request.
 kind: tool-declaration
 schema_version: 1
@@ -44,21 +44,22 @@ tools:
         reader=$profiles/corpus-read/profile.yaml
         [ -f "$reader" ] || refuse "no corpus-read profile under $profiles; name profiles, the directory holding the release's agents"
         command -v agent-kernel > /dev/null || refuse "agent-kernel is not on PATH to run corpus-read with"
+        command -v spec-corpus > /dev/null || refuse "spec-corpus is not on PATH to read the corpus with; air-apparent's install.sh installs it beside agent-kernel"
         if [ -n "$ref" ]; then
           git -C "$dir" rev-parse --verify -q "$ref^{commit}" > /dev/null || refuse "$dir has no ref $ref"
         fi
         work=$(mktemp -d)
         trap 'rm -rf "$work"' EXIT
-        # The cache: each tree by the engine's version, its blob, and its path,
-        # under the checkout's common git directory; a directory outside git gets
-        # none.
+        # The cache: each tree by the version of the command that parsed it, its
+        # blob, and its path, under the checkout's common git directory; a
+        # directory outside git gets none.
         if common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2> /dev/null); then
           cache=$common/sdlc-manager/corpus
         else
           cache=$work/cache
         fi
         mkdir -p "$cache"
-        engine=$(agent-kernel --version 2> /dev/null | head -1 | git hash-object --stdin | cut -c1-12)
+        parser=$(spec-corpus --version 2> /dev/null | head -1 | git hash-object --stdin | cut -c1-12)
 
         # kind names how a document's stem, its path without extension, is read:
         # place (its own declaration, at its own path), staged (the srd declaration
@@ -129,7 +130,7 @@ tools:
         sort -u "$work/files" | while IFS="$(printf '\t')" read -r stem f; do
           grep -qxF "$stem.md and $stem.yaml both hold the document; keep one of the two" "$work/refused" && continue
           b=$(blob "$f")
-          key=$(printf '%s\n%s\n%s\n' "$engine" "$b" "$f" | git hash-object --stdin)
+          key=$(printf '%s\n%s\n%s\n' "$parser" "$b" "$f" | git hash-object --stdin)
           form=yaml
           case "$f" in *.md) form=md ;; esac
           printf '%s\t%s\t%s\t%s\n' "$stem" "$f" "$form" "$key" >> "$work/docs"
@@ -259,6 +260,6 @@ tools:
         message_shape: '<the word>: <the reason, naming the document>'
         state_after_failure: nothing in the repository changed
       - signal: CommandError
-        condition: sh, git, yq, jq, awk, jv, or agent-kernel cannot run
+        condition: sh, git, yq, jq, awk, jv, agent-kernel, or spec-corpus cannot run
         message_shape: 'corpus_view: <error>'
         state_after_failure: nothing in the repository changed

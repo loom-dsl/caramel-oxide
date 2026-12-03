@@ -32,8 +32,8 @@ invariants:
 lifecycle: |-
   1. Idle → Facts (Seed): read_request, release_request, read_control, release_policy, read_code, and release_checks read the release and its gate
   2. Facts → Next (ChecksRead): local_tags, remote_tags, release_latest, release_commits, and release_recommend name the candidate
-  3. Next → Gate (Recommended): tree_status, then release gate's template runs the checks and posts their evidence
-  4. Gate → Tag (GateHeld): tree_status, then release tag's template plans, tags, pushes, comments, and closes
+  3. Next → Checks (Recommended): tree_status, then release gate's template runs the checks and posts their evidence
+  4. Checks → Tag (GateHeld): tree_status, then release tag's template plans, tags, pushes, comments, and closes
   5. Tag → Done (Tagged)
 external_labels:
 - seed
@@ -53,9 +53,9 @@ compose:
 - template: ../../units/release-next-machine.yaml
   as: Next
   args: {next_action: tree_status, next_label: tree}
-  exit: {Recommended: GateTree, Refused: Refused, Failed: Failed}
+  exit: {Recommended: ChecksTree, Refused: Refused, Failed: Failed}
 - template: ../../units/release-gate-machine.yaml
-  as: Gate
+  as: Checks
   args: {next_action: tree_status, next_label: tree}
   exit: {Gated: TagTree, GateFailed: GateFailed, Refused: Refused, Unposted: GateFailed, Failed: Failed}
 - template: ../../units/release-tag-machine.yaml

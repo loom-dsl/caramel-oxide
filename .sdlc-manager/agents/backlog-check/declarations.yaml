@@ -207,10 +207,13 @@ tools:
           jq -c --arg p "$f" 'select(.path == $p) | .data' "$work/docs.ndjson" > "$work/doc.json"
           jv_check "$f" "$s"
         done < "$work/targets"
-        # Each story's and epic's issues record, status/issues/<id>.yaml, a
-        # file of its own (st011, eng06): its schema, and the id its name says.
-        if [ -d status/issues ] && [ -f "$schemas/issues_record.schema.yaml" ]; then
-          for f in status/issues/*.yaml; do
+        # Each story's and epic's issues record, status/issues/<id>.yaml, and
+        # the ideas of a document that ended, status/ideas/<id>.yaml, each a
+        # file of its own (st011, eng06; st015): its schema, and the id its
+        # name says.
+        for kind in issues ideas; do
+          if [ ! -d "status/$kind" ] || [ ! -f "$schemas/$(printf '%s' "$kind")_record.schema.yaml" ]; then continue; fi
+          for f in "status/$kind"/*.yaml; do
             [ -f "$f" ] || continue
             if ! yq -o=json -I=0 '.' "$f" > "$work/doc.json" 2> "$work/err"; then
               jq -cn --arg p "$f" --arg e "$(tr '\n' ' ' < "$work/err")" '{path: $p, at: "", m: ("does not read as YAML: " + $e)}' >> "$work/invalid.ndjson"
@@ -220,9 +223,9 @@ tools:
             if [ "$(jq -r '.id // ""' "$work/doc.json")" != "$id" ]; then
               jq -cn --arg p "$f" --arg id "$id" '{path: $p, at: "/id", m: ("is not " + $id + ", the record its file name names")}' >> "$work/invalid.ndjson"
             fi
-            jv_check "$f" issues_record.schema.yaml
+            jv_check "$f" "$(printf '%s' "$kind")_record.schema.yaml"
           done
-        fi
+        done
 
         # What git tracks, and the latest release's tag the authors rule measures from.
         tracked=null untracked=null tag=null held=null
@@ -447,7 +450,7 @@ tools:
             ($docs[] | select(.error == null) | .path as $p | (.kind + ".schema.yaml") as $f
               | if $schemas | has($f) then (($in.invalid[] | select(.path == $p)), (if $p | endswith(".md") then empty else .data | order($schemas[$f]; "") end)) | finding($p; if .at == "" then "/" else .at end; .m)
                 else finding($p; "schema"; "no schema \($f) for its kind") end),
-            ($in.invalid[] | select(.path | startswith("status/issues/")) | finding(.path; if .at == "" then "/" else .at end; .m)),
+            ($in.invalid[] | select(.path | test("^status/(issues|ideas)/")) | finding(.path; if .at == "" then "/" else .at end; .m)),
             ($h[] | hierarchy_rules($byid; $components; $arch)),
             ($read[] | select(.kind == "srd") | srd_rules),
             cycles($h | map(select(.data.id | type == "string"))),

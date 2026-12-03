@@ -45,6 +45,27 @@ $defs:
     - type: array
       minItems: 1
       items: {$ref: '#/$defs/reference'}
+  plan:
+    description: A thread's plan, the slices of the document not yet done, in the order they are to be done (ARCHITECTURE decision 18), each a document's id or a line of text. It is outside what was agreed.
+    type: array
+    minItems: 1
+    items: {$ref: '#/$defs/name'}
+  ideas:
+    description: What may be done later, neither agreed nor scheduled (ARCHITECTURE decision 18), as the idea-add word writes it. It is outside what was agreed.
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [text, date, source]
+      properties:
+        text: {$ref: '#/$defs/name'}
+        date:
+          description: The day it was added.
+          $ref: '#/$defs/date'
+        source:
+          description: Where it came from, such as a person, an issue, or a trial's report.
+          $ref: '#/$defs/name'
+      additionalProperties: false
   hierarchy_status:
     description: A hierarchy document's status (design.md status_values).
     enum: [to_be_agreed, agreed, retired]

@@ -12,6 +12,12 @@ context:
   architecture:
     - grader
     - https://github.example.com/program/platform/blob/v1.0.0/docs/ARCHITECTURE.md#run_store
+  plan:
+    - st001-score-trajectories
+  ideas:
+    - text: Grade a run while it is under way, so a team can stop a bad one early.
+      date: "2026-10-19"
+      source: A review with the first team
 problem: |-
   Teams cannot show that an agent works before it is deployed.
 goals:

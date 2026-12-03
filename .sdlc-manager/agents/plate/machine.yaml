@@ -1,0 +1,89 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: plate
+purpose: |-
+  List every theme, initiative, and epic with work under way across the
+  program, each with its next step. Use when asked what is open, on a
+  person's plate, or next.
+
+  Run it in the system repository's checkout (srd049, ARCHITECTURE decision
+  18). It reads the planning documents of each registered repository, and of
+  the other programs control/program.yaml names, at the default branch as
+  origin holds it, with their issues and road maps, and it
+  writes nothing but what a git fetch does. A thread has no record yet, so
+  the slice and the next step are worked out from the stories' ranks and the
+  open issues, and the last lines say what the plate cannot show. The
+  request may set format to json for the facts behind the text, and today
+  to the day the plate is made for.
+configuration:
+  machine: plugin/agents/plate/machine.yaml
+  tools: plugin/agents/plate/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- Nothing is written to the tracker or to a document
+- A repository or a program that cannot be read is named with the reason, and the others are listed
+lifecycle: |-
+  1. Idle → Request (Seed): plate_request reads the run's request
+  2. Request → Registry (RequestRead): registry_read reads the program's registered repositories
+  3. Registry → Found (RegistryRead): registry_found refuses a checkout that is no system repository's
+  4. Found → Read (RegistryFound): plate_read reads the documents and the issues, and works out the threads
+  5. Read → Others (PlateRead): plate_others runs the plate in each other program's system checkout
+  6. Others → Report (OthersRead): plate_report writes the list
+  7. Report → Done (Reported)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 30m
+  max_iterations: 14
+states:
+- {name: Idle, meaning: Initial state before the first word.}
+- {name: Request, meaning: plate_request reads the run's request.}
+- {name: Registry, meaning: registry_read reads the registry from the system checkout.}
+- {name: Found, meaning: registry_found refuses a checkout with no forge origin or no subsystem SRD.}
+- {name: Read, meaning: 'plate_read reads the planning documents and the issues, and works out the threads.'}
+- {name: Others, meaning: plate_others reads the other programs.}
+- {name: Report, meaning: plate_report writes the list.}
+- name: Done
+  run_status: succeeded
+  meaning: Terminal. The plate is the run's output.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. The request is malformed, or the run is in no system checkout
+    with a forge origin and subsystem SRDs; the last output says which.
+- {name: Failed, run_status: failed, meaning: Terminal. An infrastructure error outside the words' refusals.}
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- {name: Seed, trigger: Loop initialization.}
+- {name: RequestRead, trigger: The request is read.}
+- {name: RequestRefused, trigger: The request's format or its day is none the plate knows.}
+- {name: RegistryRead, trigger: The registry is read or refused.}
+- {name: RegistryFound, trigger: The registry names the program's repositories.}
+- {name: NoRegistry, trigger: The checkout is no system repository's.}
+- {name: PlateRead, trigger: The program's threads are worked out.}
+- {name: OthersRead, trigger: 'The other programs are read, or named with why they are not.'}
+- {name: Reported, trigger: The list is written.}
+- {name: CommandError, trigger: Infrastructure-level error.}
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: plate_request, label: request}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: RequestRead, next: Registry, action: registry_read, label: registry}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Registry, signal: RegistryRead, next: Found, action: registry_found}
+- {state: Registry, signal: CommandError, next: Failed}
+- {state: Found, signal: RegistryFound, next: Read, action: plate_read, label: plate}
+- {state: Found, signal: NoRegistry, next: Refused}
+- {state: Found, signal: CommandError, next: Failed}
+- {state: Read, signal: PlateRead, next: Others, action: plate_others, label: others}
+- {state: Read, signal: CommandError, next: Failed}
+- {state: Others, signal: OthersRead, next: Report, action: plate_report, summary: true}
+- {state: Others, signal: CommandError, next: Failed}
+- {state: Report, signal: Reported, next: Done}
+- {state: Report, signal: CommandError, next: Failed}

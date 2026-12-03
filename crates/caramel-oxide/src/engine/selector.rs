@@ -167,20 +167,36 @@ impl Selector {
     /// any other text, a `$.path` among them.
     #[must_use]
     pub fn labelled(text: &str) -> Option<Self> {
+        Some(Self::declared(&model::Selector::parse(text)?))
+    }
+
+    /// Creates the selector that a declaration holds, as it is written there.
+    pub(super) fn declared(selector: &model::Selector) -> Self {
         let model::Selector {
             label,
             signal,
             path,
-        } = model::Selector::parse(text)?;
+        } = selector;
+        let step = match signal {
+            Some(signal) => format!("{label}:{signal}"),
+            None => label.clone(),
+        };
         let path: Vec<&str> = path.iter().map(String::as_str).collect();
-        Some(Self {
-            text: text.to_owned(),
+        Self {
+            text: format!("{FROM}{step}).{}", path.join(".")),
             reads: Reads::Labelled {
-                label,
-                signal,
+                label: label.clone(),
+                signal: signal.clone(),
                 part: Part::new(&path),
             },
-        })
+        }
+    }
+
+    /// Parses a `$.path` selector and returns it with its path, or returns
+    /// `None` when `text` is any other text.
+    pub(super) fn previous(text: &str) -> Option<(String, Self)> {
+        let path = text.strip_prefix(PREVIOUS)?.to_owned();
+        Some((path, Self::parse(text).ok()??))
     }
 
     /// Returns the selector as it is written.
@@ -408,6 +424,32 @@ mod tests {
             ),
         ] {
             assert_eq!(read(log, text), want);
+        }
+    }
+
+    #[test]
+    fn the_request_is_the_step_seed_and_an_empty_one_is_too() {
+        for (request, whole, field) in [
+            (
+                None,
+                r#"selector "$from(seed).$": no prior step labeled "seed""#,
+                r#"selector "$from(seed).n": no prior step labeled "seed""#,
+            ),
+            (
+                Some(""),
+                r#""""#,
+                r#"selector "$from(seed).n": step "seed" output is not a JSON object"#,
+            ),
+            (
+                Some("n: 1\n"),
+                r#""n: 1\n""#,
+                r#"selector "$from(seed).n": step "seed" output is not a JSON object"#,
+            ),
+            (Some(r#"{"n": 1}"#), r#""{\"n\": 1}""#, "1"),
+        ] {
+            let log = StepLog::new(request.map(str::as_bytes));
+            assert_eq!(read(&log, "$from(seed).$"), whole, "{request:?}");
+            assert_eq!(read(&log, "$from(seed).n"), field, "{request:?}");
         }
     }
 

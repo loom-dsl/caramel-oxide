@@ -1,0 +1,67 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: desk
+imports: [types.yaml]
+tools:
+  - name: look
+    type: exec
+    visibility: internal
+    category: word
+    description: Looks at the order the request names.
+    binary: cat
+    stdin_source: $from(seed).$
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Sound, message: builtin.Message<desk-types.Order>}
+        - {signal: Damaged, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Sound, parse: json}
+      - {exit: 1, signal: Damaged}
+      - {default: CommandError}
+    side_effects: []
+    reversibility: {classification: reversible}
+    undo: {strategy: noop}
+  - name: weigh
+    type: builtin
+    init: value_predicate
+    visibility: internal
+    category: word
+    description: Says whether the post takes the order.
+    config:
+      left: $from(order).weight
+      op: lte
+      right: "20"
+      operand_type: number
+      satisfied: Light
+      unsatisfied: Heavy
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Light, message: builtin.Message<desk-types.Comparison>}
+        - {signal: Heavy, message: builtin.Message<desk-types.Comparison>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop}
+  - name: post
+    type: exec
+    visibility: internal
+    category: word
+    description: Hands the order to the post.
+    binary: printf
+    args: ["sent to %s"]
+    argv: [{field: to, positional: true, source: $from(order).to}]
+    signature:
+      input: builtin.Message<desk-types.Address>
+      emits:
+        - {signal: Posted, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Posted}
+      - {default: CommandError}
+    side_effects: []
+    reversibility: {classification: reversible}
+    undo: {strategy: noop}

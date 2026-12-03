@@ -13,38 +13,48 @@ pub struct Decided {
     pub signal: Option<String>,
     /// Its output. A step that could not run has the reason here.
     pub output: Vec<u8>,
-    /// Why it failed, when its output is empty because a program left none. It
-    /// is for the run's lines on standard error and for nothing else
-    /// (srd024-the-tool-kinds R1.9).
-    pub reason: Option<String>,
+    /// Whether the tool holds its output to be JSON. A join writes such an
+    /// output a second time, as the value it is (srd023-the-run R6.5).
+    pub json: bool,
+    /// What went wrong, for `CommandError` alone. It is the output too, unless
+    /// that is what a program wrote, or nothing (srd024-the-tool-kinds R1.9,
+    /// R1.10). It is for a join and for the run's lines on standard error.
+    pub error: Option<String>,
 }
 
 impl Decided {
-    /// Returns the end of a step that raised `signal`.
+    /// Returns the end of a step that raised `signal` with a text.
     pub(super) fn raised(signal: &str, output: impl Into<Vec<u8>>) -> Self {
         Self {
             signal: Some(signal.to_owned()),
             output: output.into(),
-            reason: None,
+            json: false,
+            error: None,
+        }
+    }
+
+    /// Returns the end of a step that raised `signal` with JSON.
+    pub(super) fn json(signal: &str, output: impl Into<Vec<u8>>) -> Self {
+        Self {
+            json: true,
+            ..Self::raised(signal, output)
         }
     }
 
     /// Returns the end of a step that could not run, for the reason given.
-    pub(super) fn failed(reason: impl Into<Vec<u8>>) -> Self {
-        Self {
-            signal: None,
-            output: reason.into(),
-            reason: None,
-        }
+    pub(super) fn failed(reason: impl Into<String>) -> Self {
+        let error = reason.into();
+        Self::broken(error.clone(), error)
     }
 
-    /// Returns the end of a step whose program left no output, for the reason
-    /// given.
-    pub(super) fn silent(reason: String) -> Self {
+    /// Returns the end of a step that went wrong, with another output than the
+    /// reason for it.
+    pub(super) fn broken(output: impl Into<Vec<u8>>, error: impl Into<String>) -> Self {
         Self {
             signal: None,
-            output: Vec::new(),
-            reason: Some(reason),
+            output: output.into(),
+            json: false,
+            error: Some(error.into()),
         }
     }
 }
@@ -72,12 +82,12 @@ pub struct StepLog {
 }
 
 impl StepLog {
-    /// Creates the log of a run with `request`, which a step `seed` holds
-    /// unless it is empty (srd023-the-run R1.4).
+    /// Creates the log of a run with `request`, which a step `seed` holds, an
+    /// empty one too (srd023-the-run R1.4).
     #[must_use]
     pub fn new(request: Option<&[u8]>) -> Self {
         let mut log = Self::default();
-        if let Some(bytes) = request.filter(|bytes| !bytes.is_empty()) {
+        if let Some(bytes) = request {
             log.push(LogStep {
                 tool: SEED.to_owned(),
                 label: Some(SEED.to_owned()),

@@ -12,7 +12,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::model::{Body, DocumentSet, Located, Machine, Profile, RestDefinition, Tool, TypeDecl};
+use crate::model::{
+    Body, DocumentSet, Located, Machine, Profile, RestDefinition, Tool, TypeDecl, normalize,
+};
 
 use super::closure::{Closure, closures};
 use super::gate::Checked;
@@ -41,12 +43,13 @@ pub struct Agent {
 }
 
 impl Checked<DocumentSet> {
-    /// Returns the agent of the profile at the resolved path `profile`, or
-    /// `None` when the set holds no agent-profile there, or the profile names
-    /// a document of a kind its position does not accept, which no check
-    /// refuses yet (R-INTRO-004).
+    /// Returns the agent of the profile at the path `profile`, as the loading
+    /// was given it, or `None` when the set holds no agent-profile there, or
+    /// the profile names a document of a kind its position does not accept,
+    /// which no check refuses yet (R-INTRO-004).
     #[must_use]
     pub fn agent(&self, profile: &str) -> Option<Checked<Agent>> {
+        let profile = normalize(profile);
         self.agents()
             .into_iter()
             .find(|agent| agent.get().file == profile)

@@ -13,7 +13,8 @@
 //! A profile that draws no finding yields the agent an engine runs, and no
 //! parameter reference is left in it. The engine builds every tool of such an
 //! agent that runs a program, compares values, or composes a text, so nothing
-//! it refuses on its own stands in a word (srd024-the-tool-kinds R1 to R3).
+//! it refuses on its own stands in a word (srd024-the-tool-kinds R1 to R3). It
+//! takes the whole agent too, unless that runs a builtin it does not have.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,6 +25,7 @@ use caramel_oxide::engine::compose::Compose;
 use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
+use caramel_oxide::engine::{Engine, EngineError};
 use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
 /// The repository's root, which every path here is relative to.
@@ -37,6 +39,11 @@ const CORE: &str = ".sdlc-manager/agent-core";
 
 /// How many words the release has, so a listing that finds none is no pass.
 const COUNT: usize = 88;
+
+/// The builtins that only words with a model run, or words that srd024's
+/// non-goals leave to a command: `done` and `format_report`, and
+/// `read_resource`.
+const OTHER_BUILTINS: [&str; 3] = ["done", "format_report", "read_resource"];
 
 /// What begins a parameter reference (R-MACH-008).
 const REFERENCE: &str = "$param(";
@@ -178,6 +185,23 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     let kinds: Vec<&str> = built.into_keys().collect();
     assert_eq!(kinds, ["compose", "exec", "value_predicate"]);
+}
+
+#[test]
+fn the_engine_takes_every_word_that_passes_and_runs_the_builtins_it_has() {
+    let mut taken = 0;
+    for profile in profiles() {
+        let Ok(set) = check::check(load(&profile)) else {
+            continue;
+        };
+        let agent = set.agent(&profile).expect("a checked profile has an agent");
+        match Engine::new(agent, None) {
+            Ok(_) => taken += 1,
+            Err(EngineError::Builtin { init, .. }) if OTHER_BUILTINS.contains(&init.as_str()) => {}
+            Err(error) => panic!("{profile}: {error}"),
+        }
+    }
+    assert!(taken > 0, "some word is taken");
 }
 
 /// Returns the kind of a builtin tool the core decides by itself, and what the

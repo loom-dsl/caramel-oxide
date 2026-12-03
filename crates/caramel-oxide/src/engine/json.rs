@@ -7,6 +7,7 @@
 //! writes: names sorted, numbers as 64-bit floats in their shortest form.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 pub use serde_json::Value;
@@ -114,6 +115,59 @@ pub(crate) fn float(number: &serde_json::Number) -> f64 {
     number.as_f64().unwrap_or(f64::NAN)
 }
 
+/// Writes the JSON text `text` without the white space between its parts. Its
+/// names keep their order and its numbers their digits, and only `<`, `>`, `&`,
+/// U+2028, and U+2029 are escaped, as [`json`] escapes them.
+#[must_use]
+pub fn compact(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let (mut inside, mut escaped) = (false, false);
+    for c in text.chars() {
+        match c {
+            ' ' | '\t' | '\n' | '\r' if !inside => {}
+            c if is_escaped(c) => write_code(&mut out, c),
+            c => out.push(c),
+        }
+        inside ^= c == '"' && !escaped;
+        escaped = c == '\\' && !escaped;
+    }
+    out
+}
+
+/// Writes a value as agent-kernel's language prints one (srd024-the-tool-kinds
+/// R6.2): `[a 1 <nil>]` and `map[key:value]`.
+pub(crate) fn bare(value: &Value) -> String {
+    match value {
+        Value::Null => "<nil>".to_owned(),
+        Value::Bool(held) => held.to_string(),
+        Value::Number(number) => exponential(float(number)),
+        Value::String(text) => text.clone(),
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(bare).collect();
+            format!("[{}]", items.join(" "))
+        }
+        Value::Object(fields) => {
+            let fields: BTreeMap<_, _> = fields.iter().collect();
+            let fields = fields.iter().map(|(key, value)| (key, bare(value)));
+            let fields: Vec<String> = fields
+                .map(|(key, value)| format!("{key}:{value}"))
+                .collect();
+            format!("map[{}]", fields.join(" "))
+        }
+    }
+}
+
+/// Writes a number with an exponent of two digits below 1e-4 or from 1e6 on.
+fn exponential(value: f64) -> String {
+    let text = format!("{value:e}");
+    let (digits, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+    match exponent.parse::<i32>() {
+        Ok(exponent @ ..-4) => format!("{digits}e-{:02}", exponent.abs()),
+        Ok(exponent @ 6..) => format!("{digits}e+{exponent:02}"),
+        _ => value.to_string(),
+    }
+}
+
 fn write_value(out: &mut String, value: &Value) {
     match value {
         Value::Null => out.push_str("null"),
@@ -149,6 +203,16 @@ fn write_value(out: &mut String, value: &Value) {
     }
 }
 
+/// Says whether a character is escaped that JSON lets stand.
+fn is_escaped(c: char) -> bool {
+    matches!(c, '\u{2028}' | '\u{2029}') || HTML.contains(&c)
+}
+
+fn write_code(out: &mut String, c: char) {
+    // Writing to a String cannot fail.
+    let _ = write!(out, "\\u{:04x}", u32::from(c));
+}
+
 fn write_string(out: &mut String, text: &str) {
     out.push('"');
     for c in text.chars() {
@@ -160,10 +224,7 @@ fn write_string(out: &mut String, text: &str) {
             '\t' => out.push_str("\\t"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
-            c if c < ' ' || matches!(c, '\u{2028}' | '\u{2029}') || HTML.contains(&c) => {
-                // Writing to a String cannot fail.
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
-            }
+            c if c < ' ' || is_escaped(c) => write_code(out, c),
             c => out.push(c),
         }
     }
@@ -172,7 +233,7 @@ fn write_string(out: &mut String, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{declared, json, number, parse, plain, text};
+    use super::{compact, declared, json, number, parse, plain, text};
     use crate::model::{Body, map};
 
     #[test]
@@ -189,6 +250,21 @@ mod tests {
                 Some(want),
                 "{text}"
             );
+        }
+    }
+
+    #[test]
+    fn a_compact_text_keeps_the_order_and_the_spelling() {
+        for (text, want) in [
+            (
+                "{ \"z\": 1.50,\n\t\"a\" : [ 1e3, null ] }\r\n",
+                r#"{"z":1.50,"a":[1e3,null]}"#,
+            ),
+            (r#"" a \" b \\" "#, r#"" a \" b \\""#),
+            (r#"["\\", " "]"#, r#"["\\"," "]"#),
+            ("\"<\u{2028}&é\"", r#""\u003c\u2028\u0026é""#),
+        ] {
+            assert_eq!(compact(text), want, "{text}");
         }
     }
 

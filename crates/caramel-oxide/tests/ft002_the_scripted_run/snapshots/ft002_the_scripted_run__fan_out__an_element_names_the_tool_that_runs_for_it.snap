@@ -1,0 +1,13 @@
+---
+source: crates/caramel-oxide/tests/ft002_the_scripted_run/fan_out.rs
+expression: played.record
+---
+{"type":"transition","state":"S0","signal":"Seed","tool":"list","label":"l","next":"S1"}
+{"type":"step","tool":"list","label":"l","signal":"ToolDone"}
+{"type":"transition","state":"S1","signal":"ToolDone","tool":null,"label":"each","next":"J"}
+{"type":"step","tool":"item","label":"each","signal":"ToolDone","index":0}
+{"type":"step","tool":"other","label":"each","signal":"ToolDone","index":1}
+{"type":"step","tool":"item","label":"each","signal":"ToolFailed","index":2}
+{"type":"step","tool":"for_each.join","label":"joined","signal":"Bad"}
+{"type":"transition","state":"J","signal":"Bad","tool":null,"label":null,"next":"Refused"}
+{"type":"end","state":"Refused","status":"failed","iterations":5}

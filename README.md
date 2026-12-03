@@ -89,10 +89,10 @@ docs/
     use-cases/              one tracer bullet per release
     test-suites/            inputs and expected outputs per release
 crates/
-  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, and check
+  caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, check, and engine
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
-  caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines
-  caramel-oxide-wasm-smoke/  calls the core's checker from a wasm32-wasip1 build under wasmtime
+  caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results
+  caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin, compare
 trials/
   ows-rs/                the trial of ows-rs, outside code: a workspace of its own, built only in a container
@@ -106,7 +106,7 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-The engine does not exist yet; what builds today is the core crate's syntax, model, and check components, the `caramel check` command, the build automation, and the specification audit.
+No host exists yet, so nothing runs a program or sends a request. What builds today is the core crate's syntax, model, check, and engine components, the commands `caramel check` and `caramel run --script`, the build automation, and the specification audit.
 
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.

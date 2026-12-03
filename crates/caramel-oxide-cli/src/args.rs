@@ -28,6 +28,21 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     /// Check one declaration set against Loom 2.0.0's static statements.
     Check(Check),
+    /// Run one profile against the results a script holds, and write the run's
+    /// record: no program starts, and no request is sent.
+    ///
+    /// A script is JSON Lines, one object for each step that a host would
+    /// perform, in order: `tool`, the step's tool; then `exit`, the status its
+    /// program exits with, or `signal`, the signal the step raises, whatever
+    /// its kind; and `output`, a text, or any other JSON value, which stands
+    /// for its compact text. A step that the engine decides by itself, as a
+    /// `value_predicate` or a `compose`, has no line.
+    ///
+    /// The record goes to standard output as JSON Lines, up to where the
+    /// script and the run part, and everything else to standard error. The
+    /// exit status is 0 for a run that succeeded, 1 for one that ended with any
+    /// other status, and 2 when none ran to its end.
+    Run(Run),
 }
 
 /// The arguments of `caramel check`.
@@ -47,6 +62,27 @@ pub(crate) struct Check {
     /// file beneath it.
     #[arg(required = true, value_name = "PATH")]
     pub(crate) paths: Vec<String>,
+}
+
+/// The arguments of `caramel run`.
+#[derive(Debug, Args)]
+pub(crate) struct Run {
+    /// The file that holds the results.
+    #[arg(long, value_name = "FILE")]
+    pub(crate) script: String,
+
+    /// The file that holds the run's request, which the step `seed` has as its
+    /// output.
+    #[arg(long, value_name = "FILE")]
+    pub(crate) request: Option<String>,
+
+    /// Where libraries and packages lie.
+    #[command(flatten)]
+    pub(crate) roots: Roots,
+
+    /// The agent-profile whose machine runs.
+    #[arg(value_name = "PROFILE")]
+    pub(crate) profile: String,
 }
 
 /// The directories that a path in a library or a package resolves against,

@@ -1,0 +1,2 @@
+{"tool": "look", "exit": 0, "output": {"weight": 3.5, "to": "Ana"}}
+{"tool": "post", "exit": 0, "output": "sent to Ana\n"}

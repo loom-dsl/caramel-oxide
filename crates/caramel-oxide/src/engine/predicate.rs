@@ -5,7 +5,6 @@
 //! (srd024-the-tool-kinds R2). The core decides it with no effect.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
 
 use thiserror::Error;
 
@@ -192,8 +191,8 @@ impl Predicate {
     #[must_use]
     pub fn decide(&self, log: &StepLog) -> Decided {
         match self.compare(log) {
-            Ok((true, output)) => Decided::raised(&self.satisfied, output),
-            Ok((false, output)) => Decided::raised(&self.unsatisfied, output),
+            Ok((true, output)) => Decided::json(&self.satisfied, output),
+            Ok((false, output)) => Decided::json(&self.unsatisfied, output),
             Err(error) => Decided::failed(format!("{}: {error}", self.tool)),
         }
     }
@@ -258,7 +257,7 @@ fn is_empty(value: &Value) -> bool {
 fn decimal(read: &Read) -> Vec<u8> {
     match read {
         Read::Value(Value::Number(number)) => json::decimal(number).into_bytes(),
-        Read::Value(value @ (Value::Array(_) | Value::Object(_))) => bare(value).into_bytes(),
+        Read::Value(value @ (Value::Array(_) | Value::Object(_))) => json::bare(value).into_bytes(),
         Read::Value(_) | Read::Output(_) => read.plain(),
     }
 }
@@ -274,7 +273,7 @@ fn float(side: &'static str, value: &Value) -> Result<f64, PredicateError> {
         value: match value {
             Value::Null => json::json(value),
             Value::String(text) => quoted(text),
-            _ => bare(value),
+            _ => json::bare(value),
         },
     })
 }
@@ -311,40 +310,6 @@ fn escaped(c: char) -> String {
         (_, code @ ..0x80) => format!("\\x{code:02x}"),
         (_, code @ ..0x1_0000) => format!("\\u{code:04x}"),
         (_, code) => format!("\\U{code:08x}"),
-    }
-}
-
-/// Writes a value as agent-kernel's language prints one (srd024-the-tool-kinds
-/// R6.2): `[a 1 <nil>]` and `map[key:value]`.
-fn bare(value: &Value) -> String {
-    match value {
-        Value::Null => "<nil>".to_owned(),
-        Value::Bool(held) => held.to_string(),
-        Value::Number(number) => exponential(json::float(number)),
-        Value::String(text) => text.clone(),
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(bare).collect();
-            format!("[{}]", items.join(" "))
-        }
-        Value::Object(fields) => {
-            let fields: BTreeMap<_, _> = fields.iter().collect();
-            let fields = fields.iter().map(|(key, value)| (key, bare(value)));
-            let fields: Vec<String> = fields
-                .map(|(key, value)| format!("{key}:{value}"))
-                .collect();
-            format!("map[{}]", fields.join(" "))
-        }
-    }
-}
-
-/// Writes a number with an exponent of two digits below 1e-4 or from 1e6 on.
-fn exponential(value: f64) -> String {
-    let text = format!("{value:e}");
-    let (digits, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-    match exponent.parse::<i32>() {
-        Ok(exponent @ ..-4) => format!("{digits}e-{:02}", exponent.abs()),
-        Ok(exponent @ 6..) => format!("{digits}e+{exponent:02}"),
-        _ => value.to_string(),
     }
 }
 

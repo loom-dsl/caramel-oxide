@@ -1,0 +1,9 @@
+---
+source: crates/caramel-oxide/tests/ft002_the_scripted_run/run.rs
+expression: engine.record()
+---
+{"type":"transition","state":"S0","signal":"Seed","tool":"a","label":"one","next":"S1"}
+{"type":"step","tool":"a","label":"one","signal":"ToolDone"}
+{"type":"transition","state":"S1","signal":"ToolDone","tool":"b","label":null,"next":"S2"}
+{"type":"step","tool":"b","label":null,"signal":"CommandError"}
+{"type":"end","state":"S2","status":"cancelled","iterations":2}

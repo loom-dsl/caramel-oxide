@@ -11,7 +11,7 @@ authors: petar-djukic
 
 sdlc-manager's words are Loom 2.0 declarations, and today the Go binary `agent-kernel` runs them. caramel-oxide is to run them in its place (ep003-runs-sdlc-manager-words). Loom 2.0 states how a machine runs. It does not state the command that starts a run, what the run prints, or the detail of how one step reads another. sdlc-manager depends on what `agent-kernel` does there.
 
-This SRD states the run for a machine without a model, for st020-the-run-spec. The tools a step can run are in srd024-the-tool-kinds. A requirement restates no Loom 2.0 statement. It cites the statement that holds it, by its id in loom-specification/v2.0.0, or it names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03, in parentheses. Those runs used small profiles written for the question and the vendored release sdlc-manager/v0.20261203.1. Nobody read the engine's source (AGENTS.md, Clean room).
+This SRD states the run for a machine without a model, for st020-the-run-spec. The tools a step can run are in srd024-the-tool-kinds. A requirement restates no Loom 2.0 statement. It cites the statement that holds it, by its id in loom-specification/v2.0.0, or it names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03, in parentheses. Where the parentheses name v0.20261203.0, the run was made later on that day, for st022-the-engine-loop. Those runs used small profiles written for the question and the vendored release sdlc-manager/v0.20261203.1. Nobody read the engine's source (AGENTS.md, Clean room).
 
 One fact in st020-the-run-spec was wrong. It says that the report is the last step's output. The report is the run's summary (R2.1).
 
@@ -43,7 +43,7 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.4 -->
 ### R1.4
 
-`--request <file>` is the run's request. Its bytes, unchanged, are the output of a step with the label `seed` that the run starts with (R3.1). A file that holds JSON can be read by its fields, and any other text only as a whole; YAML is text here. A file that is empty, or no `--request` at all, gives no `seed` step. A file that cannot be read stops the command before the run with exit status 1. (agent-kernel v0.20261127.0: a request `name: x` gave `step "seed" output is not a JSON object`; `--request /nope.json` printed `Error: read --request file: ...` and exited 1.)
+`--request <file>` is the run's request. Its bytes, unchanged, are the output of a step with the label `seed` that the run starts with (R3.1). A file that holds JSON can be read by its fields, and any other text only as a whole; YAML is text here. An empty file gives a step `seed` with an empty output, and no `--request` gives no such step. A file that cannot be read stops the command before the run with exit status 1. (agent-kernel v0.20261127.0: a request `name: x` gave `step "seed" output is not a JSON object`; `--request /nope.json` printed `Error: read --request file: ...` and exited 1. agent-kernel v0.20261203.0: an optional read of `$from(seed).f` took its default without a `--request`, and with an empty file it failed with `step "seed" output is not a JSON object`.)
 
 <!-- req: R1.5 -->
 ### R1.5
@@ -70,6 +70,8 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 
 The command reads the environment for two things only: `PATH`, to find programs, and the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5). Every process it starts gets the environment as the command got it, with nothing added or removed. (agent-kernel v0.20261127.0: an exec step's `env` held what the shell held.)
 
+A declaration means what it says, whatever the environment holds. In a tool declaration `${NAME}` is a text like any other, and the engine needs no environment. agent-kernel puts the value of the variable in its place before it reads the file, and for `${NAME:-default}` the default when the variable is unset or empty. It does so in the files of `tool_declarations` only, and not in a machine, a profile, or a request. caramel-oxide does not, because no statement asks for it and the checked text would not be the text that runs. No model-free word depends on it. In the vendored release only two builtin declarations of agent-core have the form, for an object store and for telemetry, and the comments of `corpus-view`, `corpus-write`, and `sprint-end` say that their scripts avoid it. (agent-kernel v0.20261203.0: the argument `${HOME}` of an exec tool was the home directory, `$HOME` and `${x#y}` stayed as they were, and an unset variable gave the empty text.)
+
 <!-- req: R2 -->
 ## R2 - What a run prints, and how it exits
 
@@ -81,22 +83,22 @@ Standard output holds the run's report and nothing else: the run's summary (R5.1
 <!-- req: R2.2 -->
 ### R2.2
 
-Standard error ends with two lines, `terminal state: <status>` and `final machine state: <state>`. The status is `succeeded`, `failed`, or `budget_exceeded`, as R2.6 and R2.7 decide it, and the state is the one the run ended in. sdlc-manager reads the second line. (agent-kernel v0.20261127.0: the two lines came last, also where telemetry was on, save for one line of the telemetry itself.)
+Standard error ends with two lines, `terminal state: <status>` and `final machine state: <state>`. The status is `succeeded`, `failed`, `budget_exceeded`, or `cancelled`, as R4.6, R4.7, and R4.9 decide it, and the state is the one the run ended in. sdlc-manager reads the second line. (agent-kernel v0.20261127.0: the two lines came last, also where telemetry was on, save for one line of the telemetry itself.)
 
 <!-- req: R2.3 -->
 ### R2.3
 
-Before those lines standard error holds, for a reader: `<tool> failed: <output>` for each step that ended with `CommandError`, `<path>: <value>` for each reported field (R5.3), `run complete: status=<status> iterations=<n> duration=<time>`, and for a failed run `run failed at <tool>: <state> -> <next> on <signal>: <output>`, which names the last step and its output. In place of an empty output stands the reason the step has (srd024-the-tool-kinds R1.9). The last two lines begin with the date and time. The wording of these lines is not compared between the engines. (agent-kernel v0.20261127.0: as shown.)
+Before those lines standard error holds, for a reader: `<tool> failed: <output>` for each step that ended with `CommandError`, `<path>: <value>` for each reported field (R5.3), `run complete: status=<status> iterations=<n> duration=<time>`, and for a run whose status is `failed`, and no other, `run failed at <tool>: <state> -> <next> on <signal>: <output>`. That line names the last step, also when the step succeeded, and its output, of which at most 400 bytes stand there, with `...` after a longer one. In place of an empty output stands the reason the step has (srd024-the-tool-kinds R1.9). The last two lines begin with the date and time. The wording of these lines is not compared between the engines. (agent-kernel v0.20261127.0: as shown. agent-kernel v0.20261203.0: a `budget_exceeded` end had no line `run failed at`.)
 
 <!-- req: R2.4 -->
 ### R2.4
 
-The exit status is 0 for a run whose status is `succeeded`, 2 for any other status, and 1 when no run started: a flag is wrong, a file cannot be read, or the profile is refused. In the last case the reason is on standard error after `Error: ` and standard output is empty. (R-RUN-003 asks for zero and a machine-failure code; agent-kernel v0.20261127.0: 2 for a `failed` and for a `budget_exceeded` end, 1 for a machine with a fault.)
+The exit status is 0 for a run whose status is `succeeded`, 2 for any other status, and 1 when no run started: a flag is wrong, a file cannot be read, or the profile is refused. In the last case the reason is on standard error after `Error: ` and standard output is empty. (R-RUN-003 asks for zero and a machine-failure code; agent-kernel v0.20261127.0: 2 for a `failed` and for a `budget_exceeded` end, 1 for a machine with a fault. agent-kernel v0.20261203.0: 2 for a run that was cancelled.)
 
 <!-- req: R2.5 -->
 ### R2.5
 
-A profile that the checker refuses does not run, and no process starts (R-RUN-002, docs/ARCHITECTURE.md decision 3). Its findings go to standard error as `caramel check` renders them, and the exit status is 1. A reference that cannot be resolved is refused in the same way.
+A profile that the checker refuses does not run, and no process starts (R-RUN-002, docs/ARCHITECTURE.md decision 3). Its findings go to standard error as `caramel check` renders them, and the exit status is 1. A reference that cannot be resolved is refused in the same way. So is a profile that passes the checker and that the engine does not run: a tool whose configuration cannot be built (srd024-the-tool-kinds), a machine without the limits of R4.4 and R4.5, a `report_output` that is no `$.<path>`, and a machine with a part of Loom that the non-goals name. The engine leaves out nothing in silence.
 
 <!-- req: R3 -->
 ## R3 - Steps, labels, and selectors
@@ -152,17 +154,19 @@ A machine is a machine after its templates are composed, its parameters bound, a
 <!-- req: R4.3 -->
 ### R4.3
 
-The engine itself ends a step with `CommandError` when the tool's input cannot be built, the tool cannot be started, the tool runs longer than it may, or its message does not fit the type its signal declares (R-TOOL-003). The step's output is then the reason as a text, save for a program that cannot start, whose output is empty (srd024-the-tool-kinds R1.9). For a message the reason is `tool <name> sent a <signal> message that does not conform to its type: <path> is <type> where <type> is expected`, or `<path> is required and missing`, or `<path> is <value>, not one of [<a> <b>]`; a field the type does not name is no fault. (agent-kernel v0.20261127.0: as shown.)
+The engine itself ends a step with `CommandError` when the tool's input cannot be built, the tool cannot be started, the tool runs longer than it may, or its message does not fit the type its signal declares (R-TOOL-003). The step's output is then the reason as a text, save for a program that cannot start, whose output is empty (srd024-the-tool-kinds R1.9). A tool's own outcome can be `CommandError` too, and its output is then the program's. For a message the reason is `tool <name> sent a <signal> message that does not conform to its type: ` and what is wrong, in one of these forms. The first is `<path> is <type> where <type> is expected`. The types are `null`, `boolean`, `integer`, `number`, `string`, `array`, and `object`, and a number without a fraction is an `integer`. The second is `<path> is required and missing`. The third, for an `enum`, which is looked at before the type, is `<path> is <value>, not one of [<a> <b>]`. For a union it is `<path> is <value>, which names no variant of the union`, where the path is that of the discriminator, or `<path> is <type> where an object of a union is expected`.
+
+A path has its segments separated by dots, as a selector's, and the message itself is `the value`. The first fault is the one named: at each level the missing fields by their names, and then each field's own faults by the fields' names. A field the type does not name is no fault, and a null is one for a field with a type, also for a field that is not required. A type without `type` holds its `enum` alone, `builtin.Object` holds any JSON, and a message that is a text is any output. (agent-kernel v0.20261127.0 and v0.20261203.0: as shown.)
 
 <!-- req: R4.4 -->
 ### R4.4
 
-Each action that runs is one iteration, each element of a `for_each` is one, and each join is one. When `max_iterations` are used up, the next signal to arrive is `BudgetExhausted` in place of the step's own, also when the step's own signal would have ended the run (R-MACH-013). (agent-kernel v0.20261127.0: a machine of two steps with `max_iterations: 2` never reached its terminal state.)
+Each action that runs is one iteration, each element of a `for_each` is one, and each join is one. When `max_iterations` are used up, the next signal to arrive is `BudgetExhausted` in place of the step's own, also when the step's own signal would have ended the run (R-MACH-013). It is every signal from then on, so a transition on `BudgetExhausted` that has an action runs it, and the run has more iterations than `max_iterations`. An action on a transition into a terminal state ends the run before the budget is looked at. Within a `for_each` the budget is looked at after each element. When it is spent there, neither the next element nor the join runs, and `BudgetExhausted` arrives in the `next` of the transition. A join that takes the last iteration runs, and `BudgetExhausted` arrives in `join.next`. A machine without `max_iterations`, or with 0, is refused. (agent-kernel v0.20261127.0: a machine of two steps with `max_iterations: 2` never reached its terminal state. agent-kernel v0.20261203.0: one step into a terminal state with `max_iterations: 1` had the state's status, and a loop of three elements with the budget of two left no join.)
 
 <!-- req: R4.5 -->
 ### R4.5
 
-`command_timeout` bounds each action, and a tool's own limits can only be shorter (R-MACH-013). A tool that runs longer is stopped, and its step ends with `CommandError` and the output `timeout: <tool>`. (agent-kernel v0.20261127.0: `timeout: a`.)
+`command_timeout` bounds each action, and a tool's own limits can only be shorter (R-MACH-013). A tool that runs longer is stopped, and its step ends with `CommandError` and the output `timeout: <tool>`. The bound is written as Go writes a duration, a number and a unit, or several, as `12m`, `1m30s`, and `1500ms`. One without a unit, one of 0 or less, and a machine without one are refused. (agent-kernel v0.20261127.0: `timeout: a`. agent-kernel v0.20261203.0: `90`, `0s`, `-1s`, `1 m`, and `1d` were each an `invalid positive duration`.)
 
 <!-- req: R4.6 -->
 ### R4.6
@@ -173,6 +177,16 @@ A run that reaches a terminal state has the status the state gives it, and nothi
 ### R4.7
 
 A signal that has no transition in the state it arrives in ends the run with the status `failed` in that state (R-RUN-001). The same holds for a `BudgetExhausted` without a transition. A machine can reach a terminal state with `run_status: budget_exceeded` by a transition on `BudgetExhausted`, and the run then has that status. (agent-kernel v0.20261127.0: as shown, with exit status 2 for each.)
+
+<!-- req: R4.8 -->
+### R4.8
+
+A tool does not run on a message that lacks what its input requires (R-TOOL-003). Where the input type requires a field that the tool does not read from a step by a `source`, the message that arrives is held to the whole type, with the faults of R4.3, save that a field with a `source` may be missing. The step then ends with `CommandError` and `tool <name> receives a <signal> message that does not fit its input: <fault> (R-TOOL-003)`. This holds for every kind of tool. It does not hold for the step of an element, whose input is the element, and not for a message that is no JSON object. An exec tool says of such a message `missing required parameter: <field>` and ends with its signal for a failure (srd024-the-tool-kinds R1). (agent-kernel v0.20261203.0: as shown, for exec, `compose`, and `value_predicate` tools.)
+
+<!-- req: R4.9 -->
+### R4.9
+
+A run is cancelled when the command gets the signal SIGINT or SIGTERM. The step that runs ends with `CommandError` and the output `cancelled: <tool>`. It is an iteration, and it takes a mark for the summary as any step does. No transition follows it. The run ends with the status `cancelled` in the state the transition led to, so the report, the last two lines, and the record are there as for any run (R2, R7). (agent-kernel v0.20261203.0: either signal during the second of two steps gave exit status 2, `terminal state: cancelled`, and `final machine state: S2`, the `next` of the transition that had started the step.)
 
 <!-- req: R5 -->
 ## R5 - The summary and a reported field
@@ -190,7 +204,7 @@ A transition marked `summary` on a `for_each` marks the first step that runs und
 <!-- req: R5.3 -->
 ### R5.3
 
-`report_output: $.<path>` on a transition writes the value at the path of its step's output to standard error, as `<path>: <value>`, and leaves the summary alone. A path that leads to nothing writes nothing. (agent-kernel v0.20261127.0: `x.y: 3` for a number; an object wrote nothing.)
+`report_output: $.<path>` on a transition writes the value at the path of its step's output to standard error, as `<path>: <value>`, and leaves the summary alone. A transition with a label writes `<label> <path>: <value>`. A text, a number, and a truth value are written, and a number has an exponent of two digits below 1e-4 and from 1e6 on, as `1e+06`, which is neither form of R3.7. A path that leads to nothing, a null, an array, and an object write nothing. The step may have failed, and its output may be a text that is JSON. On a `for_each` the first step reports, as in R5.2. A text that is no `$.<path>` refuses the profile. (agent-kernel v0.20261127.0: `x.y: 3` for a number; an object wrote nothing. agent-kernel v0.20261203.0: `l s: A` for the path `$.s` on a transition with the label `l`, and `n: 1.23456789012e+11` for a long number.)
 
 <!-- req: R6 -->
 ## R6 - for_each
@@ -198,27 +212,31 @@ A transition marked `summary` on a `for_each` marks the first step that runs und
 <!-- req: R6.1 -->
 ### R6.1
 
-`items` is an array, read when the transition is taken. Each element is bound under the name of `as` for as long as its action runs, as a step of that label would be, so `$from(as).<field>` reads the element, and `$from(as).value` one that is no object (R-MACH-016). Elements run one after the other in the array's order under `mode: sequential`, which is the only mode a model-free word uses. The record holds each element's step, with the transition's label (R-MACH-016, R-MACH-017).
+`items` is an array, read when the transition is taken. Each element is bound under the name of `as` for as long as its action runs, as a step of that label would be, so `$from(as).<field>` reads the element, and `$from(as).value` one that is no object (R-MACH-016). For the actions, `$.` and the message stay those of the step that ended last, which after the first element is the element before. After the loop `$.` is the join's output, and the transition's label addresses the last element's step. Elements run one after the other in the array's order under `mode: sequential`, which is the only mode a model-free word uses. The record holds one transition for the loop and each element's step, with the transition's label (R-MACH-016, R-MACH-017). That transition leads to the transition's own `next`, also when `items` cannot be read, and to `join.next` for an empty array, which joins at once. (agent-kernel v0.20261203.0: as shown, where the two states differed.)
+
+When `items` cannot be read, or is no array, one step of the tool name `for_each` ends with `CommandError`, with `for_each items: ` and the reason of R3.6, or with `for_each items selector "<selector>" did not resolve to an array`. It is an iteration and takes the transition's marks. No join runs, and its signal arrives in the transition's `next`. (agent-kernel v0.20261203.0: as shown, for an optional field that was not there.)
 
 <!-- req: R6.2 -->
 ### R6.2
 
-With `dispatch`, the action of an element is the one that `actions` names for the value of the element's `field` (R-MACH-018).
+With `dispatch`, the action of an element is the one that `actions` names for the value of the element's `field` (R-MACH-018). For an element without that field, or with one that is no string, a step of the tool name `for_each.dispatch` ends with `CommandError` and `for_each item <index>: dispatch field "<field>" is absent or not a string`. (agent-kernel v0.20261203.0: as shown.)
 
 <!-- req: R6.3 -->
 ### R6.3
 
-An element whose signal is in `continue_on` is done and counts as a success, also when the signal is a tool's failure. One whose signal is in `fail_on`, under `collect_all`, counts as failed and the next one runs. One whose signal is in `abort_on` counts as failed and ends the loop, whatever `failure` says (R-MACH-016).
+An element whose signal is in `continue_on` is done and counts as a success, also when the signal is a tool's failure. One whose signal is in `fail_on`, under `collect_all`, counts as failed and the next one runs. One whose signal is in `abort_on` counts as failed and ends the loop, whatever `failure` says (R-MACH-016). One whose signal is in both `continue_on` and `abort_on` counts as a success and ends the loop. (agent-kernel v0.20261203.0: the last, as shown.)
 
 <!-- req: R6.4 -->
 ### R6.4
 
-The join follows the last element, as a step of the tool name `for_each.join` with the label `join.label`. Its signal is `empty` for an empty array, `all_success` when no element failed, `failed` when all that ran failed or the loop was ended by `abort_on` or `fail_fast`, and `partial` otherwise. The run is then in `join.next`. (agent-kernel v0.20261127.0: one of three elements failing gave `partial` under `collect_all` and `failed` under `fail_fast`, and one ended by `abort_on` under `collect_all` gave `failed`.)
+The join follows the last element, as a step of the tool name `for_each.join` with the label `join.label`. Its signal is `empty` for an empty array, `all_success` when no element that ran failed, `failed` when all that ran failed or when some did and the loop was ended by `abort_on` or `fail_fast`, and `partial` otherwise. The run is then in `join.next`. (agent-kernel v0.20261127.0: one of three elements failing gave `partial` under `collect_all` and `failed` under `fail_fast`, and one ended by `abort_on` under `collect_all` gave `failed`. agent-kernel v0.20261203.0: a loop whose second element succeeded and ended it gave `all_success`, and `failed` when the first element had failed.)
 
 <!-- req: R6.5 -->
 ### R6.5
 
-The join's output is the JSON object `{"failed": n, "items": [...], "policy": "<failure>", "succeeded": n}`. Each entry of `items` holds `index`, `input` (the element), `command_name` (the tool), and `result`, with the step's `signal`, `output` (as the text it is, also where that is JSON), and `cost`, in that order. `cost` is `{"duration": <nanoseconds>, "tokens_in": 0, "tokens_out": 0, "dollars": 0}`. agent-kernel writes `redaction_version: 1` and `redaction_status: "applied"` after it, and caramel-oxide writes them too, because a word may print a join. (agent-kernel v0.20261127.0: as shown.)
+The join's output is the JSON object `{"failed": n, "items": [...], "policy": "<failure>", "succeeded": n}`. Each entry of `items` holds `index`, `input` (the element), `command_name` (the tool), and `result`, with the step's `signal`, `output` (as the text it is, also where that is JSON), and `cost`, in that order. An empty `output` is left out. `cost` is `{"duration": <nanoseconds>, "tokens_in": 0, "tokens_out": 0, "dollars": 0}`. agent-kernel writes `redaction_version: 1` and `redaction_status: "applied"` after it, and caramel-oxide writes them too, because a word may print a join. (agent-kernel v0.20261127.0: as shown.)
+
+Two more fields stand in some results. `error`, after `output`, is there for a step that the engine itself ended with `CommandError` (R4.3), and not for a program's own outcome of that name. It is the step's output, save in three cases: for a program that cannot start it is the reason, and `output` is left out; for a time limit it is `timeout executing <tool> after <limit>`; and for an output that a process still holds it is `<tool>: exec: WaitDelay expired before I/O complete` (srd024-the-tool-kinds R1.9, R1.10). sdlc-manager's `close-delivered` reads it. `structured_output`, at the end, is the output as JSON, for a step whose outcome says `parse: json` and for a `value_predicate`. It is the JSON text without the white space between its parts, with its fields in their order, its numbers as they are spelled, and the characters of R3.7 escaped. A child's result has neither. The duration is the time the host gives, and 0 for a tool that the core decides by itself. (agent-kernel v0.20261203.0: as shown.)
 
 <!-- req: R7 -->
 ## R7 - The record
@@ -246,16 +264,28 @@ The record is complete whenever the engine waits for a result, so a run that is 
 
 These behaviours come from runs of agent-kernel alone, and mesh-intelligence/loom-specification#83 lists them together with those of srd024-the-tool-kinds (R6.1 there): the command's flags and the package reference (R1.1 to R1.8); the request's form and the step `seed` (R1.4); the form of the report and its limit (R2.1); the last two lines of standard error (R2.2); the statuses 1 and 2 (R2.4); a labelled step that also answers to its tool's name (R3.1); `body` as a path's first segment, and `$.` (R3.4, R3.5); the two forms of a value (R3.7); an action on a transition into a terminal state (R4.1); the iteration that a join costs, and the budget that overtakes a step's last signal (R4.4); the summary of a for_each (R5.2); the order in which `abort_on` and `failure` decide a join's signal (R6.4); and the fields of a join's output (R6.5).
 
+The runs for st022-the-engine-loop showed more, which that issue is to get too: an empty request (R1.4); the variables in a tool declaration (R1.9); the order and the words of a message's faults (R4.3); the budget within a loop, and the action on `BudgetExhausted` (R4.4); the words for an input that does not fit, and that a message without fields goes to the tool (R4.8); the end of a cancelled run (R4.9); the label of a reported field (R5.3); `items` that is no array, and an element without its dispatch field (R6.1, R6.2); a signal in both `continue_on` and `abort_on` (R6.3); and `error` and `structured_output` (R6.5).
+
 <!-- req: R8.2 -->
 ### R8.2
 
-Two behaviours of agent-kernel differ from a statement. It gives a labelled step two addresses, and R-MACH-009 gives a step its command name only without a label; caramel-oxide accepts both (R3.1), because the second address takes nothing away from the first. And it refuses `$from(as).value` for an element that is no object, which R-MACH-016 asks for; caramel-oxide follows the statement. The issue names both.
+Four behaviours of agent-kernel differ from a statement, and no model-free word depends on one of them.
+
+It gives a labelled step two addresses, and R-MACH-009 gives a step its command name only without a label. caramel-oxide accepts both (R3.1), because the second address takes nothing away from the first.
+
+It refuses `$from(as).value` where the array's type declares elements that are no objects, which is where R-MACH-016 asks for it. An element that is no object and has no declared type is read by `.value` there as here. caramel-oxide follows the statement.
+
+It runs only the first element of a `for_each` whose transition leads to a terminal state, and no join. R-MACH-016 and R-MACH-017 have each element run and the join follow, and caramel-oxide does that.
+
+It accepts no number in an `enum` of numbers, so nothing fits such a type. R-TOOL-002 lets an `enum` stand beside `type: integer`, and caramel-oxide accepts a number that it lists.
+
+The issue names the first two.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - The words with a model: `$tool`, a manifest, `invoke_llm`, and the budgets `max_tokens` and `max_consecutive_parse_errors`.
-- `mode: parallel`, `expect`, `on_failure`, `AwaitApproval`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them.
+- `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `max_duration`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them.
 - agent-kernel's other flags: applications, channels, telemetry, and Dolt.
 - The wording of standard error before its last two lines.
 
@@ -337,6 +367,8 @@ The engine runs a machine, its budgets, its summary, and its loops as R4, R5, an
 - [R4.5](#r45)
 - [R4.6](#r46)
 - [R4.7](#r47)
+- [R4.8](#r48)
+- [R4.9](#r49)
 - [R5.1](#r51)
 - [R5.2](#r52)
 - [R5.3](#r53)
@@ -350,7 +382,8 @@ The engine runs a machine, its budgets, its summary, and its loops as R4, R5, an
 #### Tests
 
 - scripted runs of sdlc-manager's machines to each terminal state (R4.1, R4.2, R4.6, R4.7)
-- core tests of a message outside its type, of each budget, and of a timeout (R4.3, R4.4, R4.5)
+- core tests of a message outside its type, of an input that lacks a field, of each budget, and of a timeout (R4.3, R4.4, R4.5, R4.8)
+- a core test of a run that is cancelled, and a command test of each of the two signals (R4.9)
 - core tests of the summary and the reported field (R5.1 to R5.3)
 - core tests of a for_each over no element, one, and several, with each failure policy and with dispatch (R6.1 to R6.5)
 

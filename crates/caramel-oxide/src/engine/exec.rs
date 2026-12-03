@@ -9,6 +9,7 @@
 //! [`ExecTool::decide`] reads the [`ExecEnd`] the host gives back.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use thiserror::Error;
 
@@ -16,6 +17,7 @@ use crate::check::{Types, body};
 use crate::model::{Exec, Located, Tool, TypeDecl};
 
 use super::argv::{Argv, Fault, InputError, text};
+use super::duration;
 use super::json;
 use super::log::{Decided, StepLog};
 use super::selector::Selector;
@@ -244,21 +246,24 @@ impl ExecTool {
         })
     }
 
-    /// Decides how the step ended from how its program did.
+    /// Decides how the step ended from how its program did, which ran for
+    /// `limit` at the most.
     #[must_use]
-    pub fn decide(&self, end: ExecEnd) -> Decided {
+    pub fn decide(&self, end: ExecEnd, limit: Duration) -> Decided {
         let name = &self.name;
         match end {
             ExecEnd::Killed { output } => self.outcome(None, output),
-            ExecEnd::Held { status: 0, output } => match without_newlines(output) {
-                output if output.is_empty() => Decided::silent(format!("{name}: {HELD}")),
-                output => Decided::failed(output),
-            },
+            ExecEnd::Held { status: 0, output } => {
+                Decided::broken(without_newlines(output), format!("{name}: {HELD}"))
+            }
             ExecEnd::Exited { status, output } | ExecEnd::Held { status, output } => {
                 self.outcome(Some(status), output)
             }
-            ExecEnd::TimedOut => Decided::failed(format!("timeout: {name}")),
-            ExecEnd::NotStarted(error) => Decided::silent(format!("{name}: {error}")),
+            ExecEnd::TimedOut => {
+                let error = format!("timeout executing {name} after {}", duration::write(limit));
+                Decided::broken(format!("timeout: {name}"), error)
+            }
+            ExecEnd::NotStarted(error) => Decided::broken("", format!("{name}: {error}")),
             ExecEnd::NotGitRepo { directory, stderr } => {
                 let mut output = format!("not a git repository: {directory}").into_bytes();
                 let reason = stderr.trim_ascii();
@@ -290,6 +295,7 @@ impl ExecTool {
                     "{name}: exit {code} output is not JSON for {signal} (srd023 R8.5)"
                 ))
             }
+            (_, Some(row)) if row.json => Decided::json(&row.signal, output),
             (_, Some(row)) => Decided::raised(&row.signal, output),
             (_, None) => Decided::raised(&self.default, output),
         }
@@ -390,6 +396,8 @@ fn without_newlines(mut output: Vec<u8>) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::super::json;
     use super::super::log::{LogStep, StepLog};
     use super::super::tests_support::exec;
@@ -401,18 +409,21 @@ mod tests {
         exec(fields, ANY).expect("a tool")
     }
 
-    /// Returns the signal and the output a program's end gives, and in place of
-    /// an output the reason there is none, after a `!`.
+    const LIMIT: Duration = Duration::from_secs(90);
+
+    /// Returns the signal and the output a program's end gives, and after a `!`
+    /// what went wrong, where the output does not say it.
     fn decided(tool: &ExecTool, end: ExecEnd) -> (String, Vec<u8>) {
-        let decided = tool.decide(end);
+        let decided = tool.decide(end, LIMIT);
         let signal = decided.signal.unwrap_or("CommandError".to_owned());
-        match decided.reason {
-            Some(reason) => {
-                assert!(decided.output.is_empty(), "{reason}");
-                (signal, format!("!{reason}").into())
+        let mut output = decided.output;
+        match decided.error {
+            Some(error) if error.as_bytes() != output => {
+                output.extend(format!("!{error}").into_bytes());
             }
-            None => (signal, decided.output),
+            _ => {}
         }
+        (signal, output)
     }
 
     fn exited(status: i32, output: &[u8]) -> ExecEnd {
@@ -504,7 +515,7 @@ mod tests {
 
     #[test]
     fn bytes_that_are_no_utf_8_go_from_an_output_to_the_next_program() {
-        let first = tool("").decide(exited(0, b"a\xffb\n"));
+        let first = tool("").decide(exited(0, b"a\xffb\n"), LIMIT);
         let mut log = StepLog::default();
         log.push(LogStep {
             tool: "a".to_owned(),
@@ -567,7 +578,12 @@ mod tests {
     fn a_held_output_fails_the_step_of_a_program_that_succeeded() {
         let table = tool("outcomes: [{exit: [0, 1], signal: Found}, {default: Other}],");
         for (status, written, signal, output) in [
-            (0, "hi\n\n", "CommandError", "hi"),
+            (
+                0,
+                "hi\n\n",
+                "CommandError",
+                "hi!a: exec: WaitDelay expired before I/O complete",
+            ),
             (
                 0,
                 "\n",
@@ -605,7 +621,11 @@ mod tests {
             error,
         };
         for (end, signal, output) in [
-            (ExecEnd::TimedOut, "CommandError", "timeout: a"),
+            (
+                ExecEnd::TimedOut,
+                "CommandError",
+                "timeout: a!timeout executing a after 1m30s",
+            ),
             (
                 ExecEnd::NotStarted(missing()),
                 "CommandError",

@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: idea-list
+purpose: |-
+  List the plan, the ideas, and the ideas that ended of a theme, an initiative,
+  or an epic, or of every one the checkout holds when the request names none
+  (srd049). Use when a person asks what is planned next under a document, or
+  what ideas it holds or dropped.
+
+  It reads the documents as the working tree holds them, through the corpus
+  unit's view, and the ended ideas from status/ideas, and writes nothing.
+configuration:
+  machine: plugin/agents/idea-list/machine.yaml
+  tools: plugin/agents/idea-list/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- A refusal ends the run in Refused, with the word's reason, and writes nothing
+- Nothing is written
+lifecycle: |-
+  1. Idle → Request (Seed): idea_list_request reads the request
+  2. Request → Word (RequestRead): idea_word runs over the checkout
+  3. Word → Done (IdeaDone)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 5m
+  max_iterations: 8
+states:
+- name: Idle
+  meaning: Initial state before the first word.
+- name: Request
+  meaning: |
+    idea_list_request reads the word's request.
+- name: Word
+  meaning: |
+    idea_word reads the plans and the ideas.
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. Each document's plan, ideas, and ended ideas are the run's output.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. Nothing was written, and the reason is the run's last output.
+- name: Failed
+  run_status: failed
+  meaning: Terminal. A tool could not run.
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- name: Seed
+  trigger: Loop initialization.
+- name: RequestRead
+  trigger: The request is read.
+- name: RequestRefused
+  trigger: The request does not name what the word needs.
+- name: IdeaDone
+  trigger: The word ran.
+- name: IdeaRefused
+  trigger: The word refused, with its reason.
+- name: CommandError
+  trigger: Infrastructure-level error (not a refusal).
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: idea_list_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Word, action: idea_word, label: idea, summary: true}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Word, signal: IdeaDone, next: Done}
+- {state: Word, signal: IdeaRefused, next: Refused}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Word, signal: CommandError, next: Failed}

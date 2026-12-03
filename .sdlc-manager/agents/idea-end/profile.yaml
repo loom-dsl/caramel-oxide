@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The idea-end workflow (st015, srd049 R5): a model-free machine over sh, git,
+# yq, jq, and jv, which a person runs with the stock agent-kernel.
+kind: agent-profile
+schema_version: 1
+name: idea-end
+machine: machine.yaml
+tools:
+  - tools.yaml
+tool_declarations:
+  - declarations.yaml

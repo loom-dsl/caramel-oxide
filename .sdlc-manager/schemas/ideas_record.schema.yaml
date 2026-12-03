@@ -1,0 +1,50 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# The ideas of a theme, an initiative, or an epic that ended (st015,
+# ARCHITECTURE decision 18): the tracking data its document no longer holds,
+# one YAML file per document at status/ideas/<id>.yaml. idea-end writes it as
+# it takes an idea out of the document, the latest end last. A record's keys
+# follow the order of properties here.
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Ideas record
+description: Each idea of a document that ended, promoted to a requirement or dropped with a reason, which the document's history reads.
+type: object
+required: [id, ideas]
+properties:
+  id:
+    description: The document's id, the name of its file and of this one.
+    type: string
+    pattern: '^(th|in|obj|ep)[0-9]{3}-[a-z0-9-]+$'
+  ideas:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [text, date, source, end, ended]
+      properties:
+        text: {$ref: common.schema.yaml#/$defs/name}
+        date:
+          description: The day it was added.
+          $ref: common.schema.yaml#/$defs/date
+        source: {$ref: common.schema.yaml#/$defs/name}
+        end: {enum: [promoted, dropped]}
+        ended:
+          description: The day it ended.
+          $ref: common.schema.yaml#/$defs/date
+        requirement:
+          description: The requirement of the document it became, when it was promoted.
+          type: string
+          pattern: '^R[0-9]+(\.[0-9]+){0,2}[a-z]?$'
+        reason:
+          description: Why it was dropped, when it was.
+          $ref: common.schema.yaml#/$defs/name
+      additionalProperties: false
+      oneOf:
+      - properties: {end: {const: promoted}}
+        required: [requirement]
+        not: {required: [reason]}
+      - properties: {end: {const: dropped}}
+        required: [reason]
+        not: {required: [requirement]}
+additionalProperties: false

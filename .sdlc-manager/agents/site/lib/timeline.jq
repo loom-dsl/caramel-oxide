@@ -311,7 +311,9 @@ def facts($s):
                     .notes += (if $where != null and ($where.note // "") != "" then [$where.note] else [] end) + ["\($sub.id): \($c.repository) is not read, so \($c.name)'s contract is unknown"]
                     | .fact.components += [$cf]
                   else
-                    (($where.srds // []) | map(select((.component | ascii_downcase | gsub("_"; "-") | trim) == ($c.name | ascii_downcase | gsub("_"; "-") | trim) and .component != "")) | first // null) as $csrd
+                    ($c.name | ascii_downcase | gsub("_"; "-") | trim) as $name
+                    # An SRD names one component or a list of them (srd.schema.yaml).
+                    | (($where.srds // []) | map(select(any(.component | if type == "array" then .[] else . end; . != "" and (ascii_downcase | gsub("_"; "-") | trim) == $name))) | first // null) as $csrd
                     | .fact.components += [$cf + (if $csrd != null then {contract: ({path: $csrd.rel} + opt("source"; ($c.repository | web_of) as $w | if $w == "" then "" else $w + "/blob/HEAD/" + $csrd.rel end) + opt("team"; $where.team))} else {} end)]
                   end)
             | .facts += [.fact | {id} + opt("owner"; .owner) + opt("team"; .team) + opt("initiative"; .initiative) + opt("contract"; .contract)

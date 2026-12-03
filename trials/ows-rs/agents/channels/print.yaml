@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: channel-schema
+schema_version: 1
+description: A step's item for the printer.
+type: object
+required: [id, input]
+properties:
+  id: {type: string, description: "The step's id, which the reply carries back."}
+  input:
+    type: object
+    required: [text, seconds]
+    properties:
+      text: {type: string, description: What to print. The word JAM jams the printer.}
+      seconds: {type: string, description: How long the printer takes.}

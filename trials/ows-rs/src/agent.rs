@@ -95,6 +95,7 @@ impl FunctionInvoker for Agent {
         if wait.earlier().is_none() {
             let url = format!("{}/channels/{channel}", intake.trim_end_matches('/'));
             self.post(&url, &json!({"id": id, "input": input})).await?;
+            tracing::info!(id, url, "the item is sent, and the step waits");
         }
         let reply = wait.reply().await;
         Ok(json!({"state": reply.state, "output": reply.output}))

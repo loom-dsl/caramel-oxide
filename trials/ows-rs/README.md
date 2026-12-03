@@ -32,6 +32,29 @@ AIR_APPARENT=<a checkout of air-apparent at 7b66333cb> trials/ows-rs/kind.sh lif
 
 Runs the lifecycle document in a pod on kind, beside the agent operator. `kind.sh up` brings the cluster up through the operator's own commands first, and `kind.sh down` deletes it. It needs Docker, kind, kubectl, jq, Go, and mage. Its evidence is in `trials/ows-rs/evidence`, which git ignores.
 
+```bash
+AIR_APPARENT=<a checkout of air-apparent at 7b66333cb> trials/ows-rs/kind.sh runs passing failing
+```
+
+Deploys the runner as a service on the cluster and has a pod send it one request. In the passing run the drafter's text reaches the printer, and what it printed is the instance's output. In the failing run the printer jams on the text, and the draft is withdrawn. The script checks the output, how often each tool ran, how many Jobs each agent had, and that nothing of the two agents is left.
+
+## The service
+
+```
+ows-trial serve --profile <document> --channel-listen <address> --store <file> [--root <name>] [--allow-host <host>]... [--secret <name>=<file>]...
+```
+
+It runs instances of one document, as many at once as it is asked for, until it is told to end. The flags are the ones the agent operator passes, and it takes and ignores the others the operator passes, so an Agent in service mode runs it with the document as its profile. Where the operator has no flag for something, a variable gives it: `OWS_TRIAL_STORE`, `OWS_TRIAL_ALLOW_HOSTS`, and `OWS_TRIAL_SECRETS`, the last two with commas between the values. `kind/runner.yaml` is the Agent.
+
+| Request | Answer |
+| --- | --- |
+| `POST /instances`, with the instance's input | 202 and `{"id": ...}` once the store holds the instance, or 400 when the document refuses the input |
+| `GET /instances/<id>` | `{"id": ..., "phase": ...}`, with `next`, the index of the top-level task it is at, while the phase is `running`, `output` when it is `completed`, and `error` when it is `faulted`; 404 for an id it does not know |
+| `POST /channels/<channel>`, with an agent's reply | 202, or 400 when it is no reply |
+| `GET /api/lifecycle/health` | 200 |
+
+When it starts it resumes each unfinished instance of the document in its store, and it answers for the finished ones too. One service at a time has a store: a second one waits until the first has ended, which is how a pod and its replacement share a volume.
+
 ## The command
 
 ```
@@ -60,15 +83,20 @@ It leaves with 0 when the workflow completed, with 1 and the workflow's error as
 
 ## What is here
 
-- `documents/`: the workflow documents.
+- `documents/`: the workflow documents. `two-agents.yaml` is the one of the runs on kind.
+- `agents/`: the drafter and the printer, two Loom 2.0 agents, and the application manifest they and the runner share.
 - `src/agent.rs`: the registered function `agent`.
 - `src/replies.rs`: the endpoint agents reply to, and the steps that wait.
 - `src/runner.rs`: the runtime, its store, and the start and resume of a run.
+- `src/service.rs`: the instances of one document, over HTTP.
 - `src/secrets.rs`: the secrets a document names, read from files.
 - `src/store.rs`: the SQLite store of `ows-rs`, with the id of each new run announced.
 - `tests/one_host.rs`: the command over documents on one host.
 - `tests/agent_step.rs`: the function `agent` against a stub intake.
 - `tests/lifecycle.rs`: the lifecycle document against a stub of the Kubernetes API.
+- `tests/service.rs`: the service in a process of its own.
+- `tests/two_agents.rs`: the document of the runs on kind, against stubs of the API and the intake.
 - `tests/facts.rs`: `ows-rs` itself, one test for each fact the trial read in its source.
-- `kind/` and `Containerfile.runner`: what `kind.sh` applies to the cluster, and the runner's image.
+- `kind/`: what `kind.sh` applies to the cluster.
+- `Containerfile.runner` and `Containerfile.package`: the runner's images, and a package of files as the operator mounts one.
 - `NOTES.md`: what each fact was found to be when run.

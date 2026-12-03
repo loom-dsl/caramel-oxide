@@ -85,6 +85,7 @@ impl Replies {
                 Taken::Kept
             }
             Some(Slot::Waits(step)) => {
+                tracing::info!(id = reply.id, state = reply.state, "the step has its reply");
                 // A wait that closed in this moment leaves the reply kept.
                 let _ = step.send(reply);
                 Taken::ByStep

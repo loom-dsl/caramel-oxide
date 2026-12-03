@@ -1,0 +1,222 @@
+# One request through two agents, with the first one's work undone when the
+# second fails (st012-two-agents-on-kind R1.6 to R1.8).
+#
+# Input:
+#   text     what to draft and print; the printer jams on the word JAM
+#   seconds  how long the printer takes
+#   there    true when both agents are there already, so the document neither
+#            creates nor deletes them
+#
+# kind.sh fills in NAMESPACE, RUNTIME_IMAGE and AGENTS_IMAGE when it packages
+# the document. The secret `token` is the token of the runner's service account.
+#
+# Every step is a task of the top level, because a checkpoint falls there and
+# nowhere else: a run that is stopped during a step repeats that step only. A
+# step that failed is data for the switch after it, and the undo is a step of
+# its own, so a run stopped during the undo does not print again.
+document:
+  dsl: '1.0.3'
+  namespace: trial
+  name: two-agents
+  version: '0.1.0'
+input:
+  schema:
+    format: json
+    document:
+      type: object
+      required: [text, seconds]
+      properties:
+        text: { type: string }
+        seconds: { type: string, pattern: '^[0-9]+$' }
+        there: { type: boolean }
+use:
+  secrets: [token]
+output:
+  as: ${ $context.outcome }
+do:
+  - agents:
+      if: ${ $context.there != true }
+      try:
+        - each:
+            for:
+              each: agent
+              in: '${ [{root: "drafter", channel: "drafts"}, {root: "printer", channel: "prints"}] }'
+            do:
+              - create:
+                  try:
+                    - post:
+                        call: http
+                        with:
+                          method: post
+                          endpoint:
+                            uri: https://kubernetes.default.svc/apis/declarative-agents.meshintelligence.ca/v1alpha1/namespaces/NAMESPACE/agents
+                            authentication: { bearer: { token: '${ $secrets.token }' } }
+                          headers:
+                            content-type: application/json
+                          body:
+                            apiVersion: declarative-agents.meshintelligence.ca/v1alpha1
+                            kind: Agent
+                            metadata:
+                              name: ${ $agent.root }
+                            spec:
+                              root: ${ $agent.root }
+                              mode: task
+                              runtime: RUNTIME_IMAGE
+                              profile: ${ "ows-trial-agents:agents/" + $agent.root + "/profile.yaml" }
+                              application: ows-trial-agents:agents/application.yaml
+                              packages:
+                                - { name: ows-trial-agents, image: AGENTS_IMAGE }
+                              instances: { min: 0, max: 2 }
+                              volumes:
+                                - { name: workshop, claim: workshop, mountPath: /workshop }
+                              bindings:
+                                - { channel: '${ $agent.channel }', transport: rest, listen: ':8080' }
+                                - { channel: replies, transport: rest, peer: workflow-runner }
+                  # The Agent is there already: the create of a run that was
+                  # stopped.
+                  catch:
+                    errors: { with: { status: 409 } }
+              - await:
+                  try:
+                    - read:
+                        call: http
+                        with:
+                          method: get
+                          endpoint:
+                            uri: ${ "https://kubernetes.default.svc/apis/declarative-agents.meshintelligence.ca/v1alpha1/namespaces/NAMESPACE/agents/" + $agent.root }
+                            authentication: { bearer: { token: '${ $secrets.token }' } }
+                    - ready:
+                        if: >-
+                          ${ [(.status.conditions // [])[]
+                              | select(.type == "Ready" and .status == "True"
+                                       and .observedGeneration == $input.metadata.generation)]
+                             | length == 0 }
+                        raise:
+                          error:
+                            type: https://mesh-intelligence.github.io/ows-trial/not-ready
+                            title: The agent is not Ready yet
+                            status: 503
+                  catch:
+                    errors: { with: { status: 503 } }
+                    retry:
+                      delay: { seconds: 1 }
+                      limit: { attempt: { count: 60 } }
+                    # Without this a spent count would end the task well.
+                    do:
+                      - spent:
+                          raise:
+                            error:
+                              type: https://mesh-intelligence.github.io/ows-trial/never-ready
+                              title: The agent did not become Ready
+                              status: 504
+        - present:
+            set: { state: Present }
+      catch:
+        as: error
+        do:
+          - absent:
+              set: { state: Absent, why: '${ $error.title }', status: '${ $error.status }' }
+  - present:
+      switch:
+        - absent: { when: '.state == "Absent"', then: refuse }
+        - otherwise: { then: draft }
+
+  - draft:
+      try:
+        - ask:
+            call: agent
+            with:
+              intake: http://drafter-drafts.NAMESPACE.svc:8080
+              channel: drafts
+              step: draft
+              input: '${ {do: "write", key: $workflow.id, text: $context.text} }'
+            timeout: { after: { minutes: 10 } }
+      catch:
+        as: error
+        do:
+          - failed:
+              set: { state: Failed, why: '${ $error.title }', status: '${ $error.status }' }
+  - drafted:
+      switch:
+        - written: { when: '.state == "Drafted"', then: print }
+        - otherwise: { then: refuse }
+
+  - print:
+      try:
+        - ask:
+            call: agent
+            with:
+              intake: http://printer-prints.NAMESPACE.svc:8080
+              channel: prints
+              step: print
+              input: '${ {text: .output.text, seconds: $context.seconds} }'
+            timeout: { after: { minutes: 10 } }
+        - jammed:
+            if: ${ .state != "Printed" }
+            raise:
+              error:
+                type: https://mesh-intelligence.github.io/ows-trial/not-printed
+                title: The printer jammed
+                status: 500
+      catch:
+        as: error
+        do:
+          - failed:
+              set: { state: Failed, why: '${ $error.title }', status: '${ $error.status }' }
+      export:
+        as: '${ $context + {print: .} }'
+  - printed:
+      switch:
+        - done: { when: '.state == "Printed"', then: accept }
+        - otherwise: { then: undo }
+
+  - accept:
+      set: { result: printed, text: '${ .output.printed }' }
+      export:
+        as: '${ $context + {outcome: .} }'
+      then: delete
+
+  - undo:
+      try:
+        - ask:
+            call: agent
+            with:
+              intake: http://drafter-drafts.NAMESPACE.svc:8080
+              channel: drafts
+              step: undo
+              input: '${ {do: "withdraw", key: $workflow.id, text: ""} }'
+            timeout: { after: { minutes: 10 } }
+      catch:
+        as: error
+        do:
+          - failed:
+              set: { state: Failed, why: '${ $error.title }', status: '${ $error.status }' }
+  - undone:
+      set: { result: undone, why: '${ $context.print.why }', undo: '${ .state }', output: '${ .output }' }
+      export:
+        as: '${ $context + {outcome: .} }'
+      then: delete
+
+  - refuse:
+      set: { result: refused, state: '${ .state }', why: '${ .why }' }
+      export:
+        as: '${ $context + {outcome: .} }'
+
+  - delete:
+      if: ${ $context.there != true }
+      for:
+        each: root
+        in: '${ ["drafter", "printer"] }'
+      do:
+        - delete:
+            try:
+              - delete:
+                  call: http
+                  with:
+                    method: delete
+                    endpoint:
+                      uri: ${ "https://kubernetes.default.svc/apis/declarative-agents.meshintelligence.ca/v1alpha1/namespaces/NAMESPACE/agents/" + $root }
+                      authentication: { bearer: { token: '${ $secrets.token }' } }
+            # The Agent is gone already: the delete of a run that was stopped.
+            catch:
+              errors: { with: { status: 404 } }

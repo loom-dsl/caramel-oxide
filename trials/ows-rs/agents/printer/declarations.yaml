@@ -1,0 +1,77 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: ows-trial-printer
+imports:
+  - ../shared/types.yaml
+tools:
+  # The agent's one command-line tool. A line of /workshop/tools.log stands for
+  # each time it ran, whatever became of the run.
+  - name: print
+    type: exec
+    binary: sh
+    args:
+      - -euc
+      - |
+        echo "$(date -u +%T) $POD_NAME print $1" >>/workshop/tools.log
+        sleep "$2"
+        case $1 in
+        *JAM*)
+            jq -n --arg text "$1" '{jammed: $text}'
+            exit 3
+            ;;
+        esac
+        jq -n --arg text "$1" '{printed: "*** \($text) ***"}'
+      - print
+    argv:
+      - {field: text, positional: true, position: 1, source: $from(taken).input.text}
+      - {field: seconds, positional: true, position: 2, source: $from(taken).input.seconds}
+    category: boundary
+    visibility: internal
+    description: Print a text between stars, after a while.
+    signature:
+      input: builtin.Message<ows-trial-types.Print>
+      emits:
+        - {signal: TextPrinted, message: builtin.Message<builtin.Object>}
+        - {signal: PaperJammed, message: builtin.Message<builtin.Object>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: TextPrinted, parse: json}
+      - {exit: 3, signal: PaperJammed, parse: json}
+      - {default: ToolFailed}
+  - name: answer_printed
+    type: builtin
+    init: compose
+    category: word
+    visibility: internal
+    description: The reply of a run that ends in Printed, with the item's id.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      template: '{"id":{{ json id }},"state":"Printed","output":{"printed":{{ json printed }}}}'
+      inputs:
+        id: $from(taken).id
+        printed: $from(work).printed
+      signal: ReplyReady
+  - name: answer_jammed
+    type: builtin
+    init: compose
+    category: word
+    visibility: internal
+    description: The reply of a run that ends in Jammed, with the item's id.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      template: '{"id":{{ json id }},"state":"Jammed","output":{"jammed":{{ json jammed }}}}'
+      inputs:
+        id: $from(taken).id
+        jammed: $from(work).jammed
+      signal: ReplyReady

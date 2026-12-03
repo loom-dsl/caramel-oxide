@@ -1,0 +1,82 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: ows-trial-drafter
+imports:
+  - ../shared/types.yaml
+tools:
+  # The agent's one command-line tool. A line of /workshop/tools.log stands for
+  # each time it ran, whatever became of the run.
+  - name: draft
+    type: exec
+    binary: sh
+    args:
+      - -euc
+      - |
+        mkdir -p /workshop/drafts
+        echo "$(date -u +%T) $POD_NAME draft $1 $2" >>/workshop/tools.log
+        case $1 in
+        write)
+            printf %s "$3" | tr a-z A-Z >"/workshop/drafts/$2"
+            jq -n --rawfile text "/workshop/drafts/$2" '{text: $text}'
+            ;;
+        withdraw)
+            rm -f "/workshop/drafts/$2"
+            jq -n --arg key "$2" '{withdrawn: $key}'
+            exit 3
+            ;;
+        esac
+      - draft
+    argv:
+      - {field: do, positional: true, position: 1, source: $from(taken).input.do}
+      - {field: key, positional: true, position: 2, source: $from(taken).input.key}
+      - {field: text, positional: true, position: 3, source: $from(taken).input.text}
+    category: boundary
+    visibility: internal
+    description: Write the draft in capitals, or remove it.
+    signature:
+      input: builtin.Message<ows-trial-types.Draft>
+      emits:
+        - {signal: DraftWritten, message: builtin.Message<builtin.Object>}
+        - {signal: DraftRemoved, message: builtin.Message<builtin.Object>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DraftWritten, parse: json}
+      - {exit: 3, signal: DraftRemoved, parse: json}
+      - {default: ToolFailed}
+  - name: answer_drafted
+    type: builtin
+    init: compose
+    category: word
+    visibility: internal
+    description: The reply of a run that ends in Drafted, with the item's id.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      template: '{"id":{{ json id }},"state":"Drafted","output":{"text":{{ json text }}}}'
+      inputs:
+        id: $from(taken).id
+        text: $from(work).text
+      signal: ReplyReady
+  - name: answer_withdrawn
+    type: builtin
+    init: compose
+    category: word
+    visibility: internal
+    description: The reply of a run that ends in Withdrawn, with the item's id.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      template: '{"id":{{ json id }},"state":"Withdrawn","output":{"withdrawn":{{ json withdrawn }}}}'
+      inputs:
+        id: $from(taken).id
+        withdrawn: $from(work).withdrawn
+      signal: ReplyReady

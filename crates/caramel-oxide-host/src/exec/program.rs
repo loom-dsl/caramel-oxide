@@ -1,0 +1,214 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! A program that runs, and the process group it leads.
+
+use std::convert::Infallible;
+use std::future::pending;
+use std::io;
+use std::os::fd::OwnedFd;
+use std::pin::pin;
+use std::process::Stdio;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use caramel_oxide::engine::exec::ExecEnd;
+use rustix::process::{Pid, Signal, kill_process_group};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::unix::pipe::Receiver;
+use tokio::process::{Child, Command};
+use tokio::time::{sleep, timeout};
+
+use super::bounds::{Bounds, Stopped};
+
+/// How long the output of a program that ended is waited for while another
+/// process holds it. agent-kernel still took the output of one that held it for
+/// 2.9 seconds, and not that of one that did for 3.3 (srd024-the-tool-kinds
+/// R1.10).
+const HELD: Duration = Duration::from_secs(3);
+
+/// How often a group is killed at most. The processes of a group end at once,
+/// but where nothing reads the status of an orphan, as in a container without
+/// an init process, the group never empties.
+const KILLS: u32 = 100;
+const BETWEEN_KILLS: Duration = Duration::from_millis(10);
+
+/// Held while a process is started. macOS opens a pipe and marks it as not to
+/// be inherited in two steps, so a process that another thread starts between
+/// them would hold this one's output.
+static START: Mutex<()> = Mutex::new(());
+
+/// Which of its two outputs a program's output is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Captured {
+    /// Standard output and standard error, as one stream in the order the
+    /// program wrote them (srd024-the-tool-kinds R1.6).
+    Both,
+    /// Standard error alone.
+    Error,
+}
+
+/// A program that was started. When it is dropped before its end, its process
+/// group is killed.
+#[derive(Debug)]
+pub(super) struct Program {
+    child: Child,
+    group: Group,
+    output: Receiver,
+}
+
+/// How a program ended.
+#[derive(Debug)]
+pub(super) struct Ended {
+    /// Its exit status, or `None` when a signal ended it.
+    pub status: Option<i32>,
+    /// Whether the host ended a process that still held its output.
+    pub held: bool,
+    /// What was written.
+    pub output: Vec<u8>,
+}
+
+impl From<Ended> for ExecEnd {
+    fn from(ended: Ended) -> Self {
+        let Ended {
+            status,
+            held,
+            output,
+        } = ended;
+        match status {
+            None => Self::Killed { output },
+            Some(status) if held => Self::Held { status, output },
+            Some(status) => Self::Exited { status, output },
+        }
+    }
+}
+
+impl Program {
+    /// Starts the program of `command` as the leader of a process group.
+    pub fn start(mut command: Command, captured: Captured) -> io::Result<Self> {
+        let _start = START.lock().unwrap_or_else(PoisonError::into_inner);
+        let (output, written) = io::pipe()?;
+        let output = Receiver::from_owned_fd(OwnedFd::from(output))?;
+        command.process_group(0).stdout(match captured {
+            Captured::Both => written.try_clone()?.into(),
+            Captured::Error => Stdio::null(),
+        });
+        // `command` is dropped at the end, and the pipe's writing ends in it.
+        let child = command.stderr(written).spawn()?;
+        Ok(Self {
+            group: Group::led_by(&child),
+            child,
+            output,
+        })
+    }
+
+    /// Waits for the program's end and for its whole output, while it reads
+    /// `input`. What it started and left behind goes on, unless it holds the
+    /// output for too long.
+    ///
+    /// When `bounds` are reached first, or the output is held for too long,
+    /// every process of the group has been ended.
+    pub async fn end(mut self, input: &[u8], bounds: &Bounds<'_>) -> Result<Ended, Stopped> {
+        let ended = tokio::select! {
+            biased;
+            stopped = bounds.reached() => Err(stopped),
+            ended = self.wait(input) => Ok(ended),
+        };
+        match &ended {
+            Ok(Ended { held: false, .. }) => self.group.release(),
+            Ok(_) | Err(_) => self.kill().await,
+        }
+        ended
+    }
+
+    async fn wait(&mut self, input: &[u8]) -> Ended {
+        let mut output = Vec::new();
+        let stdin = self.child.stdin.take();
+        // The input is written beside everything else, and nothing waits for
+        // it: a program that does not read it is no failure (R1.5).
+        let write = async {
+            if let Some(mut stdin) = stdin {
+                let _ = stdin.write_all(input).await;
+            }
+            pending::<Infallible>().await
+        };
+        let end = async {
+            let mut read = pin!(read_all(&mut self.output, &mut output));
+            let mut closed = false;
+            let status = loop {
+                tokio::select! {
+                    status = self.child.wait() => break status,
+                    () = &mut read, if !closed => closed = true,
+                }
+            };
+            let held = !closed && timeout(HELD, read).await.is_err();
+            // A status that the system does not give is none, too.
+            (status.ok().and_then(|status| status.code()), held)
+        };
+        let (status, held) = tokio::select! {
+            end = end => end,
+            never = write => match never {},
+        };
+        Ended {
+            status,
+            held,
+            output,
+        }
+    }
+
+    /// Ends every process of the group and waits until none is left.
+    async fn kill(&mut self) {
+        self.group.kill();
+        // The system keeps the leader in the group until its status is read.
+        let _ = self.child.wait().await;
+        // macOS signals the processes of a group one after another and misses
+        // one that is just being started, so once is not enough.
+        for _ in 0..KILLS {
+            if !self.group.kill() {
+                return;
+            }
+            sleep(BETWEEN_KILLS).await;
+        }
+    }
+}
+
+/// Reads until every process has closed the output. What was read stays in
+/// `output` when the future is dropped.
+async fn read_all(pipe: &mut Receiver, output: &mut Vec<u8>) {
+    // A pipe that cannot be read has nothing more to give.
+    while pipe.read_buf(output).await.is_ok_and(|read| read > 0) {}
+}
+
+/// The process group of a program, which is killed when this is dropped.
+#[derive(Debug)]
+struct Group {
+    leader: Option<Pid>,
+}
+
+impl Group {
+    fn led_by(child: &Child) -> Self {
+        let id = child.id().and_then(|id| i32::try_from(id).ok());
+        Self {
+            leader: id.and_then(Pid::from_raw),
+        }
+    }
+
+    /// Leaves the processes of the group alone.
+    fn release(&mut self) {
+        self.leader = None;
+    }
+
+    /// Kills every process of the group, and says whether there was one.
+    fn kill(&self) -> bool {
+        let killed = self
+            .leader
+            .map(|leader| kill_process_group(leader, Signal::KILL));
+        killed.is_some_and(|killed| killed.is_ok())
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        self.kill();
+    }
+}

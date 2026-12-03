@@ -1,0 +1,3 @@
+kind: tool-selection
+schema_version: 1
+tools: [first, second]

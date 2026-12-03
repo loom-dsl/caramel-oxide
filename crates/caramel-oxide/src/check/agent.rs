@@ -28,8 +28,11 @@ use super::gate::Checked;
 pub struct Agent {
     /// The resolved path of the agent-profile.
     pub file: String,
-    /// The profile, with its workspace and the actions it moves to a channel.
+    /// The profile, with the actions it moves to a channel.
     pub profile: Profile,
+    /// The path of the workspace the profile names, resolved, when it names
+    /// one: empty for the directory the run starts in (R-PROF-007).
+    pub workspace: Option<String>,
     /// The machine it names, composed: its states and transitions are the
     /// host's and every template's, and it has no compose entry.
     pub machine: Machine,
@@ -110,9 +113,11 @@ fn agent(set: &DocumentSet, closure: &Closure<'_>) -> Option<Agent> {
             _ => return None,
         }
     }
+    let named = profile.directory.as_ref();
     Some(Agent {
         file: closure.profile.file.clone(),
         profile: profile.as_ref().clone(),
+        workspace: named.and_then(|at| set.workspace(at)).map(str::to_owned),
         machine: machine.clone(),
         tools,
         types,
@@ -127,7 +132,8 @@ mod tests {
     use crate::model::{Action, ToolKind, Value, gather};
 
     const PROFILE: &str = "kind: agent-profile\nschema_version: 1\nname: a\nmachine: m.yaml\n\
-                           tools: [s.yaml]\ntool_declarations: [u.yaml]\nrest_definitions: [r.yaml]\n";
+                           tools: [s.yaml]\ntool_declarations: [u.yaml]\nrest_definitions: [r.yaml]\n\
+                           directory: work/.\n";
 
     const SELECTION: &str = "kind: tool-selection\nschema_version: 1\ntools: [read, git_run]\n";
 
@@ -223,9 +229,10 @@ mod tests {
     }
 
     #[test]
-    fn its_tools_and_rest_definitions_are_expanded_with_every_field() {
+    fn its_paths_are_resolved_and_its_units_expanded_with_every_field() {
         let agent = agent();
         let agent = agent.get();
+        assert_eq!(agent.workspace.as_deref(), Some("work"));
         let names: Vec<&str> = agent.tools.keys().map(String::as_str).collect();
         assert_eq!(names, ["git_run", "read"]);
         let Some(ToolKind::Builtin(read)) = &agent.tools["read"].value.kind else {

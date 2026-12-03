@@ -51,7 +51,7 @@ The Validator consumes a `Machine` and returns a `ValidatedMachine`, and the dis
 
 ## Scope and status
 
-None of the engine exists yet. What the repository holds is the specification set and the build automation that checks it; the first implementation target is release 00.0.
+The checker for Loom 2.0 and the engine for a machine without a model exist, and the program `caramel-oxide` runs a word whose steps are programs ([Run a word](#run-a-word)). The table below counts the older specification set, whose first implementation target is release 00.0.
 
 Table 1. Specification and implementation counts
 
@@ -91,7 +91,8 @@ docs/
 crates/
   caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, check, and engine
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
-  caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results
+  caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results; `caramel-oxide`: runs a word with agent-kernel's flags
+  caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool as a process
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin, compare
 trials/
@@ -106,7 +107,7 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-No host exists yet, so nothing runs a program or sends a request. What builds today is the core crate's syntax, model, check, and engine components, the commands `caramel check` and `caramel run --script`, the build automation, and the specification audit.
+What builds today is the core crate's syntax, model, check, and engine components, the host for exec tools, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
 
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
@@ -130,7 +131,7 @@ cargo fmt --check
 
 The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
 
-`cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
+`cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
 
 ```bash
 cargo xtask compare --engine "$(command -v agent-kernel)"   # agent-kernel twice
@@ -144,6 +145,35 @@ cargo xtask test-release --rel 00.0
 cargo test --test rel00_0
 cargo test rel00_0_uc001
 ```
+
+## Run a word
+
+A word is one of sdlc-manager's profiles, and `caramel-oxide` runs it with the flags that `agent-kernel` takes. Build it:
+
+```bash
+cargo build --release -p caramel-oxide-cli
+```
+
+Write the word's request to a file, and run the word from this repository's root:
+
+```bash
+echo '{"name": "plan-vs-architecture"}' > target/request.json
+target/release/caramel-oxide --profile .sdlc-manager/agents/backlog-guide/profile.yaml --core-root .sdlc-manager/agent-core --directory . --request target/request.json
+```
+
+The word's report goes to standard output, and everything about the run to standard error, which ends with the run's status and the machine's last state. The exit status is 0 for a run that succeeded, 2 for one that ended otherwise, and 1 when nothing ran: a wrong flag, a file that cannot be read, or a profile that the checker refuses. `--record <file>` writes the run's record as JSON Lines, and `--help` lists the other flags. SIGINT and SIGTERM cancel the run, with every process that its step started.
+
+Some words start further words through the `agent-kernel` on the `PATH`. For those to run on caramel-oxide too, put a link of that name first on the `PATH`:
+
+```bash
+mkdir -p target/as-agent-kernel
+ln -sf ../release/caramel-oxide target/as-agent-kernel/agent-kernel
+PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
+```
+
+The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
+
+These words do not run yet. A step that starts a child agent (caramel-oxide#203) or sends a REST request (caramel-oxide#204) ends with `CommandError` and says so. A word with a model is refused, and so is each word in which `caramel check` finds a fault.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

@@ -42,7 +42,8 @@ impl From<Status> for ExitCode {
 /// Runs `caramel run` with `arguments`, returning how it exits.
 pub(crate) fn run(arguments: &Run) -> Status {
     let profile = slice::from_ref(&arguments.profile);
-    let Ok(set) = verdict::checked(profile, &arguments.roots, Format::Text, Stream::Error) else {
+    let roots = &arguments.roots;
+    let Ok(set) = verdict::checked(profile, roots, Format::Text, Stream::Error, report) else {
         return Status::Error;
     };
     let agent = set.agent(&arguments.profile);

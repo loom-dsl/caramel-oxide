@@ -237,6 +237,16 @@ impl DocumentSet {
             })
     }
 
+    /// Returns where the workspace that a profile names at `at` is, as
+    /// [`Loading::finish`] resolved it, or `None` when it leads nowhere.
+    pub(crate) fn workspace(&self, at: &Located<String>) -> Option<&str> {
+        self.written_at(at)
+            .find_map(|reference| match &reference.target {
+                Target::Path(path) => Some(path.as_str()),
+                _ => None,
+            })
+    }
+
     /// Reports whether a reference written at `at` leads to no document the
     /// set could read and map.
     pub(crate) fn is_missing<T>(&self, at: &Located<T>) -> bool {
@@ -457,6 +467,11 @@ impl Loading {
         self.set.assembled = whole;
         self.set.findings.extend(findings);
         self.set.references.extend(references);
+        let named = self.set.documents.values().filter_map(workspace);
+        let workspaces: Vec<Reference> = named
+            .map(|at| reference(at, self.roots.workspace(at), &[]))
+            .collect();
+        self.set.references.extend(workspaces);
         self.set.roots = self.roots.directories();
         self.set
     }
@@ -527,6 +542,19 @@ impl Roots {
         }
     }
 
+    /// Resolves the workspace a profile names at `at`, as any path in it
+    /// (R-PROF-007). No document is there, so nothing is read. An absolute path
+    /// that lies in no library stays as it is written, because the system
+    /// follows its links, and `/opt/<name>/` may be a directory like any other.
+    fn workspace(&self, at: &Located<String>) -> Target {
+        let written = Written::read(&at.value);
+        match (&written, self.resolve(&at.file, &written)) {
+            (Written::Library { .. }, Target::Path(path)) => Target::Path(path),
+            _ if at.value.starts_with('/') => Target::Path(at.value.clone()),
+            (_, target) => target,
+        }
+    }
+
     /// Returns each library root that has a directory, by name.
     fn directories(self) -> BTreeMap<String, String> {
         let declared = self.declared.into_iter().filter_map(|(name, target)| {
@@ -539,6 +567,16 @@ impl Roots {
         directories.extend(self.overrides);
         directories
     }
+}
+
+/// Returns the workspace `document` names when it is a profile that names one.
+/// An empty text names none, as agent-kernel reads it.
+fn workspace(document: &Document) -> Option<&Located<String>> {
+    match &document.body {
+        Body::Profile(profile) => profile.directory.as_ref(),
+        _ => None,
+    }
+    .filter(|at| !at.value.is_empty())
 }
 
 /// Returns every reference `document` writes out, at the positions
@@ -779,6 +817,35 @@ mod tests {
                 "case: {name}"
             );
         }
+    }
+
+    #[test]
+    fn a_workspace_is_resolved_as_any_path_of_its_profile() {
+        let path = |path: &str| Target::Path(path.to_owned());
+        for (written, want) in [
+            (".", path("p")),
+            ("../w", path("w")),
+            ("/a/./b/..", path("/a/./b/..")),
+            ("/opt/agent-core/w", path("core/w")),
+            ("agent-core-tools:w", path("core/tools/w")),
+            ("/opt/gone/./w", path("/opt/gone/./w")),
+            ("gone:w", Target::UndeclaredPackage("gone".into())),
+        ] {
+            let mut loading = Loading::new();
+            loading.core_root("core");
+            loading.name_file("p/p.yaml");
+            let fields = format!("packages: [agent-core-tools]\ndirectory: {written}");
+            let text = profile("u.yaml", &fields);
+            let set = answer(loading, &[("p/p.yaml", &text)]);
+            assert_eq!(target(&set, "/directory"), want, "{written}");
+        }
+        let text = profile("u.yaml", "directory: ''");
+        let set = gather("p.yaml", &[("p.yaml", &text)]);
+        let none = set
+            .references()
+            .iter()
+            .all(|it| it.node.to_string() != "/directory");
+        assert!(none, "an empty text names no workspace");
     }
 
     #[test]

@@ -1,0 +1,7 @@
+# A word of two steps. Each runs the shell script that the request gives it.
+kind: agent-profile
+schema_version: 1
+name: two-scripts
+machine: machine.yaml
+tools: [tools.yaml]
+tool_declarations: [declarations.yaml]

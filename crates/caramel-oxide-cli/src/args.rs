@@ -1,15 +1,17 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The arguments of `caramel`, parsed once by clap (srd018-the-verdict R1.1).
+//! The arguments of `caramel` and of `caramel-oxide`, parsed once by clap
+//! (srd018-the-verdict R1.1, srd023-the-run R1.1).
 //!
-//! clap reports a usage error, no path, an unknown flag, an unknown
+//! clap reports a usage error of `caramel`, no path, an unknown flag, an unknown
 //! `--format`, or a `--library` argument not of the form `<name>=<path>`, on
 //! standard error and exits 2, its own usage-error status, which R4.3 keeps.
 
+use std::ffi::OsString;
 use std::str::FromStr;
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 
 /// What separates a library root's name from its path.
 const LIBRARY_SEPARATOR: char = '=';
@@ -83,6 +85,80 @@ pub(crate) struct Run {
     /// The agent-profile whose machine runs.
     #[arg(value_name = "PROFILE")]
     pub(crate) profile: String,
+}
+
+/// Runs one word of sdlc-manager and prints its report, as `agent-kernel` does.
+///
+/// The exit status is 0 for a run that succeeded, 2 for one that ended with any
+/// other status, and 1 when none started. An argument that is no flag is
+/// ignored, an empty value is none, and the last of two values counts.
+// clap's own help and version flags would hide a wrong flag after them.
+#[derive(Debug, Parser)]
+#[command(
+    name = "caramel-oxide",
+    args_override_self = true,
+    disable_help_flag = true
+)]
+pub(crate) struct Word {
+    /// The word's agent-profile.
+    #[arg(long, value_name = "FILE", allow_hyphen_values = true)]
+    pub(crate) profile: Option<String>,
+
+    /// The standard library's directory, which paths under `/opt/agent-core/`
+    /// lie in, and `agent-core-tools:<path>` in its `tools`.
+    #[arg(long, value_name = "DIR", allow_hyphen_values = true)]
+    pub(crate) core_root: Option<String>,
+
+    /// The workspace, which the tools run in [default: the profile's
+    /// `directory`, or else the directory the command is started in].
+    #[arg(long, value_name = "DIR", allow_hyphen_values = true)]
+    pub(crate) directory: Option<OsString>,
+
+    /// The file that holds the run's request, which the step `seed` has as its
+    /// output.
+    #[arg(long, value_name = "FILE", allow_hyphen_values = true)]
+    pub(crate) request: Option<OsString>,
+
+    /// The program that a child run is started with.
+    #[expect(dead_code, reason = "caramel-oxide#203 starts child runs")]
+    #[arg(long, value_name = "FILE", allow_hyphen_values = true)]
+    pub(crate) child_agent_binary: Option<OsString>,
+
+    /// The file that the run's record is written to as it grows, as JSON Lines.
+    #[arg(long, value_name = "FILE", allow_hyphen_values = true)]
+    pub(crate) record: Option<OsString>,
+
+    /// Check the profile as before a run, and run nothing.
+    #[arg(long, value_name = "TRUTH", value_parser = truth, action = ArgAction::Set)]
+    #[arg(num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+    #[arg(default_value = "false", hide_default_value = true)]
+    pub(crate) validate_config: bool,
+
+    /// Print the program's name and version, and run nothing.
+    #[arg(long, short = 'v', value_name = "TRUTH", value_parser = truth, action = ArgAction::Set)]
+    #[arg(num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+    #[arg(default_value = "false", hide_default_value = true)]
+    pub(crate) version: bool,
+
+    /// Print this help, and run nothing.
+    #[arg(long, short = 'h', value_name = "TRUTH", value_parser = truth, action = ArgAction::Set)]
+    #[arg(num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+    #[arg(default_value = "false", hide_default_value = true)]
+    pub(crate) help: bool,
+
+    /// Every argument that is no flag.
+    #[expect(dead_code, reason = "agent-kernel ignores them, too")]
+    #[arg(hide = true)]
+    pub(crate) ignored: Vec<OsString>,
+}
+
+/// Reads the value of a flag that needs none, in the words agent-kernel takes.
+fn truth(text: &str) -> Result<bool, String> {
+    match text {
+        "1" | "t" | "T" | "true" | "True" | "TRUE" => Ok(true),
+        "0" | "f" | "F" | "false" | "False" | "FALSE" => Ok(false),
+        _ => Err("it is neither true nor false".to_owned()),
+    }
 }
 
 /// The directories that a path in a library or a package resolves against,

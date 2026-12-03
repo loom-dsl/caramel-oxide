@@ -30,13 +30,14 @@ types:
     schema:
       description: One program's plate.
       type: object
-      required: [system, today, sprint, threads, waiting, queued, idle, finished, debt, notes]
+      required: [system, today, sprint, decisions, threads, waiting, queued, idle, finished, debt, notes]
       properties:
         system: {description: 'The system repository, owner/name.', type: string}
         today: {type: string}
         sprint: {description: 'The running sprint''s name, its last day, and its length in days; its name is empty when the road map has none.', type: object}
+        decisions: {description: 'The decisions that wait on the owner in the threads'' records, oldest first, each its date, text, document, and repository.', type: array, items: {type: object}}
         threads:
-          description: 'Each thread with work under way: its id, kind, title, repository, parent, whether it is agreed and in the sprint, its slice, and its next step.'
+          description: 'Each thread with work under way: its id, kind, title, repository, parent, whether it is agreed, in the sprint, and has a record, its phase, its slice, its next step, and the decisions that wait.'
           type: array
           items: {type: object}
         waiting: {description: The documents not yet agreed and not under way., type: array, items: {type: object}}

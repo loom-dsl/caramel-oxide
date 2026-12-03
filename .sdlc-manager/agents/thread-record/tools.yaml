@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the thread-record machine: no model anywhere.
+kind: tool-selection
+schema_version: 1
+tools:
+  - thread_record_request
+  - thread_document
+  - read_control
+  - thread_system
+  - registry_read_system
+  - thread_history
+  - thread_record_write

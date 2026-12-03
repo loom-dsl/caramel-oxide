@@ -45,9 +45,13 @@ groups:
     intro: Use these for one issue operation; to work an issue from pop to merge, use the pop and merge skills, and implement for the whole loop.
     profiles: [issue-file, issue-list, issue-lint, issue-link, comment, close, close-delivered, close-unplanned, close-completed, close-released, clean-up, recur, admit, milestone, release-milestone, release-rename, approve, assign, unassign, reviewer, labels]
   - name: backlog
-    description: Read and check the planning hierarchy and architecture status. Use to list or check the backlog; to write a document, use draft.
+    description: Read and check the backlog and architecture status. Use for one step; to write a document, use draft.
     intro: Use these to read or check the backlog; to write a document, use the draft skill, and design for the architecture.
     profiles: [backlog-list, backlog-check, backlog-template, backlog-components, backlog-guide, backlog-record, backlog-author, backlog-reviewer, epic-issues, architecture-status]
+  - name: thread
+    description: Print where a theme, initiative, or epic stands, or save it. Use to pick one up, such as in024, or when a person is done for today.
+    intro: Use thread-brief to pick a thread up, and pass-end to save where it was left, with the next step and the waiting decisions taken from the conversation. The record reaches the plate and the next brief by a merge, so run pass-end in the worktree of the issue the pass worked, before its merge; when there is none, file an issue for the record, pop it, run pass-end there, and merge it. Use thread-record to refresh the history alone.
+    profiles: [thread-brief, pass-end, thread-record]
   - name: ideas
     description: Add, end, or list the ideas for later of a theme, initiative, or epic.
     intro: Use these to add an idea, to end one, promoted to a requirement or dropped with a reason, and to read a document's plan and ideas; a requirement and the plan are the document's own text, which is written with the person on the issue's branch.

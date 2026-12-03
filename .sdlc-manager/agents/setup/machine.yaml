@@ -4,8 +4,7 @@ kind: machine
 schema_version: 1
 name: setup
 purpose: |-
-  Get a fresh clone ready to work in, with the program's other
-  repositories beside it and its skills. Use right after cloning, or when
+  Get a fresh clone ready to work in. Use right after cloning, or when
   asked how to get started.
 
   This machine has no model state: words on the stock agent-kernel, with no

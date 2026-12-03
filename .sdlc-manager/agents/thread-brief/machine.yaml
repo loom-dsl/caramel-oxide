@@ -1,0 +1,89 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: thread-brief
+purpose: |-
+  Print where a theme, an initiative, or an epic stands, to pick it up from
+  (srd049 R7). Use at the start of a conversation that works on one, or when a
+  person asks where it was left. The document is its id, or its number, such as
+  in024. Show the person the brief as it is printed, then go on from its next
+  step, and ask about the decisions that wait on them.
+
+  It holds the decisions waiting on the owner, oldest first, the active slice
+  and the next step, the last lines of the history, the plan, and the document's
+  requirements. It is read from the document and its record alone, as
+  origin's default branch holds them, or as this branch does where it changed
+  them. The run starts in a checkout of the repository that holds the document.
+  It writes nothing and reads no conversation.
+configuration:
+  machine: plugin/agents/thread-brief/machine.yaml
+  tools: plugin/agents/thread-brief/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- A refusal ends the run in Refused, with the word's reason
+- Nothing is written but what a git fetch writes, and the record's session is not read
+lifecycle: |-
+  1. Idle → Request (Seed): thread_brief_request reads the request
+  2. Request → Document (RequestRead): thread_document finds the document, its record, and where each is read
+  3. Document → Brief (DocumentFound): thread_brief prints the brief
+  4. Brief → Done (BriefPrinted)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 5m
+  max_iterations: 10
+states:
+- name: Idle
+  meaning: Initial state before the first word.
+- name: Request
+  meaning: thread_brief_request reads the document.
+- name: Document
+  meaning: thread_document finds the document and its record.
+- name: Brief
+  meaning: thread_brief prints the brief.
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. The brief is the run's output.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. The reason is the run's last output.
+- name: Failed
+  run_status: failed
+  meaning: Terminal. A tool could not run.
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- name: Seed
+  trigger: Loop initialization.
+- name: RequestRead
+  trigger: The request is read.
+- name: RequestRefused
+  trigger: The request names no document.
+- name: DocumentFound
+  trigger: The document is found.
+- name: DocumentRefused
+  trigger: The document is none here.
+- name: BriefPrinted
+  trigger: The brief is printed.
+- name: BriefRefused
+  trigger: The document or its record does not read.
+- name: CommandError
+  trigger: Infrastructure-level error (not a refusal).
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: thread_brief_request, label: request}
+- {state: Request, signal: RequestRead, next: Document, action: thread_document, label: document}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Document, signal: DocumentFound, next: Brief, action: thread_brief, summary: true}
+- {state: Document, signal: DocumentRefused, next: Refused}
+- {state: Brief, signal: BriefPrinted, next: Done}
+- {state: Brief, signal: BriefRefused, next: Refused}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Document, signal: CommandError, next: Failed}
+- {state: Brief, signal: CommandError, next: Failed}

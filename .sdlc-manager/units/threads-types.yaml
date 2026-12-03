@@ -1,0 +1,159 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types the thread words' declarations read and emit (st016, st017, srd049
+# R6 to R8).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-threads-types
+types:
+  - name: RequestInput
+    schema:
+      type: object
+      properties:
+        document: {description: 'The theme, initiative, or epic, by its id, its number such as ep005, or its path.'}
+        commit: {description: '"true" commits the record on the current branch.'}
+        control: {description: "The checkout of the program's system repository; found as every word finds it when absent."}
+  - name: ThreadRequest
+    schema:
+      description: The request, every field a string, empty when it names none.
+      type: object
+      required: [document, commit, control, ref, system]
+      properties:
+        document: {type: string}
+        commit: {type: string}
+        control: {type: string, description: "The checkout of the program's system repository; empty finds it as read_control does."}
+        ref: {type: string, description: Always empty; the control files are read as the checkout holds them.}
+        system: {type: string, description: Always empty; read_control names the system repository.}
+        set: {type: object, description: 'The fields of the record a pass sets, phase, active, next, and waiting, null for one it takes out; absent where no pass ended.'}
+  - name: ControlInput
+    schema:
+      type: object
+      properties:
+        control: {description: "read_control's output, as JSON.", type: string}
+  - name: SystemCheckout
+    schema:
+      type: object
+      required: [dir]
+      properties:
+        dir: {type: string, description: "The system repository's checkout, else the run's."}
+  - name: DocumentInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'The request, as JSON: its document, and merged, true to read what origin holds.', type: string}
+  - name: ThreadDocument
+    schema:
+      description: A thread's document and its record, and where each is read.
+      type: object
+      required: [document, path, kind, ref, record, record_ref, repository, root, branch, default, note]
+      properties:
+        document: {type: string, description: The document's id.}
+        path: {type: string, description: The document's path in the checkout.}
+        kind: {type: string, enum: [theme, initiative, epic]}
+        ref: {type: string, description: The ref the document is read at; empty is the checkout.}
+        record: {type: string, description: 'The record''s path, whether or not there is one.'}
+        record_ref: {type: string, description: The ref the record is read at; empty is the checkout.}
+        repository: {type: string, description: 'The repository origin names, as owner/name.'}
+        root: {type: string, description: The checkout.}
+        branch: {type: string, description: 'The branch the checkout is on, empty when it is on none.'}
+        default: {type: string, description: "Origin's default branch, empty when the checkout has none."}
+        note: {type: string, description: 'Why origin was not fetched, if it was not.'}
+  - name: HistoryInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'The request, as JSON.', type: string}
+        document: {description: "thread_document's output, as JSON.", type: string}
+        registry: {description: "registry_read_system's output, as JSON.", type: string}
+  - name: ThreadHistory
+    schema:
+      description: What the tracker says of one thread.
+      type: object
+      required: [document, path, kind, threads, history, notes]
+      properties:
+        document: {type: string, description: The document's id.}
+        path: {type: string, description: The document's path in the checkout.}
+        kind: {type: string, enum: [theme, initiative, epic]}
+        threads:
+          description: 'The threads under it, each its repository and its id.'
+          type: array
+          items: {type: object}
+        history:
+          description: 'The lines, newest first, each its date, source, ref, and text.'
+          type: array
+          items: {type: object}
+        notes: {description: 'What could not be read, and why.', type: array, items: {type: string}}
+  - name: ThreadRecord
+    schema:
+      description: The record written.
+      type: object
+      required: [document, record, action, lines, notes]
+      properties:
+        document: {type: string}
+        record: {type: string, description: The record's path in the checkout.}
+        action: {type: string, enum: [created, updated, unchanged]}
+        lines: {type: object, description: 'How many lines of the history came from each source.'}
+        commit: {type: string, description: 'The commit that holds the change, with commit.'}
+        notes: {description: 'What could not be read, and why.', type: array, items: {type: string}}
+  - name: PassInput
+    schema:
+      type: object
+      properties:
+        document: {description: 'The theme, initiative, or epic, by its id, its number such as ep005, or its path.'}
+        phase: {description: 'The phase the thread is in: plan, design, trial, build, or test. The record''s when absent.'}
+        ended: {description: '"done" or "failed", what became of that phase; absent while it goes on.'}
+        active: {description: 'The slice being worked, a document''s id or a line of text; "none" takes it out.'}
+        next: {description: 'The next step, in one line.'}
+        waiting: {description: 'The decisions that wait on the owner, added to the record''s, one to a line, each dated today or with the day its text begins with.'}
+        decided: {description: 'The decisions that were decided, taken out of the record''s, one to a line, each its text or a part of it.'}
+        commit: {description: '"true" commits the record on the current branch.'}
+        control: {description: "The checkout of the program's system repository; found as every word finds it when absent."}
+  - name: PassRequest
+    schema:
+      description: The request, every field a string, empty when it names none, and waiting and decided lists.
+      type: object
+      required: [document, phase, ended, active, next, waiting, decided, commit, control, ref, system]
+      properties:
+        document: {type: string}
+        phase: {type: string}
+        ended: {type: string, enum: ['', done, failed]}
+        active: {type: string}
+        next: {type: string}
+        waiting: {type: array, items: {type: string}}
+        decided: {type: array, items: {type: string}}
+        commit: {type: string}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+  - name: PassWordInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'The request, or what the pass sets, as JSON.', type: string}
+        document: {description: "thread_document's output, as JSON.", type: string}
+        record: {description: "thread_record_write's output, as JSON.", type: string}
+  - name: ThreadPass
+    schema:
+      description: A request of the record's words, with what the pass sets.
+      type: object
+      required: [document, commit, control, ref, system, set, was, in, ended, decided, branch]
+      properties:
+        document: {type: string, description: The document's id.}
+        commit: {type: string}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+        set: {type: object, description: 'The record''s phase, active, next, and waiting, null for one it takes out.'}
+        was: {type: string, description: 'The phase the record held, empty when none.'}
+        in: {type: string, description: The phase the pass was in.}
+        ended: {type: string, description: 'What became of it: done, failed, or empty while it goes on.'}
+        decided: {type: array, items: {type: string}, description: The decisions taken out.}
+        branch: {type: string, description: The branch the checkout is on.}
+  - name: BriefRequest
+    schema:
+      description: The document, read as origin's default branch holds it.
+      type: object
+      required: [document, merged]
+      properties:
+        document: {type: string}
+        merged: {type: boolean, description: Always true.}

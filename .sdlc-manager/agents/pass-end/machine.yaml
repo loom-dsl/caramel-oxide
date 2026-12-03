@@ -1,0 +1,151 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: pass-end
+purpose: |-
+  End a pass on a theme, an initiative, or an epic (srd049 R8): save its next
+  step (next, always), its active slice (active), and the decisions that wait on
+  the owner (waiting, one to a line) in its record, status/threads/<id>.yaml, and
+  refresh the history. Use when a person stops for the day, or a phase is done.
+  phase is the phase the thread is in, plan, design, trial, build, or test, and
+  ended says it is done, which moves it on, or failed, which takes a trial back
+  to design and a test back to build. decided takes out the decisions that were
+  decided, one to a line. Run it in an issue's worktree with commit true, and
+  merge the issue.
+
+  The document is its id, or its number, such as ep005. phase stays as the record
+  holds it when the request names none, and goes on without ended. A last phase
+  that is done goes back to plan, which takes the active slice out; "none" takes
+  it out at any time.
+
+  A decision is dated today, or with the day its text begins with, as in
+  "2026-12-01 Which licence?". One that was decided is named by its text, or by a
+  part of it that no other holds. A decision the request does not name stays.
+
+  The run reads the program's other repositories beside the checkout, as
+  thread-record does. It opens no conversation, and it reads none.
+configuration:
+  machine: plugin/agents/pass-end/machine.yaml
+  tools: plugin/agents/pass-end/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- A refusal ends the run in Refused, with the word's reason, and writes nothing
+- The record is written once, its history and what the pass sets together
+- A decision leaves the record only when the request names it
+- The record's session is neither read nor written
+lifecycle: |-
+  1. Idle → Request (Seed): pass_end_request reads the request
+  2. Request → Document (RequestRead): thread_document finds the document
+  3. Document → Pass (DocumentFound): thread_pass works out what the pass sets, from the request and the record
+  4. Pass → Control (PassRead): read_control finds the program's system checkout
+  5. Control → System (ControlRead): thread_system names it, or this checkout where there is none
+  6. System → Registry (SystemNamed): registry_read_system reads the program's repositories
+  7. Registry → History (RegistryRead): thread_history reads what was done and decided
+  8. History → Write (HistoryRead): thread_record_write writes the record
+  9. Write → Report (RecordWritten): pass_end_report says where the thread stands
+  10. Report → Done (Reported)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 30m
+  max_iterations: 20
+states:
+- name: Idle
+  meaning: Initial state before the first word.
+- name: Request
+  meaning: pass_end_request reads the document, the phase, the next step, and the decisions.
+- name: Document
+  meaning: thread_document finds the document in the checkout.
+- name: Pass
+  meaning: thread_pass works out the phase, the slice, and the decisions waiting.
+- name: Control
+  meaning: read_control finds the checkout of the program's system repository.
+- name: System
+  meaning: thread_system names that checkout for the registry.
+- name: Registry
+  meaning: registry_read_system reads the program's repositories and where each is checked out.
+- name: History
+  meaning: thread_history reads the history from the repositories and the closed issues.
+- name: Write
+  meaning: thread_record_write puts what the pass sets, the threads, and the history in the record.
+- name: Report
+  meaning: pass_end_report writes where the thread stands.
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. The record holds the pass, and the run's output says where the thread stands.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. Nothing was written, and the reason is the run's last output.
+- name: Failed
+  run_status: failed
+  meaning: Terminal. A tool could not run.
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- name: Seed
+  trigger: Loop initialization.
+- name: RequestRead
+  trigger: The request is read.
+- name: RequestRefused
+  trigger: The request names no document, no next step, or a phase that is none.
+- name: DocumentFound
+  trigger: The document is found.
+- name: DocumentRefused
+  trigger: The document is none here.
+- name: PassRead
+  trigger: What the pass sets is worked out.
+- name: PassRefused
+  trigger: The run is on the default branch, or the phase or a decision does not fit the record.
+- name: ControlRead
+  trigger: The control files are read, or none is found and this repository stands alone.
+- name: ControlRefused
+  trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'
+- name: SystemNamed
+  trigger: The system checkout is named.
+- name: RegistryRead
+  trigger: The registry is read, or refused and this repository stands alone.
+- name: HistoryRead
+  trigger: The history is read.
+- name: HistoryRefused
+  trigger: The document or its record does not read.
+- name: RecordWritten
+  trigger: The record holds the pass and the history.
+- name: RecordRefused
+  trigger: The record would not pass its schema.
+- name: Reported
+  trigger: The report is written.
+- name: CommandError
+  trigger: Infrastructure-level error (not a refusal).
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: pass_end_request, label: request}
+- {state: Request, signal: RequestRead, next: Document, action: thread_document, label: document}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Document, signal: DocumentFound, next: Pass, action: thread_pass, label: request}
+- {state: Document, signal: DocumentRefused, next: Refused}
+- {state: Pass, signal: PassRead, next: Control, action: read_control, label: control}
+- {state: Pass, signal: PassRefused, next: Refused}
+- {state: Control, signal: ControlRead, next: System, action: thread_system, label: system}
+- {state: Control, signal: ControlRefused, next: Refused}
+- {state: System, signal: SystemNamed, next: Registry, action: registry_read_system, label: registry}
+- {state: Registry, signal: RegistryRead, next: History, action: thread_history, label: history}
+- {state: History, signal: HistoryRead, next: Write, action: thread_record_write, label: record}
+- {state: History, signal: HistoryRefused, next: Refused}
+- {state: Write, signal: RecordWritten, next: Report, action: pass_end_report, summary: true}
+- {state: Write, signal: RecordRefused, next: Refused}
+- {state: Report, signal: Reported, next: Done}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Document, signal: CommandError, next: Failed}
+- {state: Pass, signal: CommandError, next: Failed}
+- {state: Control, signal: CommandError, next: Failed}
+- {state: System, signal: CommandError, next: Failed}
+- {state: Registry, signal: CommandError, next: Failed}
+- {state: History, signal: CommandError, next: Failed}
+- {state: Write, signal: CommandError, next: Failed}
+- {state: Report, signal: CommandError, next: Failed}

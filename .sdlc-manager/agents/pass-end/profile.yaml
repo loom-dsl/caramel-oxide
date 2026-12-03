@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The pass-end workflow (st017, srd049 R8): a model-free machine over sh, git,
+# gh, yq, jq, and jv, which a person runs with the stock agent-kernel.
+kind: agent-profile
+schema_version: 1
+name: pass-end
+machine: machine.yaml
+tools:
+  - tools.yaml
+tool_declarations:
+  - declarations.yaml

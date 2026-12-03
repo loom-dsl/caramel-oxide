@@ -3,7 +3,8 @@
 # The words behind the plate (srd049), over sh, git, gh, yq, and jq. The
 # registry is program.yaml's. A planning document reads through the corpus
 # unit's view at the ref origin holds, run with agent-kernel from PATH, so a
-# checkout on another branch, or with changes, shows what is merged. What is
+# checkout on another branch, or with changes, shows what is merged. A thread's
+# record, status/threads/<id>.yaml, is read at the same ref (st018). What is
 # done is read from three places, since none holds all of it: the sprint-end
 # summaries, the issues records, and the closed issues that name a story.
 kind: tool-declaration
@@ -85,12 +86,12 @@ tools:
           done
           return 1
         }
-        # read_one PROJECT DIR OUT: one repository's documents, records,
+        # read_one PROJECT DIR OUT: one repository's documents, records, threads,
         # summaries, and issues, each a file of JSON lines in OUT. What cannot be
         # read is a note, and the rest is read.
         read_one() {
           p=$1 dir=$2 out=$3
-          for f in docs records ends open closed notes; do : > "$out/$f"; done
+          for f in docs records threads ends open closed notes; do : > "$out/$f"; done
           note() { printf '%s\n' "$1" >> "$out/notes"; }
           ref=
           if [ -z "$dir" ]; then
@@ -100,7 +101,7 @@ tools:
             ref=$(ref_of "$dir") || note "$p's checkout holds no commit"
           fi
           if [ -n "$ref" ]; then
-            git -C "$dir" ls-tree -r --name-only "$ref" -- docs/specs/themes docs/specs/initiatives docs/specs/epics docs/specs/features docs/specs/stories docs/sprint-ends status/issues > "$out/tree"
+            git -C "$dir" ls-tree -r --name-only "$ref" -- docs/specs/themes docs/specs/initiatives docs/specs/epics docs/specs/features docs/specs/stories docs/sprint-ends status/issues status/threads > "$out/tree"
             if grep -Eq '^docs/(specs/[a-z]+/(th|in|ep|ft|st)[0-9]|sprint-ends/[0-9]).*[.](md|yaml)$' "$out/tree"; then
               if [ -z "$agents" ]; then
                 note "$p: no corpus-view profile is vendored in $root or installed to read the planning documents; take the release with the upgrade"
@@ -118,6 +119,12 @@ tools:
             done
             grep '^status/issues/.*[.]yaml$' "$out/tree" | while IFS= read -r f; do
               git -C "$dir" show "$ref:$f" | yq -o=json -I=0 '.' | jq -c --arg p "$p" '(.id // "" | tostring) as $id | (.issues // {}) | to_entries[] | select(.value.state == "closed") | {p: $p, id: $id, issue: .key}' >> "$out/records"
+            done
+            # A thread's record, without the history, which the plate does not show.
+            grep '^status/threads/.*[.]yaml$' "$out/tree" | while IFS= read -r f; do
+              if git -C "$dir" show "$ref:$f" | yq -o=json -I=0 '.' > "$out/thread" && jq -c --arg p "$p" --arg id "$(basename "$f" .yaml)" \
+                '{p: $p, id: $id, phase: (.phase // "" | tostring), active: (.active // "" | tostring), next: (.next // "" | tostring), waiting: [(.waiting // [])[] | {date: (.date | tostring), text: (.text | tostring)}]}' "$out/thread" > "$out/thread.json"; then cat "$out/thread.json" >> "$out/threads"
+              else note "$p: $f does not read, so its thread is listed as one with no record"; fi
             done
           fi
           # A pull request is no issue. A closed one that was not planned did
@@ -150,7 +157,7 @@ tools:
         done < "$work/repos"
         wait
         : > "$work/notes"
-        for f in docs records ends open closed notes; do
+        for f in docs records threads ends open closed notes; do
           i=0
           while [ "$i" -lt "$n" ]; do i=$((i + 1)); cat "$work/r$i/$f"; done > "$work/$f"
         done
@@ -163,7 +170,7 @@ tools:
         done
         gh api --paginate "repos/$system/milestones?state=open&per_page=100" --jq '.[] | {title, due: ((.due_on // "")[:10])} | tojson' > "$work/milestones" 2> "$work/err" || : > "$work/milestones"
         jq -R . "$work/notes" | jq -s . > "$work/notes.json"
-        jq -n -c --arg today "$today" --arg system "$system" --slurpfile repos "$work/registry.json" --slurpfile docs "$work/docs" --slurpfile records "$work/records" --slurpfile ends "$work/ends" \
+        jq -n -c --arg today "$today" --arg system "$system" --slurpfile repos "$work/registry.json" --slurpfile docs "$work/docs" --slurpfile records "$work/records" --slurpfile threads "$work/threads" --slurpfile ends "$work/ends" \
           --slurpfile open "$work/open" --slurpfile closed "$work/closed" --slurpfile road "$work/road-map.json" --slurpfile policy "$work/policy.json" --slurpfile program "$work/program.json" \
           --slurpfile milestones "$work/milestones" --slurpfile notes "$work/notes.json" '
           def day: strptime("%Y-%m-%d") | mktime / 86400 | floor;
@@ -175,6 +182,11 @@ tools:
           def key: .p + " " + .id;
           ($docs | map(select(.status != "retired"))) as $live
           | ($live | map({key: key, value: .}) | from_entries) as $by
+          # The threads'"'"' records, by their documents. A thread is worked once a
+          # pass has ended on it, which sets its phase.
+          | ($threads | map({key: key, value: .}) | from_entries) as $held
+          | def passed: ($held[.].phase // "") != "";
+            ($docs | map(select(.status == "retired") | key)) as $retired
           | ($live | group_by(.id) | map({key: .[0].id, value: map(key)}) | from_entries) as $ids
           # The document a link names: where it says, else in the system
           # repository, else the only one of that id in the program, since a
@@ -213,7 +225,7 @@ tools:
             | ($left | sort_by((own_issues | ((any(.[]; .taken) | not), (any(.[]; .sprint) | not), (length == 0))), $by[.].rank, .) | first) as $slice
             | {sprint: (($o | in_sprint) or $deliverables[$k] != null),
                filed: ($o | length),
-               started: (($o | in_sprint) or $worked[$k] == true or any($st[]; story_done or $worked[.] == true)),
+               started: (($o | in_sprint) or ($k | passed) or $worked[$k] == true or any($st[]; story_done or $worked[.] == true)),
                finished: ((($st | length) > 0 or $worked[$k] == true) and ($left | length) == 0 and ($o | length) == 0),
                done: (($st | length) - ($left | length)), of: ($st | length),
                slice: (if $slice then $by[$slice].id elif ($o | length) > 0 then "the issues that name it" else "" end),
@@ -229,7 +241,7 @@ tools:
               | ([$issues[] | select(.serves != "") | select((.serves | link($system) | find) == $k)]) as $goals
               | {sprint: (($now | length) > 0 or $deliverables[$k] != null or ($o | in_sprint)),
                  filed: (all_issues | length),
-                 started: (any($c[]; $below[.].started) or ($o | in_sprint)),
+                 started: (any($c[]; $below[.].started) or ($k | passed) or ($o | in_sprint)),
                  finished: (($c | length) > 0 and all($c[]; $below[.].finished) and ($o | length) == 0),
                  done: ([$c[] | select($below[.].finished)] | length), of: ($c | length),
                  slice: ([$slices[] | $by[.].id] + (if $deliverables[$k] then [($deliverables[$k] | join(", ")) + " of the sprint"] else [] end) | join("; ")),
@@ -239,11 +251,16 @@ tools:
           | ($themes + $initiatives + $epics) as $facts
           # A document stands under its parents.
           | def lineage($depth): if $depth == 0 then [] else . as $k | ($parent[$k] | if . == null then [] else lineage($depth - 1) end) + [$by[$k].id, $by[$k].p] end;
-          ([$live[] | select($facts[key] != null) | key as $k | $facts[$k] + {id, kind, title, repository: .p, agreed: (.status == "agreed"), parent: (if $parent[$k] then $by[$parent[$k]].id else "" end), order: ($k | lineage(6))}] | sort_by(.order) | map(del(.order))) as $all
+          ([$live[] | select($facts[key] != null) | key as $k | $facts[$k] + {id, kind, title, repository: .p, agreed: (.status == "agreed"), parent: (if $parent[$k] then $by[$parent[$k]].id else "" end), order: ($k | lineage(6))}
+              # What its record holds, in place of what is worked out, once a pass
+              # has ended.
+              + ($held[$k] as $r | {record: ($r != null), phase: ($r.phase // ""), decisions: ($r.waiting // [] | sort_by(.date))}
+                 + if $k | passed then {slice: $r.active} + (if $r.next != "" then {next: $r.next} else {} end) else {} end)] | sort_by(.order) | map(del(.order))) as $all
           | def brief: {id, kind, title, repository, parent, agreed};
           {system: $system, today: $today, sprint: {name: $sprint, ends: $ends_on, length: $length, days_left: (if $ends_on == "" then null else ($ends_on | day) - ($today | day) end)},
-           threads: [$all[] | select(.sprint or (.started and (.finished | not)))],
-           finished: [$all[] | select((.sprint | not) and .finished) | brief],
+           decisions: [$threads[] | select(key as $k | $retired | index([$k]) | not) | . as $r | .waiting[] | . + {id: $r.id, repository: $r.p}] | sort_by(.date, .id, .text),
+           threads: [$all[] | select(.sprint or .phase != "" or (.started and (.finished | not)))],
+           finished: [$all[] | select((.sprint | not) and .phase == "" and .finished) | brief],
            waiting: [$all[] | select((.sprint or .started or .agreed) | not) | brief],
            queued: [$all[] | select((.sprint or .started | not) and .filed > 0) | brief],
            idle: [$all[] | select((.sprint or .started | not) and .filed == 0 and .agreed) | brief],
@@ -264,7 +281,7 @@ tools:
       - {field: request, positional: true, position: 1, source: $from(request).$}
     visibility: internal
     category: word
-    description: "Read one program's threads (srd049 R1): the themes, initiatives, epics, features, and stories of the system repository and each registered one, at the default branch origin holds; the stories the sprint-end summaries, the issues records, and the closed issues show done; the open issues; and the running sprint from the road map and its milestone. From them it works out each thread's slice and next step, the documents not agreed, not begun, and finished, and each repository's old defects and untriaged issues. What cannot be read is a note."
+    description: "Read one program's threads (srd049 R1): the themes, initiatives, epics, features, and stories of the system repository and each registered one, at the default branch origin holds; the stories the sprint-end summaries, the issues records, and the closed issues show done; the open issues; and the running sprint from the road map and its milestone. From them it works out each thread's slice and next step, or takes them from the thread's record with its phase and the decisions that wait (srd049 R9), the documents not agreed, not begun, and finished, and each repository's old defects and untriaged issues. What cannot be read is a note."
     signature:
       input: builtin.Message<sdlc-manager-plate-declarations-types.ReadInput>
       emits:
@@ -367,9 +384,10 @@ tools:
           # Documents named by repository, with no detail.
           def named: group_by(.repository) | map("  \(.[0].repository): " + (map(.id) | some(8)));
           def thread: "  \(.id)  \(.title | short)",
-            "      in \(.repository)" + (if .parent != "" then ", under \(.parent)" else "" end) + (if .of > 0 then ", \(.done) of \(.of) \({theme: "initiatives", initiative: "epics", epic: "stories"}[.kind]) done" else "" end) + (if .agreed then "" else ", not agreed yet" end),
+            "      \(if .phase != "" then "phase \(.phase)" elif .record then "no pass ended yet" else "no record" end), in \(.repository)" + (if .parent != "" then ", under \(.parent)" else "" end) + (if .of > 0 then ", \(.done) of \(.of) \({theme: "initiatives", initiative: "epics", epic: "stories"}[.kind]) done" else "" end) + (if .agreed then "" else ", not agreed yet" end),
             "      slice: \(if .slice == "" then "none" else .slice end)",
-            "      next:  \(.next | short)";
+            "      next:  \(if .phase != "" then .next else .next | short end)",
+            (.decisions | if length > 0 then "      waits: \(length | count("decision")) of yours, since \(.[0].date)" else empty end);
           def section($title; $lines): if ($lines | length) > 0 then "", $title, "", $lines[] else empty end;
           def program:
             .today as $today
@@ -386,16 +404,20 @@ tools:
               [.debt[] | select(.defects + .untriaged > 0) | "  \(.repository): \(.defects | count("defect")), \(.untriaged) untriaged; oldest \(.oldest.ref) of \(.oldest.created), \(.oldest.title | short)"]),
             section("## Open issues that name no thread"; [.debt[] | select(.loose > 0)] | if length == 0 then [] else ["  " + (map("\(.repository) \(.loose)") | join(", "))] end),
             section("## Not read"; [.notes[] | "  " + .]);
-          "The plate on \(.programs[0].today)", (.programs[] | program),
+          "The plate on \(.programs[0].today)",
+          ([.programs[].decisions[]] | sort_by(.date)
+            | if length == 0 then "", "No decision waits on you in a thread'"'"'s record."
+              else "", "# Waiting on you: \(length | count("decision")), oldest first", "", (.[] | "  \(.date)  \(.text)", "      \(.id) in \(.repository)") end),
+          (.programs[] | program),
           section("# Other programs not read"; [.notes[] | "  " + .]),
-          "", "Not shown, because no thread has a record yet: its phase, the decisions waiting on you other than a document to agree, and the order its plan gives its slices. A slice and a next step are worked out from the stories'"'"' ranks and the open issues."'
+          "", "A thread marked no record, or no pass ended yet, has no phase and no decision to show, and its slice and next step are worked out from the stories'"'"' ranks and the open issues. The pass-end profile of the thread skill saves them. Not shown for any thread: the order its plan gives its slices."'
       - plate_report
     stdin_source: $from(others).$
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
     visibility: internal
     category: word
-    description: Write the plate as the list a person reads (srd049 R1 to R4), or with format json the facts behind it.
+    description: Write the plate as the list a person reads (srd049 R1 to R4, R9), the decisions that wait first, or with format json the facts behind it.
     signature:
       input: builtin.Message<sdlc-manager-plate-declarations-types.ReadInput>
       emits:

@@ -11,10 +11,13 @@ issues:
   mesh-intelligence/caramel-oxide#216:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/216
     title: The checker refuses a selector that no step can fill (R-MACH-009)
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
     state: open
   mesh-intelligence/caramel-oxide#217:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/217
     title: The comparison runs the words with a model on the first engine
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

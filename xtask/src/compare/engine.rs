@@ -6,7 +6,7 @@
 //! `agent-kernel` and `caramel-oxide` take the same flags for a run (srd023-the-run
 //! R1). They differ in how they are asked for a run's transitions and in how
 //! they write them (R1.6), and no other module of the comparison knows which of
-//! them it has before it.
+//! them it has before it. [`Engines`] says which of them runs what.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -46,6 +46,32 @@ pub struct Engine {
     /// The program's name and version, as `--version` prints them.
     pub version: String,
     dialect: Dialect,
+}
+
+/// The engines of one run of a test.
+///
+/// caramel-oxide has no builtin that asks a model, and a test that starts a word
+/// with a model starts others after it. So such a word runs on the first engine in
+/// both runs, and what it starts runs on the engine whose run it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Engines {
+    /// The engine whose run it is.
+    pub engine: Engine,
+    /// The first engine, which is the same one in the first run.
+    pub first: Engine,
+    /// The names of the words that the first engine runs.
+    pub with_model: Vec<String>,
+}
+
+impl Engines {
+    /// The engine that runs what `started` asks for.
+    pub fn of(&self, started: &Started) -> &Engine {
+        if started.word(&self.with_model).is_some() {
+            &self.first
+        } else {
+            &self.engine
+        }
+    }
 }
 
 /// Which of the two programs an engine is.

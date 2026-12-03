@@ -23,6 +23,27 @@ pub struct Tested {
     pub compared: Vec<Compared>,
 }
 
+impl Tested {
+    /// How the test ended on both engines, when it ended otherwise on the second.
+    fn ended_otherwise(&self) -> Option<(&Outcome, &Outcome)> {
+        let (first, second) = (&self.first, self.second.as_ref()?);
+        (std::mem::discriminant(first) != std::mem::discriminant(second)).then_some((first, second))
+    }
+
+    /// What counts for a word or a profile: all but a check that one engine alone
+    /// was asked for, in a test that ended otherwise.
+    ///
+    /// Such a test stopped before the check, at something else, and the table lists
+    /// it. In a test that ended alike nothing else shows the missing check, so there
+    /// it counts.
+    fn counted(&self) -> impl Iterator<Item = &Compared> {
+        let stopped = self.ended_otherwise().is_some();
+        self.compared
+            .iter()
+            .filter(move |one| !(stopped && one.only_checked && one.alone))
+    }
+}
+
 /// What one word came to.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -39,6 +60,9 @@ pub enum Verdict {
     NotRun {
         reason: String,
     },
+    /// It has a model, so the first engine runs it in both runs and nothing of it
+    /// is compared.
+    WithModel,
 }
 
 /// The whole result of a comparison.
@@ -52,7 +76,7 @@ pub struct Table {
     pub tested: Vec<Tested>,
 }
 
-/// Judges one word by every run of it.
+/// Judges one word without a model by every run of it.
 ///
 /// A check of a word's profile can show a difference, and it is no run of the
 /// word. `why_not` says why the suite started none.
@@ -60,7 +84,7 @@ pub fn judge(word: &str, tested: &[Tested], why_not: impl Fn() -> String) -> Ver
     let subject = Subject::Word(word.to_owned());
     let (mut runs, mut different, mut first) = (0, 0, None);
     for test in tested {
-        for compared in test.compared.iter().filter(|one| one.subject == subject) {
+        for compared in test.counted().filter(|one| one.subject == subject) {
             runs += usize::from(!compared.only_checked);
             if let Some(difference) = &compared.difference {
                 different += 1;
@@ -91,9 +115,9 @@ impl Table {
     pub fn ended_otherwise(&self) -> Vec<(&str, &Outcome, &Outcome)> {
         self.tested
             .iter()
-            .filter_map(|test| Some((test.name.as_str(), &test.first, test.second.as_ref()?)))
-            .filter(|(_, first, second)| {
-                std::mem::discriminant(*first) != std::mem::discriminant(*second)
+            .filter_map(|test| {
+                let (first, second) = test.ended_otherwise()?;
+                Some((test.name.as_str(), first, second))
             })
             .collect()
     }
@@ -107,7 +131,7 @@ impl Table {
     pub fn other_profiles(&self) -> Vec<(&str, &Subject, &str)> {
         self.tested
             .iter()
-            .flat_map(|test| test.compared.iter().map(|one| (test.name.as_str(), one)))
+            .flat_map(|test| test.counted().map(|one| (test.name.as_str(), one)))
             .filter(|(_, one)| matches!(one.subject, Subject::Profile(_)))
             .filter_map(|(test, one)| Some((test, &one.subject, one.difference.as_deref()?)))
             .collect()
@@ -131,15 +155,16 @@ impl Table {
         }
         writeln!(
             text,
-            "- {} words: {} the same, {} different, {} not run\n",
+            "- {} words: {} the same, {} different, {} not run, {} with a model and not compared\n",
             self.rows.len(),
             self.count(|verdict| matches!(verdict, Verdict::Same { .. })),
             self.different(),
-            self.count(|verdict| matches!(verdict, Verdict::NotRun { .. }))
+            self.count(|verdict| matches!(verdict, Verdict::NotRun { .. })),
+            self.count(|verdict| matches!(verdict, Verdict::WithModel))
         )?;
         writeln!(
             text,
-            "| word | result | runs compared | first difference, or why not run |"
+            "| word | result | runs compared | first difference, or why not run or not compared |"
         )?;
         writeln!(text, "| --- | --- | --- | --- |")?;
         for (word, verdict) in &self.rows {
@@ -156,6 +181,11 @@ impl Table {
                     format!("{test}, {first} ({different} of its runs differ)"),
                 ),
                 Verdict::NotRun { reason } => ("not run", 0, reason.clone()),
+                Verdict::WithModel => (
+                    "has a model",
+                    0,
+                    format!("not compared: every run of it is on {first}"),
+                ),
             };
             writeln!(text, "| {word} | {result} | {runs} | {} |", cell(&why))?;
         }

@@ -133,6 +133,8 @@ The Loom specification the engine answers to is vendored, so the tests and the m
 
 `cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
 
+A word with a model is not compared, because `caramel-oxide` has no builtin that asks one. The command finds these words in the release, by the builtin `invoke_llm` among the tools that a word's profile selects. They run on the first engine in both runs, and what they start runs on the engine whose run it is. Each has a row that says so, and the exit status does not depend on them.
+
 ```bash
 cargo xtask compare --engine "$(command -v agent-kernel)"   # agent-kernel twice
 cargo xtask compare --word close --word merge               # these words alone

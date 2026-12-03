@@ -13,13 +13,12 @@
 //! like it, so that the difference shown is the smallest one.
 
 use std::fmt;
-use std::path::Path;
 
 use super::engine::Transition;
 use super::record::{Exit, Run};
 use super::taken_out::Circumstances;
+use super::words::Words;
 
-const PROFILE: &str = "--profile";
 const DIRECTORY: &str = "--directory";
 const CHECK_ONLY: &str = "--validate-config";
 
@@ -72,17 +71,23 @@ struct Did {
 }
 
 impl Comparable {
-    /// Prepares a run for the comparison. Returns none for a start of the engine
-    /// that names no profile, as `--version`, which each engine answers with its
-    /// own name.
-    pub fn new(run: Run, words: &[String], here: &Circumstances) -> Option<Self> {
-        let profile = Path::new(run.started.value(PROFILE)?);
+    /// Prepares a run for the comparison. Returns none for a start that is not
+    /// compared: one that names no profile, as `--version`, which each engine
+    /// answers with its own name, and one of a word with a model, which the first
+    /// engine runs on both sides.
+    pub fn new(run: Run, words: &Words, here: &Circumstances) -> Option<Self> {
+        let profile = run.started.profile()?;
+        let subject = match run.started.word(&words.all) {
+            Some(word) if words.with_model.contains(word) => return None,
+            Some(word) => Subject::Word(word.clone()),
+            None => Subject::Profile(here.take_out(profile)),
+        };
         let directory = run
             .started
             .value(DIRECTORY)
             .unwrap_or(&run.started.directory);
         Some(Self {
-            subject: subject(profile, words, here),
+            subject,
             only_checked: run.started.has(CHECK_ONLY),
             directory: here.take_out(directory),
             request: run
@@ -118,27 +123,13 @@ impl Comparable {
     }
 }
 
-/// The word a profile is, by its path: the release and each copy that a test
-/// makes hold it as agents/<word>/profile.yaml.
-fn subject(profile: &Path, words: &[String], here: &Circumstances) -> Subject {
-    let word = profile.parent().and_then(Path::file_name);
-    let agents = profile
-        .parent()
-        .and_then(Path::parent)
-        .and_then(Path::file_name);
-    match word.map(|name| name.to_string_lossy().into_owned()) {
-        Some(name) if agents == Some("agents".as_ref()) && words.contains(&name) => {
-            Subject::Word(name)
-        }
-        _ => Subject::Profile(here.take_out(&profile.to_string_lossy())),
-    }
-}
-
 /// One word, or one profile, of a test on both engines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Compared {
     pub subject: Subject,
     pub only_checked: bool,
+    /// Whether one of the engines was not started for it.
+    pub alone: bool,
     /// The first difference, or none when the runs are the same.
     pub difference: Option<String>,
 }
@@ -148,6 +139,7 @@ pub fn compare(first: &[Comparable], second: &[Comparable], names: &[String; 2])
     pair(first, second)
         .into_iter()
         .filter_map(|pair| {
+            let alone = pair.0.is_none() || pair.1.is_none();
             let (one, difference) = match pair {
                 (Some(one), Some(other)) => (one, difference(one, other, names)),
                 (Some(one), None) => (one, Some(only_on(&names[0], &names[1], one))),
@@ -157,6 +149,7 @@ pub fn compare(first: &[Comparable], second: &[Comparable], names: &[String; 2])
             Some(Compared {
                 subject: one.subject.clone(),
                 only_checked: one.only_checked,
+                alone,
                 difference,
             })
         })

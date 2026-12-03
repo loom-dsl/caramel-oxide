@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st020-the-run-spec
+issues:
+  mesh-intelligence/caramel-oxide#192:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/192
+    title: AGENTS.md lets a session of ep003 read sdlc-manager and run agent-kernel
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed
+  mesh-intelligence/caramel-oxide#193:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/193
+    title: srd023 and srd024 specify the run of a word and its kinds of tool
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    state: open

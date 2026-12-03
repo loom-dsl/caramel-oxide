@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st021-every-word-passes-the-check
+issues:
+  mesh-intelligence/caramel-oxide#194:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/194
+    title: caramel check accepts every word of the vendored sdlc-manager release
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    state: open

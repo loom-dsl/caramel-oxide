@@ -33,7 +33,7 @@ The interpreter behind the runner is ows-rs, subject to the trial of tpm's ep003
 <!-- req: R1.1 -->
 ### R1.1
 
-`caramel workflow run [--input <file>] [--state <file>] <document>` is the command for one host. It loads the document, runs one instance of it to its end, and stops. The input is one JSON value, read from the file or, with `--input -`, from standard input, and is the empty object when none is given. With `--state` the instance's state outlives the command (R3.1). Without it the state is in a temporary file that the command removes.
+`caramel workflow run [--input <file>] [--state <file>] <document> [<input>]` is the command for one host. It loads the document, runs one instance of it to its end, and stops. The input is one JSON value: the argument after the document, or the content of the file `--input` names, or standard input with `--input -`. It is the empty object when none is given, and giving two is a usage error. With `--state` the instance's state outlives the command (R3.1). Without it the state is in a temporary file that the command removes.
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -137,7 +137,7 @@ When the service starts, it resumes every instance in its state file whose statu
 <!-- req: R4.2 -->
 ### R4.2
 
-When the command is given a state file that holds an unfinished instance of the same document, it resumes that instance and starts no new one. An `--input` is then a usage error, so an input is never silently dropped.
+When the command is given a state file that holds an unfinished instance of the same document, it resumes that instance and starts no new one. An input is then a usage error, so none is silently dropped.
 
 <!-- req: R4.3 -->
 ### R4.3
@@ -253,7 +253,7 @@ Seven days is a guess at how long a caller may come back for a result (R3.6). No
 #### Tests
 
 - CLI tests over a passing document, one that raises, one whose `timeout` passes, and a refused one, asserting standard output and the exit code (R1.1, R1.2)
-- a CLI test with the input from a file, from standard input, and absent (R1.1)
+- a CLI test with the input as an argument, from a file, from standard input, given twice, and absent (R1.1)
 - a test whose document calls a function the runner does not register (R5.2)
 
 <!-- field: applicability -->

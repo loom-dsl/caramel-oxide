@@ -8,4 +8,5 @@ issues:
     title: A runner service on kind moves a request through two agents, and undoes the first
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

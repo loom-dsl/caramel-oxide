@@ -1,0 +1,13 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The trial of `ows-rs` (tpm ep003-ows-rs-trial): a runner that embeds it
+//! unchanged and runs workflow documents on one host.
+//!
+//! Nothing here belongs to caramel-oxide's engine, and the engine uses nothing
+//! from here.
+
+pub mod runner;
+pub mod store;
+
+pub use runner::{Document, Run, Runner};

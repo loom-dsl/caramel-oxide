@@ -94,6 +94,8 @@ crates/
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines
   caramel-oxide-wasm-smoke/  calls the core's checker from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin
+trials/
+  ows-rs/                the trial of ows-rs, outside code: a workspace of its own, built only in a container
 ```
 
 ## Technology choices

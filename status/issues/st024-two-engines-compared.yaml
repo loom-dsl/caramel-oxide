@@ -6,5 +6,6 @@ issues:
   mesh-intelligence/caramel-oxide#202:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/202
     title: cargo xtask compare runs sdlc-manager's suite on both engines and compares each run
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
     state: open

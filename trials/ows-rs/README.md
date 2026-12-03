@@ -33,10 +33,21 @@ AIR_APPARENT=<a checkout of air-apparent at 7b66333cb> trials/ows-rs/kind.sh lif
 Runs the lifecycle document in a pod on kind, beside the agent operator. `kind.sh up` brings the cluster up through the operator's own commands first, and `kind.sh down` deletes it. It needs Docker, kind, kubectl, jq, Go, and mage. Its evidence is in `trials/ows-rs/evidence`, which git ignores.
 
 ```bash
-AIR_APPARENT=<a checkout of air-apparent at 7b66333cb> trials/ows-rs/kind.sh runs passing failing
+AIR_APPARENT=<a checkout of air-apparent at 7b66333cb> trials/ows-rs/kind.sh runs passing failing concurrent deleted missed limits
 ```
 
-Deploys the runner as a service on the cluster and has a pod send it one request. In the passing run the drafter's text reaches the printer, and what it printed is the instance's output. In the failing run the printer jams on the text, and the draft is withdrawn. The script checks the output, how often each tool ran, how many Jobs each agent had, and that nothing of the two agents is left.
+Each run has a namespace of its own, deploys the runner there as a service, and has pods send it requests. A run can be named alone.
+
+| Run | What happens | What the script asks of it |
+| --- | --- | --- |
+| `passing` | The drafter's text reaches the printer. | What it printed is the instance's output, each tool ran once, and nothing of the two agents is left. |
+| `failing` | The printer jams on the text. | The draft was withdrawn, and nothing of the two agents is left. |
+| `concurrent` | Two requests are in flight at once, with agents the script made. | Both waited for the printer before either had its reply, and each ended with its own text. |
+| `deleted` | The runner's pod is deleted while the printer works. | The instance ends, under the id it had. What the new runner did is in `restart.txt`. |
+| `missed` | The same, with a print so short that its reply falls due while the runners change places. | The same. |
+| `limits` | An item from a root the manifest does not name, a second Agent of one root, an Agent whose replies have no address, and an update of the runner's Agent. | Nothing. What the operator did is in `limits.txt`. |
+
+The evidence of a run is in `evidence/runs/<run>`: the caller's requests and answers, `timeline.txt` with what the runner and the agents said in the order of the node's clock, each pod's log, the Agents and the Jobs as they changed, and `tools.log` with a line for each time a tool ran.
 
 ## The service
 

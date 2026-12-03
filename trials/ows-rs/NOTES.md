@@ -72,11 +72,15 @@ Found beside them:
 
 | As read | As run | Shown by |
 | --- | --- | --- |
-| An agent's reply has an address only when an Agent of the peer's root listens on the channel, so the runner has to be an Agent. | Held for the runner as an Agent in service mode: both agents name the peer `workflow-runner` and their replies came. A Deployment of its own was not tried, since there was no need for one. | `kind.sh runs`, `kind/runner.yaml` |
+| An agent's reply has an address only when an Agent of the peer's root listens on the channel, so the runner has to be an Agent. | Held. With the runner as an Agent in service mode, both agents name the peer `workflow-runner` and their replies came. An agent whose peer is no Agent is `Degraded` for `UnresolvedBinding` and `Ready` all the same, so a document that waits for `Ready` alone, as the trial's does, would send it an item and never hear of it. | `kind.sh runs`, `kind.sh runs limits` |
 | The operator starts an Agent's image with agent-kernel's flags and no command, probes the health path, and asks for a package. | Held. The runner's image has `ows-trial serve` as its entry point, takes the flags, and serves the path. Its profile is its workflow document, in a package of its own. | `service::an_instance_is_started_and_read_by_its_id`, `kind.sh runs` |
 | An Agent may name a service account, variables, and a claim. | Held, and it is all the runner needs. What the operator has no flag for, the store, the hosts, and the secrets, comes from variables. | `kind/runner.yaml` |
 | The operator makes one Service for a channel, and one port serves callers and agents. | Held. Both use `workflow-runner-replies:8080`. A caller's address carries the name of the agents' channel, which says nothing to a caller. | `kind.sh runs` |
 | `ows-rs` keeps no output, and its handle has another id. | The service keeps each output as an event of its own in the same store, and answers under the store's id. A runner that dies between the last checkpoint and that event leaves an instance that is completed and has no output. | `service::a_service_started_again_resumes_the_unfinished_and_answers_for_the_finished` |
+| Several runs are in flight, and which is which has to be found. | Held. Two instances waited for the printer at once and each took its own reply, whichever came first. | `kind.sh runs concurrent` |
+| A deleted pod's replacement starts while the old pod is ending, so two runners can hold one store. | They would, and the runner does not let them: it locks a file beside the store, and the second waits. It had the store within half a second, since the runner ends as soon as it is asked to. | `service::one_service_at_a_time_has_the_store`, `kind.sh runs deleted` |
+| An agent's listener refuses an item from a root its manifest does not name, and the intake takes it all the same. | Held. The intake answered 202, the agent's listener 403, three attempts of the Job failed, and the sender was told nothing. | `kind.sh runs limits` |
+| Two Agents of one root cannot both listen on a channel in a namespace. | Held. The second one is `Degraded`: the Service exists and is not its own. So two instances that each create the two agents need a namespace each, or roots of their own, and the peer an agent replies to is found in its own namespace only. | `kind.sh runs limits` |
 | The operator's commands build agent-kernel from the checkout, and the cluster pulls nothing that needs a login. | Held. The trial's images go to the same registry on this host. | `kind.sh up` |
 
 Found beside them:
@@ -86,4 +90,18 @@ Found beside them:
 - **A step ends before its agent's Job does.** The reply is the last thing the agent does, and the Job is complete some tenths of a second later. A document that deletes its agents after the last reply deletes a Job that is still active. Nothing is lost here, as the reply is there, but the operator never counts that Job as done.
 - **The undo has to be a task of the top level.** Each step, and the undo, is a task of its own with its own `try`, whose `catch` turns the failure into data for the `switch` after it. A run that is stopped during the print repeats the print and nothing before it (`two_agents::a_service_killed_during_the_print_repeats_the_print_and_nothing_before_it`). The natural form, one `try` around the two steps with the undo in its `catch`, would draft and print again whenever the runner is replaced in the middle of it.
 - **The document is long for what it says.** It is 222 lines. Creating, awaiting, and deleting the two Agents takes more of them than the two steps, the undo, and the switches between them.
+- **A reply names the agent's root** in its `Loom-Root` header, as an item names the runner's. The trial's runner says in its log which root each reply named and takes it from any.
 - **What the agents need of Loom 2.0 was enough.** The manifest names the runner as a planned service that emits the agents' request channels and consumes their replies, with a budget, since the two close a cycle. agent-kernel checks both agents against it. A channel's schema cannot say "any JSON value", so an agent's output is an object. The reply is a channel item as any other, and the machine sends it again until it is taken.
+
+**When the runner's pod is deleted during the second step**, the workflow comes to its end and an agent works twice (`kind.sh runs deleted`, with a print of 20 seconds):
+
+1. The new runner resumed the instance within half a second of the old one's end, at the print. It did not draft again.
+2. It sent the print's item again, with the same id. The intake keeps no track of ids, so the operator made a second Job, and the printer's tool ran a second time while the first was still at work. The drafter had one Job and the printer two.
+3. The first Job finished its print and sent its reply to the new runner, which took it for the step. The work of an agent is not lost with the runner.
+4. The instance ended and deleted its agents, and with them the second Job, in the middle of its print. agent-kernel recorded that run as cancelled. A tool that is not safe to stop halfway is stopped halfway.
+
+When the agents stay, the second reply comes too, and the runner answers it 202 and changes nothing (`kind.sh runs missed`). In that run the first print was over within a second, while the runners changed places. The agent's post got no answer for 30 seconds, most likely because it went to the pod that had just gone, and then the agent sent it again and the runner took it. Had the step waited for that reply alone, it would have been half a minute late and not lost. It is the agent's machine that sends again. An agent that sends its reply once would lose it.
+
+So a step is done at least once, and its first reply counts. To have it done once, the item's id would have to stop the second Job, in the intake or in the agent. The id is the same each time, so either could.
+
+**The operator cannot update the runner.** It starts the new pod before it ends the old one, and the new one waits for the store (`kind.sh runs limits`). This is mesh-intelligence/air-apparent#1038. Deleting the pod works, as above.

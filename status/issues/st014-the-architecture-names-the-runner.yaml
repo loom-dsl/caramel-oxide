@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st014-the-architecture-names-the-runner
+issues:
+  mesh-intelligence/caramel-oxide#162:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/162
+    title: docs/ARCHITECTURE.md names the workflow runner beside the agent's engine
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

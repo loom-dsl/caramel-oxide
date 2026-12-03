@@ -425,14 +425,14 @@ tools:
         def run($n): "agent-kernel --profile .sdlc-manager/agents/\($n)/profile.yaml --core-root .sdlc-manager/agent-core --directory .";
         def outside: startswith("/") or startswith("..") or test("^[a-z][a-z0-9-]*:");
         def record: "\nIts report is the run's record (GH-235): read what it printed, and don't look up\nagain with gh or git what the report already says, such as an issue's number,\nlabels and admission, a merge's commit and closes, or a check's findings.\n";
-        def runsection($name; $params; $model; $steps):
+        def runsection($name; $params; $unset; $model; $steps):
           "\n## Run\n\n"
           + (if $model then "The agent runs this workflow with a model, from the repository's root:\n\n"
              else "Run the workflow with the agent, from the repository's root; its\nwords are the machine's states, so do not run them by hand:\n\n" end)
           + "    \(run($name))\n"
           + (if ($params | length) > 0 then
                "\nIts request may set \($params | andjoin): top-level fields of the --request file, each a string, \"24\" and not 24."
-               + (if any($params[]; . == "project" or . == "issue") then " Left unset, the project is the one the checkout's origin names, and the issue the number the branch is named for." else "" end)
+               + $unset
                + "\n"
              else "" end)
           + record
@@ -460,7 +460,17 @@ tools:
                 if (.next | length) == 0 then . else
                   ([.next[] | ($imports[.] // [])[] | select($exists[.] // false)] | unique) as $new
                   | ($new - .seen) as $fresh | {seen: (.seen + $fresh), next: $fresh} end) | .seen) as $closure
-            | .[$n] = ([$closure[] | ($sources[.] // [])[]] | unique))) as $params
+            | .[$n] = {params: ([$closure[] | ($sources[.] // [])[]] | unique), units: [$closure[] | sub(".*/"; "")]})) as $read
+        | ($read | map_values(.params)) as $params
+        # What a request that names no project or issue is read as, by the unit
+        # that reads it: merge_request takes the issue from the branch, and
+        # claim_request takes none (srd013 R7.6, sdlc-manager#386).
+        | ($read | map_values(
+            (if .params | any(. == "project" or . == "issue") then " Left unset, the project is the one the checkout's origin names" else "" end) as $project
+            | if $project == "" then ""
+              elif .units | index(["merge-gate.yaml"]) then $project + ", and the issue the number the branch is named for."
+              elif .units | index(["claim.yaml"]) then $project + "; with no issue named, the run takes nothing and lists what can be taken."
+              else $project + "." end)) as $unset
         | [$names[] as $n | $profiles[$n].doc as $prof
            | (($profiles[$n].file | dir) + "/" + $prof.machine | norm) as $mpath
            | ($machines[$mpath] // error("\($n): no machine \($prof.machine)")) as $m
@@ -487,7 +497,7 @@ tools:
            | {name: $n, description: ($paras[0] | words),
               body: ("# \($n)\n"
                 + ($paras[1:] | map("\n" + . + "\n") | join(""))
-                + runsection($n; $params[$n]; $model; $steps)
+                + runsection($n; $params[$n]; $unset[$n]; $model; $steps)
                 + "\nThe steps are the machine states of .sdlc-manager/agents/\($n)/profile.yaml, in order;\nthe runtime executes the same machine (design.md D14).\n\n"
                 + ([$steplist | to_entries[] | "\(.key + 1). **\(.value.name)** — \(.value.meaning // "" | indent)\n"] | join(""))
                 + "\nA run ends in a terminal state:\n\n"

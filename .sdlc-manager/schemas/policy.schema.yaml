@@ -47,6 +47,8 @@ properties:
           together are refused (st011, sdlc-manager#87): for each repository,
           by owner/name, and default for any the policy does not name, the
           checks in order, each a command sh runs from the repository's root.
+          For a repository control/code.yaml declares, they run only for a
+          change in none of its directories (sdlc-manager#353).
         type: object
         additionalProperties:
           type: array
@@ -109,8 +111,9 @@ properties:
     additionalProperties: false
   sprint:
     description: >-
-      The program's sprint (GH-351): its length, and the weekday it and each
-      report week start on. Absent, three weeks from Monday.
+      The program's sprint (GH-351): its length, the weekday it and each
+      report week start on, and how it is named (GH-399). Absent, three weeks
+      from Monday, named by number.
     type: object
     properties:
       length_days:
@@ -121,6 +124,12 @@ properties:
       start_weekday:
         description: The weekday a sprint and a report week start on; monday when absent.
         enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+      naming:
+        description: >-
+          How a sprint and a report week are named. number, the default,
+          numbers a sprint, 02.0, and names a week for an ISO week,
+          2026-W49; date names each for its last day, 2026-12-08.
+        enum: [number, date]
     additionalProperties: false
   releases:
     description: How a release's version is classified and tagged.

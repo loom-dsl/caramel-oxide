@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st011-an-agents-lifecycle
+issues:
+  mesh-intelligence/caramel-oxide#174:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/174
+    title: A document creates, awaits, and deletes an agent through the Kubernetes API
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

@@ -12,9 +12,12 @@
 # A gate that runs in the checkout, as the release's does, needs what a
 # command writes there ignored by git: target/, build/, a paper's PDF.
 languages:
+  # Go answers a test it ran before from its cache, which does not see what a
+  # test's child process reads outside the module, so a release's gate, which
+  # runs at the same path each time, names -count=1 (sdlc-manager#390).
   go:
     build: go build ./...
-    test: go test ./...
+    test: go test -count=1 ./...
     validate: go vet ./...
   rust:
     build: cargo build --workspace --all-targets

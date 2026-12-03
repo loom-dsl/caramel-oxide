@@ -42,7 +42,7 @@ groups:
   - name: issue
     description: Run one operation on the program's issues or labels. Use for a single step, such as filing or closing an issue, outside the pop-to-merge loop.
     intro: Use these for one issue operation; to work an issue from pop to merge, use the pop and merge skills, and implement for the whole loop.
-    profiles: [issue-file, issue-list, issue-lint, issue-link, comment, close, close-delivered, close-unplanned, close-completed, close-released, clean-up, recur, admit, milestone, release-milestone, approve, assign, unassign, reviewer, labels]
+    profiles: [issue-file, issue-list, issue-lint, issue-link, comment, close, close-delivered, close-unplanned, close-completed, close-released, clean-up, recur, admit, milestone, release-milestone, release-rename, approve, assign, unassign, reviewer, labels]
   - name: backlog
     description: Read and check the planning hierarchy and architecture status. Use to list or check the backlog; to write a document, use draft.
     intro: Use these to read or check the backlog; to write a document, use the draft skill, and design for the architecture.

@@ -1,0 +1,39 @@
+# One run of the document. kind.sh fills in the image and the run's name, and
+# makes the ConfigMap `document` with the document and the run's input.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: RUN_NAME
+spec:
+  serviceAccountName: runner
+  restartPolicy: Never
+  containers:
+    - name: runner
+      image: RUNNER_IMAGE
+      args:
+        - run
+        - /trial/agent-lifecycle.yaml
+        - --input
+        - /trial/RUN_NAME.json
+        - --store
+        - /store/runs.db
+        - --allow-host
+        - kubernetes.default.svc
+        - --secret
+        - token=/var/run/secrets/kubernetes.io/serviceaccount/token
+      env:
+        # The authorities the HTTP client trusts beside those compiled into it.
+        - name: SSL_CERT_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      volumeMounts:
+        - {name: document, mountPath: /trial}
+        - {name: store, mountPath: /store}
+  volumes:
+    - name: document
+      configMap: {name: document}
+    - name: store
+      emptyDir: {}

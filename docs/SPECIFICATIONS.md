@@ -69,6 +69,10 @@ The corpus is Markdown in the program's format (GH-141): the foundation document
 | [srd016-parallel-machines](specs/software-requirements/srd016-parallel-machines.md) | docs/specs/software-requirements/srd016-parallel-machines.md | Parallel Machines (Fan-Out, Join Policies, Concurrent Branches) | 99.1 |
 | [srd017-declarative-rest-tools](specs/software-requirements/srd017-declarative-rest-tools.md) | docs/specs/software-requirements/srd017-declarative-rest-tools.md | Declarative REST Tools (HTTP Port, Load-Time Generation from Configuration) | 99.2 |
 | [srd018-the-verdict](specs/software-requirements/srd018-the-verdict.md) | docs/specs/software-requirements/srd018-the-verdict.md | The verdict: the contract of caramel check | 99.0 |
+| [srd019-the-workflow-runner](specs/software-requirements/srd019-the-workflow-runner.md) | docs/specs/software-requirements/srd019-the-workflow-runner.md | The workflow runner: one document, as a command and as a service | 99.0 |
+| [srd020-the-agent-step](specs/software-requirements/srd020-the-agent-step.md) | docs/specs/software-requirements/srd020-the-agent-step.md | The agent step and the reply: one item out, one outcome back | 99.0 |
+| [srd021-an-agents-lifecycle](specs/software-requirements/srd021-an-agents-lifecycle.md) | docs/specs/software-requirements/srd021-an-agents-lifecycle.md | An agent's lifecycle from a workflow, on a cluster and on one host | 99.0 |
+| [srd022-a-workflow-as-a-tool](specs/software-requirements/srd022-a-workflow-as-a-tool.md) | docs/specs/software-requirements/srd022-a-workflow-as-a-tool.md | A workflow as a tool of an agent's machine | 99.0 |
 
 <!-- field: config_format_index -->
 ## Config format index

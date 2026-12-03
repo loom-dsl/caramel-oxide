@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: channel-schema
+schema_version: 1
+description: A step's item for the drafter, which writes a draft or withdraws one.
+type: object
+required: [id, input]
+properties:
+  id: {type: string, description: "The step's id, which the reply carries back."}
+  input:
+    type: object
+    required: [do, key, text]
+    properties:
+      do: {type: string, enum: [write, withdraw]}
+      key: {type: string, description: The draft's name.}
+      text: {type: string, description: "What the draft says, empty to withdraw one."}

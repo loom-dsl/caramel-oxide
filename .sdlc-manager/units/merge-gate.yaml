@@ -44,6 +44,33 @@ tools:
       - {signal: NoOrigin, condition: 'the run is in no git checkout, or one with no origin', message_shape: '<git''s output>', state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: git cannot start, message_shape: 'merge_origin: <error>', state_after_failure: nothing was read or written}
 
+  - name: merge_head
+    type: exec
+    binary: git
+    args: [symbolic-ref, --quiet, --short, HEAD]
+    visibility: internal
+    category: word
+    description: The branch the run's checkout is on, whose number is the issue's when the request names neither an issue nor a branch (sdlc-manager#386).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: HeadRead, message: builtin.Message<builtin.Text>}
+        - {signal: NoHead, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: HeadRead}
+      - {exit: [1, 128], signal: NoHead}
+      - {default: CommandError}
+    output:
+      description: The branch's name, as git prints it.
+    side_effects:
+      - {kind: none, target: git_checkout, description: Reads the branch the checkout is on.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: NoHead, condition: 'the checkout is on no branch, or the run is in no git checkout', message_shape: '<git''s output, empty on no branch>', state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: git cannot start, message_shape: 'merge_head: <error>', state_after_failure: nothing was read or written}
+
   - name: merge_request
     type: exec
     binary: jq
@@ -57,7 +84,13 @@ tools:
         def trim: gsub("^\\s+|\\s+$"; "");
         def flag($default): (trim | ascii_downcase) as $v
           | if $v == "" then $default elif $v == "true" or $v == "false" then $v else null end;
-        ($ARGS.positional | map(trim)) as [$url, $named, $ref, $issue_project, $branch, $closes_text, $schemas, $control, $at, $system, $dry_text, $clean_text]
+        ($ARGS.positional | map(trim)) as [$url, $named, $ref, $issue_project, $branch, $closes_text, $schemas, $control, $at, $system, $dry_text, $clean_text, $head]
+        # With no issue named, the issue is the number the branch is named for
+        # (srd013 R7.6, sdlc-manager#386): the request's branch, else the one
+        # the checkout is on. What git says of a checkout it cannot read is no
+        # branch's name.
+        | (if $branch != "" then $branch else ($head // "" | if test("\\s") then "" else . end) end) as $on
+        | (if $ref == "" then ($on | capture("^(?<n>[1-9][0-9]*)-").n // "") else $ref end) as $ref
         | ($url | capture("^(https?://[^/]+/|ssh://[^/]+/|[^@/]+@[^:]+:)(?<p>[^/]+/[^/]+?)(\\.git)?/?$").p // "") as $origin
         | (if $named == "" then $origin else $named end) as $branch_project
         | ($ref | capture("^(?<project>[^#]*)#(?<number>.*)$") // {project: "", number: $ref}) as $c
@@ -72,7 +105,10 @@ tools:
           elif ($project | repository | not) then
             refuse("the issue's repository is not owner/name: \($project | @json)")
           elif ($c.number | test("^[1-9][0-9]*$") | not) then
-            refuse("merge needs the issue's number: issue is \($ref | @json)")
+            refuse("merge needs the issue's number: issue is \($ref | @json)"
+              + (if $ref != "" then ""
+                 elif $on == "" then ", and the checkout is on no branch to read it from"
+                 else ", and the branch \($on) is named for none; name the issue, or run from its worktree" end))
           elif $bad != null then
             refuse("closes \($bad | @json) is not project#iid")
           elif $dry == null then
@@ -104,9 +140,10 @@ tools:
       - {field: system, positional: true, position: 10, source: $from(seed).system, optional: true, default: " "}
       - {field: dry_run, positional: true, position: 11, source: $from(seed).dry_run, optional: true, default: " "}
       - {field: clean_up, positional: true, position: 12, source: $from(seed).clean_up, optional: true, default: " "}
+      - {field: head, positional: true, position: 13, source: $from(head).$, optional: true, default: " "}
     visibility: internal
     category: word
-    description: 'Read the merge''s request, each field a string: the issue (a number, or project#number), its repository and the one the branch is in (project, the one the checkout''s origin names by default), the branch, the closes (comma-separated project#number), the schemas, control, ref, and system, and dry_run and clean_up (true or false), refusing one that is not well formed.'
+    description: 'Read the merge''s request, each field a string: the issue (a number, or project#number; the number the branch is named for when the request names none), its repository and the one the branch is in (project, the one the checkout''s origin names by default), the branch, the closes (comma-separated project#number), the schemas, control, ref, and system, and dry_run and clean_up (true or false), refusing one that is not well formed.'
     signature:
       input: builtin.Message<sdlc-manager-merge-gate-types.RequestInput>
       emits:
@@ -124,7 +161,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: RequestRefused, condition: 'the request names no repository and the origin names none, no issue number, a closes entry that is not project#iid, or a flag that is not true or false', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: RequestRefused, condition: 'the request names no repository and the origin names none, no issue number and no branch named for one, a closes entry that is not project#iid, or a flag that is not true or false', message_shape: <the reason>, state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: 'jq cannot start, or a request field is not a string', message_shape: 'merge_request: <error>', state_after_failure: nothing was read or written}
 
   - name: merge_closes
@@ -277,7 +314,7 @@ tools:
               reason="$(awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { print " changed" }' "$work/corpora")"
               corpora=$(paste -sd, "$work/corpora")
             fi
-            # Anything outside every corpus is code the policy's merge checks test.
+            # Anything outside every corpus is code the merge checks test.
             grep -qx code "$work/roots" && code=true
             grep -q '^\.sdlc-manager/' "$work/paths" && sdlc_manager_changed=true
             # git-crypt stores an empty file as a 22-byte blob, its header and
@@ -421,6 +458,90 @@ tools:
     errors:
       - {signal: PolicyRefused, condition: 'a control file does not parse, require_approval is not true or false, or merge_checks is not a list of checks', message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: sh cannot start, message_shape: 'merge_policy: <error>', state_after_failure: nothing was written}
+
+  - name: merge_changed_checks
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        exec 2> "$work/log"
+        cat > "$work/declared.json"
+        main=$1 upstream=$2 ref=$3 merged=$4 corpora=$5
+        [ "$corpora" != - ] || corpora=
+        printf '%s' "$6" > "$work/code.json"
+        # A repository that declares no directory keeps the checks the policy
+        # names, as they are.
+        if [ "$(jq '.directories | length' "$work/code.json")" -eq 0 ]; then cat "$work/declared.json"; exit 0; fi
+        # The paths come from git, never as an argument: a branch can change
+        # tens of thousands of files (GH-280). A file moved between
+        # directories changes both. Each path is a line as it is, unquoted,
+        # any newline in it a question mark.
+        : > "$work/paths"
+        : > "$work/removed"
+        if [ "$merged" != true ] && [ "$ref" != - ] && [ -n "$ref" ]; then
+          git -C "$main" diff --name-only --no-renames -z "$upstream...$ref" > "$work/changed" || exit 2
+          tr '\n\000' '?\n' < "$work/changed" > "$work/paths"
+          # Nothing runs in a directory the branch removes: its paths are then
+          # of the directory above it, as if it were not declared.
+          fork=$(git -C "$main" merge-base "$upstream" "$ref") || exit 2
+          jq -r '.directories[].directory | select(. != ".")' "$work/code.json" | sort -u | while IFS= read -r d; do
+            if git -C "$main" cat-file -e "$fork:$d" && ! git -C "$main" cat-file -e "$ref:$d"; then printf '%s\n' "$d"; fi
+          done > "$work/removed"
+        fi
+        jq -Rnc --slurpfile declared "$work/declared.json" --slurpfile code "$work/code.json" --rawfile removed "$work/removed" --arg corpora "$corpora" '
+          def holds($path): . == "." or . == $path or (. as $d | $path | startswith($d + "/"));
+          def depth: if . == "." then 0 else length end;
+          ($removed | split("\n")) as $gone
+          | [$code[0].directories[] | select(.directory as $d | $gone | index($d) | not)] as $directories
+          | [$corpora | split(",")[] | rtrimstr("/") | select(. != "")] as $docs
+          # The format pin counts for nothing, as it does for the corpus gate.
+          | (reduce (inputs | select(. != "" and . != "docs/external-pins.yaml")) as $path ({changed: [], outside: false};
+              ([$docs[] | select(holds($path))] | first) as $corpus
+              # The deepest directory that holds the path, in each language it
+              # is declared in. A document is of a directory only where the
+              # directory lies in the same docs/.
+              | [$directories | keys[] as $i | .[$i].directory as $d
+                  | select(($d | holds($path)) and ($corpus == null or ($corpus | holds($d)))) | {i: $i, depth: ($d | depth)}] as $holding
+              | ($holding | map(.depth) | max) as $deepest
+              | .changed += ([$holding[] | select(.depth == $deepest) | .i]
+                  + [$directories | keys[] as $i | select(any(.[$i].watches[]; holds($path))) | $i])
+              | .changed |= unique
+              | .outside = (.outside or ($corpus == null and $holding == [])))) as $change
+          | $declared[0]
+          | .merge_checks = ([$directories[$change.changed[]].checks[] | {name, command}]
+              + (if $change.outside then .merge_checks else [] end))
+          | .by_directory = "true"' "$work/paths" || exit 2
+      - merge_changed_checks
+    stdin_source: $from(declared).$
+    argv:
+      - {field: main, positional: true, position: 1, source: $from(branch).main}
+      - {field: upstream, positional: true, position: 2, source: $from(branch).upstream}
+      - {field: ref, positional: true, position: 3, source: $from(branch).ref, optional: true, default: "-"}
+      - {field: merged, positional: true, position: 4, source: $from(branch).merged}
+      - {field: corpora, positional: true, position: 5, source: $from(branch).corpora, optional: true, default: "-"}
+      - {field: code, positional: true, position: 6, source: $from(code).$}
+    visibility: internal
+    category: word
+    description: "Keep the checks of what the branch changes (sdlc-manager#353): for a repository that declares its code in control/code.yaml, those of each directory that holds a changed path, the deepest one, or that watches it, in the order declared, and then the policy's merge_checks when a path outside docs/ lies in no declared directory. A directory the branch removes counts as not declared, and a document counts for a directory only where the directory lies in its docs/ or watches it. A repository that declares none keeps the policy's merge_checks."
+    signature:
+      input: builtin.Message<sdlc-manager-merge-gate-types.ChangedInput>
+      emits:
+        - {signal: ChecksChosen, message: builtin.Message<sdlc-manager-merge-gate-types.Policy>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ChecksChosen, parse: json}
+      - {default: CommandError}
+    output:
+      description: merge_policy's output with the checks the branch's change calls for, and by_directory, "true" when the declared directories chose them.
+    side_effects:
+      - {kind: filesystem_read, target: git_checkout, state: read_only, description: Reads the paths the branch changes; nothing is written.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'sh, git, or jq cannot run, or git cannot read the branch''s change', message_shape: 'merge_changed_checks: <error>', state_after_failure: nothing was written}
 
   - name: merge_reviews
     type: exec
@@ -823,7 +944,7 @@ tools:
             has_work: $b.has_work,
             merged: $b.merged,
             docs: $b.docs,
-            run_checks: ($b.merged != "true" and $b.code == "true" and (($pol.merge_checks // []) | length) > 0 | tostring),
+            run_checks: ($b.merged != "true" and ($b.code == "true" or $pol.by_directory == "true") and (($pol.merge_checks // []) | length) > 0 | tostring),
             approved: ($approval.ok | tostring),
             approved_by: $approval.by,
             required: $required,
@@ -1005,7 +1126,7 @@ tools:
     init: value_predicate
     visibility: internal
     category: word
-    description: Whether the branch changes code the policy names merge checks for, which then run on the branch merged with the default branch (sdlc-manager#87).
+    description: Whether the branch changes something a merge check covers, a directory control/code.yaml declares or code the policy names merge checks for; the checks then run on the branch merged with the default branch (sdlc-manager#87, sdlc-manager#353).
     signature:
       input: builtin.Message
       emits:
@@ -1060,6 +1181,21 @@ tools:
           command=$(jq -r --argjson i "$i" '.merge_checks[$i].command' "$work/policy.json")
           if ! (cd "$trial" && sh -c "$command") > "$work/out" 2>&1; then
             echo "the merge check $name failed on $4 merged with $2, so nothing merged: $command"
+            # go test prints its packages' results last, so a failed test can
+            # be named above the last lines. Each one named there goes first,
+            # with the lines that say why (sdlc-manager#394). A check that
+            # names none that way shows its last lines alone.
+            awk '
+              NR == FNR { total++; next }
+              FNR > total - 20 { exit }
+              /^ *--- FAIL: / || /^panic: / { failed++; left = 7 }
+              /^(ok|FAIL|[?])[ \t]/ || /^(FAIL|PASS)$/ || /^=== / || /^ *--- (PASS|SKIP): / { left = 0 }
+              left > 0 && failed <= 10 { print substr($0, 1, 300) }
+              { left-- }
+              END {
+                if (failed > 10) print "and " failed - 10 " more failures"
+                if (failed) print "its last 20 lines:"
+              }' "$work/out" "$work/out"
             tail -n 20 "$work/out"
             exit 1
           fi
@@ -1077,7 +1213,7 @@ tools:
       - {field: branch, positional: true, position: 4, source: $from(branch).branch}
     visibility: internal
     category: boundary
-    description: 'The policy''s merge checks for the branch''s repository, in order, each run with sh from the root of a trial merge of the branch into origin''s default branch, a temporary worktree beside the main checkout, with the repository''s git-crypt key linked where it has one, removed when they end; a branch that does not merge cleanly, or a check that fails, is refused with its output (sdlc-manager#87).'
+    description: 'The merge checks merge_changed_checks kept, in order, each run with sh from the root of a trial merge of the branch into origin''s default branch, a temporary worktree beside the main checkout, with the repository''s git-crypt key linked where it has one, removed when they end; a branch that does not merge cleanly, or a check that fails, is refused with its output (sdlc-manager#87).'
     signature:
       input: builtin.Message<sdlc-manager-merge-gate-types.ChecksInput>
       emits:
@@ -1095,7 +1231,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: The trial worktree is removed when the checks end.}
     errors:
-      - {signal: ChecksFailed, condition: 'the branch does not merge cleanly with the default branch, or a check exits non-zero', message_shape: 'the merge check <name> failed on <branch> merged with <base>, so nothing merged: <command> <its last lines>', state_after_failure: nothing merged; the trial worktree is removed}
+      - {signal: ChecksFailed, condition: 'the branch does not merge cleanly with the default branch, or a check exits non-zero', message_shape: 'the merge check <name> failed on <branch> merged with <base>, so nothing merged: <command> <the tests it names as failed above its last lines, the first 10, and why> <its last lines>', state_after_failure: nothing merged; the trial worktree is removed}
       - {signal: CommandError, condition: 'sh cannot start, or the trial directory cannot be made', message_shape: 'merge_code_checks: <error>', state_after_failure: nothing merged}
 
   - name: merge_why

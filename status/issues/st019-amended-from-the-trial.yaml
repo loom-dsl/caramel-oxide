@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st019-amended-from-the-trial
+issues:
+  mesh-intelligence/caramel-oxide#186:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/186
+    title: The architecture and srd019 to srd022 are amended from the trial's report
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

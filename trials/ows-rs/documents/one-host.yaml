@@ -1,0 +1,62 @@
+# The one-host document of the trial (st009-the-runner-on-one-host R1.3).
+#
+# Input: {"stub": "<URL of the stub>", "order": "<name>", "quantity": <number>}
+document:
+  dsl: '1.0.3'
+  namespace: trial
+  name: one-host
+  version: '0.1.0'
+do:
+  - take:
+      set:
+        order: ${ .order }
+        quantity: ${ .quantity }
+  - pick:
+      switch:
+        - few:
+            when: .quantity < 10
+            then: parcel
+        - many:
+            then: freight
+  - parcel:
+      set:
+        order: ${ .order }
+        lane: parcel
+      then: send
+  - freight:
+      set:
+        order: ${ .order }
+        lane: freight
+      then: send
+  - send:
+      try:
+        - post:
+            call: http
+            with:
+              method: post
+              endpoint: ${ $context.stub + "/orders" }
+              headers:
+                content-type: application/json
+              body:
+                order: ${ .order }
+                lane: ${ .lane }
+      catch:
+        errors:
+          with:
+            status: 503
+        as: error
+        do:
+          - refused:
+              set:
+                state: refused
+                status: ${ $error.status }
+  - receipt:
+      call: http
+      with:
+        method: post
+        endpoint: ${ $context.stub + "/receipts" }
+        headers:
+          content-type: application/json
+        body:
+          order: ${ $context.order }
+          result: ${ . }

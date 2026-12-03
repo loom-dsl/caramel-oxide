@@ -1,0 +1,21 @@
+# One of the two agents, as documents/two-agents.yaml creates it, for the runs
+# whose requests say the agents are there (st012-two-agents-on-kind R1.8).
+# kind.sh fills in its name, its root, its channel, and the images.
+apiVersion: declarative-agents.meshintelligence.ca/v1alpha1
+kind: Agent
+metadata:
+  name: AGENT_NAME
+spec:
+  root: AGENT_ROOT
+  mode: task
+  runtime: RUNTIME_IMAGE
+  profile: ows-trial-agents:agents/AGENT_ROOT/profile.yaml
+  application: ows-trial-agents:agents/application.yaml
+  packages:
+    - {name: ows-trial-agents, image: AGENTS_IMAGE}
+  instances: {min: 0, max: 2}
+  volumes:
+    - {name: workshop, claim: workshop, mountPath: /workshop}
+  bindings:
+    - {channel: AGENT_CHANNEL, transport: rest, listen: ':8080'}
+    - {channel: replies, transport: rest, peer: workflow-runner}

@@ -155,7 +155,7 @@ def item_out:
 def release_out: {version, status} + opt("tag"; .tag) + opt("milestone"; .milestone) + opt("items"; .items) + opt("sprint"; .sprint | span_obj);
 
 # releases(milestones; sprint): the road map's releases on the sprint
-# axis, each sprint from the ISO weeks its milestone names, else the dates
+# axis, each sprint from the ISO weeks or last day its milestone names, else the dates
 # of the program's milestone of that title (Releases). Where the program sets
 # its sprint, the milestone's own dates come first (GH-351), so a period
 # dated under another setting keeps its days.
@@ -373,7 +373,7 @@ def facts($s):
       | ($pf.rows + [$rf.named | keys[] | . as $u | select([$pf.rows[] | .username] | index([$u]) | not) | {username: .}]) as $rows
       | ($rows | map(.reviews = ((.reviews // []) + ($rf.reviews[.username] // [])) | .wrote = ($rf.wrote[.username] // []))
          | sort_by(.username) | map({username} + opt("scrums"; .scrums) + opt("epics"; .epics) + opt("reviews"; .reviews) + opt("wrote"; .wrote))) as $person_rows
-      | {today: $s.today} + (if $sprint.set then {sprint: {length_days: $sprint.length_days, start_weekday: $sprint.start_weekday}} else {} end)
+      | {today: $s.today} + (if $sprint.set then {sprint: ({length_days: $sprint.length_days, start_weekday: $sprint.start_weekday} + if $sprint.naming == "date" then {naming: "date"} else {} end)} else {} end)
         + {releases: ($releases | map(release_out)), items: ($rf.items | map(item_out))}
         + opt("unread"; $s.unread // [])
         + opt("teams"; $teams | map({name, subsystem, owner, components, repositories, scrum} + (if .apart then {apart} else {} end) + opt("initiative"; .initiative) + opt("url"; .url) + (if .vision then {vision} else {} end) + (if .form == "md" then {form} else {} end)))

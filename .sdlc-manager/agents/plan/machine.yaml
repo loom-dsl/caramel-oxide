@@ -8,14 +8,16 @@ purpose: |-
   its own. Use when asked to plan the next release, period, or sprint.
 
   Invoking this profile is the decision to plan the next release. Every step
-  is a word; the model asks only the items, the version, and the end
-  date (design.md D10; srd031 R3, srd034 R3.1, srd045 R5). Each word runs a ported profile as its
-  child on the same agent-kernel — plan-candidates, plan-write, and
-  plan-backlog — so no step names an sdlc-manager binary (st015 R1.5). The
-  input is the system repository, whose latest program rollup plan reads, or
-  the period's reports aggregate where a program still keeps a central
-  reports repository. A question the skill allows is asked in the
-  conversation that invoked it.
+  is a word; the model asks only the items, the version, and the end date
+  (design.md D10; srd031 R3, srd034 R3.1, srd045 R5). The version is the
+  release's next number, 02.1, or the sprint's last day, 2026-12-15, where
+  control/policy.yaml names sprints by date (GH-399). Each word runs a
+  ported profile as its child on the same agent-kernel — plan-candidates,
+  plan-write, and plan-backlog — so no step names an sdlc-manager binary
+  (st015 R1.5). The input is the system repository, whose latest program
+  rollup plan reads, or the period's reports aggregate where a program still
+  keeps a central reports repository. A question the skill allows is asked
+  in the conversation that invoked it.
 
   Once the run ends in Done with a release planned, the planning issue's
   branch is pushed. Finish with runs of their own, each from the planning
@@ -32,8 +34,9 @@ purpose: |-
      -q --ff-only origin/HEAD, and git branch --unset-upstream. Then
      release-gate, then release-tag, each with project, issue, artifact
      corpus, version, and control. That tag publishes the plan; show it.
-  3. plan-push, with version and end, or start, and system, group, control,
-     and web_base where the run needed them: show the milestone, the sprint
+  3. plan-push, with version and end, or start (a release named for its
+     last day needs neither), and system, group, control, and web_base
+     where the run needed them: show the milestone, the sprint
      issue, the sprint-end issues, the planned events, and anything
      skipped. Then run tasks for the release.
   4. Last, clean-up, with an empty request: it removes the planning issue's

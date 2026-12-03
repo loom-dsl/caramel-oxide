@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# One item, one run of the tool, one reply. The reply is sent until the runner
+# takes it, since the runner may be starting again, and within the machine's
+# budget. A run that sent its reply succeeded for the operator, whatever the
+# state's name tells the workflow.
+kind: machine
+schema_version: 1
+name: printer
+purpose: Print the text an item holds, and reply to the item.
+initial_state: Idle
+budget:
+  command_timeout: 10m
+  max_iterations: 1000
+states:
+  - {name: Idle, meaning: Initial state.}
+  - {name: Taking, meaning: Reading the inbox.}
+  - {name: Waiting, meaning: Pausing before the next read.}
+  - {name: Working, meaning: Printing the text.}
+  - {name: AnsweringPrinted, meaning: Writing the reply of a run that ends in Printed.}
+  - {name: SendingPrinted, meaning: Sending that reply.}
+  - {name: HoldingPrinted, meaning: Pausing before that reply is sent again.}
+  - {name: AnsweringJammed, meaning: Writing the reply of a run that ends in Jammed.}
+  - {name: SendingJammed, meaning: Sending that reply.}
+  - {name: HoldingJammed, meaning: Pausing before that reply is sent again.}
+  - {name: Printed, meaning: The text is printed., run_status: succeeded}
+  - {name: Jammed, meaning: The printer jammed on the text., run_status: succeeded}
+  - {name: Failed, meaning: No reply was sent., run_status: failed}
+terminal_states: [Printed, Jammed, Failed]
+signals:
+  - {name: Seed, trigger: Loop initialization.}
+  - {name: Received, trigger: The item was waiting.}
+  - {name: Empty, trigger: No item was waiting.}
+  - {name: Paused, trigger: Half a second passed.}
+  - {name: TextPrinted, trigger: The tool ended with 0.}
+  - {name: PaperJammed, trigger: The tool ended with 3.}
+  - {name: ToolFailed, trigger: The tool ended with another code.}
+  - {name: ReplyReady, trigger: The reply is written.}
+  - {name: Sent, trigger: The runner took the reply.}
+  - {name: Dropped, trigger: The runner did not take the reply.}
+  - {name: CommandError, trigger: Runtime failure.}
+  - {name: BudgetExhausted, trigger: The iterations are spent.}
+transitions:
+  - {state: Idle, signal: Seed, next: Taking, action: receive_prints, label: taken}
+  - {state: Taking, signal: Received, next: Working, action: print, label: work, summary: true}
+  - {state: Taking, signal: Empty, next: Waiting, action: pause}
+  - {state: Taking, signal: CommandError, next: Failed}
+  - {state: Taking, signal: BudgetExhausted, next: Failed}
+  - {state: Waiting, signal: Paused, next: Taking, action: receive_prints, label: taken}
+  - {state: Waiting, signal: CommandError, next: Failed}
+  - {state: Waiting, signal: BudgetExhausted, next: Failed}
+  - {state: Working, signal: TextPrinted, next: AnsweringPrinted, action: answer_printed}
+  - {state: Working, signal: PaperJammed, next: AnsweringJammed, action: answer_jammed}
+  - {state: Working, signal: ToolFailed, next: Failed}
+  - {state: Working, signal: CommandError, next: Failed}
+  - {state: Working, signal: BudgetExhausted, next: Failed}
+  - {state: AnsweringPrinted, signal: ReplyReady, next: SendingPrinted, action: reply}
+  - {state: AnsweringPrinted, signal: CommandError, next: Failed}
+  - {state: AnsweringPrinted, signal: BudgetExhausted, next: Failed}
+  - {state: SendingPrinted, signal: Sent, next: Printed}
+  - {state: SendingPrinted, signal: Dropped, next: HoldingPrinted, action: pause}
+  - {state: SendingPrinted, signal: CommandError, next: HoldingPrinted, action: pause}
+  - {state: SendingPrinted, signal: BudgetExhausted, next: Failed}
+  - {state: HoldingPrinted, signal: Paused, next: AnsweringPrinted, action: answer_printed}
+  - {state: HoldingPrinted, signal: CommandError, next: Failed}
+  - {state: HoldingPrinted, signal: BudgetExhausted, next: Failed}
+  - {state: AnsweringJammed, signal: ReplyReady, next: SendingJammed, action: reply}
+  - {state: AnsweringJammed, signal: CommandError, next: Failed}
+  - {state: AnsweringJammed, signal: BudgetExhausted, next: Failed}
+  - {state: SendingJammed, signal: Sent, next: Jammed}
+  - {state: SendingJammed, signal: Dropped, next: HoldingJammed, action: pause}
+  - {state: SendingJammed, signal: CommandError, next: HoldingJammed, action: pause}
+  - {state: SendingJammed, signal: BudgetExhausted, next: Failed}
+  - {state: HoldingJammed, signal: Paused, next: AnsweringJammed, action: answer_jammed}
+  - {state: HoldingJammed, signal: CommandError, next: Failed}
+  - {state: HoldingJammed, signal: BudgetExhausted, next: Failed}

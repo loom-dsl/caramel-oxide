@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st010-the-agent-step
+issues:
+  mesh-intelligence/caramel-oxide#170:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/170
+    title: The agent function posts an item and waits for its reply
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

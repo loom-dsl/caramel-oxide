@@ -17,26 +17,27 @@ purpose: |-
   Run it straight after the commit, with no check or backlog-check run by
   hand first (GH-236): its gate runs the backlog check wherever docs/
   changed, then the corpus audit over each corpus that changed, then the
-  policy's merge checks where code did, and a failure ends the
+  merge checks of what the branch changes, and a failure ends the
   merge in Refused with the reason, before anything merges.
 
-  Where control/policy.yaml names this repository under
-  admission.merge_checks, the gate runs those checks on the branch merged
-  with the default branch, so the tests are not rerun by hand
-  before the merge (GH-248). Where it names none, run the repository's
-  tests before the merge, as before.
+  Those are the checks of each directory control/code.yaml declares that
+  the branch changes (sdlc-manager#353), and admission.merge_checks of
+  control/policy.yaml for code in none. They run on the branch merged with
+  the default branch, so the tests are not rerun by hand before the merge
+  (GH-248). Where neither covers this repository, run its tests first.
 
   This machine has no model state and no sdlc-manager binary (srd013 R5;
   design.md D10, D14; st011, ARCHITECTURE decision 8): the gates and merge-branch are
   machine templates it composes, declarations over git, gh, and the GitHub
   rest unit, GH_TOKEN holding gh's credential, and the stock agent-kernel
   runs close-delivered, backlog-record, and clean-up as its children. The
-  run starts in the issue's worktree; the issue parameter names the issue
-  and the project parameter the repository, the one the checkout's origin
-  names by default. closes names the other issues the merge closes, each
-  project#number; dry_run true runs the gates alone and writes nothing; and
-  clean_up false leaves the worktree and the branch for a skill that runs
-  words in the worktree after its merge. A refusal from a gate — a failed
+  run starts in the issue's worktree; the issue parameter names the issue,
+  by default the one its branch is named for, and the project parameter the
+  repository, the one the checkout's origin names by default. closes names
+  the other issues the merge closes, each project#number; dry_run true runs
+  the gates alone and writes nothing; and clean_up false leaves the worktree
+  and the branch for a skill that runs words in the worktree after its
+  merge. A refusal from a gate — a failed
   check, a missing approval, a branch with no commits — ends the run in
   Refused with the reason, and a merge whose closes did not land ends in
   PartiallyDelivered, naming the commit a re-run of close-delivered finishes

@@ -16,7 +16,7 @@ types:
         level: {type: string, description: 'team or program.'}
         subsystem: {type: string, description: 'A team''s subsystem SRD id; empty is the one naming project.'}
         project: {type: string, description: 'The repository the word runs for, owner/name.'}
-        from: {type: string, description: 'The first of the program''s weeks, YYYY-Www; empty is this week.'}
+        from: {type: string, description: 'The first of the program''s weeks, by its last day, YYYY-MM-DD, or its ISO week, YYYY-Www; empty is this week.'}
         to: {type: string, description: 'The last of the program''s weeks; empty is from.'}
         date: {type: string, description: 'A day of the week the word runs as of, YYYY-MM-DD; empty is today.'}
         user: {type: string, description: 'A GitHub login; empty is the caller.'}
@@ -49,8 +49,9 @@ types:
         schemas: {type: string}
         paths: {type: string}
         date: {type: string}
-        week: {type: string, description: 'The week of date, named for the ISO week its first day is in.'}
+        week: {type: string, description: 'The week of date, named for the ISO week its first day is in, or for its last day where the program names its sprints by date.'}
         week_offset: {type: integer, description: 'The days from an ISO week''s Monday to the first day of the program''s week of that name, as reports_weeks reads control/policy.yaml''s sprint; 0 is a Monday.'}
+        week_close: {type: integer, description: 'The days from a week''s first day to its last, where the program names its sprints, and so its weeks, for that day (GH-399); absent, for an ISO week.'}
         from: {type: string}
         to: {type: string}
         push: {type: string, description: 'true or false.'}

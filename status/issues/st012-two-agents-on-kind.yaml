@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st012-two-agents-on-kind
+issues:
+  mesh-intelligence/caramel-oxide#176:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/176
+    title: A runner service on kind moves a request through two agents, and undoes the first
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed
+  mesh-intelligence/caramel-oxide#180:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/180
+    title: On kind, two requests run at once, and a runner that is deleted resumes
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

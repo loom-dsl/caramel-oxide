@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st015-the-workflow-runner-spec
+issues:
+  mesh-intelligence/caramel-oxide#163:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/163
+    title: srd019 specifies the workflow runner, as a command and as a service
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

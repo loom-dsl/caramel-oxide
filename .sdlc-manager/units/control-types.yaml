@@ -82,15 +82,18 @@ types:
             length in days, a whole number of weeks, and the weekday it starts
             on, 21 and monday where the policy names none. start_offset is the
             days from Monday to that weekday: a program's week named for an
-            ISO week starts that many days after the ISO week's Monday. set is
-            false when the policy has no sprint.
+            ISO week starts that many days after the ISO week's Monday. naming
+            is number, or date where a sprint and a week are each named for
+            their last day, YYYY-MM-DD (GH-399). set is false when the policy
+            has no sprint.
           type: object
-          required: [set, length_days, start_weekday, start_offset]
+          required: [set, length_days, start_weekday, start_offset, naming]
           properties:
             set: {type: boolean}
             length_days: {type: integer}
             start_weekday: {type: string}
             start_offset: {type: integer}
+            naming: {type: string}
         components_read:
           description: Whether the subsystem SRDs were read; read and empty, the program declares no component yet.
           type: boolean

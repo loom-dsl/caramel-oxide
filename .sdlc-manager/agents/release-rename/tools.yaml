@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the release-rename machine: no model anywhere.
+kind: tool-selection
+schema_version: 1
+tools:
+  - rename_request
+  - read_control
+  - rename_facts
+  - rename_apply
+  - rename_report

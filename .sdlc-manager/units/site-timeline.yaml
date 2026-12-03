@@ -208,7 +208,7 @@ tools:
         cat "$src/notes" "$work/notes" | jq -s -c --arg stage "$stage" '{stage: $stage, ops: [{folder: "timeline"}], notes: .}'
       - site-timeline
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: src, positional: true, position: 2, source: $from(sources).dir}
       - {field: today, positional: true, position: 3, source: $from(site).today}
       - {field: web_base, positional: true, position: 4, source: $from(site).web_base, optional: true, default: "-"}

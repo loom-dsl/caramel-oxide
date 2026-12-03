@@ -1,0 +1,17 @@
+# Looks into what the two agents' tools wrote, for the script's evidence.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: workshop
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: workshop
+      image: RUNTIME_IMAGE
+      command: [sleep, infinity]
+      volumeMounts:
+        - {name: workshop, mountPath: /workshop, readOnly: true}
+  volumes:
+    - name: workshop
+      persistentVolumeClaim: {claimName: workshop, readOnly: true}

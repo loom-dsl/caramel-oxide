@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st017-the-agent-lifecycle-spec
+issues:
+  mesh-intelligence/caramel-oxide#165:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/165
+    title: srd021 specifies an agent's lifecycle from a workflow, on a cluster and on one host
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

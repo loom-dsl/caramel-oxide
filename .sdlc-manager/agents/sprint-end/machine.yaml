@@ -16,8 +16,10 @@ purpose: |-
   period's first and last weeks, and the artifact the repository
   releases. The weeks are those that start in the period its milestone
   dates, each on the weekday the program's sprint starts on, named for the
-  ISO week of its first day (GH-351); a one-week sprint's first is its last. A question the skill allows is asked in the conversation that
-  invoked it.
+  ISO week of its first day (GH-351), or for its last day, YYYY-MM-DD, where
+  control/policy.yaml names sprints by date (GH-399); a one-week sprint's
+  first is its last. A question the skill allows is asked in the
+  conversation that invoked it.
 
   Once the run ends in Done, the summary's branch is pushed. Finish with
   runs of their own, each from the issue's worktree with its parameters as

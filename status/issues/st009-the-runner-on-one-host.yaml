@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st009-the-runner-on-one-host
+issues:
+  mesh-intelligence/caramel-oxide#160:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/160
+    title: The trial crate runs a workflow document on ows-rs in isolation, and resumes a stopped run
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

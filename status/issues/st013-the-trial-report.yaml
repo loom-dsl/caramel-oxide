@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st013-the-trial-report
+issues:
+  mesh-intelligence/caramel-oxide#182:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/182
+    title: The trial report says whether the program depends on ows-rs, forks it, or writes its own
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed
+  mesh-intelligence/caramel-oxide#184:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/184
+    title: The trial report says srd019 R6.3 held, and no test reads the start time after a resume
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

@@ -66,7 +66,7 @@ fn recur_until_found(found: &str) -> Vec<Scripted> {
         exit(
             "recur_plan",
             0,
-            r#"{"due": "2026-12-10", "marker": "m", "title": "t", "next_body": "b", "labels": [], "note": "n", "search": "s", "search_filter": "f"}"#,
+            r#"{"due": "2026-12-10", "marker": "m", "title": "t", "next_body": "b", "labels": [], "milestone_number": null, "note": "n", "search": "s", "search_filter": "f"}"#,
         ),
         exit("find_next", 0, found),
     ]
@@ -136,10 +136,11 @@ fn goals_push_until(ops: &str) -> Vec<Scripted> {
 }
 
 /// A Sprint Goal to file, and one to update.
-const WRITES: &str = r#"{"op": "file", "owner": "o", "repo": "r"}, {"op": "update", "owner": "o", "repo": "r", "issue": "7"}"#;
+const WRITES: &str = r#"{"op": "file", "owner": "o", "repo": "r"}, {"op": "update", "owner": "o", "repo": "r", "issue": "7", "issue_body": "b"}"#;
 
 /// The comment of a planned event.
-const EVENT: &str = r#"{"ops": [{"op": "comment", "owner": "o", "repo": "r", "issue": "7"}]}"#;
+const EVENT: &str =
+    r#"{"ops": [{"op": "comment", "owner": "o", "repo": "r", "issue": "7", "comment_body": "c"}]}"#;
 
 #[test]
 fn goals_push_ends_in_done_with_its_report() {

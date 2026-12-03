@@ -9,23 +9,12 @@ use std::time::Duration;
 
 use thiserror::Error;
 
+use super::super::duration;
 use super::super::json::Value;
 use super::config::{RestConfigError, known, list};
 
 /// The most bytes of an answer under a profile without `max_response_bytes`.
 const MAX_RESPONSE: usize = 1_048_576;
-/// Each unit a time is written in, with its seconds. `ms` stands before `m`,
-/// which it begins with.
-const UNITS: [(&str, f64); 7] = [
-    ("ns", 1e-9),
-    ("us", 1e-6),
-    ("µs", 1e-6),
-    ("ms", 1e-3),
-    ("s", 1.0),
-    ("m", 60.0),
-    ("h", 3600.0),
-];
-
 /// Where a request may go. The policy holds for the URL of the request and for
 /// the one of each redirect, and a list that is empty permits everything.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -95,6 +84,8 @@ pub(super) struct Limits {
     pub(super) network: Network,
     pub(super) redirects: Redirects,
     pub(super) timeout: Duration,
+    /// The longer one of `timeout` and `read_timeout`.
+    pub(super) longest: Duration,
     /// The most bytes of a body, or `None` for any number.
     pub(super) max_request: Option<usize>,
     pub(super) max_response: usize,
@@ -112,13 +103,15 @@ impl Limits {
             "network",
         ];
         known(profile, "limits", &fields)?;
-        let timeout = profile.get("timeout").and_then(Value::as_str);
+        let time = |field| profile.get(field).and_then(Value::as_str);
+        let timeout = time("timeout").and_then(duration::parse);
+        let timeout = timeout.ok_or(RestConfigError::Field("limits.timeout"))?;
+        let read = time("read_timeout").and_then(duration::parse);
         Ok(Self {
             network: network(profile.get("network"))?,
             redirects: redirects(profile.get("redirect"))?,
-            timeout: timeout
-                .and_then(duration)
-                .ok_or(RestConfigError::Field("limits.timeout"))?,
+            timeout,
+            longest: read.map_or(timeout, |read| read.max(timeout)),
             max_request: positive(profile, "max_request_bytes")
                 .map_err(|()| RestConfigError::Field("limits.max_request_bytes"))?,
             max_response: positive(profile, "max_response_bytes")
@@ -172,53 +165,14 @@ fn redirects(rule: Option<&Value>) -> Result<Redirects, RestConfigError> {
     }
 }
 
-/// Reads a time such as `30s`, `1m30s`, or `1.5h`, which has to be positive.
-fn duration(text: &str) -> Option<Duration> {
-    let mut seconds = 0.0;
-    let mut rest = text;
-    while !rest.is_empty() {
-        let end = rest.find(|c: char| !c.is_ascii_digit() && c != '.')?;
-        let (number, unit) = rest.split_at(end);
-        let (after, size) = UNITS
-            .iter()
-            .find_map(|(name, size)| Some((unit.strip_prefix(name)?, size)))?;
-        seconds += number.parse::<f64>().ok()? * size;
-        rest = after;
-    }
-    let duration = Duration::try_from_secs_f64(seconds).ok()?;
-    (!duration.is_zero()).then_some(duration)
-}
-
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::super::super::json;
     use super::super::config::RestConfigError;
-    use super::{Denied, Limits, Network, Redirects, duration};
+    use super::{Denied, Limits, Network, Redirects};
 
     fn limits(profile: &str) -> Result<Limits, RestConfigError> {
         Limits::parse(&json::parse(profile).expect("JSON"))
-    }
-
-    #[test]
-    fn a_time_is_a_row_of_numbers_with_their_units() {
-        for (text, time) in [
-            ("30s", Some(Duration::from_secs(30))),
-            ("1m30s", Some(Duration::from_secs(90))),
-            ("1.5h", Some(Duration::from_mins(90))),
-            ("500ms", Some(Duration::from_millis(500))),
-            ("250us", Some(Duration::from_micros(250))),
-            ("", None),
-            ("5", None),
-            ("s", None),
-            ("1d", None),
-            ("0s", None),
-            ("-1s", None),
-            ("1.2.3s", None),
-        ] {
-            assert_eq!(duration(text), time, "{text}");
-        }
     }
 
     #[test]

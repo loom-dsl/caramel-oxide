@@ -13,6 +13,8 @@ const QUERY_KEPT: &[u8] = b"-_.~";
 /// What a declared path may hold beside letters and digits (RFC 3986, section
 /// 3.3), with the `%` that begins an escape.
 const PATH_DECLARED: &[u8] = b"-._~!$&'()*+,;=:@%/";
+/// The segments that stand for a place in a path and not for a name.
+const DOTS: [&str; 2] = [".", ".."];
 const SCHEMES: [&str; 2] = ["http", "https"];
 
 /// The scheme, the host, and the port of a `base_url`.
@@ -78,9 +80,16 @@ pub(super) fn query(value: &str) -> String {
     escaped(value, QUERY_KEPT).replace("%20", "+")
 }
 
-/// Resolves the segments `.` and `..` of a path, as RFC 3986, section 5.2.4,
-/// does. A value that is one of the two takes part in it, because it is written
-/// as it is (agent-kernel v0.20261203.0: the label `..` gave `/repos/o/r/`).
+/// Says whether a value is `.` or `..`, which would lead a request to another
+/// resource than the declared one: the label `..` of a repository would lead to
+/// the repository itself. A slash in a value is written as `%2F`, so no value is
+/// more than one segment.
+pub(super) fn is_dots(value: &str) -> bool {
+    DOTS.contains(&value)
+}
+
+/// Resolves the segments `.` and `..` of a declared path, as RFC 3986, section
+/// 5.2.4, does.
 pub(super) fn without_dots(path: &str) -> String {
     let mut kept = Vec::new();
     let mut segments = path.split('/').skip(1).peekable();
@@ -117,7 +126,7 @@ fn escaped(value: &str, kept: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Base, is_path, query, segment, without_dots};
+    use super::{Base, is_dots, is_path, query, segment, without_dots};
 
     #[test]
     fn a_base_is_the_url_of_a_host_and_no_more() {
@@ -186,6 +195,14 @@ mod tests {
             query("x y/é&=+~*'()!;:@$,\"<>#[]"),
             "x+y%2F%C3%A9%26%3D%2B~%2A%27%28%29%21%3B%3A%40%24%2C%22%3C%3E%23%5B%5D"
         );
+    }
+
+    #[test]
+    fn one_dot_and_two_are_steps_through_a_path_and_no_names() {
+        assert!(is_dots(".") && is_dots(".."));
+        for value in ["", "...", "..a", " ..", "../x", "a/..", "%2e%2e"] {
+            assert!(!is_dots(value), "{value}");
+        }
     }
 
     #[test]

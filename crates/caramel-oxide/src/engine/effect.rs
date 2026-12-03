@@ -8,6 +8,7 @@ use std::fmt;
 use std::time::Duration;
 
 use super::exec::{ExecEnd, ExecRequest};
+use super::rest::{RestEnd, RestRequest};
 
 /// Names one effect of a run, so that a result reaches the step it is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -41,9 +42,8 @@ pub enum Request {
     /// Run a child (srd024-the-tool-kinds R4). The core does not build its
     /// request yet, so only a host that knows the step's result can answer.
     Child,
-    /// Send a REST request (srd024-the-tool-kinds R5). The core does not build
-    /// it yet, as it does not a child's.
-    Rest,
+    /// Send a REST request (srd024-the-tool-kinds R5).
+    Rest(RestRequest),
 }
 
 /// What became of an effect.
@@ -51,6 +51,8 @@ pub enum Request {
 pub enum Outcome {
     /// How a program ended, for [`Request::Exec`].
     Exec(ExecEnd),
+    /// How a request ended, for [`Request::Rest`].
+    Rest(RestEnd),
     /// The signal and the output of the step, for an effect of any kind that
     /// the host did not perform: one it replays from a script, or one it
     /// refuses, with `CommandError` and the reason.

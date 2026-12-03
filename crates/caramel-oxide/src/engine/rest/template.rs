@@ -12,7 +12,7 @@ const OPEN: &str = "{{ params.";
 const CLOSE: &str = " }}";
 
 /// A part of a declared body.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Part {
     /// A value that stands for itself.
     Literal(Value),
@@ -27,7 +27,7 @@ pub(super) enum Part {
 }
 
 /// A piece of a text around parameters.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Piece {
     Literal(String),
     Param(String),

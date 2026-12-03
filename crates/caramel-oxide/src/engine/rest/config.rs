@@ -87,7 +87,7 @@ pub enum RestConfigError {
 }
 
 /// An operation, with all that the profiles and the client give it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Operation {
     pub(super) client: String,
     pub(super) name: String,
@@ -108,7 +108,7 @@ pub(super) struct Operation {
 }
 
 /// The parameters of an operation, and where each belongs.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Params {
     /// Where each value is read.
     pub(super) reads: BTreeMap<String, Selector>,

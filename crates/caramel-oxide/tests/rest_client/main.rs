@@ -17,16 +17,17 @@ mod agent_kernel;
 mod cases;
 mod documents;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::time::Duration;
 
+use caramel_oxide::engine::Engine;
 use caramel_oxide::engine::json::{self, Value};
 use caramel_oxide::engine::log::{Decided, StepLog};
 use caramel_oxide::engine::rest::{Network, Redirects, RestAnswer, RestEnd, RestRequest, RestTool};
 
 use cases::{Case, Reply, cases, origin};
-use documents::{agent, config, operations, vendored};
+use documents::{agent, checked, config, operations, vendored};
 
 /// What agent-kernel did in each case, by the case's name.
 const RECORD: &str = concat!(
@@ -37,6 +38,17 @@ const RECORD: &str = concat!(
 /// How many operations the vendored unit has, so one that reads as empty is no
 /// pass.
 const OPERATIONS: usize = 26;
+
+/// The fields of a request that stand in the path of some operation, each with
+/// the parameter it is read into.
+const PATH_VALUES: [(&str, &str); 6] = [
+    ("owner", "owner"),
+    ("name", "repo"),
+    ("issue", "issue"),
+    ("label", "label"),
+    ("milestone", "milestone"),
+    ("person", "assignee"),
+];
 
 /// A field every entry of the record has, and null where there is nothing.
 const SENT: &str = "sent";
@@ -59,6 +71,48 @@ fn the_core_builds_each_request_that_agent_kernel_sends() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// The owner decided it on 2026-12-03, and the record has no such case:
+/// agent-kernel v0.20261203.0 sent `DELETE /repos/<owner>/<repo>/` for the label
+/// `..` (srd024-the-tool-kinds R5.2).
+#[test]
+fn a_path_value_of_one_dot_or_two_gives_no_request() {
+    let mut held = BTreeSet::new();
+    for name in operations().keys() {
+        let agent = agent(&vendored(), name);
+        let tool = RestTool::new("g", &config(name), &agent.rest).expect("a tool");
+        let request = |field: &str, value: &str| {
+            let mut fields = json::parse(&cases()[0].request).expect("a request");
+            fields[field] = value.into();
+            tool.request(&StepLog::new(Some(json::json(&fields).as_bytes())))
+        };
+        for (field, parameter) in PATH_VALUES {
+            let url = request(field, "a-mark").expect("a request").url;
+            let path = url.split('?').next().expect("a path");
+            if !path.contains("a-mark") {
+                continue;
+            }
+            held.insert(field);
+            for value in [".", ".."] {
+                let message =
+                    format!("path param {parameter:?} must not hold the path segment {value:?}");
+                let output = Value::from_iter([
+                    ("failure_stage", "request_rendering"),
+                    ("message", &message),
+                    ("operation", name),
+                    ("resource", ""),
+                    ("rest_ref", "github"),
+                    ("signal", "CommandError"),
+                ]);
+                let refused = request(field, value).expect_err("no request");
+                let want = ("CommandError".into(), json::json(&output).into());
+                assert_eq!(ended(&refused), want, "{name} with {field} {value}");
+            }
+        }
+    }
+    let fields = PATH_VALUES.map(|(field, _)| field);
+    assert_eq!(held, BTreeSet::from(fields), "each is in some path");
+}
+
 #[test]
 fn each_end_gives_the_signal_and_the_output_of_agent_kernel() {
     let recorded = recorded();
@@ -79,6 +133,23 @@ fn each_end_gives_the_signal_and_the_output_of_agent_kernel() {
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+// agent-kernel v0.20261203.0 refused both, with `operation duration must be
+// strictly below command_timeout`. The machine here has one minute.
+#[test]
+fn a_client_with_a_limit_that_the_machine_would_end_is_refused() {
+    let whole = vendored();
+    assert_eq!(Engine::new(checked(&whole, "get_user"), None).err(), None);
+    for field in ["\n      timeout: 30s", "\n      read_timeout: 30s"] {
+        assert!(whole.contains(field), "the unit has {field}");
+        let longer = whole.replace(field, &field.replace("30s", "60s"));
+        let refused = Engine::new(checked(&longer, "get_user"), None).expect_err("a refusal");
+        assert_eq!(
+            refused.to_string(),
+            "tool g may take 1m0s, and the command_timeout of 1m0s has to be longer"
+        );
+    }
 }
 
 #[test]
@@ -201,7 +272,7 @@ fn end(case: &Case, request: &RestRequest, recorded: &Value) -> RestEnd {
 
 /// Returns the signal and the output of a step, as the record holds them.
 fn ended(decided: &Decided) -> (Value, Value) {
-    assert_eq!(decided.reason, None, "the output says why");
+    assert!(decided.json, "the output of every end is JSON");
     let signal = decided.signal.as_deref().unwrap_or("CommandError");
     (signal.into(), json::text(&decided.output).into())
 }

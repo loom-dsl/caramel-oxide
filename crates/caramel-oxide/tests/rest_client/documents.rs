@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use caramel_oxide::check::{self, Agent};
+use caramel_oxide::check::{self, Agent, Checked};
 use caramel_oxide::engine::json::Value;
 use caramel_oxide::model::{Loading, Need};
 
@@ -55,6 +55,11 @@ pub fn config(operation: &str) -> Value {
 
 /// Returns the agent of a profile with one tool, which calls `operation`.
 pub fn agent(definition: &str, operation: &str) -> Agent {
+    checked(definition, operation).get().clone()
+}
+
+/// Returns that agent as an engine takes it.
+pub fn checked(definition: &str, operation: &str) -> Checked<Agent> {
     let documents = documents(definition, operation);
     let mut loading = Loading::new();
     loading.name_file("profile.yaml");
@@ -69,8 +74,7 @@ pub fn agent(definition: &str, operation: &str) -> Agent {
     }
     let set = check::check(loading.finish())
         .unwrap_or_else(|refusal| panic!("{operation}: {refusal:#?}"));
-    let agent = set.agent("profile.yaml").expect("an agent");
-    agent.get().clone()
+    set.agent("profile.yaml").expect("an agent")
 }
 
 /// Returns the files of a profile whose machine calls `operation` once, prints

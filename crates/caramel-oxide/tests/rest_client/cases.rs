@@ -74,18 +74,6 @@ const VALUES: &[(&str, &str, &str, Option<&str>)] = &[
         "label",
         Some(r##"" !\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~""##),
     ),
-    (
-        "a label of two dots",
-        "delete_label",
-        "label",
-        Some(r#""..""#),
-    ),
-    (
-        "a label of one dot",
-        "update_label",
-        "label",
-        Some(r#"".""#),
-    ),
     ("a number below 1e-4", "get_label", "label", Some("0.00001")),
     ("a truth", "get_label", "label", Some("true")),
     (

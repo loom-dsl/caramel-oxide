@@ -99,8 +99,6 @@ pub enum RestEnd {
     },
     /// The answer's body is longer than it may be.
     TooLong,
-    /// The host ended the step at the machine's `command_timeout`.
-    TimedOut,
 }
 
 /// The answer to a request, the last one when the request was redirected.
@@ -118,7 +116,7 @@ pub struct RestAnswer {
 
 /// A `rest_client_invoke` tool, read from its `config` and the profile's REST
 /// definitions.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestTool {
     name: String,
     operation: Operation,
@@ -143,6 +141,13 @@ impl RestTool {
         })
     }
 
+    /// Returns the longest of the limits its client has. The machine's
+    /// `command_timeout` has to be longer, so it never ends a request
+    /// (srd024-the-tool-kinds R5.11).
+    pub(super) fn longest(&self) -> Duration {
+        self.operation.limits.longest
+    }
+
     /// Builds the request of a step from the steps of `log`.
     ///
     /// # Errors
@@ -156,6 +161,7 @@ impl RestTool {
         let values = self.values(log).map_err(unbuilt)?;
         let path = self.path(&values).map_err(unbuilt)?;
         self.hold(&values).map_err(unbuilt)?;
+        self.hold_path(&values).map_err(unbuilt)?;
         let body = self.operation.body.as_ref();
         let body = body.map(|body| json::json(&body.fill(&values)).into_bytes());
         // agent-kernel holds a request to the policy before it measures it.
@@ -206,14 +212,13 @@ impl RestTool {
                     format!("REST response exceeds configured max_response_bytes: limit {limit}");
                 self.failed(SIZE_LIMIT, &reason)
             }
-            RestEnd::TimedOut => Decided::failed(format!("timeout: {}", self.name)),
         }
     }
 
     fn answered(&self, log: &StepLog, answer: RestAnswer) -> Decided {
         let status = u64::from(answer.status);
         if let Some(signal) = self.operation.statuses.get(&status) {
-            return Decided::raised(signal, json::json(&self.output(log, answer)));
+            return Decided::json(signal, json::json(&self.output(log, answer)));
         }
         self.failed(STATUS_MAPPING, &format!("status {status} is not mapped"))
     }
@@ -255,6 +260,21 @@ impl RestTool {
                 && !is_type(value, held)
             {
                 return Err(format!("body field {name:?} must be {held}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Refuses a value that would lead the request to another resource than the
+    /// declared one. agent-kernel v0.20261203.0 does not, and both engines do by
+    /// the owner's decision (srd024-the-tool-kinds R5.2).
+    fn hold_path(&self, values: &BTreeMap<&str, Value>) -> Result<(), String> {
+        for name in &self.operation.params.path {
+            let value = values.get(name.as_str()).map(shown).unwrap_or_default();
+            if url::is_dots(&value) {
+                return Err(format!(
+                    "path param {name:?} must not hold the path segment {value:?}"
+                ));
             }
         }
         Ok(())
@@ -332,8 +352,11 @@ impl RestTool {
         ]);
         let output = json::json(&output);
         match signal {
-            Some(signal) => Decided::raised(signal, output),
-            None => Decided::failed(output),
+            Some(signal) => Decided::json(signal, output),
+            None => Decided {
+                json: true,
+                ..Decided::broken(output, reason)
+            },
         }
     }
 }
@@ -551,7 +574,7 @@ mod tests {
         for (request, reason) in [
             (
                 "",
-                r#"selector "$from(seed).a": no prior step labeled "seed""#,
+                r#"selector "$from(seed).a": step "seed" output is not a JSON object"#,
             ),
             (
                 "text",
@@ -572,6 +595,14 @@ mod tests {
             (
                 r#"{"p":"x","a":"","b":1.5}"#,
                 r#"body field "b" must be integer"#,
+            ),
+            (
+                r#"{"p":"..","a":1,"b":1}"#,
+                r#"body field "a" must be string"#,
+            ),
+            (
+                r#"{"p":"..","a":"","b":1}"#,
+                r#"path param "p" must not hold the path segment "..""#,
             ),
         ] {
             let want = format!("request_rendering: {reason}");
@@ -693,8 +724,6 @@ mod tests {
             let decided = tool.decide(&StepLog::new(None), end);
             assert_eq!(message(&decided), want);
         }
-        let late = tool.decide(&StepLog::new(None), RestEnd::TimedOut);
-        assert_eq!((late.signal, late.output), (None, b"timeout: g".to_vec()));
     }
 
     #[test]

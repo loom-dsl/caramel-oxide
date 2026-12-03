@@ -16,8 +16,8 @@ use thiserror::Error;
 
 use crate::check::{Agent, Types};
 use crate::model::{
-    Action, Budget, Builtin, Failure, ForEach, Located, Machine, Mode, Tool, ToolKind, Transition,
-    TypeDecl,
+    Action, Budget, Builtin, Failure, ForEach, Located, Machine, Mode, RestDefinition, Tool,
+    ToolKind, Transition, TypeDecl,
 };
 
 use super::compose::{Compose, ComposeConfigError};
@@ -26,6 +26,7 @@ use super::exec::{ExecConfigError, ExecTool};
 use super::finished::Status;
 use super::json;
 use super::predicate::{Predicate, PredicateConfigError};
+use super::rest::{RestConfigError, RestTool};
 use super::selector::Selector;
 
 use EngineError::{Incomplete, Unsupported};
@@ -63,6 +64,26 @@ pub enum EngineError {
         tool: String,
         /// What is wrong with its `config`.
         error: ComposeConfigError,
+    },
+    /// A `rest_client_invoke` names an operation that cannot be sent as it is
+    /// declared.
+    #[error("tool {tool}: {error}")]
+    Rest {
+        /// The tool.
+        tool: String,
+        /// What is wrong with its `config` or with the operation.
+        error: RestConfigError,
+    },
+    /// A tool has a limit of its own that does not end it before the machine's
+    /// does (srd024-the-tool-kinds R5.11).
+    #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
+    Limit {
+        /// The tool.
+        tool: String,
+        /// Its own limit.
+        own: String,
+        /// The machine's.
+        limit: String,
     },
     /// A tool is of a kind the engine does not have.
     #[error("tool {tool} is a builtin {init:?}, which the engine does not have")]
@@ -103,7 +124,7 @@ pub(super) enum Runner {
     /// A host runs a child.
     Child,
     /// A host sends a request.
-    Rest,
+    Rest(Box<RestTool>),
 }
 
 /// A tool of the agent, with its declaration, whose signature its messages are
@@ -200,12 +221,14 @@ impl Program {
     pub(super) fn new(agent: Agent) -> Result<Self, EngineError> {
         let machine = &agent.machine;
         unsupported(&agent)?;
+        let budget = machine.budget.as_ref().map(|budget| &budget.value);
+        let (max_iterations, command_timeout) = limits(budget)?;
         let mut tools = Vec::new();
         let mut named = BTreeMap::new();
         for (name, tool) in &agent.tools {
             named.insert(name.as_str(), ToolId(tools.len()));
             tools.push(Runnable {
-                runner: runner(&tool.value, &agent.types)?,
+                runner: runner(&tool.value, &agent.types, &agent.rest, command_timeout)?,
                 declared: tool.value.clone(),
             });
         }
@@ -217,8 +240,6 @@ impl Program {
             leaving.insert(transition.signal.value.clone(), RouteId(routes.len()));
             routes.push(route(transition, &named)?);
         }
-        let budget = machine.budget.as_ref().map(|budget| &budget.value);
-        let (max_iterations, command_timeout) = limits(budget)?;
         Ok(Self {
             initial: text(machine.initial_state.as_ref()).ok_or(Incomplete("initial state"))?,
             terminal: terminal(machine)?,
@@ -286,7 +307,12 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
     }
 }
 
-fn runner(tool: &Tool, types: &BTreeMap<String, Located<TypeDecl>>) -> Result<Runner, EngineError> {
+fn runner(
+    tool: &Tool,
+    types: &BTreeMap<String, Located<TypeDecl>>,
+    rest: &[RestDefinition],
+    limit: Duration,
+) -> Result<Runner, EngineError> {
     let name = || tool.name.value.clone();
     let Builtin { init, config } = match &tool.kind {
         Some(ToolKind::Exec(exec)) => {
@@ -318,7 +344,22 @@ fn runner(tool: &Tool, types: &BTreeMap<String, Located<TypeDecl>>) -> Result<Ru
                 error,
             }),
         SELF_INVOKE => Ok(Runner::Child),
-        REST_CLIENT_INVOKE => Ok(Runner::Rest),
+        REST_CLIENT_INVOKE => {
+            let built = RestTool::new(&tool.name.value, &config(), rest);
+            let rest = built.map_err(|error| EngineError::Rest {
+                tool: name(),
+                error,
+            })?;
+            let own = rest.longest();
+            if own >= limit {
+                return Err(EngineError::Limit {
+                    tool: name(),
+                    own: duration::write(own),
+                    limit: duration::write(limit),
+                });
+            }
+            Ok(Runner::Rest(Box::new(rest)))
+        }
         init => Err(EngineError::Builtin {
             tool: name(),
             init: init.to_owned(),

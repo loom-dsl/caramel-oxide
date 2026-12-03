@@ -17,8 +17,8 @@ use ows::Runtime;
 use ows::ir::CompiledWorkflow;
 use ows::service::{FunctionInvoker, FunctionRequest};
 use ows_core::{
-    ExecutionStore, ExpressionContext, ExpressionEngine, Phase, RuntimePolicy, UuidGenerator,
-    WorkflowError,
+    ErrorKind, ExecutionStore, ExpressionContext, ExpressionEngine, Phase, ProblemDetails,
+    RuntimePolicy, StandardErrorType, UuidGenerator, WorkflowError,
 };
 use ows_stores::SqliteExecutionStore;
 use ows_trial::{Agent, Replies, Reply, Runner, Settings};
@@ -121,6 +121,106 @@ do:
     // Its end is the runner's to record.
     let record = store.load(&id).await.unwrap().unwrap();
     assert_eq!(record.phase, Phase::Running);
+}
+
+/// srd019 R2.5 and R6.3. The other half of R6.3, the input, is
+/// `facts::a_cancelled_run_stays_recorded_as_running_and_resumes_without_its_input`.
+#[tokio::test]
+async fn a_resumed_run_has_a_new_start_time() {
+    let stub = Stub::serve().await;
+    let store = SqliteExecutionStore::in_memory().unwrap();
+    let runtime = Runtime::builder()
+        .with_store(Arc::new(store.clone()))
+        .with_policy(RuntimePolicy {
+            allow_network: true,
+            ..RuntimePolicy::default()
+        })
+        .build()
+        .unwrap();
+    let workflow = workflow(
+        &runtime,
+        "started",
+        r#"
+do:
+  - noted:
+      set: { at: '${ $workflow.startedAt }' }
+      export: { as: '${ $context + {at: .at} }' }
+  - held:
+      call: http
+      with: { method: post, endpoint: '${ $context.stub + "/hold" }' }
+  - seen:
+      set: { before: '${ $context.at }', after: '${ $workflow.startedAt }' }
+"#,
+    );
+    let input = json!({"stub": stub.url});
+
+    stub.set("/hold", Answer::With(200, json!({})));
+    let whole = runtime.run(workflow.clone(), input.clone()).await.unwrap();
+    // Seconds, where DSL 1.0.3 has an object with `iso8601` and `epoch`.
+    assert!(whole["before"].is_u64());
+    assert_eq!(whole["before"], whole["after"]);
+
+    stub.set("/hold", Answer::Hold);
+    let run = runtime.execute(workflow, input).await.unwrap();
+    stub.received("/hold", 2).await;
+    run.cancel();
+    assert!(run.wait().await.is_err());
+    let records = store.all_records().await.unwrap();
+    let stopped = records.iter().find(|one| one.phase == Phase::Running);
+    // A start time in whole seconds would differ too.
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    stub.set("/hold", Answer::With(200, json!({})));
+    let id = &stopped.unwrap().execution_id;
+    let resumed = runtime.resume(id).await.unwrap();
+    assert!(resumed["before"].as_u64().unwrap() < resumed["after"].as_u64().unwrap());
+}
+
+/// srd020 R4.6 and R6.3: the step's own time limit is an error the function
+/// raises, and not the language's.
+#[tokio::test]
+async fn an_error_the_function_raises_reaches_the_catch_that_names_its_status() {
+    struct Late;
+
+    #[async_trait]
+    impl FunctionInvoker for Late {
+        async fn invoke(&self, _: FunctionRequest<'_>) -> Result<Value, WorkflowError> {
+            let problem = ProblemDetails::standard(StandardErrorType::Timeout);
+            Err(WorkflowError::new(ErrorKind::Timeout, problem))
+        }
+    }
+
+    let runtime = Runtime::builder()
+        .register_function("late", Arc::new(Late))
+        .build()
+        .unwrap();
+    let step = |name: &str, status: u16| {
+        let rest = format!(
+            r"
+do:
+  - step:
+      try:
+        - ask: {{ call: late }}
+      catch:
+        errors: {{ with: {{ status: {status} }} }}
+        as: error
+        do:
+          - caught:
+              set: {{ status: '${{ $error.status }}', type: '${{ $error.type }}' }}
+"
+        );
+        workflow(&runtime, name, &rest)
+    };
+
+    let caught = runtime.run(step("named", 408), Value::Null).await.unwrap();
+    assert_eq!(caught["status"], 408);
+    assert!(
+        caught["type"]
+            .as_str()
+            .unwrap()
+            .ends_with("/errors/timeout")
+    );
+    let passed = runtime.run(step("other", 500), Value::Null).await;
+    assert_eq!(passed.unwrap_err().problem.status, 408);
 }
 
 /// srd021 R1.2, R1.3, R7.1, and R7.2.

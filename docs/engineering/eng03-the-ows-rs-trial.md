@@ -113,7 +113,7 @@ sequenceDiagram
 
 | Run | What it showed |
 | --- | --- |
-| `trial.sh test` | 54 tests of the runner and of ows-rs pass, in a container without network or credentials |
+| `trial.sh test` | 56 tests of the runner and of ows-rs pass, in a container without network or credentials |
 | `trial.sh long-wait` | a wait of 300.17 seconds inside the registered function |
 | `trial.sh verify` | ows-rs is the published commit with no file changed, and a planted credential stops the container |
 | `kind.sh lifecycle` | a document alone creates an Agent, waits until it is Ready, and deletes it, also after a `catch` |
@@ -254,7 +254,7 @@ The next five sections list them by document and item, and st019-amended-from-th
 | --- | --- | --- |
 | R6.1 the runner's id | Held otherwise: `design::an_instance_can_have_the_id_the_runner_chose` | One runtime with the runner's id generator |
 | R6.2 the store, and a failed write | Held in two halves. The runner's store sees each failed write (`facts::a_run_goes_on_when_its_checkpoints_are_not_written`), and a run can be ended from outside (R6.4). No test joins them | Remove; R3.4 gets its test when it is built |
-| R6.3 the checkpoint is enough | Held: `one_host::a_run_killed_between_two_tasks_does_not_repeat_the_one_that_finished` | Remove. R2.5 is needed |
+| R6.3 the checkpoint is enough, with no input and a new start time | Held: `one_host::a_run_killed_between_two_tasks_does_not_repeat_the_one_that_finished`, `facts::a_cancelled_run_stays_recorded_as_running_and_resumes_without_its_input`, and `design::a_resumed_run_has_a_new_start_time` | Remove. R2.5 is needed for both |
 | R6.4 a timer ends a resumed run | Held: `design::a_timer_of_the_runners_ends_a_resumed_run`. The run is ended by dropping it, and the record still says running | Remove, and say that the runner writes the end |
 | R6.5 the runner's own checks | Held: `design::another_version_and_a_misspelt_field_are_taken`. The trial's four documents are valid against the schema published with 1.0.3, checked once by hand | Remove |
 | R6.6 the HTTP surface | 202 and then polling suited the callers on kind. The trial has one document, so the paths with a namespace and a name were not run | Keep for the paths only |
@@ -272,8 +272,8 @@ The next five sections list them by document and item, and st019-amended-from-th
 | Item | Finding | Amendment |
 | --- | --- | --- |
 | R6.1 the long wait | Held: 300.17 seconds | Remove |
-| R6.2 the pointer in `with` | Held for a constant the document writes itself. The trial's runner does not write into documents | Remove |
-| R6.3 an error reaches the `catch` | Held, by status: `agent_step::a_step_with_no_reply_ends_in_a_timeout_its_catch_receives` | Remove. Say that a `catch` selects by status |
+| R6.2 the pointer in `with` | Held in part: ows-rs passes a constant on unchanged, as the trial's `step` in `kind.sh runs`. The trial's runner does not write into a document, so nothing shows that half | Keep for the runner's writing |
+| R6.3 an error the function raises reaches the `catch` | Held, by status: `design::an_error_the_function_raises_reaches_the_catch_that_names_its_status`. The type has the address of 1.1.0 (`agent_step::a_step_with_no_reply_ends_in_a_timeout_its_catch_receives`) | Remove. Say that a `catch` selects by status |
 | R6.4 the address, and a sender that is no Agent | The address held for an agent in task mode. The intake takes an item from any sender, and the agent refuses a root its manifest does not name | Keep for service mode |
 | R6.5 the runner in the manifest | Held, as a planned service with a budget | Say how, and see loom-specification above |
 | R6.6 the reply channel's address | Held when the runner is an Agent. `kind.sh runs limits` shows it fail otherwise | Remove, and make "the runner is an Agent" a requirement |
@@ -323,13 +323,13 @@ Wrong without an error:
 - An authentication named under `use.authentications` is ignored, and the call is sent without it (`facts::an_authentication_the_document_names_is_not_used`)
 - `output: response` writes the request's bearer token into the workflow's data and from there into the store (`facts::the_whole_response_of_an_http_call_holds_its_bearer_token`)
 - A failed checkpoint is a line in the log, and the run goes on (`facts::a_run_goes_on_when_its_checkpoints_are_not_written`)
-- A retry whose count is used up ends the task well, and its limit of time is never read (`facts::a_retry_whose_count_is_spent_ends_well_unless_the_catch_raises`; the limit is read)
+- A retry whose count is used up ends the task well, and its limit of time is never read (`facts::a_retry_whose_count_is_spent_ends_well_unless_the_catch_raises`)
 - The policy's limits on the time of a task and of a run are never applied (`facts::the_policys_time_limits_are_not_applied_and_a_function_is_not_told_its_task`)
 
 Resuming:
 
 - A cancelled run, and one that ran out of time, stays recorded as running
-- A resumed run has no `$workflow.input` and no timeout for the whole run
+- A resumed run has no `$workflow.input`, a new `$workflow.startedAt`, and no timeout for the whole run
 - A checkpoint falls at the top level only
 - The handle's id is not the record's
 - A finished run keeps no output
@@ -345,6 +345,7 @@ Embedding:
 Conformance:
 
 - Standard errors have the type addresses of 1.1.0 in a document of 1.0.3
+- `$workflow.startedAt` is a number of seconds, where 1.0.3 has an object with `iso8601` and `epoch` (`design::a_resumed_run_has_a_new_start_time`)
 - The expressions lack most of what jq 1.6 has
 
 <!-- field: references -->

@@ -238,6 +238,28 @@ async fn a_credential_that_comes_back_is_taken_out() {
     assert_eq!(whole(got).body, b"{ }");
 }
 
+// A credential can have each character that JSON escapes.
+#[tokio::test]
+async fn a_credential_that_comes_back_escaped_is_taken_out() {
+    let credential = r#"/a+b"c\dé😀"#;
+    let host = host_with(&[(VARIABLE, credential)]);
+    for (back, want) in [
+        (r#"{"a":"<\/a+b\"c\\dé😀>"}"#, r#"{"a":"<[redacted]>"}"#),
+        (
+            r#"["/a\u002bb\u0022c\u005Cd\u00e9\uD83D\ude00\/a\u002Bb\"c\\d\u00E9😀/"]"#,
+            r#"["[redacted][redacted]/"]"#,
+        ),
+        // An escape before it stays whole, so this is still JSON.
+        (r#"["\\/a+b\"c\\dé😀\\"]"#, r#"["\\[redacted]\\"]"#),
+        // This is no JSON, and its second half is not the credential.
+        (r#"\/a+b"c\dé😀 \/a+b\u"c \"#, r#"\[redacted] \/a+b\u"c \"#),
+    ] {
+        let server = Server::start([Reply::Ends(answer(200, "", back.as_bytes()))]);
+        let got = whole(perform(&host, &get(server.url("/x"))).await);
+        assert_eq!(String::from_utf8(got.body).expect("a text"), want, "{back}");
+    }
+}
+
 #[tokio::test]
 async fn a_redirect_on_the_same_host_is_followed() {
     for (method, code, sent) in [

@@ -59,7 +59,7 @@ The output is what the program wrote to standard output and to standard error, i
 <!-- req: R1.7 -->
 ### R1.7
 
-The exit status gives the signal, by the table of R-TOOL-009. A program that a signal ended has no exit status and gets the `default` row, or `ToolFailed` without a table. `parse: json` holds the output to be JSON: when it is not, the step ends with `CommandError` and `<tool>: exit <n> output is not JSON for <signal>`. agent-kernel adds `(srd023 R8.5)` to that text, the number of its own requirement, and caramel-oxide does too while the texts are compared. (agent-kernel v0.20261127.0: as shown.)
+The exit status gives the signal, by the table of R-TOOL-009. A program that a signal ended has no exit status and gets the `default` row, or `ToolFailed` without a table. `parse: json` holds the output to be JSON: when it is not, the step ends with `CommandError` and `<tool>: exit <n> output is not JSON for <signal>`. The `default` row can have it too, and `<n>` is -1 there for a program that a signal ended. agent-kernel adds `(srd023 R8.5)` to that text, the number of its own requirement, and caramel-oxide does too while the texts are compared. (agent-kernel v0.20261127.0: as shown. agent-kernel v0.20261203.0: the `default` row.)
 
 <!-- req: R1.8 -->
 ### R1.8

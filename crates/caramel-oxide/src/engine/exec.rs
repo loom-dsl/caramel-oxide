@@ -159,7 +159,8 @@ pub struct ExecTool {
     precondition: Option<Precondition>,
     rows: Vec<Row>,
     /// The signal of every end no row answers.
-    default: String,
+    /// The row of every other exit code, and of a program without one.
+    default: Row,
 }
 
 /// What a tool gives its program to read.
@@ -286,19 +287,19 @@ impl ExecTool {
         let output = without_newlines(output);
         let code = status.and_then(|status| u8::try_from(status).ok());
         let row = code.and_then(|code| self.rows.iter().find(|row| row.exit.contains(&code)));
-        match (code, row) {
-            (Some(code), Some(row)) if row.json && json::parse(&output).is_none() => {
-                let (name, signal) = (&self.name, &row.signal);
-                // The number at the end is agent-kernel's own requirement
-                // (srd024-the-tool-kinds R1.7).
-                Decided::failed(format!(
-                    "{name}: exit {code} output is not JSON for {signal} (srd023 R8.5)"
-                ))
-            }
-            (_, Some(row)) if row.json => Decided::json(&row.signal, output),
-            (_, Some(row)) => Decided::raised(&row.signal, output),
-            (_, None) => Decided::raised(&self.default, output),
+        let row = row.unwrap_or(&self.default);
+        if !row.json {
+            return Decided::raised(&row.signal, output);
         }
+        if json::parse(&output).is_some() {
+            return Decided::json(&row.signal, output);
+        }
+        // agent-kernel writes -1 for a program that a signal ended, and the number
+        // at the end is its own requirement (srd024-the-tool-kinds R1.7).
+        let (name, signal, code) = (&self.name, &row.signal, status.unwrap_or(-1));
+        Decided::failed(format!(
+            "{name}: exit {code} output is not JSON for {signal} (srd023 R8.5)"
+        ))
     }
 
     fn read_stdin(&self, log: &StepLog) -> Result<Vec<u8>, InputError> {
@@ -365,24 +366,24 @@ fn stdin(exec: &Exec) -> Result<Option<Stdin>, ExecConfigError> {
 
 /// Returns the rows of the outcome table and its default, which without a table
 /// are `ToolDone` for 0 and `ToolFailed` (R-TOOL-009).
-fn rows(exec: &Exec) -> (Vec<Row>, String) {
-    let Some(table) = &exec.outcomes else {
-        let done = Row {
-            exit: vec![0],
-            signal: TOOL_DONE.to_owned(),
-            json: false,
-        };
-        return (vec![done], TOOL_FAILED.to_owned());
+fn rows(exec: &Exec) -> (Vec<Row>, Row) {
+    let row = |exit: &[u8], signal: &str, json| Row {
+        exit: exit.to_vec(),
+        signal: signal.to_owned(),
+        json,
     };
-    let rows = table.value.rows.iter().map(|row| Row {
-        exit: row.value.exit.value.clone(),
-        signal: row.value.signal.value.clone(),
-        json: row.value.parse.is_some(),
+    let failed = row(&[], TOOL_FAILED, false);
+    let Some(table) = &exec.outcomes else {
+        return (vec![row(&[0], TOOL_DONE, false)], failed);
+    };
+    let rows = table.value.rows.iter().map(|at| {
+        let at = &at.value;
+        row(&at.exit.value, &at.signal.value, at.parse.is_some())
     });
     // The checker refuses a table without a default.
     let default = table.value.default.as_ref();
-    let default = default.map_or(TOOL_FAILED, |signal| &signal.value);
-    (rows.collect(), default.to_owned())
+    let default = default.map(|at| row(&[], &at.signal.value, at.parse.is_some()));
+    (rows.collect(), default.unwrap_or(failed))
 }
 
 /// Returns an output without the newlines at its end (srd024-the-tool-kinds
@@ -572,6 +573,37 @@ mod tests {
         };
         assert_eq!(killed(&plain), ("ToolFailed".to_owned(), b"t".to_vec()));
         assert_eq!(killed(&table), ("Other".to_owned(), b"t".to_vec()));
+    }
+
+    // agent-kernel v0.20261203.0 gave each of these ends.
+    #[test]
+    fn the_default_row_may_parse_the_output() {
+        let tool = tool("outcomes: [{exit: 1, signal: Quiet}, {default: Parsed, parse: json}],");
+        let killed = |output: &[u8]| ExecEnd::Killed {
+            output: output.to_vec(),
+        };
+        for (end, signal, output) in [
+            (exited(0, b"{\"b\": 1}\n"), "Parsed", "{\"b\": 1}"),
+            (killed(b"{}\n"), "Parsed", "{}"),
+            (exited(1, b"no\n"), "Quiet", "no"),
+            (
+                exited(3, b"no\n"),
+                "CommandError",
+                "a: exit 3 output is not JSON for Parsed (srd023 R8.5)",
+            ),
+            (
+                killed(b"no\n"),
+                "CommandError",
+                "a: exit -1 output is not JSON for Parsed (srd023 R8.5)",
+            ),
+        ] {
+            let what = format!("{end:?}");
+            assert_eq!(
+                decided(&tool, end),
+                (signal.to_owned(), output.into()),
+                "{what}"
+            );
+        }
     }
 
     #[test]

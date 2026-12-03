@@ -12,6 +12,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::desk::{Desk, Run, ending, run, text};
+use super::words::{AGENT_KERNEL, is_there};
 
 /// Bounds every wait that no test is about.
 pub const HANG_GUARD: Duration = Duration::from_secs(300);
@@ -44,6 +45,40 @@ fn a_run_that_fails_prints_its_report_and_exits_2() {
     let done = run(&mut desk.command(long, ""));
     let cut = format!(" on Broke: {}...\n", "x".repeat(399));
     assert!(done.stderr.contains(&cut), "{}", done.stderr);
+}
+
+#[test]
+fn a_default_row_that_parses_ends_a_step_the_same_on_both_programs() {
+    const DECLARATIONS: &str = "word/declarations.yaml";
+    const TEXT: &str = "signal: Broke, message: builtin.Message<builtin.Text>";
+    const SCRIPTS: &str = "signal: Broke, message: builtin.Message<two-scripts-types.Scripts>";
+    let desk = Desk::new();
+    let declared = desk.read(DECLARATIONS).replace(TEXT, SCRIPTS);
+    let parsed = declared.replace("{default: Broke}", "{default: Broke, parse: json}");
+    assert_ne!(parsed, declared);
+    desk.write(DECLARATIONS, &parsed);
+    let programs = [env!("CARGO_BIN_EXE_caramel-oxide"), AGENT_KERNEL];
+    for program in &programs[..if is_there() { 2 } else { 1 }] {
+        for (first, report) in [
+            ("echo '{\"first\": \"a\"}'; exit 3", "{\"first\": \"a\"}\n"),
+            ("echo '{}'; kill -9 $$", "{}\n"),
+            (
+                "echo no; exit 3",
+                "first: exit 3 output is not JSON for Broke (srd023 R8.5)\n",
+            ),
+            (
+                "echo no; kill -9 $$",
+                "first: exit -1 output is not JSON for Broke (srd023 R8.5)\n",
+            ),
+        ] {
+            let ours = desk.command(first, "");
+            let mut command = Command::new(program);
+            command.current_dir(desk.path("")).args(ours.get_args());
+            let done = run(&mut command);
+            done.ended(2, "failed", "Refused");
+            assert_eq!(done.stdout, report, "{program}: {first}");
+        }
+    }
 }
 
 #[test]

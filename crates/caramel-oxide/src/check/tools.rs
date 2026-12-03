@@ -344,7 +344,8 @@ fn exec_rules(tool: &Tool, exec: &Exec) -> Vec<Finding> {
         .rows
         .iter()
         .map(|row| (&row.value.signal, row.value.parse.is_some()));
-    let default = table.value.default.iter().map(|signal| (signal, false));
+    let default = table.value.default.iter();
+    let default = default.map(|row| (&row.signal, row.parse.is_some()));
     for (signal, parsed) in rows.chain(default) {
         if !may_emit(&signal.value) {
             let message = format!(
@@ -540,6 +541,26 @@ mod tests {
                 want,
                 "case: approved {approved}"
             );
+        }
+    }
+
+    #[test]
+    fn a_default_row_is_held_to_its_message_as_any_row_is() {
+        for (parse, message, refused) in [
+            ("", "builtin.Message<builtin.Text>", false),
+            (", parse: json", "builtin.Message<t.Item>", false),
+            ("", "builtin.Message<t.Item>", true),
+            (", parse: json", "builtin.Message<builtin.Text>", true),
+        ] {
+            let text = format!(
+                "kind: tool-declaration\nschema_version: 1\nunit: u\nimports: [t.yaml]\ntools:\n  - name: w\n    \
+                 signature: {{input: builtin.Message, emits: [{{signal: Done, message: {message}}}]}}\n    \
+                 type: exec\n    binary: w\n    outcomes: [{{default: Done{parse}}}]\n"
+            );
+            let files = [("u.yaml", text.as_str()), ("t.yaml", TYPES)];
+            let found = found(Statement::Tool009, "u.yaml", &files);
+            let want = ["u.yaml 10:26 /tools/0/outcomes/0/default"];
+            assert_eq!(found, &want[..usize::from(refused)], "{parse} {message}");
         }
     }
 }

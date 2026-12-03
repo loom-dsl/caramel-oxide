@@ -48,7 +48,7 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.5 -->
 ### R1.5
 
-`--child-agent-binary <file>` names the program a `self_invoke` step starts (srd024-the-tool-kinds R4.1).
+`--child-agent-binary <file>` names the program a `self_invoke` step starts, and an empty one is none (srd024-the-tool-kinds R4.1).
 
 <!-- req: R1.6 -->
 ### R1.6
@@ -68,7 +68,7 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.9 -->
 ### R1.9
 
-The command reads the environment for three things only: `PATH`, to find programs, `PWD`, to name the directory it was started in, and the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5). Every process it starts gets the environment as the command got it, with nothing added or removed but `PWD`. When the run or the tool names a directory (R1.3, srd024-the-tool-kinds R1.5), `PWD` is that directory as an absolute path, without `.` and `..` and with the links it was written with, so a shell's `pwd` prints it so. Without one `PWD` stays as it was. (agent-kernel v0.20261203.0: an exec step's `env` held what the shell held; with `--directory` naming a link and `PWD=/weird`, the step's `PWD` was the link's path; without `--directory`, `PWD=/stale` stayed.)
+The command reads the environment for four things only: `PATH`, to find programs, `PWD`, to name the directory it was started in, `TMPDIR`, to name the directory of a child's request (srd024-the-tool-kinds R4.3), and the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5). Every process it starts gets the environment as the command got it, with nothing added or removed but `PWD`. When the run or the tool names a directory (R1.3, srd024-the-tool-kinds R1.5), the `PWD` of a tool's program is that directory as an absolute path, without `.` and `..` and with the links it was written with, so a shell's `pwd` prints it so. Without one `PWD` stays as it was. (agent-kernel v0.20261203.0: an exec step's `env` held what the shell held; with `--directory` naming a link and `PWD=/weird`, the step's `PWD` was the link's path; without `--directory`, `PWD=/stale` stayed.)
 
 A declaration means what it says, whatever the environment holds. In a tool declaration `${NAME}` is a text like any other, and the engine needs no environment. agent-kernel puts the value of the variable in its place before it reads the file, and for `${NAME:-default}` the default when the variable is unset or empty. It does so in the files of `tool_declarations` only, and not in a machine, a profile, or a request. caramel-oxide does not, because no statement asks for it and the checked text would not be the text that runs. No model-free word depends on it. In the vendored release only two builtin declarations of agent-core have the form, for an object store and for telemetry, and the comments of `corpus-view`, `corpus-write`, and `sprint-end` say that their scripts avoid it. (agent-kernel v0.20261203.0: the argument `${HOME}` of an exec tool was the home directory, `$HOME` and `${x#y}` stayed as they were, and an unset variable gave the empty text.)
 
@@ -98,7 +98,7 @@ The exit status is 0 for a run whose status is `succeeded`, 2 for any other stat
 <!-- req: R2.5 -->
 ### R2.5
 
-A profile that the checker refuses does not run, and no process starts (R-RUN-002, docs/ARCHITECTURE.md decision 3). Its findings go to standard error as `caramel check` renders them, and the exit status is 1. A reference that cannot be resolved is refused in the same way. So is a profile that passes the checker and that the engine does not run: a tool whose configuration cannot be built (srd024-the-tool-kinds), an action that is no tool of the profile, a machine without the limits of R4.4 and R4.5, a `report_output` that is no `$.<path>`, and a machine with a part of Loom that the non-goals name. The engine leaves out nothing in silence, and its reason names the tool or the part.
+A profile that the checker refuses does not run, and no process starts (R-RUN-002, docs/ARCHITECTURE.md decision 3). Its findings go to standard error as `caramel check` renders them, and the exit status is 1. That holds for the profile of each child that the run would start, too (srd024-the-tool-kinds R4.2). A reference that cannot be resolved is refused in the same way. So is a profile that passes the checker and that the engine does not run: a tool whose configuration cannot be built (srd024-the-tool-kinds), an action that is no tool of the profile, a machine without the limits of R4.4 and R4.5, a `report_output` that is no `$.<path>`, and a machine with a part of Loom that the non-goals name. The engine leaves out nothing in silence, and its reason names the tool or the part.
 
 One fault is found later than agent-kernel finds it. A selector whose label no step can have published breaks R-MACH-009, one of the statements without a fixture that the checker does not implement (srd018-the-verdict R6.3). Here the run begins, and the read fails as R3.6 says: the step ends with `CommandError`, or an optional read is absent. (agent-kernel v0.20261203.0: an `argv` source `$from(nobody).x` was refused before the run with `unresolved selector labels` and exit status 1, with `optional: true` too.)
 

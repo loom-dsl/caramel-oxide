@@ -11,14 +11,20 @@
 //! more, which a later release of sdlc-manager mended.
 //!
 //! A profile that draws no finding yields the agent an engine runs, and no
-//! parameter reference is left in it.
+//! parameter reference is left in it. The engine builds every tool of such an
+//! agent that runs a program, compares values, or composes a text, so nothing
+//! it refuses on its own stands in a word (srd024-the-tool-kinds R1 to R3).
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check::{self, Agent, Checked};
-use caramel_oxide::model::{Action, DocumentSet, Listed, Loading, Need};
+use caramel_oxide::engine::compose::Compose;
+use caramel_oxide::engine::exec::ExecTool;
+use caramel_oxide::engine::json;
+use caramel_oxide::engine::predicate::Predicate;
+use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
 /// The repository's root, which every path here is relative to.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -140,6 +146,56 @@ fn every_word_that_passes_yields_the_agent_an_engine_runs() {
         assert_whole(&profile, &agent);
     }
     assert!(passed > 0, "some word passes");
+}
+
+#[test]
+fn the_engine_builds_the_tools_of_every_word_that_passes() {
+    let mut built: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut problems = Vec::new();
+    for profile in profiles() {
+        let Ok(set) = check::check(load(&profile)) else {
+            continue;
+        };
+        let agent = set.agent(&profile).expect("a checked profile has an agent");
+        let agent = agent.get();
+        for (name, tool) in &agent.tools {
+            let tool = &tool.value;
+            let (kind, fault) = match &tool.kind {
+                Some(ToolKind::Exec(exec)) => {
+                    let made = ExecTool::new(tool, exec, &agent.types);
+                    ("exec", made.err().map(|error| error.to_string()))
+                }
+                Some(ToolKind::Builtin(builtin)) => match builtin_fault(name, builtin) {
+                    Some(made) => made,
+                    None => continue,
+                },
+                None => panic!("{profile}: {name} has no kind"),
+            };
+            *built.entry(kind).or_default() += 1;
+            problems.extend(fault.map(|fault| format!("{profile}: {name}: {fault}")));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    let kinds: Vec<&str> = built.into_keys().collect();
+    assert_eq!(kinds, ["compose", "exec", "value_predicate"]);
+}
+
+/// Returns the kind of a builtin tool the core decides by itself, and what the
+/// engine refuses in its config, or `None` for a tool of another kind.
+fn builtin_fault(name: &str, builtin: &Builtin) -> Option<(&'static str, Option<String>)> {
+    let config = builtin.config.as_ref().map(|config| &config.value);
+    let config = config.map_or(json::Value::Null, json::declared);
+    match builtin.init.as_ref()?.value.as_str() {
+        "compose" => {
+            let made = Compose::new(&config);
+            Some(("compose", made.err().map(|error| error.to_string())))
+        }
+        "value_predicate" => {
+            let made = Predicate::new(name, &config);
+            Some(("value_predicate", made.err().map(|error| error.to_string())))
+        }
+        _ => None,
+    }
 }
 
 /// Asserts that an agent's machine runs no tool the agent lacks, composes

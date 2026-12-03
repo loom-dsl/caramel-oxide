@@ -10,14 +10,15 @@
 //! its source span; [`model`] maps that tree into the typed Loom kinds,
 //! refuses what they cannot represent with a [`Finding`], the data every
 //! component's verdict is made of, and gathers a declaration set through the
-//! loading exchange; and [`check`] decides each static statement over the
-//! set.
+//! loading exchange; [`check`] decides each static statement over the set;
+//! and [`engine`] reads what a run's steps left and builds each tool's input.
 
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
 #![deny(unsafe_code)]
 
 pub mod check;
+pub mod engine;
 pub mod finding;
 pub mod model;
 pub mod syntax;

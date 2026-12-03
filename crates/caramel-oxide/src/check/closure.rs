@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{
     Action, Body, Declarations, Document, DocumentSet, Located, Machine, Schema, Shape, Tool,
-    TypeRef, Value,
+    TypeDecl, TypeRef, Value,
 };
 
 /// The one message type, whose `body` carries its type argument.
@@ -59,8 +59,8 @@ pub(super) struct Closure<'s> {
     pub(super) partial: bool,
 }
 
-/// The types every declaration unit of the set declares, by qualified name.
-pub(super) struct Types<'s> {
+/// The types declaration units declare, by qualified name.
+pub(crate) struct Types<'s> {
     declared: BTreeMap<String, &'s Schema>,
 }
 
@@ -214,13 +214,26 @@ impl<'s> Types<'s> {
         Self { declared }
     }
 
+    /// Collects the types an agent holds by qualified name.
+    pub(crate) fn of_agent(types: &'s BTreeMap<String, Located<TypeDecl>>) -> Self {
+        let decided = types.iter().filter_map(|(name, declared)| {
+            let declared = &declared.value;
+            let schema = declared.schema.as_ref()?;
+            let decided = declared.params.is_empty();
+            decided.then(|| (name.clone(), &schema.value))
+        });
+        Self {
+            declared: decided.collect(),
+        }
+    }
+
     /// Returns the shape a decided type names.
-    pub(super) fn named(&self, reference: &TypeRef) -> Option<&'s Shape> {
+    pub(crate) fn named(&self, reference: &TypeRef) -> Option<&'s Shape> {
         self.follow(reference, 0)
     }
 
     /// Returns the shape a schema is, following references.
-    pub(super) fn shape(&self, schema: &'s Schema) -> Option<&'s Shape> {
+    pub(crate) fn shape(&self, schema: &'s Schema) -> Option<&'s Shape> {
         self.resolve(schema, 0)
     }
 
@@ -274,7 +287,7 @@ fn declare<'s>(declared: &mut BTreeMap<String, &'s Schema>, unit: &'s Declaratio
 }
 
 /// Returns the body type of a message, `T` of `builtin.Message<T>`.
-pub(super) fn body(message: &TypeRef) -> Option<&TypeRef> {
+pub(crate) fn body(message: &TypeRef) -> Option<&TypeRef> {
     match message {
         TypeRef::Named { name, args } if name == MESSAGE => args.first(),
         _ => None,

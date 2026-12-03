@@ -20,6 +20,7 @@ use caramel_oxide::engine::child::{ChildError, check_children};
 use caramel_oxide::engine::{self, Engine, Finished, LastStep, json};
 use caramel_oxide_host::child::ChildHost;
 use caramel_oxide_host::exec::ExecHost;
+use caramel_oxide_host::rest::RestHost;
 use caramel_oxide_host::{Host, RunError};
 use clap::CommandFactory;
 
@@ -126,7 +127,7 @@ fn start(arguments: &Word) -> Result<Status> {
     let programs = programs(arguments, agent.get());
     let children = ChildHost::new(programs.clone(), child_program(arguments))
         .with_core_root(core_root.map(PathBuf::from));
-    let host = Host::new(programs, children);
+    let host = Host::new(programs, children, RestHost::new(env::vars_os()));
     let engine = engine(agent, request.transpose()?.as_deref())?;
     let record = given(arguments.record.as_ref()).map(|path| RecordFile::create(path.into()));
     let record = record.transpose()?;

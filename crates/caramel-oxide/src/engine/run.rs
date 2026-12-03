@@ -370,7 +370,10 @@ impl Run {
                 Ok(request) => return self.ask(program, at, Request::Child(request)),
                 Err(decided) => decided,
             },
-            (Runner::Rest, None) => return self.ask(program, at, Request::Rest),
+            (Runner::Rest(rest), None) => match rest.request(&self.log) {
+                Ok(request) => return self.ask(program, at, Request::Rest(request)),
+                Err(decided) => decided,
+            },
         };
         self.finish(program, at, decided, Duration::ZERO);
     }
@@ -402,7 +405,10 @@ impl Run {
         let decided = match (outcome, &program.tool(at.tool).runner) {
             (Outcome::Exec(end), Runner::Exec(exec)) => exec.decide(end, program.command_timeout),
             (Outcome::Child(end), Runner::Child(child)) => child.decide(end),
-            (Outcome::Exec(_) | Outcome::Child(_), _) => return Err(ResumeError::Kind(id)),
+            (Outcome::Rest(end), Runner::Rest(rest)) => rest.decide(&self.log, end),
+            (Outcome::Exec(_) | Outcome::Child(_) | Outcome::Rest(_), _) => {
+                return Err(ResumeError::Kind(id));
+            }
             (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {
                 let error = json::text(&output).into_owned();
                 Decided::broken(output, error)

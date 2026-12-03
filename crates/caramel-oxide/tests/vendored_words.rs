@@ -12,11 +12,10 @@
 //!
 //! A profile that draws no finding yields the agent an engine runs, and no
 //! parameter reference is left in it. The engine builds every tool of such an
-//! agent that runs a program or a child, compares values, or composes a text, so nothing
-//! it refuses on its own stands in a word (srd024-the-tool-kinds R1 to R4). It
-//! takes the whole agent too, unless that runs a builtin it does not have, and
-//! the children it starts, unless the checker or the engine refuses one of them
-//! as a word of its own.
+//! agent, so nothing it refuses on its own stands in a word
+//! (srd024-the-tool-kinds). It takes the whole agent too, unless that runs a
+//! builtin it does not have, and the children it starts, unless the checker or
+//! the engine refuses one of them as a word of its own.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,8 +27,9 @@ use caramel_oxide::engine::compose::Compose;
 use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
+use caramel_oxide::engine::rest::RestTool;
 use caramel_oxide::engine::{Engine, EngineError};
-use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, Target, ToolKind};
+use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
 /// The repository's root, which every path here is relative to.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -184,12 +184,10 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
                     let made = ExecTool::new(tool, exec, &agent.types);
                     ("exec", made.err().map(|error| error.to_string()))
                 }
-                Some(ToolKind::Builtin(builtin)) => {
-                    match builtin_fault(name, builtin, agent.children.get(name)) {
-                        Some(made) => made,
-                        None => continue,
-                    }
-                }
+                Some(ToolKind::Builtin(builtin)) => match builtin_fault(name, builtin, agent) {
+                    Some(made) => made,
+                    None => continue,
+                },
                 None => panic!("{profile}: {name} has no kind"),
             };
             *built.entry(kind).or_default() += 1;
@@ -206,7 +204,16 @@ fn the_engine_builds_the_tools_of_every_word_that_passes() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     assert!(drawn, "no word draws {NO_PARAMETERS:?}");
     let kinds: Vec<&str> = built.into_keys().collect();
-    assert_eq!(kinds, ["compose", "exec", "self_invoke", "value_predicate"]);
+    assert_eq!(
+        kinds,
+        [
+            "compose",
+            "exec",
+            "rest_client_invoke",
+            "self_invoke",
+            "value_predicate"
+        ]
+    );
 }
 
 #[test]
@@ -264,13 +271,12 @@ fn engine(profile: &str) -> Option<Engine> {
     Engine::new(agent, None).ok()
 }
 
-/// Returns the kind of a builtin tool that is no REST request, and what the
-/// engine refuses in its config, or `None` for a tool of another kind. `child`
-/// is where its child's profile leads.
+/// Returns the kind of a builtin tool that the engine has, and what it refuses in
+/// the tool's config, or `None` for a tool of another kind.
 fn builtin_fault(
     name: &str,
     builtin: &Builtin,
-    child: Option<&Target>,
+    agent: &Agent,
 ) -> Option<(&'static str, Option<String>)> {
     let config = builtin.config.as_ref().map(|config| &config.value);
     let config = config.map_or(json::Value::Null, json::declared);
@@ -284,8 +290,15 @@ fn builtin_fault(
             Some(("value_predicate", made.err().map(|error| error.to_string())))
         }
         "self_invoke" => {
-            let made = ChildTool::new(name, &config, child);
+            let made = ChildTool::new(name, &config, agent.children.get(name));
             Some(("self_invoke", made.err().map(|error| error.to_string())))
+        }
+        "rest_client_invoke" => {
+            let made = RestTool::new(name, &config, &agent.rest);
+            Some((
+                "rest_client_invoke",
+                made.err().map(|error| error.to_string()),
+            ))
         }
         _ => None,
     }

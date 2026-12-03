@@ -59,7 +59,10 @@ Document {
                                             } @ 25:9-25:59 /tools/0/outcomes/2,
                                         ],
                                         default: Some(
-                                            "ToolFailed" @ 26:19-26:29 /tools/0/outcomes/3/default,
+                                            DefaultOutcome {
+                                                signal: "ToolFailed" @ 26:19-26:29 /tools/0/outcomes/3/default,
+                                                parse: None,
+                                            },
                                         ),
                                     } @ 23:7-26:30 /tools/0/outcomes,
                                 ),

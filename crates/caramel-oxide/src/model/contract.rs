@@ -129,8 +129,17 @@ pub struct Undo {
 pub struct Outcomes {
     /// The rows that map exit codes to signals.
     pub rows: Vec<Located<Outcome>>,
-    /// The signal of every other exit code, from the one `{default: S}` row.
-    pub default: Option<Located<String>>,
+    /// The one `{default: S}` row, which answers every other exit code.
+    pub default: Option<DefaultOutcome>,
+}
+
+/// The default row of an outcome table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DefaultOutcome {
+    /// The signal it raises.
+    pub signal: Located<String>,
+    /// How the output is decoded as the signal's message.
+    pub parse: Option<Located<Parse>>,
 }
 
 /// One row of an outcome table.
@@ -293,14 +302,16 @@ fn outcome_row(reader: &mut Reader, node: &Node, path: &NodePath, table: &mut Ou
             let message = "an outcome row names `exit` or `default`, not both".to_owned();
             reader.refuse(STATEMENT, node.span(), path, message);
         }
-        let Some(default) = reader.text_at(&row, "default", STATEMENT) else {
+        let signal = reader.text_at(&row, "default", STATEMENT);
+        let parse = reader.pick_at(&row, "parse", STATEMENT, &PARSES);
+        let Some(signal) = signal else {
             return;
         };
         if table.default.is_some() {
             let message = "the outcome table has a second default row; it has exactly one";
             reader.refuse(STATEMENT, node.span(), path, message.to_owned());
         } else {
-            table.default = Some(default);
+            table.default = Some(DefaultOutcome { signal, parse });
         }
         return;
     }

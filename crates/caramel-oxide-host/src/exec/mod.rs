@@ -6,10 +6,8 @@
 //!
 //! [`ExecHost::perform`] takes the [`ExecRequest`] the core built and gives
 //! back the [`ExecEnd`] the core decides the step from. `place` says where a
-//! process runs, `find` looks for its program, `program` runs it, and `bounds`
-//! says for how long.
+//! process runs, `find` looks for its program, and `program` runs it.
 
-mod bounds;
 mod find;
 mod place;
 mod program;
@@ -28,7 +26,8 @@ use thiserror::Error;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use bounds::{Bounds, Stopped};
+use crate::bounds::{Bounds, Stopped};
+
 use program::{Captured, Program};
 
 const GIT: &str = "git";

@@ -1,16 +1,17 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! What ends an effect before its program does.
+//! What ends an effect before it has come to its own end.
 
+use std::future::Future;
 use std::time::Duration;
 
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
-/// Why the host ended a program.
+/// Why the host ended an effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Stopped {
+pub(crate) enum Stopped {
     /// The time limit was reached.
     AtLimit,
     /// The command was interrupted.
@@ -19,7 +20,7 @@ pub(super) enum Stopped {
 
 /// The time limit of an effect and the command's interrupt.
 #[derive(Debug)]
-pub(super) struct Bounds<'a> {
+pub(crate) struct Bounds<'a> {
     deadline: Instant,
     interrupt: &'a CancellationToken,
 }
@@ -41,8 +42,17 @@ impl<'a> Bounds<'a> {
         Ok(())
     }
 
+    /// Waits for the end of `work`, unless one of them is reached before it.
+    pub async fn within<T>(&self, work: impl Future<Output = T>) -> Result<T, Stopped> {
+        tokio::select! {
+            biased;
+            stopped = self.reached() => Err(stopped),
+            done = work => Ok(done),
+        }
+    }
+
     /// Waits until one of them is reached.
-    pub async fn reached(&self) -> Stopped {
+    async fn reached(&self) -> Stopped {
         tokio::select! {
             biased;
             () = self.interrupt.cancelled() => Stopped::Interrupted,

@@ -19,7 +19,7 @@ use tokio::net::unix::pipe::Receiver;
 use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout};
 
-use super::bounds::{Bounds, Stopped};
+use crate::bounds::{Bounds, Stopped};
 
 /// How long the output of a program that ended is waited for while another
 /// process holds it. agent-kernel still took the output of one that held it for
@@ -109,11 +109,7 @@ impl Program {
     /// When `bounds` are reached first, or the output is held for too long,
     /// every process of the group has been ended.
     pub async fn end(mut self, input: &[u8], bounds: &Bounds<'_>) -> Result<Ended, Stopped> {
-        let ended = tokio::select! {
-            biased;
-            stopped = bounds.reached() => Err(stopped),
-            ended = self.wait(input) => Ok(ended),
-        };
+        let ended = bounds.within(self.wait(input)).await;
         match &ended {
             Ok(Ended { held: false, .. }) => self.group.release(),
             Ok(_) | Err(_) => self.kill().await,

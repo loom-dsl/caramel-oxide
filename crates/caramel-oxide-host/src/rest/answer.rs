@@ -1,0 +1,138 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! What a server answers: the status, the headers, and the body up to its limit,
+//! decompressed (srd024-the-tool-kinds R5.11).
+
+use std::io::{self, Write};
+
+use caramel_oxide::engine::rest::{RestAnswer, RestEnd, RestRequest};
+use flate2::write::MultiGzDecoder;
+use reqwest::Response;
+use reqwest::header::{CONTENT_ENCODING, CONTENT_LENGTH, HeaderMap};
+use thiserror::Error;
+
+use crate::bounds::{Bounds, Stopped};
+
+use super::{Unanswered, reason};
+
+/// The one compression that is asked for, and undone.
+pub(super) const GZIP: &str = "gzip";
+
+/// Reads the rest of an answer whose headers have come.
+pub(super) async fn read(
+    mut answer: Response,
+    request: &RestRequest,
+    bounds: &Bounds<'_>,
+) -> Result<RestAnswer, Unanswered> {
+    let mut chunk = next(&mut answer, request, bounds).await?;
+    // An answer without a body says what it would have been, and stays so.
+    let compressed = chunk.is_some() && is_compressed(answer.headers());
+    let mut body = Body::new(compressed, request.max_response_bytes);
+    while let Some(bytes) = chunk {
+        body.take(&bytes).map_err(|error| ended(&error))?;
+        chunk = next(&mut answer, request, bounds).await?;
+    }
+    let of_the_body = [CONTENT_ENCODING, CONTENT_LENGTH];
+    let headers = answer.headers().iter();
+    let headers = headers.filter(|(name, _)| !compressed || !of_the_body.contains(name));
+    Ok(RestAnswer {
+        status: answer.status().as_u16(),
+        headers: headers
+            .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes().to_owned()))
+            .collect(),
+        body: body.whole().map_err(|error| ended(&error))?,
+    })
+}
+
+/// Waits for the next bytes of a body, or returns `None` at its end.
+async fn next(
+    answer: &mut Response,
+    request: &RestRequest,
+    bounds: &Bounds<'_>,
+) -> Result<Option<impl AsRef<[u8]> + use<>>, Unanswered> {
+    let reason = match bounds.within(answer.chunk()).await {
+        Ok(Ok(chunk)) => return Ok(chunk),
+        Ok(Err(error)) => reason(&error),
+        Err(Stopped::AtLimit) => format!("no end of the answer within {:?}", request.timeout),
+        Err(Stopped::Interrupted) => return Err(Unanswered::Interrupted),
+    };
+    Err(RestEnd::BrokenAnswer { reason }.into())
+}
+
+fn is_compressed(headers: &HeaderMap) -> bool {
+    let encoding = headers.get(CONTENT_ENCODING);
+    encoding.is_some_and(|encoding| encoding.as_bytes().eq_ignore_ascii_case(GZIP.as_bytes()))
+}
+
+/// Returns the end of a step whose answer has a body that cannot be taken.
+fn ended(error: &io::Error) -> RestEnd {
+    match error.get_ref() {
+        Some(cause) if cause.is::<TooLong>() => RestEnd::TooLong,
+        _ => RestEnd::BrokenAnswer {
+            reason: reason(error),
+        },
+    }
+}
+
+/// A body has more bytes than it may have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("the body is too long")]
+struct TooLong;
+
+/// The bytes of a body, as far as they have come.
+enum Body {
+    Plain(Limited),
+    Gzip(Box<MultiGzDecoder<Limited>>),
+}
+
+impl Body {
+    /// Creates an empty one, which may have `limit` bytes when nothing is
+    /// compressed in it any more.
+    fn new(compressed: bool, limit: usize) -> Self {
+        let bytes = Limited {
+            bytes: Vec::new(),
+            limit,
+        };
+        if compressed {
+            Self::Gzip(Box::new(MultiGzDecoder::new(bytes)))
+        } else {
+            Self::Plain(bytes)
+        }
+    }
+
+    fn take(&mut self, bytes: impl AsRef<[u8]>) -> io::Result<()> {
+        match self {
+            Self::Plain(body) => body.write_all(bytes.as_ref()),
+            Self::Gzip(body) => body.write_all(bytes.as_ref()),
+        }
+    }
+
+    /// Returns it at its end.
+    fn whole(self) -> io::Result<Vec<u8>> {
+        match self {
+            Self::Plain(body) => Ok(body.bytes),
+            Self::Gzip(body) => Ok(body.finish()?.bytes),
+        }
+    }
+}
+
+/// Bytes that take no more than `limit`.
+struct Limited {
+    bytes: Vec<u8>,
+    limit: usize,
+}
+
+impl Write for Limited {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > self.limit - self.bytes.len() {
+            return Err(io::Error::other(TooLong));
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}

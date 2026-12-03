@@ -10,6 +10,7 @@ tools:
   # issue_pop runs the pop profile as a child, and the merge runs after the
   # run, at top level (st035)
   - merge_origin
+  - merge_head
   - merge_request
   - issue_pop
   - git_push

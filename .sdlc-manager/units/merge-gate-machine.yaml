@@ -4,11 +4,11 @@
 # it, entering Origin with the action merge_origin and the label origin, and
 # maps its final states. Passed is reached on the transition after the gates'
 # report, which runs next_action, the first word of whatever follows the
-# gates. It publishes the labels request, caller, issue, closes, branch,
-# control, policy, reviews, documents, facts_input, gate_facts, report_input,
+# gates. It publishes the labels head, request, caller, issue, closes, branch,
+# control, declared, code, policy, reviews, documents, facts_input, gate_facts, report_input,
 # and gate, the report merge-branch and
 # close-delivered read. Its tools are merge-gate.yaml's, control.yaml's
-# read_control, and the GitHub rest unit's github_get_user and
+# read_control, code.yaml's read_code, and the GitHub rest unit's github_get_user and
 # github_get_issue. Nothing it runs merges, pushes, or writes the tracker.
 kind: machine
 schema_version: 1
@@ -22,9 +22,12 @@ purpose: |-
   (GH-153), then the check's corpus audit over each corpus the branch
   changes, gated on the checks its own corpus-charter.yaml names
   (sdlc-manager#331, sdlc-manager#335), and the sign-offs and approval control/policy.yaml
-  requires at the tip, then, on a branch that changes code, the merge
-  checks the policy names, run on the branch merged with origin's default
-  branch in a temporary worktree (sdlc-manager#87). On a branch already
+  requires at the tip, then the checks of what the branch changes, run on
+  the branch merged with origin's default branch in a temporary worktree
+  (sdlc-manager#87): those of each directory control/code.yaml declares that
+  holds or watches a changed path, and the policy's merge_checks for code in
+  no such directory, which is all of it where the file names none
+  (sdlc-manager#353). On a branch already
   merged they pass only while the issue is open, so a re-run finishes a
   partial delivery (GH-20).
 params:
@@ -39,6 +42,7 @@ params:
 initial_state: Origin
 states:
 - {name: Origin, meaning: merge_origin reads the checkout's origin.}
+- {name: Head, meaning: merge_head reads the branch the checkout is on.}
 - {name: Request, meaning: merge_request reads the request.}
 - {name: Caller, meaning: github_get_user reads who is merging.}
 - {name: Issue, meaning: github_get_issue reads the issue.}
@@ -46,6 +50,8 @@ states:
 - {name: Branch, meaning: 'merge_branch_facts reads the branch, the base, and what the branch changes.'}
 - {name: Control, meaning: read_control finds the program's control checkout.}
 - {name: Policy, meaning: merge_policy reads what the control files say of a merge.}
+- {name: Code, meaning: 'read_code reads the directories control/code.yaml declares for the branch''s repository.'}
+- {name: ChangedChecks, meaning: merge_changed_checks keeps the checks of what the branch changes (sdlc-manager#353).}
 - {name: Reviews, meaning: 'merge_reviews reads the branch''s pull request reviews.'}
 - {name: Documents, meaning: 'merge_document_reviewers finds the reviewer of each planning document the branch changes (GH-95).'}
 - {name: FactsInput, meaning: 'merge_facts_input puts what merge_facts reads into one document for its stdin, never its arguments (GH-280).'}
@@ -58,7 +64,7 @@ states:
 - {name: Check, meaning: merge_check runs the backlog check.}
 - {name: CorpusAudit, meaning: merge_corpus_audit runs the corpus audit over each corpus the branch changes.}
 - {name: Approval, meaning: merge_approved refuses a missing or stale sign-off or approval.}
-- {name: CodeAsked, meaning: merge_checks_wanted asks whether the policy's merge checks run.}
+- {name: CodeAsked, meaning: merge_checks_wanted asks whether any merge check runs.}
 - {name: Checks, meaning: merge_code_checks runs them on the branch merged with the default branch.}
 - {name: Explain, meaning: merge_why prints why a gate refused.}
 - {name: ReportInput, meaning: 'merge_report_input puts what merge_gate_report reads into one document for its stdin, never its arguments (GH-280).'}
@@ -87,6 +93,8 @@ terminal_states:
 signals:
 - {name: OriginRead, trigger: git read the checkout's origin.}
 - {name: NoOrigin, trigger: The run is in no checkout with an origin.}
+- {name: HeadRead, trigger: git read the branch the checkout is on.}
+- {name: NoHead, trigger: The checkout is on no branch.}
 - {name: RequestRead, trigger: The request is well formed.}
 - {name: RequestRefused, trigger: The request is not.}
 - {name: GitHubRead, trigger: GitHub answered the read.}
@@ -103,6 +111,9 @@ signals:
 - {name: ControlRefused, trigger: 'A control file is Markdown, or the control checkout is not there.'}
 - {name: PolicyRead, trigger: What the control files say of a merge is read.}
 - {name: PolicyRefused, trigger: A control file does not read.}
+- {name: CodeRead, trigger: 'The repository''s declared directories and their commands are read, none where control/code.yaml names none.'}
+- {name: CodeRefused, trigger: 'control/code.yaml does not read, or declares what no gate can run.'}
+- {name: ChecksChosen, trigger: The checks of what the branch changes are chosen.}
 - {name: ReviewsRead, trigger: The reviews are read.}
 - {name: DocumentsRead, trigger: 'The changed planning documents and their reviewers are read.'}
 - {name: ReviewsUnread, trigger: GitHub did not answer.}
@@ -122,17 +133,20 @@ signals:
 - {name: ToolFailed, trigger: 'The backlog check or the corpus audit found something to fix, or could not run.'}
 - {name: Approved, trigger: Every sign-off and approval is given at the tip.}
 - {name: NotApproved, trigger: One is missing or stale.}
-- {name: CodeChanged, trigger: The branch changes code the policy names merge checks for.}
-- {name: NoCodeChecks, trigger: 'It does not, or the policy names none.'}
+- {name: CodeChanged, trigger: The branch changes something a merge check covers.}
+- {name: NoCodeChecks, trigger: 'It does not, or no check is declared.'}
 - {name: ChecksPassed, trigger: Every merge check passed on the trial merge.}
 - {name: ChecksFailed, trigger: 'The trial merge does not apply, or a check failed.'}
 - {name: Explained, trigger: The reason is printed.}
 - {name: GateReported, trigger: The report is written.}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Origin, signal: OriginRead, next: Request, action: merge_request, label: request}
-- {state: Origin, signal: NoOrigin, next: Request, action: merge_request, label: request}
+- {state: Origin, signal: OriginRead, next: Head, action: merge_head, label: head}
+- {state: Origin, signal: NoOrigin, next: Head, action: merge_head, label: head}
 - {state: Origin, signal: CommandError, next: Failed}
+- {state: Head, signal: HeadRead, next: Request, action: merge_request, label: request}
+- {state: Head, signal: NoHead, next: Request, action: merge_request, label: request}
+- {state: Head, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRead, next: Caller, action: github_get_user, label: caller}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
@@ -155,12 +169,17 @@ transitions:
 - {state: Branch, signal: BranchRead, next: Control, action: read_control, label: control}
 - {state: Branch, signal: BranchRefused, next: Refused}
 - {state: Branch, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Policy, action: merge_policy, label: policy}
+- {state: Control, signal: ControlRead, next: Policy, action: merge_policy, label: declared}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
-- {state: Policy, signal: PolicyRead, next: Reviews, action: merge_reviews, label: reviews}
+- {state: Policy, signal: PolicyRead, next: Code, action: read_code, label: code}
 - {state: Policy, signal: PolicyRefused, next: Refused}
 - {state: Policy, signal: CommandError, next: Failed}
+- {state: Code, signal: CodeRead, next: ChangedChecks, action: merge_changed_checks, label: policy}
+- {state: Code, signal: CodeRefused, next: Refused}
+- {state: Code, signal: CommandError, next: Failed}
+- {state: ChangedChecks, signal: ChecksChosen, next: Reviews, action: merge_reviews, label: reviews}
+- {state: ChangedChecks, signal: CommandError, next: Failed}
 - {state: Reviews, signal: ReviewsRead, next: Documents, action: merge_document_reviewers, label: documents}
 - {state: Documents, signal: DocumentsRead, next: FactsInput, action: merge_facts_input, label: facts_input}
 - {state: FactsInput, signal: Composed, next: Facts, action: merge_facts, label: gate_facts, summary: true}

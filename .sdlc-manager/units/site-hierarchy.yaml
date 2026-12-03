@@ -28,7 +28,7 @@ tools:
         exec 2> "$work/log"
         refuse() { echo "$*"; : > "$work/log"; exit 1; }
         export LC_ALL=C
-        dir=$1 src=$2 lib=$3
+        dir=$1 src=$2 lib=$3 checkout=$4
         facts=$dir/site/timeline/facts.json
         [ -f "$facts" ] || refuse "$dir holds no timeline facts; run the site's timeline word first"
         top=$(cat "$src/top")
@@ -41,7 +41,7 @@ tools:
           c=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2> /dev/null || echo "")
           if [ -n "$c" ] && [ "$(basename "$c")" = .git ]; then dirname "$c"; else echo "$1"; fi
         }
-        reports=$(cd "$dir" && pwd -P)
+        reports=$(cd "$checkout" && pwd -P)
         { echo "$top"; jq -r '.dir' "$src/siblings"; } > "$work/candidates"
         : > "$work/repos"
         seen_reports=false
@@ -82,9 +82,10 @@ tools:
         jq -n -c --arg stage "$stage" '{stage: $stage, ops: [{tree: "hierarchy"}, {folder: "sprints"}, {tree: "scrums"}, {tree: "people"}, {folder: "epics"}, {folder: "stories"}, {write: "site/_sidebar.md"}, {folder: "data/hierarchy"}]}'
       - site-hierarchy
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: src, positional: true, position: 2, source: $from(sources).dir}
       - {field: lib, positional: true, position: 3, source: $from(site).lib}
+      - {field: reports, positional: true, position: 4, source: $from(site).dir}
     visibility: internal
     category: word
     description: "Stage the hierarchy's pages (srd048 R8, GH-126, GH-127, GH-139, GH-2781, GH-2895): a page per theme, initiative, epic, feature, and story under site/hierarchy/ linking its parent, its children, the Sprint Goals and issues that serve it, its requirements, its components, and its source; the plan as boards; a page per sprint, per scrum, and per person; every epic and story on a filterable list; the navigator over them and the program's repositories; and the nodes as JSON, all drawn from the timeline facts. site_publish writes them."

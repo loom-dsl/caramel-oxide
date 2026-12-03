@@ -48,7 +48,7 @@ tools:
         jq -n -c --arg stage "$stage" '{stage: $stage, ops: [{folder: "timeline/gantt"}]}'
       - site-gantt
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: lib, positional: true, position: 2, source: $from(site).lib}
     visibility: internal
     category: word
@@ -101,7 +101,7 @@ tools:
         jq -n -c --arg stage "$stage" '{stage: $stage, ops: [{tree: "architecture"}]}'
       - site-architecture
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: lib, positional: true, position: 2, source: $from(site).lib}
     visibility: internal
     category: word
@@ -153,7 +153,7 @@ tools:
         jq -n -c --arg stage "$stage" '{stage: $stage, ops: [{tree: "backlog"}]}'
       - site-backlog
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: lib, positional: true, position: 2, source: $from(site).lib}
     visibility: internal
     category: word
@@ -223,7 +223,7 @@ tools:
         jq -n -c --arg stage "$stage" '{stage: $stage, ops: [{write: "site/overview.md"}]}'
       - site-overview
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: src, positional: true, position: 2, source: $from(sources).dir}
       - {field: lib, positional: true, position: 3, source: $from(site).lib}
     visibility: internal

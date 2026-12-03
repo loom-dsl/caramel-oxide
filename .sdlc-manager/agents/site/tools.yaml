@@ -20,6 +20,7 @@ tools:
   - site_architecture
   - site_backlog
   - site_overview
+  - site_report
   - reports_request
   - read_control
   - reports_weeks

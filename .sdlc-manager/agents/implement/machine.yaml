@@ -18,12 +18,13 @@ purpose: |-
   Once the run ends in Done, finish with the merge profile, run from the
   issue's worktree as its own top-level run with the same request (st035),
   with no check or backlog-check run by hand first: merge's gate runs them
-  where they apply (GH-236). Where control/policy.yaml names this
-  repository under admission.merge_checks, the gate runs those checks on
-  the branch merged with the default branch, so build and run only the
-  tests the change touches, and do not rerun the suite or the audit by hand
-  before the merge (GH-248). Where it names none, run the repository's
-  tests before the merge, as before:
+  where they apply (GH-236). The gate runs the checks control/code.yaml
+  declares for the directories the branch changes, and
+  admission.merge_checks of control/policy.yaml for code in none, on the
+  branch merged with the default branch, so build and run only the tests
+  the change touches, and do not rerun the suite or the audit by hand
+  before the merge (GH-248, sdlc-manager#353). Where neither covers this
+  repository, run its tests before the merge:
 
       agent-kernel --profile .sdlc-manager/agents/merge/profile.yaml --core-root .sdlc-manager/agent-core --directory . --request request.json
 
@@ -59,8 +60,8 @@ invariants:
 - File edits trigger a re-read nudge to prevent stale context
 - The done tool hands control back to the machine, which pushes; the merge runs after, at top level
 lifecycle: |-
-  1. Idle → Origin → Request (Seed): merge_origin and merge_request read the
-     request as the merge reads it
+  1. Idle → Origin → Head → Request (Seed): merge_origin, merge_head, and
+     merge_request read the request as the merge reads it
   2. Request → Pop (RequestRead): the pop profile takes the issue, reusing the
      branch and the worktree the run started in
   3. Pop → Work (ToolDone): the model builds the change in the worktree
@@ -82,6 +83,8 @@ states:
   meaning: Initial state before the issue is taken.
 - name: Origin
   meaning: merge_origin reads the checkout's origin.
+- name: Head
+  meaning: merge_head reads the branch the checkout is on.
 - name: Request
   meaning: merge_request reads the request.
 - name: Pop
@@ -145,6 +148,10 @@ signals:
   trigger: git read the checkout's origin.
 - name: NoOrigin
   trigger: The run is in no checkout with an origin.
+- name: HeadRead
+  trigger: git read the branch the checkout is on.
+- name: NoHead
+  trigger: The checkout is on no branch.
 - name: RequestRead
   trigger: The request is well formed.
 - name: RequestRefused
@@ -169,15 +176,28 @@ transitions:
   label: origin
 - state: Origin
   signal: OriginRead
-  next: Request
-  action: merge_request
-  label: request
+  next: Head
+  action: merge_head
+  label: head
 - state: Origin
   signal: NoOrigin
+  next: Head
+  action: merge_head
+  label: head
+- state: Origin
+  signal: CommandError
+  next: Failed
+- state: Head
+  signal: HeadRead
   next: Request
   action: merge_request
   label: request
-- state: Origin
+- state: Head
+  signal: NoHead
+  next: Request
+  action: merge_request
+  label: request
+- state: Head
   signal: CommandError
   next: Failed
 - state: Request

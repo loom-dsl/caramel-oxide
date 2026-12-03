@@ -117,10 +117,20 @@ tools:
         fi
         [ -f "$system/control/trackers.yaml" ] || [ -f "$system/control/trackers.md" ] || refuse "control $system holds no control/trackers.yaml; name the checkout of the program's system repository"
         [ -f "$system/control/trackers.yaml" ] || refuse "$system/control/trackers.md is Markdown; convert it to control/trackers.yaml with mage convert"
-        jq -n -c --arg dir "$reports" --arg system "$system" --arg today "$today" --arg version "$version" --arg web_base "$web_base" \
+        # Where the words read the site's earlier pages and write their own: the
+        # reports checkout, and in a dry run a copy of its site/, so each word
+        # reads what the ones before it drew and the checkout keeps its pages
+        # (GH-387). site_report removes the copy.
+        drawn=$reports
+        if [ "$dry_run" = true ]; then
+          drawn=$(mktemp -d)/site-dry-run
+          mkdir "$drawn"
+          [ ! -d "$reports/site" ] || cp -R "$reports/site" "$drawn/site"
+        fi
+        jq -n -c --arg dir "$reports" --arg drawn "$drawn" --arg system "$system" --arg today "$today" --arg version "$version" --arg web_base "$web_base" \
           --arg decrypted "$decrypted" --arg cache "$cache" --arg dry_run "$dry_run" --arg lib "$lib" \
           --arg ref "$ref" \
-          '{dir: $dir, system: $system, today: $today, version: $version, web_base: $web_base, decrypted: $decrypted, cache: $cache, dry_run: $dry_run, lib: $lib, ref: $ref}'
+          '{dir: $dir, drawn: $drawn, system: $system, today: $today, version: $version, web_base: $web_base, decrypted: $decrypted, cache: $cache, dry_run: $dry_run, lib: $lib, ref: $ref}'
       - site-request
     argv:
       - {field: dir, positional: true, position: 1, source: $from(params).dir, optional: true, default: "-"}
@@ -134,7 +144,7 @@ tools:
       - {field: ref, positional: true, position: 9, source: $from(params).ref, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the site's request (srd048): the reports checkout (dir, else the settings' reports, else the run's checkout), the system checkout (the request's control at its ref, else the settings' control and control_ref, else the one beside it holding control/trackers.yaml, as read_control finds it; GH-284), the day the site is drawn on, the stamp's version, the forge's web base, the site cache, whether an encrypted corpus may be copied, and the release's site library, refusing a checkout that is not there."
+    description: "Read the site's request (srd048): the reports checkout (dir, else the settings' reports, else the run's checkout), the system checkout (the request's control at its ref, else the settings' control and control_ref, else the one beside it holding control/trackers.yaml, as read_control finds it; GH-284), the day the site is drawn on, the stamp's version, the forge's web base, the site cache, whether an encrypted corpus may be copied, and the release's site library, refusing a checkout that is not there. The words draw in the reports checkout, and in a dry run in a copy of its site/ (GH-387)."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteInput>
       emits:
@@ -146,11 +156,11 @@ tools:
       - {exit: 1, signal: RequestRefused}
       - {default: CommandError}
     output:
-      description: "The request: dir, system, today, version, web_base, decrypted, cache, dry_run, lib, and ref, each a string."
+      description: "The request: dir, drawn, system, today, version, web_base, decrypted, cache, dry_run, lib, and ref, each a string."
     side_effects:
-      - {kind: none, target: filesystem, description: Reads the settings and finds the checkouts; nothing is written.}
-    reversibility: {classification: reversible}
-    undo: {strategy: noop, description: A read changes nothing.}
+      - {kind: filesystem_write, target: temporary directory, description: 'Reads the settings and finds the checkouts; a dry run copies the reports checkout''s site/ into a temporary directory site_report removes.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: No checkout changes.}
     errors:
       - {signal: RequestRefused, condition: 'the reports checkout or the system checkout is not there, several siblings hold control/trackers, the release has no site library, or today is no day', message_shape: '<the reason and its fix>', state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: 'sh, git, yq, or jq cannot run', message_shape: 'site_request: <error>', state_after_failure: nothing was read or written}
@@ -170,6 +180,8 @@ tools:
         dir=$1
         version=$2
         dry_run=$3
+        reports=$4
+        src=$5
         cat > "$work/render.json"
         stage=$(jq -r '.stage // ""' "$work/render.json")
         : > "$work/pages"
@@ -243,7 +255,6 @@ tools:
           fi
           if [ $# -ge 3 ] && [ -n "$2" ]; then action=$2 reason=$3; fi
           page "$rel" "$action" "$reason"
-          [ "$dry_run" = true ] && return
           mkdir -p "$(dirname "$path")"
           if commented "$rel"; then
             { cat "$work/text"; echo "<!-- sdlc-manager site version=$version sha256=$(sha < "$work/text") -->"; } > "$path"
@@ -271,10 +282,8 @@ tools:
               page "$rel" kept "edited by hand; the site keeps it though it no longer generates it"
             else
               page "$rel" removed "no longer generated"
-              if [ "$dry_run" != true ]; then
-                rm -f "$dir/$rel"
-                commented "$rel" || manifest_set "$(dirname "$dir/$rel")" "$(basename "$rel")" ""
-              fi
+              rm -f "$dir/$rel"
+              commented "$rel" || manifest_set "$(dirname "$dir/$rel")" "$(basename "$rel")" ""
             fi
           done < "$work/there"
         }
@@ -297,19 +306,24 @@ tools:
           esac
         done < "$work/ops"
         [ -z "$stage" ] || rm -rf "$stage"
-        jq -s -c --arg dir "$dir" --arg dry_run "$dry_run" --slurpfile render "$work/render.json" '
+        jq -s -c --arg dir "$reports" --arg dry_run "$dry_run" --slurpfile render "$work/render.json" '
           ($render[0].notes // [] | reduce .[] as $n ([]; if index([$n]) then . else . + [$n] end)) as $notes
-          | {dir: $dir, pages: .} + (if ($notes | length) > 0 then {notes: $notes} else {} end) + {dry_run: ($dry_run == "true")}' "$work/pages"
+          | {dir: $dir, pages: .} + (if ($notes | length) > 0 then {notes: $notes} else {} end) + {dry_run: ($dry_run == "true")}' "$work/pages" > "$work/report"
+        # site_report makes the run's report of every word's.
+        [ "$src" = - ] || cat "$work/report" >> "$src/reports"
+        cat "$work/report"
       - site-publish
     stdin_source: $from(render).$
     stdin_max_bytes: 1048576
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: version, positional: true, position: 2, source: $from(site).version}
       - {field: dry_run, positional: true, position: 3, source: $from(site).dry_run}
+      - {field: reports, positional: true, position: 4, source: $from(site).dir}
+      - {field: src, positional: true, position: 5, source: $from(sources).dir, optional: true, default: "-"}
     visibility: internal
     category: boundary
-    description: "Write a site word's rendered pages into the reports checkout's site/ (srd048 R2.1, R2.2): each Markdown or HTML page closed with the stamp naming the version and its checksum, each JSON fact's stamp in its folder's .stamps; a page the site wrote and no one edited replaced, or restamped alone when its text is the same and its stamp names another version, a page with no stamp or an edited one kept with the reason, and a page the word no longer writes removed from its folder."
+    description: "Write a site word's rendered pages into the reports checkout's site/ (srd048 R2.1, R2.2): each Markdown or HTML page closed with the stamp naming the version and its checksum, each JSON fact's stamp in its folder's .stamps; a page the site wrote and no one edited replaced, or restamped alone when its text is the same and its stamp names another version, a page with no stamp or an edited one kept with the reason, and a page the word no longer writes removed from its folder. In a dry run it writes the copy site_request made and not the checkout (GH-387)."
     signature:
       input: builtin.Message<sdlc-manager-site-types.SiteInput>
       emits:
@@ -323,7 +337,7 @@ tools:
     side_effects:
       - kind: filesystem_write
         target: repository
-        description: Writes and removes stamped pages under site/ in the reports checkout; nothing is committed.
+        description: Writes and removes stamped pages under site/ in the reports checkout, or in a dry run's copy of it; nothing is committed.
     reversibility:
       classification: irreversible
       requires_confirmation: false
@@ -347,7 +361,6 @@ tools:
         export LC_ALL=C
         dir=$1
         lib=$2
-        dry_run=$3
         stage=$(mktemp -d)
         sha() { if command -v sha256sum > /dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
         op() { printf '%s\n' "$1" >> "$work/ops"; }
@@ -371,12 +384,13 @@ tools:
         # the first run replaces it (GH-107).
         if [ -f "$dir/site/index.md" ] && cmp -s "$dir/site/index.md" "$work/stub"; then
           op '{"page": {"path": "site/index.md", "action": "refreshed", "reason": "replaces the placeholder reports init laid down"}}'
-          [ "$dry_run" = true ] || cp "$work/index" "$dir/site/index.md"
+          cp "$work/index" "$dir/site/index.md"
         elif [ -f "$dir/site/index.md" ]; then
           op '{"page": {"path": "site/index.md", "action": "kept", "reason": "the index is the program'"'"'s once written"}}'
         else
           op '{"page": {"path": "site/index.md", "action": "created"}}'
-          [ "$dry_run" = true ] || { mkdir -p "$dir/site"; cp "$work/index" "$dir/site/index.md"; }
+          mkdir -p "$dir/site"
+          cp "$work/index" "$dir/site/index.md"
         fi
         # The app shell, a generated page; one an earlier release wrote once,
         # unstamped, is taken back so it refreshes from now on (GH-127).
@@ -387,12 +401,10 @@ tools:
           case $(sha < "$dir/site/index.html") in
             3784317c5b50cc7be07cb01714d46c463e96b4b81bda56499ebd0343f068a36e|8b043aee9b2a5cf1ef9c3220d35a22ca4bfabdc96e7cc132a8dff19b5f9e4cbb)
               taken=true
-              [ "$dry_run" = true ] || rm -f "$dir/site/index.html" ;;
+              rm -f "$dir/site/index.html" ;;
           esac
         fi
-        if [ "$taken" = true ] && [ "$dry_run" = true ]; then
-          op '{"page": {"path": "site/index.html", "action": "refreshed", "reason": "takes back the shell an earlier release wrote once, so it refreshes from now on"}}'
-        elif [ "$taken" = true ]; then
+        if [ "$taken" = true ]; then
           op '{"write": "site/index.html", "action": "refreshed", "reason": "takes back the shell an earlier release wrote once, so it refreshes from now on"}'
         else
           op '{"write": "site/index.html"}'
@@ -414,9 +426,8 @@ tools:
         jq -s -c --arg stage "$stage" '{stage: $stage, ops: .}' "$work/ops"
       - site-scaffold
     argv:
-      - {field: dir, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 1, source: $from(site).drawn}
       - {field: lib, positional: true, position: 2, source: $from(site).lib}
-      - {field: dry_run, positional: true, position: 3, source: $from(site).dry_run}
     visibility: internal
     category: word
     description: "Lay down the site in the reports checkout (srd048 R1.2): the index when missing or when it is reports init's placeholder, the app shell as a generated page, taking back a shell an earlier release wrote once, the overview's placeholder until its word runs, and a page for each generated folder its word has not written yet. site_publish writes what it stages."
@@ -442,3 +453,65 @@ tools:
       description: The index is the program's to edit; the rest is regenerated on every run.
     errors:
       - {signal: CommandError, condition: 'the index cannot be written, or sh or jq cannot run', message_shape: 'site_scaffold: <error>', state_after_failure: nothing past the index is written}
+
+  - name: site_report
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ] && [ -s "$work/log" ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C
+        reports=$1
+        drawn=$2
+        src=$3
+        # A page two words wrote, as the scaffold's placeholder and the word
+        # that fills it do, is what the run did to it: created, where the first
+        # created it. Most pages are as they were, so those are counted.
+        jq -s -c '
+          (reduce .[].pages[] as $p ({order: [], by: {}};
+             .by[$p.path] as $was
+             | (if $was == null then .order += [$p.path] else . end)
+             | .by[$p.path] = (if $was == null then $p
+                 elif $was.action == "created" or ($p.action | IN("unchanged", "restamped")) then $was
+                 else $p end))
+           | . as $r | [$r.order[] | $r.by[.]]) as $pages
+          | [$pages[] | select(.action | IN("unchanged", "restamped") | not)] as $named
+          | (reduce .[].notes[]? as $n ([]; if index([$n]) then . else . + [$n] end)) as $notes
+          | {dir: .[0].dir,
+             actions: ($pages | group_by(.action) | map({key: .[0].action, value: length}) | from_entries),
+             pages: $named}
+            + (if ($notes | length) > 0 then {notes: $notes} else {} end) + {dry_run: .[0].dry_run}' "$src/reports" > "$work/report"
+        # The run is over: the sources it read, and a dry run's copy of the
+        # site, go.
+        rm -rf "$src"
+        if [ "$drawn" != "$reports" ] && [ "$(basename "$drawn")" = site-dry-run ]; then rm -rf "$(dirname "$drawn")"; fi
+        cat "$work/report"
+      - site-report
+    argv:
+      - {field: reports, positional: true, position: 1, source: $from(site).dir}
+      - {field: dir, positional: true, position: 2, source: $from(site).drawn}
+      - {field: src, positional: true, position: 3, source: $from(sources).dir}
+    visibility: internal
+    category: word
+    description: "Make the run's report of every word's (GH-387): how many pages were created, refreshed, restamped, unchanged, removed, and kept, each page that is not as it was with its action and reason, and what the words could not read; then remove the run's temporary directories, the sources and a dry run's copy of the site."
+    signature:
+      input: builtin.Message<sdlc-manager-site-types.SiteInput>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ToolDone}
+      - {default: CommandError}
+    output:
+      description: "The run's JSON: the reports checkout, the pages by action, each page created, refreshed, removed, or kept, what the words could not read, and whether it was a dry run."
+    side_effects:
+      - {kind: filesystem_write, target: temporary directory, description: 'Removes the sources and a dry run''s copy of the site.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The next run makes its own.}
+    errors:
+      - {signal: CommandError, condition: 'sh or jq cannot run, or no word reported', message_shape: 'site_report: <error>', state_after_failure: the pages are written and the temporary directories stay}

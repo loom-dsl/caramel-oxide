@@ -227,6 +227,11 @@ impl<'s> Types<'s> {
         }
     }
 
+    /// Returns the schema a declared type without parameters has.
+    pub(super) fn schema(&self, name: &str) -> Option<&'s Schema> {
+        self.declared.get(name).copied()
+    }
+
     /// Returns the shape a decided type names.
     pub(crate) fn named(&self, reference: &TypeRef) -> Option<&'s Shape> {
         self.follow(reference, 0)

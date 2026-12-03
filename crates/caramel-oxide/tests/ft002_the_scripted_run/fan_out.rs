@@ -87,7 +87,7 @@ fn a_loop_enters_its_own_next_state_unless_it_joins_at_once() {
     for (items, script, path) in [
         ("l", vec![list(0)], none),
         ("l", vec![list(1), exit("item", 0, "")], one),
-        ("m", vec![list(1)], unread),
+        ("o", vec![list(1)], unread),
     ] {
         let each = format!(
             "next: S2, label: each, action: item, for_each: {{items: $from(l).{items}, as: it, \

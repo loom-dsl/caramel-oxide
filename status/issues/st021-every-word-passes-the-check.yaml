@@ -8,4 +8,5 @@ issues:
     title: caramel check accepts every word of the vendored sdlc-manager release
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

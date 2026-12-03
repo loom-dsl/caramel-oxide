@@ -97,6 +97,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 21:5-21:76 /transitions/0,
                 Transition {
                     state: "Working" @ 22:13-22:20 /transitions/1/state,
@@ -108,6 +109,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 22:5-22:49 /transitions/1,
                 Transition {
                     state: "Working" @ 23:13-23:20 /transitions/2/state,
@@ -119,6 +121,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 23:5-23:57 /transitions/2,
             ],
             summary_signal: None,
@@ -139,6 +142,7 @@ Document {
             on_failure: None,
             compose: [],
             references: [],
+            other: [],
         },
     ),
 }

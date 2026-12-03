@@ -230,6 +230,12 @@ impl Finding {
         &self.message
     }
 
+    /// Returns what a consumer identifies the finding by: its statement and
+    /// where it points, never its message (srd018-the-verdict R2.5).
+    pub(crate) fn identity(&self) -> (Statement, &str, Span, &NodePath) {
+        (self.statement, &self.file, self.span, &self.node)
+    }
+
     /// Returns the keys R3.3 sorts by, before the message.
     fn order_key(&self) -> (&str, [usize; 4], &str, &NodePath) {
         let (start, end) = (self.span.start(), self.span.end());

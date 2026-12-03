@@ -14,7 +14,7 @@ use crate::finding::{NodePath, Statement};
 use crate::syntax::{Content, Node};
 
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, plain, plain_integer, prose_at, value};
+use super::read::{Fields, Reader, plain, plain_integer, prose_at};
 
 /// The classifications a tool's reversibility takes (R-TOOL-007).
 const CLASSIFICATIONS: [(&str, Classification); 3] = [
@@ -22,6 +22,10 @@ const CLASSIFICATIONS: [(&str, Classification); 3] = [
     ("compensatable", Classification::Compensatable),
     ("irreversible", Classification::Irreversible),
 ];
+
+/// The keyname of `reversibility` that says an effect waits for a
+/// confirmation.
+pub(super) const CONFIRMATION: &str = "requires_confirmation";
 
 /// The undo strategies the engine runs for an irreversible tool.
 const IRREVERSIBLE_STRATEGIES: [&str; 2] = ["irreversible", "noop"];
@@ -173,7 +177,7 @@ pub(super) fn side_effects(
             state: reader.text_at(&entry, "state", statement),
             description: prose_at(&entry, "description"),
         };
-        effects.push(Located::new(effect, item.span(), path));
+        effects.push(reader.located(item, &path, effect));
     }
     effects
 }
@@ -220,15 +224,11 @@ pub(super) fn undo(
     }
     let undo = Undo {
         strategy,
-        captures: entry
-            .get("captures")
-            .map(|field| value(field.value, &field.path)),
-        requires: entry
-            .get("requires")
-            .map(|field| value(field.value, &field.path)),
+        captures: entry.written_at("captures"),
+        requires: entry.written_at("requires"),
         description: prose_at(&entry, "description"),
     };
-    Some(Located::new(undo, field.value.span(), field.path))
+    Some(field.located(undo))
 }
 
 /// Says why the engine does not run `strategy` for the tool, if it does not.
@@ -280,7 +280,7 @@ pub(super) fn outcomes(reader: &mut Reader, tool: &Fields<'_>) -> Option<Located
             message.to_owned(),
         );
     }
-    Some(Located::new(table, field.value.span(), field.path))
+    Some(field.located(table))
 }
 
 fn outcome_row(reader: &mut Reader, node: &Node, path: &NodePath, table: &mut Outcomes) {
@@ -315,9 +315,7 @@ fn outcome_row(reader: &mut Reader, node: &Node, path: &NodePath, table: &mut Ou
             signal,
             parse,
         };
-        table
-            .rows
-            .push(Located::new(outcome, node.span(), path.clone()));
+        table.rows.push(reader.located(node, path, outcome));
     }
 }
 
@@ -328,11 +326,11 @@ fn exit_codes(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Locat
         Content::Sequence(_) => None,
         _ => exit_code(node).map(|code| vec![code]),
     };
-    if codes.is_none() {
+    if codes.is_none() && !reader.is_open(node) {
         let message = "`exit` is an exit code from 0 to 255, or a sequence of them".to_owned();
         reader.refuse(Statement::Tool009, node.span(), path, message);
     }
-    codes.map(|codes| Located::new(codes, node.span(), path.clone()))
+    codes.map(|codes| reader.located(node, path, codes))
 }
 
 fn exit_code(node: &Node) -> Option<u8> {

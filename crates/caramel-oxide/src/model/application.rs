@@ -17,7 +17,7 @@ use crate::finding::{NodePath, Statement};
 use crate::syntax::Node;
 
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, prose_at, value};
+use super::read::{Fields, Reader, prose_at};
 use super::transport::{NETWORK, Transport, rate_limit};
 
 /// The words a channel's `pattern` takes (R-APP-015).
@@ -135,7 +135,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Application {
         let why = "it is the older spelling of `services`, and a specification declares one";
         reader.forbid(fields, "roots", STATEMENT, why);
     }
-    let governance = |key: &str| fields.get(key).map(|field| value(field.value, &field.path));
+    let governance = |key: &str| fields.written_at(key);
     Application {
         name: reader.required_text(fields, "application", STATEMENT, "an application-profile"),
         channels: channels(reader, fields),
@@ -158,16 +158,16 @@ fn channels(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Channel>> {
     };
     let mut channels = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        channels.extend(channel(reader, item, field.path.index(index)));
+        channels.extend(channel(reader, item, &field.path.index(index)));
     }
     channels
 }
 
 /// Reads one channel: a lowercase-kebab `id`, a non-empty `schema`
 /// (R-APP-002), and its pattern and attributes (R-APP-015, R-APP-010).
-fn channel(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Channel>> {
+fn channel(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Channel>> {
     const STATEMENT: Statement = Statement::App002;
-    let entry = reader.fields(node, &path, STATEMENT, "a channel")?;
+    let entry = reader.fields(node, path, STATEMENT, "a channel")?;
     reader.require(&entry, "id", STATEMENT, "a channel");
     let id = reader.kebab_at(&entry, "id", STATEMENT);
     let schema = reader.required_text(&entry, "schema", STATEMENT, "a channel");
@@ -191,7 +191,7 @@ fn channel(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<C
         schema,
         id: id?,
     };
-    Some(Located::new(channel, node.span(), path))
+    Some(reader.located(node, path, channel))
 }
 
 /// Reads `services`, or its older spelling `roots` (R-APP-001).
@@ -211,17 +211,17 @@ fn services(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Service>> {
     };
     let mut services = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        services.extend(service(reader, item, field.path.index(index)));
+        services.extend(service(reader, item, &field.path.index(index)));
     }
     services
 }
 
 /// Reads one agent service, which carries `id`, `ownership`, and `source`
 /// (R-APP-001).
-fn service(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Service>> {
+fn service(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Service>> {
     const STATEMENT: Statement = Statement::App001;
     let what = "a services entry";
-    let entry = reader.fields(node, &path, STATEMENT, what)?;
+    let entry = reader.fields(node, path, STATEMENT, what)?;
     let id = reader.required_text(&entry, "id", STATEMENT, what);
     let service = Service {
         ownership: reader.required_text(&entry, "ownership", STATEMENT, what),
@@ -234,7 +234,7 @@ fn service(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<S
         runtime_path: prose_at(&entry, "runtime_path"),
         id: id?,
     };
-    Some(Located::new(service, node.span(), path))
+    Some(reader.located(node, path, service))
 }
 
 /// Reads `instances`: an integer `min` of at least 0 and `max` of at least 1,
@@ -262,7 +262,7 @@ fn instances(reader: &mut Reader, entry: &Fields<'_>) -> Option<Located<Instance
         }
     }
     let instances = Instances { min, max };
-    Some(Located::new(instances, field.value.span(), field.path))
+    Some(field.located(instances))
 }
 
 #[cfg(test)]

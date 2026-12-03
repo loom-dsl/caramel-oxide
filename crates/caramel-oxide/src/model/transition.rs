@@ -17,10 +17,24 @@ use crate::finding::{NodePath, Statement};
 use crate::syntax::{Content, Node};
 
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, plain, value};
+use super::parameter::{filled, is_open};
+use super::read::{Fields, Reader, plain};
 
 /// What a transition's `action` writes to let the model choose the tool.
 const CHOSEN_TOOL: &str = "$tool";
+
+/// The keynames a transition is read for; every other is kept as written.
+const KEYS: [&str; 9] = [
+    "state",
+    "signal",
+    "next",
+    "action",
+    "label",
+    "summary",
+    "report_output",
+    "for_each",
+    "expect",
+];
 
 /// How a selector opens.
 const SELECTOR: &str = "$from(";
@@ -83,6 +97,9 @@ pub struct Transition {
     pub for_each: Option<Located<ForEach>>,
     /// What its result is held to beyond its type.
     pub expect: Option<Located<Expect>>,
+    /// Every other keyname the transition carries, such as `metric_labels`,
+    /// as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// What a transition runs.
@@ -272,7 +289,7 @@ pub(super) fn transitions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Locat
     };
     let mut transitions = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        transitions.extend(transition(reader, item, field.path.index(index)));
+        transitions.extend(transition(reader, item, &field.path.index(index)));
     }
     transitions
 }
@@ -283,28 +300,30 @@ pub(super) fn action_at(reader: &mut Reader, fields: &Fields<'_>) -> Option<Loca
     let action = if text.value == CHOSEN_TOOL {
         Action::Chosen
     } else {
-        Action::Tool(text.value)
+        Action::Tool(text.value.clone())
     };
-    Some(Located::new(action, text.span, text.node))
+    Some(text.with(action))
 }
 
 /// Reads `label`, a non-empty address with no dot, parenthesis, or white
-/// space (R-MACH-011).
+/// space (R-MACH-011). A template's label may reference a parameter
+/// (R-MACH-008), which is judged where the template is composed; what stands
+/// around the reference is judged here.
 pub(super) fn label_at(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<String>> {
     let label = reader.text_at(fields, "label", Statement::Mach011)?;
-    if !is_label(&label.value) {
+    if !is_label(&filled(&label.value)) {
         let message = format!(
             "the label `{}` holds a dot, a parenthesis, or white space, so no selector can address it",
             label.value
         );
-        reader.refuse(Statement::Mach011, label.span, &label.node, message);
+        reader.refuse_outright(Statement::Mach011, label.span, &label.node, message);
     }
     Some(label)
 }
 
-fn transition(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Located<Transition>> {
+fn transition(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Transition>> {
     const STATEMENT: Statement = Statement::Mach011;
-    let entry = reader.fields(node, &path, STATEMENT, "a transition")?;
+    let entry = reader.fields(node, path, STATEMENT, "a transition")?;
     let state = reader.required_text(&entry, "state", STATEMENT, "a transition");
     let signal = reader.required_text(&entry, "signal", STATEMENT, "a transition");
     let next = reader.required_text(&entry, "next", STATEMENT, "a transition");
@@ -313,16 +332,15 @@ fn transition(reader: &mut Reader, node: &Node, path: NodePath) -> Option<Locate
         action: action_at(reader, &entry),
         label: label_at(reader, &entry),
         summary: reader.boolean_at(&entry, "summary", STATEMENT),
-        report_output: entry
-            .get("report_output")
-            .map(|field| value(field.value, &field.path)),
+        report_output: entry.written_at("report_output"),
         for_each: for_each(reader, &entry),
         expect: expect(reader, &entry),
+        other: entry.others(&KEYS),
         state: state?,
         signal: signal?,
         next: next?,
     };
-    Some(Located::new(transition, node.span(), path))
+    Some(reader.located(node, path, transition))
 }
 
 /// Refuses what reads an action's output on a transition that runs none:
@@ -388,7 +406,7 @@ fn for_each(reader: &mut Reader, entry: &Fields<'_>) -> Option<Located<ForEach>>
         mode,
         failure,
     };
-    Some(Located::new(for_each, field.value.span(), field.path))
+    Some(field.located(for_each))
 }
 
 /// Reads a selector at `key`, refusing any other text.
@@ -407,7 +425,7 @@ fn selector_at(
         reader.refuse(statement, text.span, &text.node, message);
         return None;
     };
-    Some(Located::new(selector, text.span, text.node))
+    Some(text.with(selector))
 }
 
 /// Reads `body`, a selector into the bound element (R-MACH-016).
@@ -418,7 +436,8 @@ fn body(
 ) -> Option<Located<Selector>> {
     let body = selector_at(reader, each, "body", Statement::Mach016)?;
     let bound = binding.map(|binding| binding.value.as_str());
-    if bound != Some(body.value.label.as_str()) {
+    let decided = !bound.is_some_and(is_open);
+    if decided && bound != Some(body.value.label.as_str()) {
         let message = match bound {
             Some(bound) => format!(
                 "`body` selects from `{}`, not from the bound element `{bound}`",
@@ -441,6 +460,9 @@ fn concurrency(
 ) -> Option<Located<u64>> {
     const STATEMENT: Statement = Statement::Mach016;
     let bound = reader.integer_at(each, "max_concurrency", STATEMENT);
+    if reader.is_open_at(each, "mode") {
+        return bound;
+    }
     let parallel = mode.is_some_and(|mode| mode.value == Mode::Parallel);
     match (&bound, parallel) {
         (None, true) if !each.has("max_concurrency") => {
@@ -478,7 +500,7 @@ fn continue_on(reader: &mut Reader, each: &Fields<'_>) -> Vec<Located<String>> {
 
 /// Reads `fail_on`, which appears only with `collect_all` (R-MACH-016).
 fn fail_on(reader: &mut Reader, each: &Fields<'_>, collect_all: bool) -> Vec<Located<String>> {
-    if !collect_all {
+    if !collect_all && !reader.is_open_at(each, "failure") {
         let why = "it appears only with `failure: collect_all`";
         reader.forbid(each, "fail_on", Statement::Mach016, why);
     }
@@ -511,7 +533,7 @@ fn join(reader: &mut Reader, each: &Fields<'_>, collect_all: bool) -> Option<Loc
         next,
         label,
     };
-    Some(Located::new(join, field.value.span(), field.path))
+    Some(field.located(join))
 }
 
 /// Reads `dispatch`: the element field and the tool each of its values runs
@@ -535,14 +557,14 @@ fn dispatch(reader: &mut Reader, each: &Fields<'_>) -> Option<Located<Dispatch>>
             let message = format!("the row `{kind}` runs `$tool`; runtime data never names a tool");
             reader.refuse(STATEMENT, tool.span, &tool.node, message);
         }
-        let kind = Located::new(kind.to_owned(), row.key.span(), row.path.clone());
+        let kind = row.keyed(kind.to_owned());
         actions.push(DispatchRow { kind, tool });
     }
     let dispatch = Dispatch {
         field: selector,
         actions,
     };
-    Some(Located::new(dispatch, field.value.span(), field.path))
+    Some(field.located(dispatch))
 }
 
 /// Reads `order`, which only a dispatching fan-out carries (R-MACH-020).
@@ -572,11 +594,11 @@ fn order(reader: &mut Reader, each: &Fields<'_>) -> Option<Located<Order>> {
         let after = reader.required_text(&pair, "after", STATEMENT, "a precedence");
         if let (Some(before), Some(after)) = (before, after) {
             let precedence = Precedence { before, after };
-            precedes.push(Located::new(precedence, item.span(), path));
+            precedes.push(reader.located(item, &path, precedence));
         }
     }
     let order = Order { precedes, refused };
-    Some(Located::new(order, field.value.span(), field.path))
+    Some(field.located(order))
 }
 
 /// Reads `expect`: its refinements under `where` and its `otherwise`
@@ -593,8 +615,8 @@ fn expect(reader: &mut Reader, entry: &Fields<'_>) -> Option<Located<Expect>> {
         let Some(name) = name else { continue };
         refuse_selectors(reader, field.value, &field.path);
         refinement(reader, field.value, &field.path);
-        let field_name = Located::new(name.to_owned(), field.key.span(), field.path.clone());
-        let refinement = value(field.value, &field.path);
+        let field_name = field.keyed(name.to_owned());
+        let refinement = field.written();
         conditions.push(Condition {
             field: field_name,
             refinement,
@@ -605,7 +627,7 @@ fn expect(reader: &mut Reader, entry: &Fields<'_>) -> Option<Located<Expect>> {
         conditions,
         otherwise,
     };
-    Some(Located::new(expect, field.value.span(), field.path))
+    Some(field.located(expect))
 }
 
 fn otherwise(reader: &mut Reader, expect: &Fields<'_>) -> Option<Located<Otherwise>> {
@@ -616,7 +638,7 @@ fn otherwise(reader: &mut Reader, expect: &Fields<'_>) -> Option<Located<Otherwi
         signal: reader.required_text(&otherwise, "signal", STATEMENT, "`otherwise`"),
         quarantine: reader.boolean_at(&otherwise, "quarantine", STATEMENT),
     };
-    Some(Located::new(otherwise, field.value.span(), field.path))
+    Some(field.located(otherwise))
 }
 
 /// Refuses a refinement outside the declaration type subset, or one whose
@@ -721,6 +743,7 @@ fn is_label(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests_support::findings;
     use super::*;
 
     #[test]
@@ -737,6 +760,31 @@ mod tests {
             "$from(a).x..y",
         ] {
             assert!(Selector::parse(text).is_none(), "refuses {text:?}");
+        }
+    }
+
+    #[test]
+    fn a_label_is_judged_as_far_as_its_parameters_leave_it_written() {
+        let cases: [(&str, &[&str]); 4] = [
+            ("gather", &[]),
+            ("$param(p)-gather", &[]),
+            (
+                "\"$param(p) gather\"",
+                &["R-MACH-011 11:55-11:73 /transitions/0/label"],
+            ),
+            (
+                "$param(p).gather",
+                &["R-MACH-011 11:55-11:71 /transitions/0/label"],
+            ),
+        ];
+        for (label, want) in cases {
+            let text = format!(
+                "kind: machine\nschema_version: 1\nname: m\nparams: [{{name: p}}]\ninitial_state: A\n\
+                 terminal_states: [B]\nstates: [A, {{name: B, run_status: succeeded}}]\nsignals: [S]\n\
+                 budget: {{max_iterations: 1}}\ntransitions:\n  \
+                 - {{state: A, signal: S, next: B, action: go, label: {label}}}\n"
+            );
+            assert_eq!(findings(&text), want, "case: {label}");
         }
     }
 }

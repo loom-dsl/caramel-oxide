@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st024-two-engines-compared
+issues:
+  mesh-intelligence/caramel-oxide#202:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/202
+    title: cargo xtask compare runs sdlc-manager's suite on both engines and compares each run
+    opened: "2026-12-03"
+    state: open

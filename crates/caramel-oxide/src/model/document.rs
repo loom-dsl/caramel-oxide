@@ -17,6 +17,7 @@ use super::application::{self, Application};
 use super::dialect::{self, Dialect};
 use super::located::Located;
 use super::machine::{self, Machine};
+use super::parameter::Param;
 use super::profile::{self, Profile, Selection};
 use super::read::{Fields, Reader, describe, key_text, plain, plain_integer};
 use super::rest::{self, RestDefinition};
@@ -47,6 +48,9 @@ const SCHEMA_VERSION: u64 = 1;
 pub struct Mapped {
     document: Option<Document>,
     findings: Vec<Finding>,
+    /// The tree of a document that declares parameters, which each use of it
+    /// binds and maps anew (see [`super::bind`]).
+    source: Option<Node>,
 }
 
 /// One mapped document.
@@ -139,6 +143,34 @@ impl Mapped {
     pub fn into_parts(self) -> (Option<Document>, Vec<Finding>) {
         (self.document, self.findings)
     }
+
+    /// Returns the tree of a document that declares parameters, giving it up.
+    pub(super) fn take_source(&mut self) -> Option<Node> {
+        self.source.take()
+    }
+}
+
+impl Body {
+    /// Returns the parameters the document declares, which makes it a
+    /// template or a declaration fragment.
+    pub(crate) fn params(&self) -> &[Located<Param>] {
+        match self {
+            Self::Machine(machine) => &machine.params,
+            Self::Declarations(unit) => &unit.params,
+            Self::Rest(rest) => &rest.params,
+            _ => &[],
+        }
+    }
+
+    /// Returns every `$param` reference inside a scalar of the document.
+    pub(crate) fn references(&self) -> &[Located<String>] {
+        match self {
+            Self::Machine(machine) => &machine.references,
+            Self::Declarations(unit) => &unit.references,
+            Self::Rest(rest) => &rest.references,
+            _ => &[],
+        }
+    }
 }
 
 impl Kind {
@@ -171,8 +203,18 @@ impl Kind {
 #[must_use]
 pub fn map(file: &str, text: &str) -> Mapped {
     let mut reader = Reader::new(file);
+    let mut source = None;
     let document = match syntax::parse(text) {
-        Ok(tree) => read_tree(&mut reader, &tree),
+        Ok(tree) => {
+            let document = read_tree(&mut reader, &tree);
+            if document
+                .as_ref()
+                .is_some_and(|d| !d.body.params().is_empty())
+            {
+                source = tree.root().cloned();
+            }
+            document
+        }
         Err(error) => {
             let message = format!("the text is not YAML: {}", error.reason());
             reader.refuse(
@@ -187,7 +229,18 @@ pub fn map(file: &str, text: &str) -> Mapped {
     Mapped {
         document,
         findings: reader.finish(),
+        source,
     }
+}
+
+/// Maps the body of a document of `kind` read from `file`, whose root, with
+/// its parameters bound, is `root`.
+pub(super) fn map_bound(file: &str, kind: Kind, root: &Node) -> Option<(Body, Vec<Finding>)> {
+    let mut reader = Reader::of_bound(file);
+    let what = "the root node";
+    let fields = reader.fields(root, &NodePath::root(), Statement::Intro001, what)?;
+    let body = body(&mut reader, &fields, kind);
+    Some((body, reader.finish()))
 }
 
 fn read_tree(reader: &mut Reader, tree: &Tree) -> Option<Document> {
@@ -254,7 +307,7 @@ fn header(reader: &mut Reader, fields: &Fields<'_>) -> Option<Header> {
                 );
                 reader.refuse(STATEMENT, text.span, &text.node, message);
             }
-            kind.map(|(_, kind)| Located::new(*kind, text.span, text.node))
+            kind.map(|(_, kind)| text.with(*kind))
         });
     let schema_version = schema_version(reader, fields);
     Some(Header {
@@ -268,7 +321,7 @@ fn schema_version(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<u6
     let field = reader.require(fields, "schema_version", STATEMENT, "a specification")?;
     let text = reader.text(field.value, &field.path, STATEMENT, "`schema_version`")?;
     if plain(field.value).and_then(plain_integer) == Some(SCHEMA_VERSION) {
-        return Some(Located::new(SCHEMA_VERSION, text.span, text.node));
+        return Some(text.with(SCHEMA_VERSION));
     }
     let message = format!(
         "`schema_version` is `{}`, and it is {SCHEMA_VERSION} for every kind",

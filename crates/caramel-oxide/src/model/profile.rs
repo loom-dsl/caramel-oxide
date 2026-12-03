@@ -19,7 +19,7 @@ use super::read::{Fields, Reader, is_kebab};
 use super::transport::{ACTION, Transport, rate_limit};
 
 /// The standard library's root, implicit and never declared (R-PROF-008).
-const STANDARD_LIBRARY: &str = "agent-core";
+pub(crate) const STANDARD_LIBRARY: &str = "agent-core";
 
 /// The one value `assurance` takes (R-PROF-009).
 const ASSURANCES: [(&str, Assurance); 1] = [("static", Assurance::Static)];
@@ -45,6 +45,8 @@ pub struct Profile {
     pub directory: Option<Located<String>>,
     /// The library roots the profile declares.
     pub libraries: Vec<Library>,
+    /// The packages whose files the closure names as `<package>:<path>`.
+    pub packages: Vec<Located<String>>,
     /// The actions moved off their implied transport.
     pub action_channels: Vec<Located<ActionChannel>>,
     /// The proof the profile asks for before a run.
@@ -101,6 +103,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Profile {
         rest_config_dirs: reader.texts_at(fields, "rest_config_dirs", Statement::Rest001),
         directory: reader.text_at(fields, "directory", Statement::Prof007),
         libraries: libraries(reader, fields),
+        packages: packages(fields),
         action_channels: action_channels(reader, fields),
         assurance: reader.pick_at(fields, "assurance", Statement::Prof009, &ASSURANCES),
     }
@@ -136,6 +139,18 @@ fn selections(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<String>> 
     selections
 }
 
+/// Reads `packages`, the names of the packages the closure may name. Loom 2.0
+/// gives a profile no such keyname, so no form of it is refused; a name read
+/// here is one a package path may carry.
+fn packages(fields: &Fields<'_>) -> Vec<Located<String>> {
+    fields
+        .written_at("packages")
+        .iter()
+        .flat_map(|packages| packages.value.items())
+        .filter_map(|item| Some(item.with(item.value.text()?.to_owned())))
+        .collect()
+}
+
 /// Reads `libraries`, lowercase-kebab root names mapped to directories, none
 /// of them the standard library's implicit root (R-PROF-008).
 fn libraries(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Library> {
@@ -165,7 +180,7 @@ fn libraries(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Library> {
         }
         let what = format!("the directory of `{name}`");
         if let Some(path) = reader.text(root.value, &root.path, STATEMENT, &what) {
-            let name = Located::new(name.to_owned(), root.key.span(), root.path.clone());
+            let name = root.keyed(name.to_owned());
             libraries.push(Library { name, path });
         }
     }
@@ -183,7 +198,7 @@ fn action_channels(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Acti
     };
     let mut entries = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        entries.extend(action_channel(reader, item, field.path.index(index)));
+        entries.extend(action_channel(reader, item, &field.path.index(index)));
     }
     entries
 }
@@ -193,11 +208,11 @@ fn action_channels(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Acti
 fn action_channel(
     reader: &mut Reader,
     node: &crate::syntax::Node,
-    path: crate::finding::NodePath,
+    path: &crate::finding::NodePath,
 ) -> Option<Located<ActionChannel>> {
     const STATEMENT: Statement = Statement::Prof005;
     let what = "an action channel";
-    let entry = reader.fields(node, &path, STATEMENT, what)?;
+    let entry = reader.fields(node, path, STATEMENT, what)?;
     let action = reader.required_text(&entry, "action", STATEMENT, what);
     reader.require(&entry, "transport", STATEMENT, what);
     let transport = reader.pick_at(&entry, "transport", STATEMENT, &ACTION);
@@ -207,7 +222,7 @@ fn action_channel(
     {
         Some(true) if !entry.has("channel") => {
             let message = "a network entry names the channel that carries its action";
-            reader.refuse(STATEMENT, node.span(), &path, message.to_owned());
+            reader.refuse(STATEMENT, node.span(), path, message.to_owned());
         }
         Some(false) => reader.forbid(
             &entry,
@@ -223,7 +238,7 @@ fn action_channel(
         transport,
         action: action?,
     };
-    Some(Located::new(entry, node.span(), path))
+    Some(reader.located(node, path, entry))
 }
 
 #[cfg(test)]

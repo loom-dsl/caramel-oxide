@@ -1,0 +1,20 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The packaged desk's word.
+kind: tool-declaration
+schema_version: 1
+unit: desk-file
+imports: [/opt/agent-core/types/draft.yaml]
+tools:
+  - name: file_draft
+    type: builtin
+    init: normalize_vector
+    category: word
+    visibility: internal
+    description: File a draft with the desk's records.
+    config: {path: vector, signal: Stored}
+    signature:
+      input: builtin.Message<desk-types.Draft>
+      emits:
+        - {signal: Stored, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}

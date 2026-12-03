@@ -8,6 +8,7 @@ use crate::finding::Finding;
 
 use super::document::{Body, map};
 use super::machine::Machine;
+use super::set::DocumentSet;
 use super::tool::Declarations;
 
 /// A machine's first seven lines; a case's text starts on line 8.
@@ -62,6 +63,36 @@ pub(super) fn declarations(text: &str) -> Declarations {
     {
         Some(Body::Declarations(declarations)) => *declarations,
         other => panic!("expected a declaration unit, found {other:?}"),
+    }
+}
+
+/// Returns the findings a set holds, each once as its statement, file, start,
+/// and path, in order.
+pub(super) fn refused(set: &DocumentSet) -> Vec<String> {
+    let mut findings = set.findings().to_vec();
+    findings.sort();
+    findings.dedup();
+    findings
+        .iter()
+        .map(|finding| {
+            let start = finding.span().start();
+            format!(
+                "{} {} {}:{} {}",
+                finding.statement(),
+                finding.file(),
+                start.line(),
+                start.column(),
+                finding.node()
+            )
+        })
+        .collect()
+}
+
+/// Returns the body `path` has in the set once it is assembled.
+pub(super) fn assembled<'s>(set: &'s DocumentSet, path: &str) -> &'s Body {
+    match set.document(path) {
+        Some(document) => &set.assembled(document).body,
+        None => panic!("the set holds no {path}"),
     }
 }
 

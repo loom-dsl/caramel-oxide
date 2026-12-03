@@ -112,13 +112,13 @@ Document {
                                             (
                                                 "min_items" @ 28:23-28:32 /transitions/0/expect/where/steps/min_items,
                                                 Scalar(
-                                                    "1",
+                                                    1 as Integer,
                                                 ) @ 28:34-28:35 /transitions/0/expect/where/steps/min_items,
                                             ),
                                             (
                                                 "max_items" @ 28:37-28:46 /transitions/0/expect/where/steps/max_items,
                                                 Scalar(
-                                                    "20",
+                                                    20 as Integer,
                                                 ) @ 28:48-28:50 /transitions/0/expect/where/steps/max_items,
                                             ),
                                         ],
@@ -157,6 +157,7 @@ Document {
                             ),
                         } @ 28:7-29:57 /transitions/0/expect,
                     ),
+                    other: [],
                 } @ 22:5-29:57 /transitions/0,
                 Transition {
                     state: "Reviewing" @ 30:13-30:22 /transitions/1/state,
@@ -168,6 +169,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 30:5-30:54 /transitions/1,
                 Transition {
                     state: "Reviewing" @ 31:13-31:22 /transitions/2/state,
@@ -185,6 +187,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 31:5-31:96 /transitions/2,
                 Transition {
                     state: "Reviewing" @ 32:13-32:22 /transitions/3/state,
@@ -196,6 +199,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 32:5-32:59 /transitions/3,
             ],
             summary_signal: None,
@@ -216,6 +220,7 @@ Document {
             on_failure: None,
             compose: [],
             references: [],
+            other: [],
         },
     ),
 }

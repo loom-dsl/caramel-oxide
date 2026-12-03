@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st025-predicates-and-children
+issues:
+  mesh-intelligence/caramel-oxide#203:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/203
+    title: A child run starts another word, and the predicates are proven on both engines
+    opened: "2026-12-03"
+    state: open

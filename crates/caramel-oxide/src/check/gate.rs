@@ -19,8 +19,8 @@ use crate::model::{DocumentSet, Reference, gather_texts};
 /// one machine: a machine's verdict depends on its closure, the profile that
 /// selects it, the tools, types, and templates it reaches, and the
 /// application it runs in, so the set is the smallest unit a clean verdict
-/// covers. A `Checked<Machine>` is a projection of a checked set, which the
-/// engine's work can add without checking again.
+/// covers. A [`Checked<Agent>`](super::Agent) and a `Checked<Machine>` are
+/// parts of a checked set, taken from it without checking again.
 ///
 /// Nothing outside check can build one:
 ///
@@ -46,6 +46,14 @@ impl<T> Checked<T> {
     #[must_use]
     pub fn into_inner(self) -> T {
         self.value
+    }
+
+    /// Returns the part `read` takes of this value, under this value's
+    /// verdict.
+    pub(super) fn part<U>(&self, read: impl FnOnce(&T) -> U) -> Checked<U> {
+        Checked {
+            value: read(&self.value),
+        }
     }
 }
 

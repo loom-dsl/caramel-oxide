@@ -11,15 +11,37 @@
 //! R-MACH-013 (a positive `max_iterations` to run, exhaustion cycles),
 //! R-MACH-014 (`summary_signal` and `resume_signal` declared, `resume_signal`
 //! present beside `AwaitApproval`), R-MACH-025 (the routes `require_routes`
-//! demands), and R-MODEL-005 (composition itself).
+//! demands), and how an entry binds its template's parameters (R-MODEL-005).
+//! Composition itself is [`super::compose`]'s.
 
 use crate::finding::Statement;
 use crate::syntax::{Content, Node};
 
-use super::located::Located;
+use super::located::{Located, Value};
 use super::parameter::{Argument, Param, arguments, params, references};
 use super::read::{Fields, Reader, prose_at};
 use super::transition::{Action, Transition, action_at, label_at, transitions};
+
+/// The keynames a machine is read for; every other is kept as written.
+const KEYS: [&str; 17] = [
+    "kind",
+    "schema_version",
+    "unit",
+    "name",
+    "purpose",
+    "params",
+    "initial_state",
+    "terminal_states",
+    "states",
+    "signals",
+    "transitions",
+    "summary_signal",
+    "resume_signal",
+    "budget",
+    "on_failure",
+    "compose",
+    "imports",
+];
 
 /// The limits a budget may carry, and nothing else (R-MACH-013).
 const BUDGET_LIMITS: [&str; 5] = [
@@ -69,6 +91,9 @@ pub struct Machine {
     pub compose: Vec<Located<Compose>>,
     /// Every `$param(name)` written inside a scalar, by the parameter's name.
     pub references: Vec<Located<String>>,
+    /// Every other keyname the machine carries, such as `external_labels`,
+    /// as written.
+    pub other: Vec<(Located<String>, Located<Value>)>,
 }
 
 /// R-MODEL-001's two forms of a machine.
@@ -186,6 +211,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Machine {
         on_failure: failure_policy(reader, fields),
         compose: compose(reader, fields),
         references,
+        other: fields.others(&KEYS),
     }
 }
 
@@ -299,7 +325,7 @@ fn declared<T>(
         };
         if let Some(name) = name {
             let value = build(reader, name, entry.as_ref());
-            declared.push(Located::new(value, item.span(), path));
+            declared.push(reader.located(item, &path, value));
         }
     }
     declared
@@ -321,7 +347,7 @@ fn budget(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Budget>> {
             STATEMENT,
         ),
     };
-    Some(Located::new(budget, field.value.span(), field.path))
+    Some(field.located(budget))
 }
 
 fn failure_policy(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<FailurePolicy>> {
@@ -333,7 +359,7 @@ fn failure_policy(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Fa
         require_routes: reader.boolean_at(&policy, "require_routes", STATEMENT),
         rollback: reader.boolean_at(&policy, "rollback", STATEMENT),
     };
-    Some(Located::new(policy, field.value.span(), field.path))
+    Some(field.located(policy))
 }
 
 fn compose(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Compose>> {
@@ -370,7 +396,7 @@ fn compose_entry(
         enter,
         exit,
     };
-    Some(Located::new(compose, node.span(), path.clone()))
+    Some(reader.located(node, path, compose))
 }
 
 fn enter(reader: &mut Reader, entry: &Fields<'_>) -> Option<Located<Enter>> {
@@ -387,7 +413,7 @@ fn enter(reader: &mut Reader, entry: &Fields<'_>) -> Option<Located<Enter>> {
         action,
         label,
     };
-    Some(Located::new(enter, field.value.span(), field.path))
+    Some(field.located(enter))
 }
 
 fn exits(reader: &mut Reader, entry: &Fields<'_>) -> Vec<Exit> {
@@ -403,7 +429,7 @@ fn exits(reader: &mut Reader, entry: &Fields<'_>) -> Vec<Exit> {
         let Some(key) = key else { continue };
         let what = format!("the state `{key}` maps to");
         if let Some(to) = reader.text(field.value, &field.path, STATEMENT, &what) {
-            let from = Located::new(key.to_owned(), field.key.span(), field.path.clone());
+            let from = field.keyed(key.to_owned());
             exits.push(Exit { from, to });
         }
     }

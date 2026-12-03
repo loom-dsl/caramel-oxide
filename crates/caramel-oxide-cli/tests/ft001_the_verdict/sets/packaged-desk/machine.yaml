@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# One word files the draft.
+kind: machine
+schema_version: 1
+name: packaged-desk
+initial_state: Waiting
+budget: {command_timeout: 2m, max_iterations: 4}
+terminal_states: [Filed, Lost]
+states:
+  - {name: Waiting, meaning: No draft has arrived.}
+  - {name: Filing, meaning: The draft is being filed.}
+  - {name: Filed, meaning: The draft is filed., run_status: succeeded}
+  - {name: Lost, meaning: The draft could not be filed., run_status: failed}
+signals:
+  - {name: Seed, trigger: A draft arrives.}
+  - {name: Stored, trigger: The draft is filed.}
+  - {name: CommandError, trigger: The word failed.}
+transitions:
+  - {state: Waiting, signal: Seed, next: Filing, action: file_draft}
+  - {state: Filing, signal: Stored, next: Filed}
+  - {state: Filing, signal: CommandError, next: Lost}

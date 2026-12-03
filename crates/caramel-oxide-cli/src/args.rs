@@ -38,17 +38,32 @@ pub(crate) struct Check {
     #[arg(long, value_enum, default_value_t = Format::Text)]
     pub(crate) format: Format,
 
-    /// A library root, `<name>=<path>`: a path under `/opt/<name>/` resolves
-    /// against `<path>`, over any root a profile declares. Repeat it for each
-    /// root.
-    #[arg(long = "library", value_name = "NAME=PATH")]
-    pub(crate) libraries: Vec<Library>,
+    /// Where libraries and packages lie.
+    #[command(flatten)]
+    pub(crate) roots: Roots,
 
     /// The files and directories whose documents, and every document they
     /// reach, form the set. A directory contributes every `.yaml` and `.yml`
     /// file beneath it.
     #[arg(required = true, value_name = "PATH")]
     pub(crate) paths: Vec<String>,
+}
+
+/// The directories that a path in a library or a package resolves against,
+/// which every command that loads a profile takes.
+#[derive(Debug, Default, Args)]
+pub(crate) struct Roots {
+    /// A library root, `<name>=<path>`: a path under `/opt/<name>/` resolves
+    /// against `<path>`, over any root a profile declares. Repeat it for each
+    /// root.
+    #[arg(long = "library", value_name = "NAME=PATH")]
+    pub(crate) libraries: Vec<Library>,
+
+    /// The standard library's directory: a path under `/opt/agent-core/`
+    /// resolves against it, unless `--library agent-core=<path>` names
+    /// another, and `agent-core-tools:<path>` against its `tools` directory.
+    #[arg(long = "core-root", value_name = "DIR")]
+    pub(crate) core_root: Option<String>,
 }
 
 /// How a run's findings are written (srd018-the-verdict R3.1, R3.2).

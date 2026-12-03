@@ -1,10 +1,14 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! What an agent runs with: the machine its profile names, the tools its
-//! closure declares and the names it selects, and the types the set's
-//! declaration units declare, with the lookups the machine checks make of
-//! them.
+//! What an agent runs with: the machine its profile names, with its templates
+//! composed, the tools its closure declares, with its units' fragments
+//! expanded, and the names it selects, and the types the set's declaration
+//! units declare, with the lookups the machine checks make of them.
+//!
+//! A fragment a profile's directory holds declares nothing of its own: its
+//! tools are those of the units that expand it, with its parameters bound, as
+//! agent-kernel reads such a directory when it runs.
 //!
 //! A type is decided here when it names a declared type with no parameter,
 //! followed through references; a generic, a union, or a builtin other than
@@ -39,14 +43,20 @@ pub(super) struct Closure<'s> {
     pub(super) units: Vec<&'s Document>,
     /// The tool selections the profile lists.
     pub(super) selections: Vec<&'s Document>,
-    /// The machine the profile names, when the set holds it.
+    /// The machine the profile names, when the set holds it and it binds its
+    /// every parameter.
     pub(super) machine: Option<(&'s Document, &'s Machine)>,
     /// The tools the closure's declaration units declare, by name.
-    pub(super) tools: BTreeMap<&'s str, &'s Tool>,
+    pub(super) tools: BTreeMap<&'s str, &'s Located<Tool>>,
+    /// The rest-definitions the profile lists.
+    pub(super) rest: Vec<&'s Document>,
     /// The tool names the profile's selections list.
     pub(super) selected: BTreeSet<&'s str>,
     /// The actions the profile moves to a network transport.
     pub(super) networked: BTreeSet<&'s str>,
+    /// Whether a document the closure names could not be read, so that what
+    /// it lacks may stand there (srd018-the-verdict R1.5).
+    pub(super) partial: bool,
 }
 
 /// The types every declaration unit of the set declares, by qualified name.
@@ -75,9 +85,10 @@ pub(super) fn closures(set: &DocumentSet) -> Vec<Closure<'_>> {
         let machine = profile
             .machine
             .as_ref()
-            .and_then(|path| set.target(&document.file, &path.node))
+            .and_then(|path| set.target(path))
+            .map(|machine| set.run(machine))
             .and_then(|machine| match &machine.body {
-                Body::Machine(body) => Some((machine, body.as_ref())),
+                Body::Machine(body) if body.params.is_empty() => Some((machine, body.as_ref())),
                 _ => None,
             });
         let mut closure = Closure {
@@ -87,10 +98,12 @@ pub(super) fn closures(set: &DocumentSet) -> Vec<Closure<'_>> {
             machine,
             tools: BTreeMap::new(),
             selected: BTreeSet::new(),
+            rest: Vec::new(),
             networked: BTreeSet::new(),
+            partial: false,
         };
         for path in &profile.tools {
-            for selection in set.targets(&document.file, &path.node) {
+            for selection in closure.reached(set, path) {
                 closure.selections.push(selection);
                 if let Body::Selection(selection) = &selection.body {
                     closure
@@ -105,9 +118,19 @@ pub(super) fn closures(set: &DocumentSet) -> Vec<Closure<'_>> {
             .chain(&profile.tool_config_dirs);
         let mut seen = BTreeSet::new();
         for path in units {
-            for unit in set.targets(&document.file, &path.node) {
+            for unit in closure.reached(set, path) {
                 closure.declare(set, unit, &mut seen);
             }
+        }
+        let definitions = profile
+            .rest_definitions
+            .iter()
+            .chain(&profile.rest_config_dirs);
+        for path in definitions {
+            let listed = closure.reached(set, path);
+            closure
+                .rest
+                .extend(listed.into_iter().map(|rest| set.assembled(rest)));
         }
         for entry in &profile.action_channels {
             if entry
@@ -125,17 +148,27 @@ pub(super) fn closures(set: &DocumentSet) -> Vec<Closure<'_>> {
 }
 
 impl<'s> Closure<'s> {
+    /// Returns every document a path of the profile reaches, noting one that
+    /// reaches none.
+    fn reached(&mut self, set: &'s DocumentSet, path: &Located<String>) -> Vec<&'s Document> {
+        self.partial |= set.is_missing(path);
+        set.targets(path).collect()
+    }
+
     /// Declares a unit's tools, after those of the units it imports; a tool
     /// carrying `override: true` replaces an imported one.
     fn declare(&mut self, set: &'s DocumentSet, unit: &'s Document, seen: &mut BTreeSet<&'s str>) {
+        let unit = set.assembled(unit);
         let Body::Declarations(declarations) = &unit.body else {
             return;
         };
-        if !seen.insert(&unit.file) {
+        if !declarations.params.is_empty() || !seen.insert(&unit.file) {
             return;
         }
+        self.partial |= !set.is_whole(unit);
         for import in &declarations.imports {
-            if let Some(imported) = set.target(&unit.file, &import.node) {
+            self.partial |= set.is_missing(import);
+            if let Some(imported) = set.target(import) {
                 self.declare(set, imported, seen);
             }
         }
@@ -144,7 +177,7 @@ impl<'s> Closure<'s> {
             let replaces = tool.value.replaces.as_ref().is_some_and(|flag| flag.value);
             let name = tool.value.name.value.as_str();
             if replaces || !self.tools.contains_key(name) {
-                self.tools.insert(name, &tool.value);
+                self.tools.insert(name, tool);
             }
         }
     }
@@ -159,21 +192,15 @@ impl<'s> Closure<'s> {
         if self.networked.contains(name.as_str()) {
             return None;
         }
-        self.tools.get(name.as_str()).copied()
+        self.tools.get(name.as_str()).map(|tool| &tool.value)
     }
 }
 
 impl<'s> Types<'s> {
     /// Collects the types of every declaration unit of the set.
     pub(super) fn new(set: &'s DocumentSet) -> Self {
-        let mut declared = BTreeMap::new();
-        for document in set.documents() {
-            let Body::Declarations(unit) = &document.body else {
-                continue;
-            };
-            declare(&mut declared, unit);
-        }
-        Self { declared }
+        let units: Vec<&Document> = set.documents().map(|unit| set.assembled(unit)).collect();
+        Self::of(&units)
     }
 
     /// Collects the types of the given declaration units alone.
@@ -297,10 +324,7 @@ pub(super) fn output(tool: &Tool) -> Option<&TypeRef> {
 pub(super) fn scalars(values: &[Located<Value>]) -> Vec<&str> {
     values
         .iter()
-        .filter_map(|value| match &value.value {
-            Value::Scalar(text) => Some(text.as_str()),
-            _ => None,
-        })
+        .filter_map(|value| value.value.text())
         .collect()
 }
 
@@ -354,10 +378,15 @@ pub(super) fn read_message<'s>(
 }
 
 /// Returns the declaration unit `unit` and every unit its imports reach,
-/// each once, in a depth-first walk that a cycle of imports ends.
-pub(super) fn reached_units<'s>(set: &'s DocumentSet, unit: &'s Document) -> Vec<&'s Document> {
+/// expanded, each once, in a depth-first walk that a cycle of imports ends,
+/// and whether none of them is missing.
+pub(super) fn reached_units<'s>(
+    set: &'s DocumentSet,
+    unit: &'s Document,
+) -> (Vec<&'s Document>, bool) {
     let mut reached = Vec::new();
-    let mut stack = vec![unit];
+    let mut whole = true;
+    let mut stack = vec![set.assembled(unit)];
     while let Some(next) = stack.pop() {
         if reached
             .iter()
@@ -367,10 +396,12 @@ pub(super) fn reached_units<'s>(set: &'s DocumentSet, unit: &'s Document) -> Vec
         }
         reached.push(next);
         if let Body::Declarations(declarations) = &next.body {
+            whole &= set.is_whole(next);
             for import in declarations.imports.iter().rev() {
-                stack.extend(set.target(&next.file, &import.node));
+                whole &= !set.is_missing(import);
+                stack.extend(set.target(import).map(|unit| set.assembled(unit)));
             }
         }
     }
-    reached
+    (reached, whole)
 }

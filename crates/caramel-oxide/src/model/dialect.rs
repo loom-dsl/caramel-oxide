@@ -8,7 +8,7 @@
 use crate::finding::Statement;
 
 use super::located::{Located, Value};
-use super::read::{Fields, Reader, value};
+use super::read::{Fields, Reader};
 use super::rest::{Answer, failures};
 
 /// The keys a dialect carries, beside its header, and no other (R-MODEL-007).
@@ -74,12 +74,8 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Dialect {
     Dialect {
         unit: reader.kebab_at(fields, "unit", STATEMENT),
         provider_name: reader.required_text(fields, "provider_name", STATEMENT, "a model dialect"),
-        auth: fields
-            .get("auth")
-            .map(|field| value(field.value, &field.path)),
-        body: fields
-            .get("body")
-            .map(|field| value(field.value, &field.path)),
+        auth: fields.written_at("auth"),
+        body: fields.written_at("body"),
         response: reply(reader, fields),
         failures: failures(reader, fields, STATEMENT),
         path,
@@ -96,7 +92,7 @@ fn reply(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Reply>> {
         input_tokens: reader.text_at(&entry, "input_tokens", STATEMENT),
         output_tokens: reader.text_at(&entry, "output_tokens", STATEMENT),
     };
-    Some(Located::new(reply, field.value.span(), field.path))
+    Some(field.located(reply))
 }
 
 #[cfg(test)]

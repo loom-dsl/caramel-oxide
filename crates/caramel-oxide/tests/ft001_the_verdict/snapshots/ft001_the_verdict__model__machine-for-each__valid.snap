@@ -134,6 +134,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 27:5-27:82 /transitions/0,
                 Transition {
                     state: "Fanning" @ 28:12-28:19 /transitions/1/state,
@@ -203,6 +204,7 @@ Document {
                         } @ 33:7-42:94 /transitions/1/for_each,
                     ),
                     expect: None,
+                    other: [],
                 } @ 28:5-42:94 /transitions/1,
                 Transition {
                     state: "Fanning" @ 43:13-43:20 /transitions/2/state,
@@ -214,6 +216,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 43:5-43:57 /transitions/2,
                 Transition {
                     state: "Reporting" @ 44:13-44:22 /transitions/3/state,
@@ -229,6 +232,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 44:5-44:68 /transitions/3,
                 Transition {
                     state: "Reporting" @ 45:13-45:22 /transitions/4/state,
@@ -244,6 +248,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 45:5-45:68 /transitions/4,
                 Transition {
                     state: "Reporting" @ 46:13-46:22 /transitions/5/state,
@@ -255,6 +260,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 46:5-46:57 /transitions/5,
                 Transition {
                     state: "Reporting" @ 47:13-47:22 /transitions/6/state,
@@ -266,6 +272,7 @@ Document {
                     report_output: None,
                     for_each: None,
                     expect: None,
+                    other: [],
                 } @ 47:5-47:53 /transitions/6,
             ],
             summary_signal: None,
@@ -286,6 +293,7 @@ Document {
             on_failure: None,
             compose: [],
             references: [],
+            other: [],
         },
     ),
 }

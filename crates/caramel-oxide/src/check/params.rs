@@ -3,29 +3,27 @@
 
 //! R-MACH-008: a `$param` reference reaches only the parameters of the
 //! document it appears in, a template or a declaration fragment. A reference
-//! left after substitution is composition's to find, and composition is not
-//! built yet (loom-specification#47); a reference as a mapping name is the
-//! model's refusal.
+//! left after substitution is refused where the set's documents are
+//! assembled, and a reference as a mapping name where it is read.
 
 use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
-use crate::model::{Body, DocumentSet};
+use crate::model::DocumentSet;
 
 /// Refuses each reference to a parameter its document does not declare.
 pub(super) fn references(set: &DocumentSet) -> Vec<Finding> {
     let mut findings = Vec::new();
     for document in set.documents() {
-        let (params, references) = match &document.body {
-            Body::Machine(machine) => (&machine.params, &machine.references),
-            Body::Declarations(unit) => (&unit.params, &unit.references),
-            _ => continue,
-        };
-        let declared: BTreeSet<&str> = params
+        let declared: BTreeSet<&str> = document
+            .body
+            .params()
             .iter()
             .map(|param| param.value.name.value.as_str())
             .collect();
-        for reference in references
+        for reference in document
+            .body
+            .references()
             .iter()
             .filter(|reference| !declared.contains(reference.value.as_str()))
         {
@@ -33,14 +31,7 @@ pub(super) fn references(set: &DocumentSet) -> Vec<Finding> {
                 "`$param({})` references a parameter the document does not declare",
                 reference.value
             );
-            let node = reference.node.clone();
-            findings.push(Finding::new(
-                Statement::Mach008,
-                &document.file,
-                reference.span,
-                node,
-                message,
-            ));
+            findings.push(reference.finding(Statement::Mach008, message));
         }
     }
     findings

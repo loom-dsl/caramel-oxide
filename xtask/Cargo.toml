@@ -19,7 +19,7 @@ serde_json = "1"
 # specification's pin.yaml, never a Loom document.
 serde_yaml = "0.9"
 # The vendored specification's pin records each file's SHA-256 (GH-103).
-sha2 = "=0.11.2"
+sha2 = "=0.11.3"
 # A wrapper around an engine passes signals on, and the standard library has no
 # handler for one (GH-202).
 signal-hook = "0.4"

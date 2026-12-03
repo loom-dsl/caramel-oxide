@@ -120,7 +120,7 @@ One command runs everything:
 cargo xtask ci
 ```
 
-That chains formatting, lints, the vendored specification's pin check, tests (the fixture sweep over all 203 of Loom 2.0.0's fixtures among them), the core crate's build for wasm32-unknown-unknown, the wasm32 smoke test under wasmtime, and a dependency advisory check, stopping at the first failure. The advisory stage runs cargo-audit against the RustSec database when it is installed, and skips with a printed notice when it is not. The corpus under docs/ is not xtask's to check: the program's check skill, sdlc-manager's, gates it, the traceability from requirements through use cases to test suites among its checks (GH-141). Individual checks stay plain cargo:
+That chains formatting, lints, the vendored specification's pin check, tests (the fixture sweep over all 203 of Loom 2.0.0's fixtures among them), the core crate's build for wasm32-unknown-unknown, the wasm32 smoke test under wasmtime, and a dependency advisory check, stopping at the first failure. The advisory stage runs cargo-audit against the RustSec database when it is installed, and skips with a printed notice when it is not. What it sets aside is in `.cargo/audit.toml`, with the reason. The corpus under docs/ is not xtask's to check: the program's check skill, sdlc-manager's, gates it, the traceability from requirements through use cases to test suites among its checks (GH-141). Individual checks stay plain cargo:
 
 ```bash
 cargo build

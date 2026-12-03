@@ -1,0 +1,82 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# A thread's record (st016, ARCHITECTURE decision 18, eng07-threads): where the
+# work on a theme, an initiative, or an epic stands, one YAML file per document
+# at status/threads/<id>.yaml in the repository that holds the document. The
+# thread-record profile writes it and generates threads and history; the other
+# fields are the thread's, and a new record has none of them. A record's keys
+# follow the order of properties here.
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Thread record
+description: The phase, the active slice, the next step, and the decisions waiting of a theme, an initiative, or an epic, with the threads under it and its history.
+type: object
+required: [document, history]
+properties:
+  document:
+    description: The document's id, the name of its file and of this one.
+    type: string
+    pattern: '^(th|in|obj|ep)[0-9]{3}-[a-z0-9-]+$'
+  session:
+    description: A pointer to the conversation that works the thread. No word reads it (eng07-threads).
+    $ref: common.schema.yaml#/$defs/name
+  phase:
+    description: The phase the thread is in. Absent until a pass sets it.
+    enum: [plan, design, trial, build, test]
+  active:
+    description: The slice of the document's plan being worked, a document's id or a line of text.
+    $ref: common.schema.yaml#/$defs/name
+  threads:
+    description: The threads under this one, each the repository and the id of its document, as the documents' parents give them.
+    type: array
+    items:
+      type: object
+      required: [repository, id]
+      properties:
+        repository:
+          description: The repository that holds the document, and its record, as owner/name.
+          type: string
+          pattern: '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$'
+        id:
+          type: string
+          pattern: '^(th|in|obj|ep)[0-9]{3}-[a-z0-9-]+$'
+      additionalProperties: false
+  next:
+    description: The next step, in one line.
+    $ref: common.schema.yaml#/$defs/name
+  waiting:
+    description: The decisions waiting on the owner.
+    type: array
+    items:
+      type: object
+      required: [text, date]
+      properties:
+        text: {$ref: common.schema.yaml#/$defs/name}
+        date:
+          description: The day it began to wait.
+          $ref: common.schema.yaml#/$defs/date
+      additionalProperties: false
+  history:
+    description: What was done and decided, newest first. It is generated, and no person writes it.
+    type: array
+    items:
+      type: object
+      required: [date, source, ref, text]
+      properties:
+        date:
+          description: The UTC day it was merged, released, or ended.
+          $ref: common.schema.yaml#/$defs/date
+        source:
+          description: >-
+            What the line was read from: an issue merged under the document, an
+            ARCHITECTURE decision, a release, a requirement of the document
+            that was added, changed, or dropped between two release tags, or an
+            idea's end.
+          enum: [issue, decision, release, requirement, idea]
+        ref:
+          description: Where to read it. An issue, owner/name#12, a tag or a commit, owner/name@v1.0.0, or a file, owner/name:status/ideas/ep001-x.yaml.
+          type: string
+          pattern: '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+[#@:]\S+$'
+        text: {$ref: common.schema.yaml#/$defs/name}
+      additionalProperties: false
+additionalProperties: false

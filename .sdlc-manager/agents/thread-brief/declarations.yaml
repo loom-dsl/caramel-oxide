@@ -1,0 +1,138 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The thread-brief machine's own words (st017, srd049 R7): its request and the
+# brief. thread_document, which finds the document, is threads.yaml's.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-thread-brief-declarations
+imports:
+  - ../../units/threads-types.yaml
+  - ../../units/threads.yaml
+tools:
+  - name: thread_brief_request
+    type: exec
+    binary: jq
+    args:
+      - -cn
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        # "-" is a field the request does not set.
+        {document: (($ARGS.positional[0] // "-") | gsub("^\\s+|\\s+$"; "") | if . == "-" then "" else . end), merged: true}
+        | if .document == "" then refuse("name the document, a theme, an initiative, or an epic, by its id or its number, such as in024") else . end
+      - --args
+      - --
+    argv:
+      - {field: document, positional: true, position: 1, source: $from(seed).document, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Read thread-brief's request: the document."
+    signature:
+      input: builtin.Message<sdlc-manager-threads-types.RequestInput>
+      emits:
+        - {signal: RequestRead, message: builtin.Message<sdlc-manager-threads-types.BriefRequest>}
+        - {signal: RequestRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RequestRead, parse: json}
+      - {exit: 1, signal: RequestRefused}
+      - {default: CommandError}
+    output:
+      description: The document, to be read as origin holds it.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the request.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: RequestRefused, condition: 'the document is not named', message_shape: <the reason>, state_after_failure: nothing was read}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'thread_brief_request: <error>', state_after_failure: nothing was read}
+
+  - name: thread_brief
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # A thread's brief (srd049 R7), from thread_document's output, $1: the
+        # document through corpus-view, and the record, each at its own ref.
+        refuse() { printf '%s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        printf '%s' "$1" > "$work/document.json"
+        d() { jq -r --arg f "$1" '.[$f]' "$work/document.json"; }
+        root=$(d root)
+        cd "$root"
+        path=$(d path) record=$(d record) record_ref=$(d record_ref)
+        stem=$(printf '%s' "$path" | sed -E 's/[.](md|yaml)$//')
+        agents=$(printenv SDLC_MANAGER_AGENTS || true)
+        if [ -z "$agents" ]; then
+          for a in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+            if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
+          done
+        fi
+        [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "no corpus-view profile is vendored in $root; vendor the release"
+        jq -c --arg out "$work/view" --arg agents "$agents" '{dir: .root, ref, out: $out, profiles: $agents, paths: [.path]}' "$work/document.json" > "$work/view.json"
+        agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$work/view.json" < /dev/null > "$work/view.out" 2> "$work/view.err" \
+          || refuse "$(jq -rR 'fromjson? | .refused // [] | join("; ")' "$work/view.out" 2> /dev/null | grep . || head -c 300 "$work/view.out")"
+        echo null > "$work/record.json"
+        if [ -n "$record_ref" ]; then
+          if git cat-file -e "$record_ref:$record" 2> /dev/null; then git cat-file --textconv "$record_ref:$record" > "$work/record.yaml"; fi
+        elif [ -f "$record" ]; then cp "$record" "$work/record.yaml"; fi
+        if [ -f "$work/record.yaml" ]; then yq -o=json -I=0 '.' "$work/record.yaml" > "$work/record.json" || refuse "$record does not read as YAML"; fi
+        jq -r --slurpfile d "$work/document.json" --slurpfile r "$work/record.json" '
+          def one: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+          # Cut between two words.
+          def short($n): one | if length > $n then (.[:$n - 3] | sub(" [^ ]*$"; "")) + "..." else . end;
+          def first_sentence: one | sub("[.] (?=[A-Z]).*$"; ".") | short(80);
+          def count($one): if . == 1 then "1 \($one)" else "\(.) \($one)s" end;
+          def section($title; $lines): if ($lines | length) > 0 then "", $title, $lines[] else empty end;
+          . as $t | $d[0] as $d | $r[0] as $held | ($held // {}) as $r | ($t.context // {}) as $c
+          | ($c.plan // [] | map(one)) as $plan
+          | [($t.requirements // {}) | to_entries[] | .key as $k | .value
+             | {id: $k, title: (.title // "" | one), due: (.applicability | if type == "object" then .due // "" else "" end | tostring),
+                items: [(.items // [])[] | if has("id") and has("text") then {id, text} else to_entries[0] | {id: .key, text: .value} end]}] as $groups
+          | ([$groups[].items[]] | length) as $n
+          | "\($d.document): \($t.title | one)",
+            "\($d.kind) in \($d.repository), " + (if ($t.status // "") == "agreed" then "agreed" elif ($t.status // "") == "retired" then "retired" else "not agreed yet" end) + (if $c.parent then ", under \($c.parent | tostring | sub("[?#].*$"; "") | sub("^.*/"; "") | sub("[.](md|yaml)$"; ""))" else "" end),
+            (if $held == null then "No record yet: no pass has ended on this thread, so its phase, its next step, and what waits are not known."
+             elif $r.phase then "phase: \($r.phase)" else "No pass has ended on this thread, so its record holds its history alone." end),
+            (if $d.ref == "" and $d.default != "" or $held != null and $d.record_ref == "" and $d.default != "" then "Read from " + (if $d.branch == "" then "this checkout" else "branch \($d.branch)" end) + ", and not merged yet." else empty end),
+            (if $d.note != "" then $d.note else empty end),
+            section("## Waiting on you: \($r.waiting // [] | length | count("decision"))"; [($r.waiting // []) | sort_by(.date)[] | "  \(.date)  \(.text | one)"]),
+            "", "## Now",
+            "  slice: " + (if $r.active then $r.active | one elif $plan != [] then "none active; first in the plan is \($plan[0])" else "none" end),
+            "  next:  \($r.next // "choose it with the owner" | one)",
+            (($r.threads // []) | if length > 0 then "  under it: " + (.[:5] | map(.id + (if .repository == $d.repository then "" else " (\(.repository | sub("^.*/"; "")))" end)) | join(", ")) + (if length > 5 then ", and \(length - 5) more" else "" end) else empty end),
+            section("## Done last, \([$r.history // [] | length, 5] | min) of \($r.history // [] | length | count("line")) in \($d.record)"; [($r.history // [])[:5][] | "  \(.date)  \(.text | short(80)) (\(.ref | sub("[@:].*$"; "") | sub("^.*/"; "")))"]),
+            section("## Plan"; [$plan | to_entries[:8][] | "  \(.key + 1). \(.value | short(80))"] + (if ($plan | length) > 8 then ["  and \(($plan | length) - 8) more"] else [] end)),
+            # A document of many requirements is named by its groups.
+            section("## Requirements, in \($d.path)"; [$groups[] | "  \(.id) \(.title)" + (if .due != "" then ", due \(.due)" else "" end) + (if $n > 15 then " (\(.items | length))" else "" end),
+              (if $n > 15 then empty else .items[] | "    \(.id) \(.text | first_sentence)" end)]),
+            (if ($c.ideas // []) != [] then "", "\($c.ideas | length | count("idea")) for later; the ideas skill lists them." else empty end)' "$work/view/$stem.yaml"
+      - thread-brief
+    argv:
+      - {field: document, positional: true, position: 1, source: $from(document).$}
+    visibility: internal
+    category: word
+    description: "Print a thread's brief (srd049 R7) from its document and its record: the decisions waiting on the owner, oldest first, the active slice and the next step, the last five lines of its history, its plan, and the document's requirements."
+    signature:
+      input: builtin.Message<sdlc-manager-threads-types.HistoryInput>
+      emits:
+        - {signal: BriefPrinted, message: builtin.Message<builtin.Text>}
+        - {signal: BriefRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: BriefPrinted}
+      - {exit: 1, signal: BriefRefused}
+      - {default: CommandError}
+    output:
+      description: The brief, as a person reads it.
+    side_effects:
+      - {kind: none, target: command_state, description: 'Prints the brief.'}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A print changes nothing.}
+    errors:
+      - {signal: BriefRefused, condition: "the document or its record does not read", message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh, git, yq, jq, or agent-kernel cannot run', message_shape: 'thread_brief: <error>', state_after_failure: nothing was written}

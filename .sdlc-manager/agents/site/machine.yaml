@@ -4,16 +4,15 @@ kind: machine
 schema_version: 1
 name: site
 purpose: |-
-  Write the program's site, Markdown pages in its reports repository. Use
-  when asked for the program's status, timeline, or requirement history as
-  pages.
+  Write the program's site. Use when asked for the program's status,
+  timeline, or requirement history as pages.
 
   This machine has no model state and no sdlc-manager binary (srd048; st018; the
   program's ARCHITECTURE decisions 8 and 9): one word per output family, run in
   order, each rendering its pages from the documents, a Markdown one read
   through the corpus unit's view (st010), the reports, and GitHub with sh,
   git, gh, yq, and jq, and the site's publish word
-  writing them, as stamped pages a person's edit keeps. The run starts in
+  writing them, as stamped Markdown pages a person's edit keeps. The run starts in
   the system repository's checkout; dir, else the reports setting, names
   the reports repository's checkout. The words write files and never
   commit; the pages land through the inner loop like any other change. With

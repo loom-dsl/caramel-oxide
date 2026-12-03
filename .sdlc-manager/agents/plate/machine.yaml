@@ -4,19 +4,20 @@ kind: machine
 schema_version: 1
 name: plate
 purpose: |-
-  List every theme, initiative, and epic with work under way across the
-  program, each with its next step. Use when asked what is open, on a
-  person's plate, or next.
+  List the decisions waiting on a person, then every theme, initiative, and
+  epic under way with its next step. Use when asked what is open, on a person's
+  plate, or next.
 
   Run it in the system repository's checkout (srd049, ARCHITECTURE decision
   18). It reads the planning documents of each registered repository, and of
   the other programs control/program.yaml names, at the default branch as
-  origin holds it, with their issues and road maps, and it
-  writes nothing but what a git fetch does. A thread has no record yet, so
-  the slice and the next step are worked out from the stories' ranks and the
-  open issues, and the last lines say what the plate cannot show. The
-  request may set format to json for the facts behind the text, and today
-  to the day the plate is made for.
+  origin holds it, with their issues and road maps, and it writes nothing but
+  what a git fetch does. A thread's phase, slice, next step, and waiting
+  decisions are its record's, status/threads/<id>.yaml, which the thread skill
+  writes and a merge brings to that branch. A thread with no record is marked
+  so, and its slice and next step are worked out from the stories' ranks and the
+  open issues. The request may set format to json for the facts behind the text,
+  and today to the day the plate is made for.
 configuration:
   machine: plugin/agents/plate/machine.yaml
   tools: plugin/agents/plate/tools.yaml

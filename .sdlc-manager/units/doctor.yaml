@@ -386,7 +386,7 @@ tools:
         # scaffold plan writes, then the documents extended with what the release
         # lays down that they lack, then every document's keys in its schema's
         # order. Comparing the mirror with the checkout decides each file's action.
-        { jq -r '.files[].path' "$work/plan.json"; find docs control status/issues status/ideas -type f \( -name '*.yaml' -o -name '*.md' \) 2> /dev/null; } | LC_ALL=C sort -u > "$work/paths"
+        { jq -r '.files[].path' "$work/plan.json"; find docs control status/issues status/ideas status/threads -type f \( -name '*.yaml' -o -name '*.md' \) 2> /dev/null; } | LC_ALL=C sort -u > "$work/paths"
         while IFS= read -r p; do
           if [ -f "$p" ]; then mkdir -p "$m/$(dirname "$p")" && cp "$p" "$m/$p" || exit 1; fi
         done < "$work/paths"
@@ -511,6 +511,7 @@ tools:
           elif test("^control/(labels|policy|states|trackers|reports|people|code)\\.yaml$") then capture("^control/(?<k>[a-z]+)\\.yaml$").k
           elif test("^status/issues/(st|ep)[0-9]{3}-[a-z0-9-]+\\.yaml$") then "issues_record"
           elif test("^status/ideas/(th|in|obj|ep)[0-9]{3}-[a-z0-9-]+\\.yaml$") then "ideas_record"
+          elif test("^status/threads/(th|in|obj|ep)[0-9]{3}-[a-z0-9-]+\\.yaml$") then "threads_record"
           else null end;
         def picks($s; $at):
           if ($s | type) == "object" and ($s.properties | type) == "object" and type == "object" then
@@ -527,7 +528,7 @@ tools:
         JQ
         : > "$work/repaired"
         : > "$work/findings"
-        (cd "$m" && find docs control status/issues status/ideas -type f -name '*.yaml' 2> /dev/null | LC_ALL=C sort) > "$work/docs"
+        (cd "$m" && find docs control status/issues status/ideas status/threads -type f -name '*.yaml' 2> /dev/null | LC_ALL=C sort) > "$work/docs"
         while IFS= read -r f; do
           kind=$(printf '%s' "$f" | jq -Rr -L "$work" 'include "kinds"; kind_of // ""') || exit 1
           [ -n "$kind" ] && [ -f "$schemas/$kind.schema.yaml" ] || continue

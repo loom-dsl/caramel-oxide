@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the pass-end machine: no model anywhere.
+kind: tool-selection
+schema_version: 1
+tools:
+  - pass_end_request
+  - thread_document
+  - thread_pass
+  - read_control
+  - thread_system
+  - registry_read_system
+  - thread_history
+  - thread_record_write
+  - pass_end_report

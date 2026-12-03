@@ -1,0 +1,205 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The pass-end machine's own words (st017, srd049 R8): its request, what a pass
+# sets of the record, and its report. threads.yaml's words find the document,
+# read the history, and write the record.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-manager-pass-end-declarations
+imports:
+  - ../../units/threads-types.yaml
+  - ../../units/threads.yaml
+  - ../../units/control.yaml
+  - ../../units/program.yaml
+tools:
+  - name: pass_end_request
+    type: exec
+    binary: jq
+    args:
+      - -cn
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        def line: gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+        # "-" is a field the request does not set.
+        def text($i): ($ARGS.positional[$i] // "-") | if . == "-" then "" else . end;
+        def field($i): text($i) | line;
+        # A text with one to a line.
+        def items($i): text($i) | split("\n") | map(line) | map(select(. != ""));
+        ["plan", "design", "trial", "build", "test"] as $phases
+        | {document: field(0), phase: field(1), ended: field(2), active: field(3), next: field(4), waiting: items(5), decided: items(6), commit: field(7), control: field(8), ref: "", system: ""}
+        | . as $r
+        | if .document == "" then refuse("name the document, a theme, an initiative, or an epic, by its id or its number, such as ep005")
+          elif .next == "" then refuse("name the next step, in one line, as next: it is what the thread starts from")
+          elif .phase != "" and ($phases | index([$r.phase])) == null then refuse("phase is plan, design, trial, build, or test, not \(.phase | tojson)")
+          elif (.ended | IN("", "done", "failed") | not) then refuse("ended is done or failed, or absent while the phase goes on, not \(.ended | tojson)")
+          elif .ended != "" and .phase == "" then refuse("name the phase that is \(.ended), so that a second run does not end another")
+          elif .ended == "failed" and (.phase | IN("trial", "test") | not) then refuse("only a trial or a test fails, and goes back to design or to build; a \(.phase) that goes on needs no ended")
+          elif (.commit | IN("", "true", "false") | not) then refuse("commit is true or false, not \(.commit | tojson)")
+          else . end
+      - --args
+      - --
+    argv:
+      - {field: document, positional: true, position: 1, source: $from(seed).document, optional: true, default: "-"}
+      - {field: phase, positional: true, position: 2, source: $from(seed).phase, optional: true, default: "-"}
+      - {field: ended, positional: true, position: 3, source: $from(seed).ended, optional: true, default: "-"}
+      - {field: active, positional: true, position: 4, source: $from(seed).active, optional: true, default: "-"}
+      - {field: next, positional: true, position: 5, source: $from(seed).next, optional: true, default: "-"}
+      - {field: waiting, positional: true, position: 6, source: $from(seed).waiting, optional: true, default: "-"}
+      - {field: decided, positional: true, position: 7, source: $from(seed).decided, optional: true, default: "-"}
+      - {field: commit, positional: true, position: 8, source: $from(seed).commit, optional: true, default: "-"}
+      - {field: control, positional: true, position: 9, source: $from(seed).control, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Read pass-end's request: the document, its phase and what became of it, the active slice, the next step, the decisions that wait and the ones decided, and whether the record is committed."
+    signature:
+      input: builtin.Message<sdlc-manager-threads-types.PassInput>
+      emits:
+        - {signal: RequestRead, message: builtin.Message<sdlc-manager-threads-types.PassRequest>}
+        - {signal: RequestRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RequestRead, parse: json}
+      - {exit: 1, signal: RequestRefused}
+      - {default: CommandError}
+    output:
+      description: The request's fields, waiting and decided as lists and the others as strings.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the request.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: RequestRefused, condition: 'the document or the next step is not named, the phase is none, ended has no phase or one that cannot fail, or commit is neither true nor false', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'pass_end_request: <error>', state_after_failure: nothing was read or written}
+
+  - name: thread_pass
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # What a pass sets of its thread's record (srd049 R8): $1 is the request,
+        # and thread_document's output is stdin. Nothing is written here, so a
+        # refusal leaves the record as it is.
+        refuse() { printf '%s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        cat > "$work/document.json"
+        printf '%s' "$1" > "$work/request.json"
+        d() { jq -r --arg f "$1" '.[$f]' "$work/document.json"; }
+        cd "$(d root)"
+        id=$(d document) rec=$(d record) branch=$(d branch)
+        # The default branch takes a record by an issue's merge alone.
+        if [ -n "$branch" ] && [ "$branch" = "$(d default)" ]; then
+          refuse "this checkout is on $branch, which takes a change by an issue's merge alone; pop an issue, and end the pass in its worktree"
+        fi
+        echo '{}' > "$work/record.json"
+        if [ -f "$rec" ]; then yq -o=json -I=0 '.' "$rec" > "$work/record.json" || refuse "$rec does not read as YAML"; fi
+        jq -e 'type == "object"' "$work/record.json" > /dev/null || refuse "$rec holds no record"
+        status=0
+        jq -c --arg today "$(date +%Y-%m-%d)" --slurpfile d "$work/document.json" --slurpfile b "$work/record.json" '
+          def refuse($why): ($why + "\n") | halt_error(1);
+          def plain: ascii_downcase | gsub("\\s+"; " ");
+          def named: map("\"" + .text + "\"") | join("; ");
+          # The decisions $of names: the one whose text it is, else each that holds it.
+          def meant($of): ($of | plain) as $x | [.[] | select((.text | plain) == $x)] as $whole
+            | if ($whole | length) > 0 then $whole[:1] else [.[] | select(.text | plain | contains($x))] end;
+          def day: . as $s | (try (strptime("%Y-%m-%d") | mktime | strftime("%Y-%m-%d")) catch "") == $s;
+          # The phases a level takes in turn. An initiative may run a trial, which
+          # it enters by naming it (eng07-threads).
+          {theme: ["plan", "design"], initiative: ["plan", "design"], epic: ["plan", "design", "trial", "build", "test"]} as $levels
+          | . as $r | $d[0] as $d | $b[0] as $b | ($b.phase // "") as $was
+          | (if $r.phase != "" then $r.phase elif $was != "" then $was
+             else refuse("the record of \($d.document) holds no phase yet; name the one the pass was in, plan, design, trial, build, or test") end) as $in
+          | (if $r.ended == "failed" then {trial: "design", test: "build"}[$in]
+             elif $r.ended == "done" then $levels[$d.kind] as $p | ($p | index($in)) as $i | (if $i == null then null else $p[$i + 1] end) // "plan"
+             else $in end) as $phase
+          # The pass that ends in plan finished its slice.
+          | (if $r.active == "none" then null elif $r.active != "" then $r.active elif $r.ended == "done" and $phase == "plan" then null else $b.active end) as $active
+          | ($b.waiting // []) as $held
+          | (reduce $r.decided[] as $x ({left: $held, gone: []};
+              (.left | meant($x)) as $found | .left as $left
+              | if ($found | length) == 1 then .left -= $found | .gone += $found
+                elif ($found | length) > 1 then refuse("\($found | length) decisions wait with \($x | tojson): \($found | named); name one by more of its text")
+                else refuse("no decision waits with \($x | tojson)" + (if ($left | length) > 0 then "; these do: \($left | named)" else ", and no other does" end)) end)) as $settled
+          | (reduce $r.waiting[] as $x ($settled.left;
+              ($x | capture("^(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})[:,]? +(?<text>.+)$") // {date: $today, text: $x}) as $new
+              | if ($new.date | day | not) or $new.date > $today then refuse("a decision waits from a day that is past or today, not \($new.date): \($new.text)")
+                elif any(.[]; (.text | plain) == ($new.text | plain)) then . else . + [$new | {text, date}] end)) as $waiting
+          | {document: $d.document, commit: $r.commit, control: $r.control, ref: "", system: "",
+             set: {phase: $phase, active: $active, next: $r.next, waiting: (if $waiting == [] then null else $waiting | sort_by(.date) end)},
+             was: $was, in: $in, ended: $r.ended, decided: [$settled.gone[].text], branch: $d.branch}' "$work/request.json" > "$work/pass" 2> "$work/why" || status=$?
+        if [ "$status" -eq 1 ]; then refuse "$(cat "$work/why")"; fi
+        [ "$status" -eq 0 ] || { cat "$work/why" >&2; exit 2; }
+        cat "$work/pass"
+      - thread-pass
+    stdin_source: $from(document).$
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+    visibility: internal
+    category: word
+    description: "Work out what a pass sets of its thread's record (srd049 R8): the phase, moved on where it is done and back where it failed, the active slice, the next step, and the decisions waiting, each with the day it began to wait. It refuses the default branch, and it writes nothing."
+    signature:
+      input: builtin.Message<sdlc-manager-threads-types.PassWordInput>
+      emits:
+        - {signal: PassRead, message: builtin.Message<sdlc-manager-threads-types.ThreadPass>}
+        - {signal: PassRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: PassRead, parse: json}
+      - {exit: 1, signal: PassRefused}
+      - {default: CommandError}
+    output:
+      description: "The request thread_history and thread_record_write read, with the fields to set, and what they were."
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the record.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: PassRefused, condition: "the checkout is on the default branch, the record does not read or holds no phase and the request names none, a decision decided does not wait or is several, or one that waits has a day to come", message_shape: <the reason>, state_after_failure: the record is as it was}
+      - {signal: CommandError, condition: 'sh, yq, or jq cannot run', message_shape: 'thread_pass: <error>', state_after_failure: the record is as it was}
+
+  - name: pass_end_report
+    type: exec
+    binary: jq
+    args:
+      - -rn
+      - |-
+        ($ARGS.positional | map(fromjson)) as [$p, $r] | $p.set as $s
+        | "\($r.document): \(if $r.action == "unchanged" then "the record held this pass already" else "the pass is saved" end)",
+          "",
+          "phase: \($s.phase)" + (if $p.ended == "failed" then ", since the \($p.in) failed" elif $p.ended == "done" then ", since the \($p.in) is done" elif $p.was != "" and $p.was != $s.phase then ", it was \($p.was)" else "" end),
+          "slice: \($s.active // "none")",
+          "next:  \($s.next)",
+          "",
+          (($s.waiting // []) | if length == 0 then "No decision waits on you." else "Waiting on you: \(length)", (.[] | "  \(.date)  \(.text)") end),
+          ($p.decided[] | "Decided: \(.)"),
+          "",
+          "\($r.record), \($r.lines | add) lines of history" + (if $r.commit then ", committed" else ", not committed" end) + (if $p.branch == "" then "" else " on \($p.branch)" end) + ". The plate shows it once the branch is merged.",
+          ($r.notes[] | "Not read: \(.)")
+      - --args
+      - --
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+      - {field: record, positional: true, position: 2, source: $from(record).$}
+    visibility: internal
+    category: word
+    description: Write where the thread stands after the pass, what waits on the owner, and what the record still needs to reach the plate.
+    signature:
+      input: builtin.Message<sdlc-manager-threads-types.PassWordInput>
+      emits:
+        - {signal: Reported, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Reported}
+      - {default: CommandError}
+    output:
+      description: The report.
+    side_effects:
+      - {kind: none, target: command_state, description: Prints the report.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A print changes nothing.}
+    errors:
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'pass_end_report: <error>', state_after_failure: the record is written}

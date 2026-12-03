@@ -16,3 +16,10 @@ issues:
     who: mesh-intelligence-owner
     opened: "2026-12-03"
     state: open
+  mesh-intelligence/caramel-oxide#240:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/240
+    title: A REST step names the port of its server also when the URL does not
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

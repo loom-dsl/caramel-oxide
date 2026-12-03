@@ -6,6 +6,8 @@ title: Data Flow (Result-to-Parameter Builder Between Tools)
 <!-- field: problem -->
 ## Problem
 
+srd023-the-run R3 follows this document for a word without a model. It keeps its intent here, and the statements of Loom 2.0 decide the detail.
+
 The machine (srd001-machine-core) declares control flow: it maps each
 (state, signal) pair to a next state and a tool. The dispatcher
 (srd003-async-dispatcher) reads that table and runs tools in the right order.

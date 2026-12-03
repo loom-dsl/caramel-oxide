@@ -57,11 +57,13 @@ The epic builds on ft002-the-scripted-run, ft003-the-first-real-tool, and ft004-
 
 | SRD | the run |
 | --- | --- |
-| srd001-machine-core, srd007-scoped-toolsets, srd013-data-flow | keeps the intent; Loom 2.0's statements decide the detail |
-| srd003-async-dispatcher | keeps the recorded step; the effect exchange of decision 1 replaces a task for each tool |
-| srd002-tool-contract, srd004-exec-tool, srd014-boundary-tool, srd017-declarative-rest-tools | replaced by the SRDs of st020-the-run-spec |
-| srd010-engine, srd011-registry, srd012-validator | replaced already, by the check component and its gate (srd018-the-verdict) |
-| srd009-checkpoint-port, srd015-state-persistence | not needed by a model-free word |
+| srd001-machine-core, srd013-data-flow | keeps the intent; Loom 2.0's statements decide the detail (srd023-the-run R3, R4) |
+| srd003-async-dispatcher | keeps the recorded step; the effect exchange of decision 1 replaces a task for each tool (srd023-the-run R7) |
+| srd002-tool-contract | replaced by srd024-the-tool-kinds and srd023-the-run, undo and receipts aside, which no model-free word needs |
+| srd004-exec-tool, srd014-boundary-tool, srd017-declarative-rest-tools | replaced by srd024-the-tool-kinds |
+| srd010-engine | replaced by the check component and its gate (srd018-the-verdict), and for the run by srd023-the-run |
+| srd011-registry, srd012-validator | replaced already, by the check component and its gate (srd018-the-verdict) |
+| srd005-otel-trace-instrumentation, srd006-file-tools, srd007-scoped-toolsets, srd008-outcome-classifier, srd009-checkpoint-port, srd015-state-persistence, srd016-parallel-machines | not needed by a model-free word |
 
 <!-- field: goals -->
 ## Goals

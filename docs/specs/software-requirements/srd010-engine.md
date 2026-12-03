@@ -6,6 +6,8 @@ title: Engine Composition Root
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd018-the-verdict for what is checked before a run and by srd023-the-run for the run itself. The composition root this document states is the command and the host (docs/ARCHITECTURE.md). This document stays as the record of the design of 2025 and early 2026.
+
 The engine has six runtime concerns — loading the machine, resolving tools,
 validating the machine at load time, dispatching tools asynchronously,
 tracing execution, and checkpointing state. Each is a separate struct with

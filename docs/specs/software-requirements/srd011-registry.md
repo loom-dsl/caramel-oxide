@@ -6,6 +6,8 @@ title: Registry (Tool Name Resolution, YAML Declarations, Factory)
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd018-the-verdict: the check component resolves each tool a machine names, and the engine gets only a checked machine (docs/ARCHITECTURE.md decision 3). This document stays as the record of the design of 2025 and early 2026.
+
 The machine references tools by symbolic name, but it does not know how to
 construct them. Without a registry, each consuming program would build tools
 by hand, wire them into a lookup table, and repeat the boilerplate in every

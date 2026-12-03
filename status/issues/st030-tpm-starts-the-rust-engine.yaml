@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st030-tpm-starts-the-rust-engine
+issues:
+  mesh-intelligence/caramel-oxide#231:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/231
+    title: A small program starts the engine that the repository calls for
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    state: open
+  mesh-intelligence/caramel-oxide#232:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/232
+    title: caramel-oxide names its commit, and the engine for a word with a model
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    state: open
+  mesh-intelligence/caramel-oxide#234:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/234
+    title: One command turns the canary on and off and says where it stands
+    opened: "2026-12-03"
+    state: open

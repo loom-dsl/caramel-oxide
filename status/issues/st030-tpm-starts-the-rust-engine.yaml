@@ -14,7 +14,8 @@ issues:
     title: caramel-oxide names its commit, and the engine for a word with a model
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed
   mesh-intelligence/caramel-oxide#234:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/234
     title: One command turns the canary on and off and says where it stands

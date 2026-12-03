@@ -73,6 +73,8 @@ The corpus is Markdown in the program's format (GH-141): the foundation document
 | [srd020-the-agent-step](specs/software-requirements/srd020-the-agent-step.md) | docs/specs/software-requirements/srd020-the-agent-step.md | The agent step and the reply: one item out, one outcome back | 99.0 |
 | [srd021-an-agents-lifecycle](specs/software-requirements/srd021-an-agents-lifecycle.md) | docs/specs/software-requirements/srd021-an-agents-lifecycle.md | An agent's lifecycle from a workflow, on a cluster and on one host | 99.0 |
 | [srd022-a-workflow-as-a-tool](specs/software-requirements/srd022-a-workflow-as-a-tool.md) | docs/specs/software-requirements/srd022-a-workflow-as-a-tool.md | A workflow as a tool of an agent's machine | 99.0 |
+| [srd023-the-run](specs/software-requirements/srd023-the-run.md) | docs/specs/software-requirements/srd023-the-run.md | The run of a word: its command, its loop, and its report | 99.0 |
+| [srd024-the-tool-kinds](specs/software-requirements/srd024-the-tool-kinds.md) | docs/specs/software-requirements/srd024-the-tool-kinds.md | The kinds of tool that a word without a model uses | 99.0 |
 
 <!-- field: config_format_index -->
 ## Config format index

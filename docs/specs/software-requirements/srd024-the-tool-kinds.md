@@ -1,0 +1,390 @@
+---
+id: srd024-the-tool-kinds
+title: "The kinds of tool that a word without a model uses"
+authors: petar-djukic
+---
+<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- SPDX-License-Identifier: MIT -->
+
+<!-- field: problem -->
+## Problem
+
+A word of sdlc-manager without a model uses five kinds of tool: `exec`, `value_predicate`, `compose`, `self_invoke`, and `rest_client_invoke`. Loom 2.0 states what an exec tool is (R-TOOL-009), what a REST definition holds (R-REST-001), and what a child's run returns (R-RUN-004). It names no builtin, and it leaves open how an argument is built, what an output is, and which signal each failure has.
+
+This SRD states the five kinds for st020-the-run-spec: the fields each one reads, what the engine hands to the host, the output, and the signal of each outcome. srd023-the-run states the run around them. The two follow the same rule. A requirement cites the Loom 2.0 statement that holds it, or names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03 in small profiles, with a server on the same machine in GitHub's place. The fields are those that the 285 exec tools, 71 predicates, 4 composed texts, 47 children, and 26 REST operations of sdlc-manager/v0.20261203.1 use.
+
+The program that an exec tool runs is outside every check (R-TOOL-009). So is what a server answers.
+
+<!-- field: goals -->
+## Goals
+
+- G1: An implementer can build each kind from this SRD and Loom 2.0 alone, and a word then gives the same report on either engine.
+- G2: The engine builds each effect whole, and a host only performs it.
+
+<!-- req: R1 -->
+## R1 - exec
+
+<!-- req: R1.1 -->
+### R1.1
+
+The engine builds the whole effect from the declaration and the step's input: the program, its arguments, its standard input, its directory, and its time limit. The host starts the program and gives back how it ended, what it wrote, or why it did not run. The program is `binary`, found on the `PATH` of the command (R-TOOL-009).
+
+<!-- req: R1.2 -->
+### R1.2
+
+The arguments are the entries of `args` as they are written, with no selector and no slot read in them, and then the values of `argv`. First come the entries of `argv` with a `position`, by that number; then the `positional` ones without it, in the order of the declaration; then the ones with a `flag` and without a position, by the field's name. An entry with a flag gives the flag and the value as two arguments. An entry with `bool_flag` gives the flag alone. (agent-kernel v0.20261127.0: entries c, g, d, h at position 1, a at 2, and e gave `--h h a c d --e e --g g`.)
+
+<!-- req: R1.3 -->
+### R1.3
+
+An entry's value is what its `source` reads (srd023-the-run R3), and without a `source` the field of that name in the step's message. It is a text, or for a field whose type is an array, a list of texts, and then each one is an argument, after its flag where there is one. Any other value ends the step with `CommandError`, with the text `<tool>: resolve exec input: parameter source: parameter "<field>" from "<source>" resolved to <kind>, want string`, where the kind is `float64`, `bool`, `<nil>`, `[]interface {}`, or `map[string]interface {}`. A `bool_flag` takes true or false for a field whose type is boolean. The words name these kinds in their reports, so they are kept as agent-kernel writes them. (agent-kernel v0.20261127.0: as shown, for a field without a type and for one of type string, integer, or number alike.)
+
+<!-- req: R1.4 -->
+### R1.4
+
+An entry marked `optional` whose value is absent takes its `default`, and without one it gives no argument, also where others follow it. An empty text is as if it were absent. An empty text for a field the input type requires ends the step with `CommandError`, `required parameter "<field>" from "<source>" resolved to an empty string`. A null is a value and not an absent one, so it is refused as R1.3 says. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R1.5 -->
+### R1.5
+
+The program runs in the workspace, or in the directory `dir` names, which is absolute in every word. Its standard input is what `stdin_source` reads, byte for byte, and empty without one. A value that is no text ends the step with `CommandError`, and so does one longer than `stdin_max_bytes`, which is 1,048,576 where it is not given: `<tool>: resolve exec input: stdin_source "<source>" is <n> bytes, exceeds limit <limit>`. A program that does not read its input is no failure. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R1.6 -->
+### R1.6
+
+The output is what the program wrote to standard output and to standard error, in the order it was written, without the newlines at its end. It has no limit of its own; `output_cap` bounds what a model is shown and changes nothing here. Bytes that are no UTF-8 are passed on as they are. (agent-kernel v0.20261127.0: an `output_cap` of 10 left an output of 100 bytes whole; `printf 'a\\n\\n\\n'` gave `a`; `\\377` came through.)
+
+<!-- req: R1.7 -->
+### R1.7
+
+The exit status gives the signal, by the table of R-TOOL-009. A program that a signal ended has no exit status and gets the `default` row, or `ToolFailed` without a table. `parse: json` holds the output to be JSON: when it is not, the step ends with `CommandError` and `<tool>: exit <n> output is not JSON for <signal>`. agent-kernel adds `(srd023 R8.5)` to that text, the number of its own requirement, and caramel-oxide does too while the texts are compared. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R1.8 -->
+### R1.8
+
+`precondition: git_repo` runs `git rev-parse --git-dir` in the tool's directory first. When that fails, the program does not start and the step ends with `ToolFailed` and `not a git repository: <directory>: <what git wrote>` (R-TOOL-009). No other precondition is used. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R1.9 -->
+### R1.9
+
+A program that cannot start ends the step with `CommandError`. The output is `<tool>: exec: "<binary>": executable file not found in $PATH` when the `PATH` does not hold it, and `<tool>: fork/exec <path>: <reason>` when its directory is missing. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R1.10 -->
+### R1.10
+
+At the time limit the host ends the program and every process it started, and the step ends with `CommandError` and `timeout: <tool>`, without what the program wrote. A program that ended while a process it started still holds its output is waited on for two to three seconds more. Then the host ends that process too, and the step ends with `CommandError` and what was written. (agent-kernel v0.20261127.0: `sleep 8 & echo hi` ended after 3.0 seconds with `CommandError` and `hi`, and `sleep 1 & echo hi` succeeded.)
+
+<!-- req: R2 -->
+## R2 - value_predicate
+
+<!-- req: R2.1 -->
+### R2.1
+
+`config` holds `left`, `op`, `right`, `operand_type`, and the two signals `satisfied` and `unsatisfied`. An operand that is a selector is read (srd023-the-run R3), and any other text stands for itself. The core decides the step, with no effect for the host.
+
+<!-- req: R2.2 -->
+### R2.2
+
+`op` is one of `eq`, `ne`, `lt`, `gt`, `lte`, `gte`, `empty`, and `non_empty`. The words use `eq`, `ne`, `gt`, `empty`, and `non_empty`. Another operator, or one that needs a `right` and has none or an empty one, is refused when the profile is loaded. (agent-kernel v0.20261127.0: `ge`, `le`, and `contains` were refused as outside a closed set, and so was `eq` with an empty `right`; the other eight ran.)
+
+<!-- req: R2.3 -->
+### R2.3
+
+Under `operand_type: string` the operands are compared as plain text (srd023-the-run R3.7), with a number in decimal digits and no exponent. `eq` and `ne` compare the whole text, and `lt` and `gt` its order by code point. No word compares an array or an object. So true equals `true`, 3 equals `3` and not `3.0`, and null equals the empty text. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R2.4 -->
+### R2.4
+
+Under `operand_type: number`, which holds also when it is absent, each operand is a number or a text that reads as one, so `"6.0"` equals 6. Any other operand ends the step with `CommandError` and `<tool>: left operand: <value> is not a number`, or `right operand`. (agent-kernel v0.20261127.0: `p: left operand: "str" is not a number`, and the same for null, true, and an empty text.)
+
+<!-- req: R2.5 -->
+### R2.5
+
+`empty` holds for null, the empty text, an array without elements, and an object without fields, and for nothing else: neither for 0, nor for false, nor for a space. `non_empty` is its opposite. Both ignore `operand_type`. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R2.6 -->
+### R2.6
+
+The output is the JSON object of `held`, `left`, `op`, `operand_type`, and, where the operator has one, `right`, with the operands as they were read. It is the same for both signals. (agent-kernel v0.20261127.0: `{"held":true,"left":3,"op":"gt","operand_type":"number","right":"2"}`.)
+
+<!-- req: R2.7 -->
+### R2.7
+
+A read that fails ends the step with `CommandError` and `<tool>: <the failure>`, for every operator, `empty` among them. (agent-kernel v0.20261127.0: `p: selector "$from(seed).missing": path "missing" not found in step "seed" output`.)
+
+<!-- req: R3 -->
+## R3 - compose
+
+<!-- req: R3.1 -->
+### R3.1
+
+`config.template` is a text with slots `{{ name }}`, with or without the spaces, and `config.inputs` gives each name a selector. The core puts each value in the place of its slot, as plain text (srd023-the-run R3.7), and what it puts in is not searched for slots. A slot that `inputs` does not name is left as it is.
+
+<!-- req: R3.2 -->
+### R3.2
+
+The step ends with the signal `config.signal` names, and with `Composed` without one. Its output is the text, unchanged at its end. (agent-kernel v0.20261127.0: `no slots\\n\\n` kept both newlines, and a tool without `signal` sent `Composed`.)
+
+<!-- req: R3.3 -->
+### R3.3
+
+A value that is absent is its entry in `config.fallbacks`, and the empty text without one (R-MACH-009 states the fallback). An empty text and a null are values and take no fallback. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R4 -->
+## R4 - self_invoke
+
+<!-- req: R4.1 -->
+### R4.1
+
+The host starts a process of its own for the child: the program that `--child-agent-binary` names, and without it the program the parent runs. agent-kernel starts `agent-kernel` from the `PATH` without the flag, which is the parent's own program on a machine that has it installed. The arguments are `--profile <path> --core-root <dir> --request <file> --directory <dir>`, in that order, with the parent's core root and workspace, and without `--request` where the child has no request. (agent-kernel v0.20261127.0: a script in the child's place printed its arguments.)
+
+<!-- req: R4.2 -->
+### R4.2
+
+`config.profile` is the child's profile, relative to the file that declares the tool. A profile that cannot be read, or that the checker refuses, stops the parent before its run, because the child's machine is a part of the parent's closure. (agent-kernel v0.20261127.0: a missing one gave exit status 1 and `inspect profile ...: no such file or directory`.)
+
+<!-- req: R4.3 -->
+### R4.3
+
+`config.seed.parameters` is a map from a name to a text. Each text that is a selector is read, and any other one is the value. The child's request is the JSON object of the values (srd023-the-run R3.7), without a `parameters` around it, with one newline, in a file only its owner can read, which is removed when the child has ended. A value keeps its type, so a number stays one. A read that fails ends the step with `CommandError` and `<tool>: seed parameter <name> "<selector>" did not resolve: <the failure>`, and no child starts. (agent-kernel v0.20261127.0: `{"p":[1,"q"]}` and a newline, in a file with mode 600.)
+
+<!-- req: R4.4 -->
+### R4.4
+
+`config.request_from` names a text that is the path of the child's request file, in place of `seed`. An empty one ends the step with `CommandError`, `<tool>: request_from: selector "<selector>" resolved to an empty string`. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R4.5 -->
+### R4.5
+
+The step ends with `ToolDone` when the child exits with 0 and with `ToolFailed` when it exits with any other status or cannot start (R-RUN-004). The output is the child's standard output, unchanged, and empty for a child that cannot start. The child's standard error goes to the parent's. (agent-kernel v0.20261127.0: exit statuses 1, 2, and 3 gave `ToolFailed`, and so did a `--child-agent-binary` that does not exist, without an output.)
+
+<!-- req: R4.6 -->
+### R4.6
+
+A child has ten minutes, and `command_timeout` has to be longer, or the profile is refused when it is loaded. A child that runs longer is ended, and the step ends with `ToolFailed` and an empty output. (agent-kernel v0.20261127.0: a `command_timeout` of one minute was refused with `operation duration must be strictly below command_timeout`, and a child that slept 700 seconds was ended after 600.1 seconds with `ToolFailed` and no report.)
+
+<!-- req: R5 -->
+## R5 - rest_client_invoke
+
+<!-- req: R5.1 -->
+### R5.1
+
+`config` names a client, `rest_ref`, and one of its operations, `operation`, in the profile's REST definitions (R-REST-001). The core builds the whole request when it makes the effect: the method, the URL, the headers without the credential, the body, the limits, and the network policy. The host adds the credential and sends it.
+
+<!-- req: R5.2 -->
+### R5.2
+
+`params.input_mapping` gives each parameter a selector or a value, and `body_source: none` an operation that has none. A read that fails ends the step with `CommandError`. A path parameter takes the place of `{name}`, with every character but letters, digits, and `-_.~$&+:=@` written as `%XX`, a slash among them. A value that is null or empty is refused: `path param "<name>" is required`. The entries of `params.query` follow, sorted by name. (agent-kernel v0.20261127.0: the owner `o w` gave `o%20w`, the label `a/b c` gave `a%2Fb%20c`, and `per_page=100&state=all` was the query.)
+
+<!-- req: R5.3 -->
+### R5.3
+
+A number in a path is written as Go's `%v` writes a float, so one of seven digits or more has an exponent. No number that large reaches a path in sdlc-manager, and the list of R6.1 names it as a likely fault. (agent-kernel v0.20261127.0: the issue number 1234567890 gave `/issues/1.23456789e+09`.)
+
+<!-- req: R5.4 -->
+### R5.4
+
+The body is the JSON of `body`, sorted by name. An entry `{{ params.name }}` is the parameter's value with its type, so a list stays a list and a null a null, and any other entry is itself. It is held to `params.body_schema` first: `body field "<name>" must be <type>`. A body has `Content-Type: application/json`; an operation without `body` sends none. (agent-kernel v0.20261127.0: `{"body":"...","labels":[],"milestone":null,"title":"..."}`, and `{"assignees":[]}` for `clear_assignees`.)
+
+<!-- req: R5.5 -->
+### R5.5
+
+The credential is the environment variable `auth.token_ref` names, sent as `Authorization: Bearer <value>`. An empty or missing one ends the step before anything is sent, with the stage `auth_resolution` and `credential ref "<name>" is not resolved`. The credential is in no output, no log, and no record (srd023-the-run R7.2), and where a server sends it back, the host puts `[redacted]` in its place. agent-kernel does not do the last.
+
+<!-- req: R5.6 -->
+### R5.6
+
+Before a connection is opened, and again for each redirect, the URL's scheme, host, and port have to be in `limits.network`. A URL outside it is not sent, and the step has the stage `network_policy` and `host "<host>" is not allowed`, or `port "<port>"`, or `scheme "<scheme>"`. After a redirect the text begins with `<Method> "<URL>": `, with the method as a word, such as `Get`. (agent-kernel v0.20261127.0: as shown, for a host and for a port.)
+
+<!-- req: R5.7 -->
+### R5.7
+
+`limits.redirect` with `mode: same_host` follows a redirect on 301, 302, 303, 307, and 308, and takes the credential along, because the policy of R5.6 holds for the new URL too. On 307 and 308 the method and the body stay. On 301, 302, and 303 a GET stays one, and any other method becomes a GET without a body. At most `max_redirects` requests are sent in all, and the answer to the last one counts, whatever it is. (agent-kernel v0.20261127.0: a PATCH was sent again on 308 and became a GET on 301; with `max_redirects: 3` a loop of redirects ended after three requests with `status 301 is not mapped`.)
+
+<!-- req: R5.8 -->
+### R5.8
+
+The answer's status gives the signal: `success` for a status it names, and the row of `failures` that names it. Any other status ends the step with `CommandError`, the stage `status_mapping`, and `status <n> is not mapped`. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R5.9 -->
+### R5.9
+
+For a status with a signal, a failure's among them, the output is the JSON object of `body`, `carried`, `domain_error_code` (empty), `headers` (by their names in lower case), `mapped`, `operation`, `request_id` (null), `resource` (empty), `resource_id` (null), `rest_ref`, `retry_count` (0), `selected_authority` (the scheme, host, and port of `base_url`), and `status`. `body` is the answer when it is a JSON object, `{}` when it is empty, and `{"raw": "<the text>"}` when it is anything else, an array among them. `mapped` is `response.output`, each entry read from `body`, and null where there is nothing; an operation without it has an empty object. `carried` holds the parameters that `params.carry_forward` names, as they were, and is there only with it. (agent-kernel v0.20261127.0: as shown; `$.raw` in `response.output` is how the words read a list.)
+
+<!-- req: R5.10 -->
+### R5.10
+
+A step that ends without a mapped status has the output `{"failure_stage": "<stage>", "message": "<reason>", "operation": ..., "resource": "", "rest_ref": ..., "signal": "<signal>"}`, sorted by name. The stages are `request_rendering`, `auth_resolution`, `network_policy`, `network_io`, `size_limit`, and `status_mapping`. The signal is that of the row of `failures` with that `stage`, and `CommandError` without one. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R5.11 -->
+### R5.11
+
+A request longer than `max_request_bytes` is not sent, `request body exceeds max_request_bytes <n>`. An answer longer than `max_response_bytes` ends the step with the stage `size_limit` and `REST response exceeds configured max_response_bytes: limit <n>`. `timeout` bounds the whole exchange and `read_timeout` the wait for the answer. No answer in time, no connection, and one that breaks have the stage `network_io`; the reason is the host's own text and is not compared. (agent-kernel v0.20261127.0: as shown.)
+
+<!-- req: R5.12 -->
+### R5.12
+
+No model-free word declares `retry`, so a request is sent once. `side_effects`, `reversibility`, and `requires_confirmation` are the checker's and change nothing in a run. (agent-kernel v0.20261127.0: an operation with `requires_confirmation: true` was sent at once.)
+
+<!-- req: R6 -->
+## R6 - What Loom 2.0 does not state
+
+<!-- req: R6.1 -->
+### R6.1
+
+mesh-intelligence/loom-specification#83 lists these behaviours with those of srd023-the-run R8.1: the order of the arguments, the optional entry and the empty text, and the texts of a failed input (R1.2 to R1.5); the output of an exec tool, and the program that a signal ended (R1.6, R1.7); `git_repo` (R1.8); the two ends of a time limit (R1.10); all of `value_predicate`, `compose`, and the part of `self_invoke` that R-RUN-004 leaves open (R2, R3, R4); and of a REST client the path's and the body's form, the redirects, the policy's texts, the output, the stages, and the limits (R5.2 to R5.11).
+
+<!-- req: R6.2 -->
+### R6.2
+
+Where a text of agent-kernel names its own language or its own requirement, as R1.3 and R1.7 do, the issue proposes a text without it. caramel-oxide keeps agent-kernel's until the switch, because a word prints these texts and the comparison is over what a word prints.
+
+<!-- field: non_goals -->
+## Non-goals
+
+- `read_resource`, `load_corpus`, and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
+- The builtins of the words with a model.
+- REST servers (R-REST-002), and `auth` of another type than `bearer`.
+- Undo, receipts, and compensation, which no model-free word runs.
+
+<!-- field: acceptance_criteria -->
+## Acceptance criteria
+
+<!-- ac: AC1 -->
+### AC1
+
+An exec tool does what R1 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R1.1](#r11)
+- [R1.2](#r12)
+- [R1.3](#r13)
+- [R1.4](#r14)
+- [R1.5](#r15)
+- [R1.6](#r16)
+- [R1.7](#r17)
+- [R1.8](#r18)
+- [R1.9](#r19)
+- [R1.10](#r110)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of the arguments and the input of a step, each case of R1.2 to R1.5 (R1.1 to R1.5)
+- host tests with small shell scripts for each way a program can end (R1.6, R1.7, R1.9, R1.10)
+- a host test inside and outside a git repository (R1.8)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC2 -->
+### AC2
+
+The core decides a predicate and composes a text as R2 and R3 say.
+
+<!-- field: traces -->
+#### Traces
+
+- [R2.1](#r21)
+- [R2.2](#r22)
+- [R2.3](#r23)
+- [R2.4](#r24)
+- [R2.5](#r25)
+- [R2.6](#r26)
+- [R2.7](#r27)
+- [R3.1](#r31)
+- [R3.2](#r32)
+- [R3.3](#r33)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of each operator with each kind of operand, a missing one among them (R2.1 to R2.7)
+- core tests of the slots, the values, and the fallbacks (R3.1 to R3.3)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC3 -->
+### AC3
+
+A child runs as a process of its own, and each way it can end reaches the parent as R4 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R4.1](#r41)
+- [R4.2](#r42)
+- [R4.3](#r43)
+- [R4.4](#r44)
+- [R4.5](#r45)
+- [R4.6](#r46)
+
+<!-- field: tests -->
+#### Tests
+
+- command tests with a small parent and a child that succeeds, fails, cannot start, and runs too long (R4.1 to R4.6)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC4 -->
+### AC4
+
+A REST operation sends what agent-kernel sends and answers as R5 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R5.1](#r51)
+- [R5.2](#r52)
+- [R5.3](#r53)
+- [R5.4](#r54)
+- [R5.5](#r55)
+- [R5.6](#r56)
+- [R5.7](#r57)
+- [R5.8](#r58)
+- [R5.9](#r59)
+- [R5.10](#r510)
+- [R5.11](#r511)
+- [R5.12](#r512)
+
+<!-- field: tests -->
+#### Tests
+
+- a test that sends each operation of .sdlc-manager/units/github.yaml from both programs to a local server and compares the requests (R5.1 to R5.4)
+- host tests against a local server for the credential, the policy, the redirects, each kind of answer, and the limits (R5.5 to R5.12)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC5 -->
+### AC5
+
+An issue in mesh-intelligence/loom-specification holds the list of R6.
+
+<!-- field: traces -->
+#### Traces
+
+- [R6.1](#r61)
+- [R6.2](#r62)
+
+<!-- field: tests -->
+#### Tests
+
+- owner review (R6.1, R6.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local

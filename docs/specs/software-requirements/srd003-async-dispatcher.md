@@ -6,6 +6,8 @@ title: Async Dispatcher with Per-Tool Tasks
 <!-- field: problem -->
 ## Problem
 
+srd023-the-run follows this document in its recorded step (R7) and replaces the rest. The engine starts no task for a tool: it returns an effect, and the host performs it (docs/ARCHITECTURE.md decision 1).
+
 A synchronous dispatch loop calls execute, waits for the result, and loops.
 This couples the dispatcher to each tool's latency. A tool that blocks — an
 LLM call, a human approval gate, a long-running build — blocks the entire

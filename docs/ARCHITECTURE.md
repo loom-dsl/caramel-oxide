@@ -92,6 +92,8 @@ The agent step and an agent meet in two JSON objects. The item holds `id`, which
 
 `caramel check [--format text|json] [--library <name>=<path>]... [--core-root <dir>] <paths>` prints located findings, as text through miette or as JSON Lines, to standard output, and every error to standard error. `--core-root` names the directory of the standard library, where paths under `/opt/agent-core/` and in the package `agent-core-tools` lie (srd018-the-verdict R1.3). It exits 0 when the set loaded completely and yielded no finding, 1 when it yielded a finding, and 2 on a usage error or an I/O error, an unresolved reference among them; the run still writes the findings it reached, and 2 takes precedence over 1 (srd018-the-verdict R3.4, R4). `caramel run` drives the engine with the native host; `caramel run --script <file>` drives it with the scripted host and writes the transition record. `caramel workflow run <document>` runs one instance of a workflow to its end, and `caramel workflow serve <document>...` is the service. The CLI parses arguments and renders output; every decision belongs to the components behind it.
 
+The program has a second name, `caramel-oxide`, for the command line that sdlc-manager's skills and scripts use today with `agent-kernel` (tpm's in004-loom-2-rust R3.1). It is one program in two binaries over the same code, and the name decides only how the arguments are read. As `caramel` it has the subcommands above. As `caramel-oxide` it has none and takes agent-kernel's flags: `caramel-oxide --profile <file> --core-root <dir> --directory <dir> --request <file>` runs one word, prints its summary to standard output, and exits 0, 1, or 2 (srd023-the-run R1, R2). A machine where `agent-kernel` on the `PATH` is this program runs every word on it, the words that a script starts among them.
+
 <!-- field: components -->
 ## Components
 
@@ -147,7 +149,7 @@ The processor: every static Loom 2.0 statement as a pure function over the model
 <!-- component: engine -->
 ### engine
 
-The sans-io dispatch loop. It holds a `Checked<Machine>`, tracks the current state and the last signal, builds each dispatch effect from the declaration, and records every (state, tool, signal) transition. It performs no I/O and names no async runtime: `next_step()` and `resume()` are its whole surface, and budgets are checked between resumes. A run's record is complete at every pause, so cancellation is the host not calling again, and the record is the input the trace fixtures, the differential runner, and any later classification read.
+The sans-io dispatch loop. It holds a `Checked<Machine>`, tracks the current state and the last signal, builds each dispatch effect from the declaration, and records every (state, tool, signal) transition. It performs no I/O and names no async runtime: `next_step()` and `resume()` are its whole surface, and budgets are checked between resumes. A run's record is complete at every pause, so cancellation is the host not calling again, and the record is the input the trace fixtures, the differential runner, and any later classification read. srd023-the-run states the loop, how a step reads an earlier one, and the record, and srd024-the-tool-kinds the effect of each kind of tool and the two kinds the core decides by itself, `value_predicate` and `compose`.
 
 <!-- field: capabilities -->
 #### Capabilities
@@ -164,7 +166,7 @@ The sans-io dispatch loop. It holds a `Checked<Machine>`, tracks the current sta
 <!-- component: host -->
 ### host
 
-The adapters that perform effects: exec tools as real processes, REST tools and the model dialect over HTTP, the clock for declared timeouts. Native, this is tokio and reqwest; in tests, a script of tool results; on a WASM host, the platform's own capabilities. The host owns every await, applies declared timeouts to the futures it drives, and resumes the engine with the mapped signal; it decides nothing the declaration did not state.
+The adapters that perform effects: exec tools as real processes, REST tools and the model dialect over HTTP, the clock for declared timeouts. Native, this is tokio and reqwest; in tests, a script of tool results; on a WASM host, the platform's own capabilities. The host owns every await, applies declared timeouts to the futures it drives, and resumes the engine with the mapped signal; it decides nothing the declaration did not state. srd024-the-tool-kinds states what it does for a process, a child run, and an HTTP request, and how each can end.
 
 <!-- field: capabilities -->
 #### Capabilities
@@ -181,7 +183,7 @@ The adapters that perform effects: exec tools as real processes, REST tools and 
 <!-- component: cli -->
 ### cli
 
-`caramel`, the terminal wrapper: check, run, and run --script. It parses arguments with clap, wires the pipeline, and renders findings and records; it holds no logic the core components do not already have.
+`caramel`, the terminal wrapper: check, run, and run --script, and under the name `caramel-oxide` the command line of agent-kernel (srd023-the-run). It parses arguments with clap, wires the pipeline, and renders findings and records; it holds no logic the core components do not already have.
 
 <!-- field: capabilities -->
 #### Capabilities
@@ -448,7 +450,7 @@ xtask/ is the build automation, the test-release, ci, advisories, vendor-spec, a
 <!-- field: implementation_status -->
 ## Implementation status
 
-As of 2026-11-27 the first slice, ft001-the-verdict, is built: syntax, model, and check in the core, the Checked gate, `caramel check` in the cli crate, and the fixture sweep passing all 203 of Loom 2.0.0's fixtures across its 51 fixture-carrying statements; the results file waits on loom-specification's results format (caramel-oxide#112). The engine and the host are not implemented. sdlc-manager's check passes over the corpus, 19 SRDs, 14 use cases, and 15 test suites (GH-141). Of the workflow runner, nothing is built. Its components, runner, agent_step, and reply_endpoint, are specified by srd019 to srd022 under tpm's ep004-workflows-around-agents, and those and this document are amended from the trial's report. The trial's own runner, trials/ows-rs, is evidence and not a start of the crate. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
+As of 2026-11-27 the first slice, ft001-the-verdict, is built: syntax, model, and check in the core, the Checked gate, `caramel check` in the cli crate, and the fixture sweep passing all 203 of Loom 2.0.0's fixtures across its 51 fixture-carrying statements; the results file waits on loom-specification's results format (caramel-oxide#112). The engine and the host are not implemented. sdlc-manager's check passes over the corpus, 19 SRDs, 14 use cases, and 15 test suites (GH-141). What the engine and the host have to do for a word without a model is specified by srd023-the-run and srd024-the-tool-kinds, and ep003-runs-sdlc-manager-words builds it. Of the workflow runner, nothing is built. Its components, runner, agent_step, and reply_endpoint, are specified by srd019 to srd022 under tpm's ep004-workflows-around-agents, and those and this document are amended from the trial's report. The trial's own runner, trials/ows-rs, is evidence and not a start of the crate. The architecture above is the settled target, and features ft001-the-verdict to ft006-the-served-endpoint record the tracer use cases that build it, in build order, under ep001-loom-2-engine: the verdict, the scripted run, the first real tool, the declared wire, the example runs, and the served endpoint. Each feature gets its specifications before its Rust, and the implementation is produced from those specifications alone, reading mesh-intelligence/loom-specification and this repository only; the clean-room rule is in AGENTS.md.
 
 The trial settled most of what this document assumed of the workflow runner. docs/engineering/eng03-the-ows-rs-trial.md says what was run. These are still open, and each of srd019 to srd022 ends with a list of its own:
 
@@ -468,6 +470,8 @@ The trial settled most of what this document assumed of the workflow runner. doc
 - docs/specs/software-requirements/srd020-the-agent-step.md
 - docs/specs/software-requirements/srd021-an-agents-lifecycle.md
 - docs/specs/software-requirements/srd022-a-workflow-as-a-tool.md
+- docs/specs/software-requirements/srd023-the-run.md
+- docs/specs/software-requirements/srd024-the-tool-kinds.md
 - docs/specs/epics/ep001-loom-2-engine.md
 - docs/specs/features/README.md
 - docs/specs/stories/st014-the-architecture-names-the-runner.md

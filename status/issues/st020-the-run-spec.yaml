@@ -15,4 +15,5 @@ issues:
     title: srd023 and srd024 specify the run of a word and its kinds of tool
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

@@ -251,6 +251,8 @@ releases:
       - srd020-the-agent-step
       - srd021-an-agents-lifecycle
       - srd022-a-workflow-as-a-tool
+      - srd023-the-run
+      - srd024-the-tool-kinds
     use_cases:
       - id: rel99.0-uc001-rollback-execution
         summary: Walk the execution backward, calling undo on each tool with its recorded result (deferred).

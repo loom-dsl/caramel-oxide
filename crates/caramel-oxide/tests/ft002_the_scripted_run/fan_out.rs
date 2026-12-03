@@ -76,6 +76,34 @@ fn no_element_runs_no_step_and_the_join_raises_empty() {
     );
 }
 
+// agent-kernel v0.20261203.0 logged `S0-Seed->J` for an empty array, and
+// `S0-Seed->S2` for one with elements and for what was no array, where `S2` is
+// the transition's own next state and `J` the join's.
+#[test]
+fn a_loop_enters_its_own_next_state_unless_it_joins_at_once() {
+    let none = ["S0-Seed->S1", "S1-ToolDone->J", "J-None->Done"];
+    let one = ["S0-Seed->S1", "S1-ToolDone->S2", "J-All->Done"];
+    let unread = ["S0-Seed->S1", "S1-ToolDone->S2", "S2-CommandError->Failed"];
+    for (items, script, path) in [
+        ("l", vec![list(0)], none),
+        ("l", vec![list(1), exit("item", 0, "")], one),
+        ("m", vec![list(1)], unread),
+    ] {
+        let each = format!(
+            "next: S2, label: each, action: item, for_each: {{items: $from(l).{items}, as: it, \
+             mode: sequential, failure: fail_fast, continue_on: [ToolDone], \
+             abort_on: [ToolFailed, Skip, CommandError], {JOIN}}}"
+        );
+        let transitions = format!(
+            "{}  - {{state: S2, signal: CommandError, next: Failed}}\n  \
+             - {{state: S2, signal: BudgetExhausted, next: Spent}}\n",
+            MACHINE.replace("next: J, label: each, EACH", &each)
+        );
+        let played = play(small(BUDGET, &transitions), None, &script);
+        assert_eq!(played.path(), path);
+    }
+}
+
 #[test]
 fn one_element_runs_the_tool_once_with_the_element_as_its_input() {
     let played = play(fail_fast(), None, &[list(1), exit("item", 0, "one\n")]);

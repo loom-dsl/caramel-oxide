@@ -239,35 +239,45 @@ impl Run {
     /// Takes a transition and starts what it runs.
     fn take(&mut self, program: &Program, id: RouteId) {
         let route = program.route(id);
-        let name = |tool: ToolId| program.tool(tool).declared.name.value.clone();
-        self.from = mem::replace(&mut self.state, route.next.clone());
+        match &route.runs {
+            Runs::Nothing => self.enter(program, route, None, &route.next),
+            Runs::Tool(tool) => {
+                self.enter(program, route, Some(*tool), &route.next);
+                let (route, tool, index) = (id, *tool, None);
+                self.start(program, At { route, tool, index });
+            }
+            Runs::Each(each) => {
+                let items = self.items(each);
+                // An empty array joins at once (R-MACH-017), so the run is not
+                // in the transition's own next state.
+                let next = match &items {
+                    Ok(items) if items.is_empty() => &each.join.next,
+                    Ok(_) | Err(_) => &route.next,
+                };
+                self.enter(program, route, each.action.only(), next);
+                match items {
+                    Ok(items) => self.fan_out = Some(FanOut::new(id, &items)),
+                    Err(reason) => {
+                        let signal = self.step(program, route, Ended::reason(ITEMS, route, reason));
+                        self.signal = self.arriving(program, signal);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Moves to the state a transition leads to, and records that it was taken
+    /// to run `tool`.
+    fn enter(&mut self, program: &Program, route: &Route, tool: Option<ToolId>, next: &str) {
+        self.from = mem::replace(&mut self.state, next.to_owned());
         self.marks = true;
         self.record.push(Entry::Transition {
             state: self.from.clone(),
             signal: self.signal.clone(),
-            tool: match &route.runs {
-                Runs::Nothing => None,
-                Runs::Tool(tool) => Some(name(*tool)),
-                Runs::Each(each) => each.action.only().map(name),
-            },
+            tool: tool.map(|tool| program.tool(tool).declared.name.value.clone()),
             label: route.label.clone(),
-            next: route.next.clone(),
+            next: next.to_owned(),
         });
-        match &route.runs {
-            Runs::Nothing => {}
-            Runs::Tool(tool) => {
-                let (tool, index) = (*tool, None);
-                let route = id;
-                self.start(program, At { route, tool, index });
-            }
-            Runs::Each(each) => match self.items(each) {
-                Ok(items) => self.fan_out = Some(FanOut::new(id, &items)),
-                Err(reason) => {
-                    let signal = self.step(program, route, Ended::reason(ITEMS, route, reason));
-                    self.signal = self.arriving(program, signal);
-                }
-            },
-        }
     }
 
     /// Reads the array a `for_each` runs over (srd023-the-run R6.1).

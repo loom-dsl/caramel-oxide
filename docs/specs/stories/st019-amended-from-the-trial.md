@@ -1,7 +1,7 @@
 ---
 id: st019-amended-from-the-trial
 title: "The architecture and the four SRDs are amended from the trial's report"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep004-workflows-around-agents.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep004-workflows-around-agents.md
 - as_a: implementer of caramel-oxide
 - i_want: "the documents of st014 to st018 to say what the trial showed and no longer what was only read"
 - so_that: "nobody builds on an assumption that the trial refuted"
@@ -24,7 +24,7 @@ authors: petar-djukic
   1. st017-the-agent-lifecycle-spec
   1. st018-the-workflow-tool-spec
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem

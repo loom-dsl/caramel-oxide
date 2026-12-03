@@ -1,7 +1,7 @@
 ---
 id: st014-the-architecture-names-the-runner
 title: "The architecture names the workflow runner beside the agent's engine"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,14 +11,14 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep004-workflows-around-agents.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep004-workflows-around-agents.md
 - as_a: implementer of caramel-oxide
 - i_want: "docs/ARCHITECTURE.md to name the four parts of the binary and what each may not do"
 - so_that: "the SRDs and the code divide the work in one way, and a change of interpreter touches one part"
 - points: 3
 - rank: 14
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem

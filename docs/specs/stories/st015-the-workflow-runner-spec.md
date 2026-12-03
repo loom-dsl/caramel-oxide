@@ -1,7 +1,7 @@
 ---
 id: st015-the-workflow-runner-spec
 title: "The workflow runner is specified"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep004-workflows-around-agents.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep004-workflows-around-agents.md
 - as_a: implementer of caramel-oxide
 - i_want: "an SRD for the command and for the service that run a workflow document"
 - so_that: "the runner is built from this repository's documents, and the trial has a text to correct"
@@ -20,14 +20,14 @@ authors: petar-djukic
 - depends_on:
   1. st014-the-architecture-names-the-runner
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem
 
 No SRD says what the second role of the binary does: how it is started, the language it accepts, where a run's state is kept, and what happens to a run when the runner stops in the middle of it.
 
-The epic's R3.1 names the command that loads a document and runs it. The owner has since made clear that on Kubernetes the runner is a service in the same cluster as the agents, so the SRD covers both. A run of a document is called an instance.
+There are two ways to run the one binary (ep004 R3.1). On one host it is a command that runs a document to its end. On Kubernetes it is a service in the agents' cluster that stays up and holds several runs at once. A run of a document is called an instance.
 
 These facts were read in ows-rs at 3e62718, its SDK at 12d7c5b, and have not been run. They are why the SRD cannot leave these points to the interpreter.
 
@@ -56,7 +56,7 @@ docs/specs/software-requirements/srd019-the-workflow-runner.md specifies the com
 <!-- req: R1.2 -->
 ### R1.2
 
-It specifies the service for Kubernetes, which is the same binary in the same cluster as the agents. It stays up and holds several instances at once. Its HTTP surface is three operations: start an instance, read an instance's result, and receive an agent's reply. Beside them it answers the cluster's health probe. The details of this surface stand among the untested assumptions until the trial has run it on kind.
+It specifies the service for Kubernetes, which is the same binary in the same cluster as the agents. It stays up and holds several instances at once. Its HTTP surface is three operations: start an instance, read an instance's result, and receive an agent's reply. Beside them it answers the cluster's health probe (ep004 R3.1). The details of this surface stand among the untested assumptions until the trial has run it on kind.
 
 <!-- req: R1.3 -->
 ### R1.3
@@ -76,7 +76,7 @@ It says that the runner, when it starts, finds the instances that did not finish
 <!-- req: R1.6 -->
 ### R1.6
 
-Its last requirement group lists what it assumes that nothing has tested, each item with where it was read and which story of the trial (st009 to st013) would show it. st019-amended-from-the-trial empties the list or says what is still open (ep004 R6.1). docs/SPECIFICATIONS.md's index and docs/road-map.yaml name the new SRD, in release 99.0 until a Sprint Goal takes it.
+Its last requirement group lists what it assumes that nothing has tested, each item with where it was read and which story of the trial would show it. st019-amended-from-the-trial empties the list or says what is still open (ep004 R6.1). docs/SPECIFICATIONS.md's index and docs/road-map.yaml name the new SRD, in release 99.0 until a Sprint Goal takes it.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -91,7 +91,7 @@ Its last requirement group lists what it assumes that nothing has tested, each i
 <!-- ac: AC1 -->
 ### AC1
 
-The SRD passes the corpus gate and holds the four points of ep004's R3.1, for the command and for the service.
+The SRD passes the corpus gate and holds each point of ep004's R3.1, for the command and for the service.
 
 <!-- field: traces -->
 #### Traces

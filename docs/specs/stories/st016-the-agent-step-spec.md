@@ -1,7 +1,7 @@
 ---
 id: st016-the-agent-step-spec
 title: "The agent step and the reply contract are specified"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: https://github.com/mesh-intelligence/tpm/blob/bc9ace8a952d6fb5a9936ebe05319d99aa6fdab7/docs/specs/epics/ep004-workflows-around-agents.md
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/specs/epics/ep004-workflows-around-agents.md
 - as_a: implementer of caramel-oxide
 - i_want: "an SRD for the step that sends an agent one message and takes its one answer"
 - so_that: "a workflow's `switch` can pick the next agent, and the agent's side can be built against the same text"
@@ -20,12 +20,12 @@ authors: petar-djukic
 - depends_on:
   1. st015-the-workflow-runner-spec
 - architecture:
-  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.33.0/docs/ARCHITECTURE.md#caramel_oxide
+  1. https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.0/docs/ARCHITECTURE.md#caramel_oxide
 
 <!-- field: problem -->
 ## Problem
 
-The design rests on one contract: a step sends an agent one message, the agent answers the runner once, and it never calls the next agent. Nothing states it.
+The design rests on one contract: a step sends an agent one message, the agent answers the runner, and it never calls the next agent. Nothing states it.
 
 These facts were read in ows-rs at 3e62718 and in air-apparent's operator at 7b66333cb, and have not been run.
 
@@ -45,7 +45,7 @@ These facts were read in ows-rs at 3e62718 and in air-apparent's operator at 7b6
 <!-- req: R1.1 -->
 ### R1.1
 
-docs/specs/software-requirements/srd020-the-agent-step.md specifies the step's arguments, the message it sends, and how its id is derived from the workflow's instance and the task, also for a step that runs more than once (ep004 R3.2).
+docs/specs/software-requirements/srd020-the-agent-step.md specifies the step's arguments, the message it sends, and the step's id. The id is derived from the workflow's instance and the step, also for a step that runs more than once, and it travels inside the item, since the intake gives each post an id of its own (ep004 R3.2).
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -70,7 +70,7 @@ It says that an agent's terminal states are a closed set, which the step names a
 <!-- req: R1.6 -->
 ### R1.6
 
-Its last requirement group lists what it assumes that nothing has tested, each item with where it was read and which story of the trial (st009 to st013) would show it. st019-amended-from-the-trial empties the list or says what is still open (ep004 R6.1). docs/SPECIFICATIONS.md's index and docs/road-map.yaml name the new SRD, in release 99.0 until a Sprint Goal takes it.
+Its last requirement group lists what it assumes that nothing has tested, each item with where it was read and which story of the trial would show it. st019-amended-from-the-trial empties the list or says what is still open (ep004 R6.1). docs/SPECIFICATIONS.md's index and docs/road-map.yaml name the new SRD, in release 99.0 until a Sprint Goal takes it.
 
 <!-- field: non_goals -->
 ## Non-goals

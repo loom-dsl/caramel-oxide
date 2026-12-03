@@ -108,6 +108,7 @@ It leaves with 0 when the workflow completed, with 1 and the workflow's error as
 - `tests/service.rs`: the service in a process of its own.
 - `tests/two_agents.rs`: the document of the runs on kind, against stubs of the API and the intake.
 - `tests/facts.rs`: `ows-rs` itself, one test for each fact the trial read in its source.
+- `tests/design.rs`: `ows-rs` again, one test for each thing the runner's specifications assume of it and no other test shows. `tests/support/jaq.rs` is jaq as its expression engine.
 - `kind/`: what `kind.sh` applies to the cluster.
 - `Containerfile.runner` and `Containerfile.package`: the runner's images, and a package of files as the operator mounts one.
-- `NOTES.md`: what each fact was found to be when run.
+- `NOTES.md`: what each fact was found to be when run. The report over all of it is docs/engineering/eng03-the-ows-rs-trial.md.

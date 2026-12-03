@@ -105,3 +105,24 @@ When the agents stay, the second reply comes too, and the runner answers it 202 
 So a step is done at least once, and its first reply counts. To have it done once, the item's id would have to stop the second Job, in the intake or in the agent. The id is the same each time, so either could.
 
 **The operator cannot update the runner.** It starts the new pod before it ends the old one, and the new one waits for the store (`kind.sh runs limits`). This is mesh-intelligence/air-apparent#1038. Deleting the pod works, as above.
+
+## st013: what the specifications assume (2026-12-03)
+
+srd019 to srd022 were written while the trial ran, and each lists what it assumes of `ows-rs`. `tests/design.rs` has a test for each of those that no story before this one had run.
+
+| As assumed | As run | Shown by |
+| --- | --- | --- |
+| A runtime for each instance, whose id generator always answers with the instance's id, gives the instance the runner's own id. | One runtime is enough, and it has to be one, since a dropped runtime is never freed. `ows-rs` asks the generator for the handle's id and for the record's before it hands the run back. A generator that gives one id to both makes the handle, the record, and `$workflow.id` agree. Starts then have to be made one at a time. | `design::an_instance_can_have_the_id_the_runner_chose` |
+| A timer of the runner's can end a resumed run. | Held. A resumed run has no handle, and dropping the future it runs in ends it where it is. No later task ran. Its record still says `running`, as after a cancel. | `design::a_timer_of_the_runners_ends_a_resumed_run` |
+| A function registered as `http` takes the place of the interpreter's. | Held, and the policy of `ows-rs` does not apply to it. | `design::a_function_of_the_runners_takes_the_place_of_http` |
+| The runner can evaluate the expressions nested in a call's arguments. | Held. The function is given the variables and evaluates at any depth. | the same test |
+| An interpreter goes on to the next task when no case of a `switch` matches. | Held. | `design::a_switch_in_which_no_case_matches_goes_on_to_the_next_task` |
+| Any `dsl` that starts with `1.` is accepted and an unknown field is dropped. | Held. A document of version 1.9.0 with `iff` for `if` ran, and the condition it misspelt did not count. | `design::another_version_and_a_misspelt_field_are_taken` |
+| One process holds several instances, with no limit on their number. | 1,000 instances waited for an agent at once, over one SQLite file, and each ended with its own reply. The test has a stub for the intake, and more were not tried. | `design::a_thousand_instances_wait_for_an_agent_at_once` |
+
+Found beside them:
+
+- **jaq can take the place of the expressions.** `ows-rs` takes an expression engine from its embedder. With jaq 3.1.2 behind it, `..`, `?`, `as`, a slice, `reduce`, `any`, and a regular expression give what jq gives, and the one-step document of the trial runs unchanged (`design::jaq_can_take_the_place_of_the_expressions`, `design::a_document_of_the_trials_runs_on_jaq`). It adds 19 packages to the trial's lock file. The test's adapter takes a string that is one expression and not text with an expression inside it.
+- **The trial's documents are valid.** All four are valid against the JSON Schema the specification published with 1.0.3, `schema/workflow.yaml` at its tag v1.0.3 (SHA-256 df3326da907e17e743e9d9e888839481d1557abdf91c592e74f27506ff523f0b). This was checked once by hand, with Python's jsonschema 4.26.0, and is no test of the crate.
+- **The HTTP client cannot be left out.** `ows-rs` does not compile without its feature `http`, so the client is there even when the runner registers an `http` of its own. With `http` alone, and no store and no JSON Schema, `ows-rs` is 138 packages on this machine. The trial's runner is 198. Each was counted once by hand, with `cargo tree` in the container. The document model comes from a second git repository, the specification's Rust SDK at 12d7c5b2.
+- **Newer packages work.** The lock file keeps the versions `ows-rs` was published with. The OSV database had advisories for 11 of them on 2026-12-03. After `cargo update` in a copy of this directory three were left, `libsqlite3-sys`, `chrono`, and `unsafe-libyaml`, and `trial.sh test` passed there. The lock file here is unchanged.

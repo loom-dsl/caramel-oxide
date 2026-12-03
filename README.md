@@ -93,7 +93,7 @@ crates/
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
-xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin
+xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin, compare
 trials/
   ows-rs/                the trial of ows-rs, outside code: a workspace of its own, built only in a container
 ```
@@ -129,6 +129,13 @@ cargo fmt --check
 ```
 
 The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
+
+`cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, and the exit. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
+
+```bash
+cargo xtask compare --engine "$(command -v agent-kernel)"   # agent-kernel twice
+cargo xtask compare --word close --word merge               # these words alone
+```
 
 Integration tests are organized per release, one directory per release and one file per use case, so any scope runs on its own. Until a release is implemented there is nothing for these to run:
 

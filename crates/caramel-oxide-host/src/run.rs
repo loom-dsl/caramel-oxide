@@ -19,6 +19,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio_util::sync::CancellationToken;
 
 use crate::exec::{ExecHost, Interrupted};
+use crate::rest::RestHost;
 
 /// The signal of a step that the engine or its host ends (R-MACH-005).
 const COMMAND_ERROR: &str = "CommandError";
@@ -27,6 +28,7 @@ const COMMAND_ERROR: &str = "CommandError";
 #[derive(Debug, Clone)]
 pub struct Host {
     exec: ExecHost,
+    rest: RestHost,
 }
 
 /// What a run added since it was last followed, oldest first.
@@ -51,10 +53,11 @@ pub enum RunError {
 }
 
 impl Host {
-    /// Creates the host of a run whose programs `exec` starts.
+    /// Creates the host of a run whose programs `exec` starts and whose requests
+    /// `rest` sends.
     #[must_use]
-    pub fn new(exec: ExecHost) -> Self {
-        Self { exec }
+    pub fn new(exec: ExecHost, rest: RestHost) -> Self {
+        Self { exec, rest }
     }
 
     /// Runs `engine` to its end and waits for it. `follow` gets what the run
@@ -74,9 +77,11 @@ impl Host {
         follow: impl FnMut(Progress<'_>),
     ) -> Result<Finished, RunError> {
         let runtime = runtime::Builder::new_current_thread().enable_all().build();
-        runtime
-            .map_err(RunError::Start)?
-            .block_on(self.until_signalled(engine, follow))
+        let runtime = runtime.map_err(RunError::Start)?;
+        let finished = runtime.block_on(self.until_signalled(engine, follow));
+        // The system may still look for the host of a request that was given up.
+        runtime.shutdown_background();
+        finished
     }
 
     async fn until_signalled(
@@ -146,13 +151,16 @@ impl Host {
                 Ok(Outcome::Exec(end))
             }
             Request::Child => Ok(not_built(effect, "a child run")),
-            Request::Rest(_) => Ok(not_built(effect, "a REST request")),
+            Request::Rest(request) => {
+                let end = self.rest.perform(request, interrupt).await?;
+                Ok(Outcome::Rest(end))
+            }
         }
     }
 }
 
 /// Returns the outcome of an effect that this host does not perform yet
-/// (caramel-oxide#203, caramel-oxide#204).
+/// (caramel-oxide#203).
 fn not_built(effect: &Effect, what: &str) -> Outcome {
     let reason = format!("{}: caramel-oxide does not yet perform {what}", effect.tool);
     Outcome::Raised {

@@ -19,6 +19,7 @@ use anyhow::{Context, Result, anyhow};
 use caramel_oxide::check::{Agent, Checked};
 use caramel_oxide::engine::{self, Engine, Finished, LastStep, json};
 use caramel_oxide_host::exec::ExecHost;
+use caramel_oxide_host::rest::RestHost;
 use caramel_oxide_host::{Host, RunError};
 use clap::CommandFactory;
 
@@ -114,7 +115,10 @@ fn start(arguments: &Word) -> Result<Status> {
         let path = Path::new(path);
         fs::read(path).with_context(|| format!("cannot read the request {}", path.display()))
     });
-    let host = Host::new(programs(arguments, agent.get()));
+    let host = Host::new(
+        programs(arguments, agent.get()),
+        RestHost::new(env::vars_os()),
+    );
     let engine = engine(agent, request.transpose()?.as_deref())?;
     let record = given(arguments.record.as_ref()).map(|path| RecordFile::create(path.into()));
     let record = record.transpose()?;

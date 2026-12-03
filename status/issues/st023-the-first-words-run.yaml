@@ -6,5 +6,6 @@ issues:
   mesh-intelligence/caramel-oxide#200:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/200
     title: caramel-oxide runs a word of exec tools from agent-kernel's command line
+    who: mesh-intelligence-owner
     opened: "2026-12-03"
     state: open

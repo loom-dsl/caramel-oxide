@@ -21,6 +21,7 @@ authors: petar-djukic
   1. st024-two-engines-compared
   1. st025-predicates-and-children
   1. st026-the-rest-client
+  1. st028-every-word-starts-offline
 - architecture:
   1. engine
   1. host

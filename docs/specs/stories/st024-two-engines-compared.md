@@ -61,7 +61,7 @@ The command needs no credential and reaches no host but the suite's stand-in. It
 ## Non-goals
 
 - A test suite of this repository's own for sdlc-manager's words.
-- Changing sdlc-manager's suite, other than by an issue there when its installed mode does not do what was read.
+- Changing sdlc-manager's suite. st028-every-word-starts-offline adds the tests for the words that no test starts offline, and an issue there mends the installed mode where it does not do what was read.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria
@@ -69,7 +69,7 @@ The command needs no credential and reaches no host but the suite's stand-in. It
 <!-- ac: AC1 -->
 ### AC1
 
-The command runs over the vendored release and gives a row for each of the 84 words, with the words of st023 the same.
+The command runs over the vendored release and gives a row for each word of the release, with the words of st023 the same.
 
 <!-- field: traces -->
 #### Traces

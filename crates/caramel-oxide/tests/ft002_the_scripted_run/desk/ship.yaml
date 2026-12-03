@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+unit: desk-ship
+name: desk-ship
+purpose: Send what is light enough.
+params:
+  - {name: carrier, type: string, description: The word that sends it.}
+initial_state: Weighed
+states:
+  - {name: Weighed, meaning: It is weighed.}
+  - {name: Sending, meaning: It is sent.}
+  - {name: Sent, meaning: It is on its way., run_status: succeeded}
+  - {name: Refused, meaning: It is too heavy., run_status: failed}
+  - {name: Failed, meaning: It could not be sent., run_status: failed}
+terminal_states: [Sent, Refused, Failed]
+signals:
+  - {name: Light, trigger: It is light enough.}
+  - {name: Heavy, trigger: It is too heavy.}
+  - {name: Posted, trigger: It is on its way.}
+  - {name: CommandError, trigger: A word failed.}
+transitions:
+  - {state: Weighed, signal: Light, next: Sending, action: $param(carrier), label: sent, summary: true}
+  - {state: Weighed, signal: Heavy, next: Refused}
+  - {state: Weighed, signal: CommandError, next: Failed}
+  - {state: Sending, signal: Posted, next: Sent}
+  - {state: Sending, signal: CommandError, next: Failed}

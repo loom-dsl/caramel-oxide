@@ -1,0 +1,63 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! What the engine asks of a host, and what a host gives back (ARCHITECTURE
+//! interface "Effects").
+
+use std::fmt;
+use std::time::Duration;
+
+use super::exec::{ExecEnd, ExecRequest};
+
+/// Names one effect of a run, so that a result reaches the step it is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EffectId(pub(super) u64);
+
+impl fmt::Display for EffectId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+/// What a host performs for one step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effect {
+    /// Its id, which the result names.
+    pub id: EffectId,
+    /// The tool whose step it is.
+    pub tool: String,
+    /// How long it may take at the most, the machine's `command_timeout`
+    /// (srd023-the-run R4.5).
+    pub limit: Duration,
+    /// What is to be done.
+    pub request: Request,
+}
+
+/// The kinds of effect, one for each kind of tool that needs a host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    /// Run a program (srd024-the-tool-kinds R1).
+    Exec(ExecRequest),
+    /// Run a child (srd024-the-tool-kinds R4). The core does not build its
+    /// request yet, so only a host that knows the step's result can answer.
+    Child,
+    /// Send a REST request (srd024-the-tool-kinds R5). The core does not build
+    /// it yet, as it does not a child's.
+    Rest,
+}
+
+/// What became of an effect.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// How a program ended, for [`Request::Exec`].
+    Exec(ExecEnd),
+    /// The signal and the output of the step, for an effect of any kind that
+    /// the host did not perform: one it replays from a script, or one it
+    /// refuses, with `CommandError` and the reason.
+    Raised {
+        /// The signal the step raised.
+        signal: String,
+        /// Its output.
+        output: Vec<u8>,
+    },
+}

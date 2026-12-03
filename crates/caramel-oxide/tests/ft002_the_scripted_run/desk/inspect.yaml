@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+unit: desk-inspect
+name: desk-inspect
+purpose: Wait for a look at something, and go on with what is sound.
+params:
+  - {name: next_action, type: string, description: What runs for something sound.}
+  - {name: next_label, type: string, description: The label of its step.}
+initial_state: Looked
+states:
+  - {name: Looked, meaning: It is looked at.}
+  - {name: Passed, meaning: It is sound., run_status: succeeded}
+  - {name: Damaged, meaning: It is damaged., run_status: failed}
+  - {name: Failed, meaning: Nobody could look., run_status: failed}
+terminal_states: [Passed, Damaged, Failed]
+signals:
+  - {name: Sound, trigger: It is sound.}
+  - {name: Damaged, trigger: It is damaged.}
+  - {name: CommandError, trigger: A word failed.}
+transitions:
+  - {state: Looked, signal: Sound, next: Passed, action: $param(next_action), label: $param(next_label)}
+  - {state: Looked, signal: Damaged, next: Damaged}
+  - {state: Looked, signal: CommandError, next: Failed}

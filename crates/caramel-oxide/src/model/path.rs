@@ -95,7 +95,7 @@ pub(super) fn join(directory: &str, path: &str) -> String {
 
 /// Normalizes a path lexically: `/` between steps, no `.` step, and each
 /// `..` taking the step before it; a `..` with no step before it is kept.
-pub(super) fn normalize(path: &str) -> String {
+pub(crate) fn normalize(path: &str) -> String {
     let absolute = path.starts_with('/');
     let mut steps: Vec<&str> = Vec::new();
     for step in path.split('/') {

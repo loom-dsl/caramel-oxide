@@ -1,0 +1,33 @@
+---
+source: crates/caramel-oxide/tests/ft002_the_scripted_run/words.rs
+expression: played.record
+---
+{"type":"transition","state":"Idle","signal":"Seed","tool":"read_request","label":"request","next":"Request"}
+{"type":"step","tool":"read_request","label":"request","signal":"RequestRead"}
+{"type":"transition","state":"Request","signal":"RequestRead","tool":"recur_ask","label":"ask","next":"Ask"}
+{"type":"step","tool":"recur_ask","label":"ask","signal":"AskRead"}
+{"type":"transition","state":"Ask","signal":"AskRead","tool":"github_get_issue","label":"issue","next":"Issue"}
+{"type":"step","tool":"github_get_issue","label":"issue","signal":"GitHubRead"}
+{"type":"transition","state":"Issue","signal":"GitHubRead","tool":"recur_plan","label":"plan","next":"Plan"}
+{"type":"step","tool":"recur_plan","label":"plan","signal":"Planned"}
+{"type":"transition","state":"Plan","signal":"Planned","tool":"find_next","label":"next","next":"Search"}
+{"type":"step","tool":"find_next","label":"next","signal":"Searched"}
+{"type":"transition","state":"Search","signal":"Searched","tool":"recur_not_found","label":null,"next":"Found"}
+{"type":"step","tool":"recur_not_found","label":null,"signal":"NextMissing"}
+{"type":"transition","state":"Found","signal":"NextMissing","tool":"issue_open","label":null,"next":"Open"}
+{"type":"step","tool":"issue_open","label":null,"signal":"IssueOpen"}
+{"type":"transition","state":"Open","signal":"IssueOpen","tool":"github_create_comment","label":"note","next":"Note"}
+{"type":"step","tool":"github_create_comment","label":"note","signal":"GitHubCreated"}
+{"type":"transition","state":"Note","signal":"GitHubCreated","tool":"github_close_issue","label":"closed","next":"Close"}
+{"type":"step","tool":"github_close_issue","label":"closed","signal":"GitHubWritten"}
+{"type":"transition","state":"Close","signal":"GitHubWritten","tool":"github_create_issue","label":"created","next":"Create"}
+{"type":"step","tool":"github_create_issue","label":"created","signal":"GitHubCreated"}
+{"type":"transition","state":"Create","signal":"GitHubCreated","tool":"recur_lint_targets","label":"lint_targets","next":"LintTargets"}
+{"type":"step","tool":"recur_lint_targets","label":"lint_targets","signal":"TargetsRead"}
+{"type":"transition","state":"LintTargets","signal":"TargetsRead","tool":"lint_filed","label":null,"next":"Lint"}
+{"type":"step","tool":"lint_filed","label":null,"signal":"ToolDone","index":0}
+{"type":"step","tool":"for_each.join","label":"linted","signal":"LintsDone"}
+{"type":"transition","state":"Lint","signal":"LintsDone","tool":"lint_report","label":null,"next":"LintReport"}
+{"type":"step","tool":"lint_report","label":null,"signal":"Reported"}
+{"type":"transition","state":"LintReport","signal":"Reported","tool":null,"label":null,"next":"Done"}
+{"type":"end","state":"Done","status":"succeeded","iterations":14}

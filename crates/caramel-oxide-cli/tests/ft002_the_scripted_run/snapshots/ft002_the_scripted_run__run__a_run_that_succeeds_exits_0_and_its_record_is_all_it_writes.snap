@@ -1,0 +1,12 @@
+---
+source: crates/caramel-oxide-cli/tests/ft002_the_scripted_run/run.rs
+expression: done.stdout
+---
+{"type":"transition","state":"Idle","signal":"Seed","tool":"look","label":"order","next":"CheckLooked"}
+{"type":"step","tool":"look","label":"order","signal":"Sound"}
+{"type":"transition","state":"CheckLooked","signal":"Sound","tool":"weigh","label":"weighed","next":"ShipWeighed"}
+{"type":"step","tool":"weigh","label":"weighed","signal":"Light"}
+{"type":"transition","state":"ShipWeighed","signal":"Light","tool":"post","label":"sent","next":"ShipSending"}
+{"type":"step","tool":"post","label":"sent","signal":"Posted"}
+{"type":"transition","state":"ShipSending","signal":"Posted","tool":null,"label":null,"next":"Done"}
+{"type":"end","state":"Done","status":"succeeded","iterations":3}

@@ -1,0 +1,12 @@
+// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+//! The tests of ft002-the-scripted-run: machines that run to each of their
+//! ends from results in a script, with no process and no network
+//! (srd023-the-run).
+
+mod composed;
+mod fan_out;
+mod helpers;
+mod run;
+mod words;

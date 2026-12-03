@@ -10,3 +10,10 @@ issues:
     opened: "2026-12-03"
     closed: "2026-12-03"
     state: closed
+  mesh-intelligence/caramel-oxide#180:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/180
+    title: On kind, two requests run at once, and a runner that is deleted resumes
+    who: mesh-intelligence-owner
+    opened: "2026-12-03"
+    closed: "2026-12-03"
+    state: closed

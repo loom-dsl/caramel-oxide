@@ -31,6 +31,7 @@ These facts were read in ows-rs at 3e62718 on 2026-12-02 and have not been run. 
 - `Runtime::execute` answers a handle with one execution id and runs under another, which only the store records. A resume needs the id from the store.
 - A resumed run has no `$workflow.input` and no workflow timeout. Both are there only in the first run.
 - A failed write of a checkpoint is a log line, and the run goes on.
+- A run that its workflow's timeout ended, or that was cancelled, can stay recorded as running, since the runtime drops it before it writes its last phase. A runner that resumes every running record would start it again.
 - The HTTP call is refused until the runtime's policy allows the network, the scheme, and the host.
 
 <!-- field: goals -->
@@ -59,7 +60,7 @@ The command `ows-trial run <document> --input <file> --store <file>` loads a doc
 <!-- req: R1.4 -->
 ### R1.4
 
-The store is the SQLite store ows-rs ships. When the command starts and the store holds an unfinished run of the document, it resumes that run in place of starting another. A run killed between two top-level tasks and started again does not repeat the task that finished (ep003 R1.2).
+The store is the SQLite store ows-rs ships. When the command starts and the store holds an unfinished run of the document, it resumes that run in place of starting another. A run killed between two top-level tasks and started again does not repeat the task that finished. A run that its own timeout ended is not resumed (ep003 R1.2).
 
 <!-- req: R1.5 -->
 ### R1.5
@@ -94,6 +95,7 @@ The command runs the one-host document to its end on the branches and the catch 
 
 - the crate's tests over the one-host document, in the container (R1.3)
 - a test that kills the command between two top-level tasks, starts it again, and counts the stub's requests (R1.4)
+- a test that starts the command again after the workflow's timeout ended a run (R1.4)
 - owner review of the notes (R1.5)
 
 <!-- field: applicability -->

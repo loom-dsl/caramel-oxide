@@ -33,6 +33,7 @@ These facts were read in air-apparent's operator and contract at 7b66333cb on 20
 
 - An agent addresses a peer by its root's name, and the operator turns the name into an address only when an Agent of that root in the namespace listens on the channel. A runner that is a Deployment of its own has no such Agent, so the agents' replies would have no address.
 - The operator starts every Agent's image with agent-kernel's flags, its profile, directory, application, root, bindings, and listen address, and with no command of its own. It probes the health path on the listen port and asks for at least one package. A runner deployed as an Agent has to accept those flags and serve that path.
+- An agent's listener takes an item only from a root its application manifest declares as an emitter of the channel, and refuses any other with 403 (Loom 2.0's R-RUN-007). The intake does not check this and answers 202 all the same, so the refusal shows in the Job and not to the runner.
 - An Agent may name a service account, variables, and a volume claim, which is what the runner needs for its token and its store.
 - A deleted pod's replacement starts while the old pod is still ending, so two runners can hold one store for a few seconds.
 - The operator's kind commands build agent-kernel's image from air-apparent's checkout and push it to a registry on the host, so the cluster pulls nothing that needs a login. Every checkout on this host shares that one cluster.
@@ -58,7 +59,7 @@ The runner is deployed as an Agent in service mode. If the operator does not run
 <!-- req: R1.3 -->
 ### R1.3
 
-Two Loom 2.0 agents in task mode run on agent-kernel, each with its own machine, one command-line tool, and no model. Each takes an item on its own channel, runs its tool, and sends the item's id, its terminal state, and its output on its reply channel, whose peer is the runner. Neither names the other. The first one's machine also takes a request to undo. Both are written from loom-specification and the operator's contract packages, and agent-core's source is not read (ep003 R4.2).
+Two Loom 2.0 agents in task mode run on agent-kernel, each with its own machine, one command-line tool, and no model. Each takes an item on its own channel, runs its tool, and sends the item's id, its terminal state, and its output on its reply channel, whose peer is the runner. Neither names the other. The application manifest they share declares the runner as a root that emits their request channels and consumes their reply channels. The first one's machine also takes a request to undo. Both are written from loom-specification and the operator's contract packages, and agent-core's source is not read (ep003 R4.2).
 
 <!-- req: R1.4 -->
 ### R1.4

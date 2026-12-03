@@ -46,7 +46,7 @@ These facts were read on 2026-12-02, in ows-rs at 3e62718 and in air-apparent's 
 <!-- req: R1.1 -->
 ### R1.1
 
-The crate registers the function `agent` through ows-rs's builder. Its arguments are the intake's address, the channel, the step's name, and the item's input. It opens the wait for the reply first, then posts the item, so a reply that comes before the post returns is not lost (ep003 R2.1).
+The crate registers the function `agent` through ows-rs's builder. Its arguments are the intake's address, the channel, the step's name, and the item's input. It opens the wait for the reply first, then posts the item, so a reply that comes before the post returns is not lost. The post names the runner's root in its Loom-Root header, as Loom 2.0's R-RUN-007 asks of an emitter (ep003 R2.1).
 
 <!-- req: R1.2 -->
 ### R1.2

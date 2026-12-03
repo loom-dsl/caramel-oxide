@@ -170,8 +170,10 @@ fn end(finished: &Finished, took: Duration) -> Status {
         iterations,
         ..
     } = finished;
+    // No tool of this engine asks a model, so no run has used a token.
     say(&format!(
-        "{now} run complete: status={status} iterations={iterations} duration={took:?}"
+        "{now} run complete: status={status} iterations={iterations} tokens_in=0 tokens_out=0 \
+         duration={took:?}"
     ));
     if let (engine::Status::Failed, Some(last)) = (status, &finished.last) {
         say(&format!("{now} run failed at {}", failure(last)));

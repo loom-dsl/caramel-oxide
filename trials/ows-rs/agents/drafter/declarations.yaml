@@ -58,10 +58,10 @@ tools:
         - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     config:
-      template: '{"id":{{ json id }},"state":"Drafted","output":{{ json output }}}'
+      template: '{"id":{{ json id }},"state":"Drafted","output":{"text":{{ json text }}}}'
       inputs:
         id: $from(taken).id
-        output: $from(work).$
+        text: $from(work).text
       signal: ReplyReady
   - name: answer_withdrawn
     type: builtin
@@ -75,8 +75,8 @@ tools:
         - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     config:
-      template: '{"id":{{ json id }},"state":"Withdrawn","output":{{ json output }}}'
+      template: '{"id":{{ json id }},"state":"Withdrawn","output":{"withdrawn":{{ json withdrawn }}}}'
       inputs:
         id: $from(taken).id
-        output: $from(work).$
+        withdrawn: $from(work).withdrawn
       signal: ReplyReady

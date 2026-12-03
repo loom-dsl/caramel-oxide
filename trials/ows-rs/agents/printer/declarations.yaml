@@ -53,10 +53,10 @@ tools:
         - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     config:
-      template: '{"id":{{ json id }},"state":"Printed","output":{{ json output }}}'
+      template: '{"id":{{ json id }},"state":"Printed","output":{"printed":{{ json printed }}}}'
       inputs:
         id: $from(taken).id
-        output: $from(work).$
+        printed: $from(work).printed
       signal: ReplyReady
   - name: answer_jammed
     type: builtin
@@ -70,8 +70,8 @@ tools:
         - {signal: ReplyReady, message: builtin.Message<ows-trial-types.Reply>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     config:
-      template: '{"id":{{ json id }},"state":"Jammed","output":{{ json output }}}'
+      template: '{"id":{{ json id }},"state":"Jammed","output":{"jammed":{{ json jammed }}}}'
       inputs:
         id: $from(taken).id
-        output: $from(work).$
+        jammed: $from(work).jammed
       signal: ReplyReady

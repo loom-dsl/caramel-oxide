@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "canary",
     "crates/caramel-oxide",
     "crates/caramel-oxide-cli",
     "crates/caramel-oxide-host",

@@ -1,7 +1,7 @@
 ---
 id: st027-every-model-free-word
 title: "Every model-free word of a release does the same on both engines"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

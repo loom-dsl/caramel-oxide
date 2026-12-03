@@ -1,7 +1,7 @@
 ---
 id: ep003-runs-sdlc-manager-words
 title: "caramel-oxide runs sdlc-manager's words"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

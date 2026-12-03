@@ -1,7 +1,7 @@
 ---
 id: st026-the-rest-client
 title: "A word reads and writes GitHub through its REST definition"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

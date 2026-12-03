@@ -1,7 +1,7 @@
 ---
 id: st025-predicates-and-children
 title: "A word can branch on a value, compose one, and run another word"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

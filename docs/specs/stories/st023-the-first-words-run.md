@@ -1,7 +1,7 @@
 ---
 id: st023-the-first-words-run
 title: "A word of exec tools runs from the command line as it does on agent-kernel"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

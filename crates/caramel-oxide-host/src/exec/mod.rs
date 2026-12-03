@@ -66,6 +66,23 @@ impl ExecHost {
         }
     }
 
+    /// Creates the host of the tools that run in the workspace a profile names,
+    /// for a command that names none. The tools get it as an absolute path, also
+    /// when `workspace` is relative to the directory the command was started in,
+    /// and an empty path is that directory itself.
+    pub fn in_profile_workspace(
+        workspace: &Path,
+        environment: impl IntoIterator<Item = (OsString, OsString)>,
+    ) -> Self {
+        let mut host = Self::new(workspace, environment);
+        if !workspace.is_absolute()
+            && let Some(absolute) = place::absolute(workspace, host.variable(PWD))
+        {
+            host.workspace = absolute;
+        }
+        host
+    }
+
     /// Runs the program of `request` and waits for its end, for as long as
     /// `limit`, which holds for the precondition and the program together
     /// (srd024-the-tool-kinds R1.10).

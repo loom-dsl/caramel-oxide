@@ -1,0 +1,8 @@
+kind: tool-declaration
+schema_version: 1
+unit: two-scripts-types
+types:
+  - name: Scripts
+    schema:
+      type: object
+      properties: {first: {type: string}, second: {type: string}}

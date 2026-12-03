@@ -14,6 +14,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-release-gate-machine
+name: release-gate
 purpose: |-
   release gate: run the checks of the artifact's gate for the candidate at
   HEAD, each in its named environment, and post each result as an evidence

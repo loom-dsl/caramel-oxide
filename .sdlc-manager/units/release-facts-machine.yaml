@@ -12,6 +12,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-release-facts-machine
+name: release-facts
 purpose: |-
   The release facts: the request names the release issue and the artifact,
   and the policy in the program's control checkout names how its tags are

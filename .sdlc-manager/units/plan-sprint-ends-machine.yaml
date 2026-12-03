@@ -10,6 +10,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-plan-sprint-ends-machine
+name: plan-sprint-ends
 purpose: |-
   plan sprint-ends: one sprint-end issue per releasing repository, each filed through issue-file or updated, found by its marker (srd038 R1.1).
 params:

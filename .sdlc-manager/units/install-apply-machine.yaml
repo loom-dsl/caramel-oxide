@@ -9,6 +9,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-install-apply-machine
+name: install-apply
 purpose: |-
   The install: it vendors the release's agents, units, schemas, and
   agent-core tools into .sdlc-manager with a manifest naming the release,

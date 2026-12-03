@@ -107,6 +107,7 @@ tools:
         find_critic() {
           [ -z "$agents" ] || return 0
           command -v agent-kernel > /dev/null || refuse "agent-kernel is not on PATH to run the specification critic with"
+          command -v spec-corpus > /dev/null || refuse "spec-corpus, the specification critic, is not on PATH; air-apparent's install.sh installs it beside agent-kernel"
           # The profiles are SDLC_MANAGER_AGENTS', else the vendored release's,
           # else this repository's own, else the main checkout's.
           main=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null | sed 's|/[.]git$||' || true)
@@ -117,11 +118,14 @@ tools:
           # The agent-core tools the critic and the audited agents name: the
           # checkout's own when it is agent-core's repository, whose agents are
           # written against them, else those vendored with the profiles, else
-          # those beside the source checkout the profiles are in. With none,
-          # agent-kernel reads the installed ones.
+          # those beside the source checkout the profiles are in. With none, the
+          # critic reads the installed ones. The critic's request names them,
+          # since the critic is a command, which agent-kernel's --core-root does
+          # not reach.
           for c in "$root/agent-core" "$agents/../agent-core" "$agents/../../.sdlc-manager/agent-core" "$agents/../../../declarative-agents/agent-core"; do
             if [ -d "$c/tools/builtin" ]; then core=$(cd "$c" && pwd -P); break; fi
           done
+          jq -n --arg core "$core" '{core_root: $core}' > "$work/critic.json"
         }
         # critic <corpus> <documents>: the critic over one corpus, in the
         # directory that holds it.
@@ -134,7 +138,7 @@ tools:
             cp "$from/$1"external-checkouts.yaml "$root/$1"external-checkouts.yaml
           fi
           set -- "$1" "$2" --profile "$agents/corpus-critic/profile.yaml" --directory "$dir"
-          if [ -n "$core" ]; then set -- "$@" --core-root "$core"; fi
+          if [ -n "$core" ]; then set -- "$@" --core-root "$core" --request "$work/critic.json"; fi
           c=$1 n=$2
           shift 2
           status=0
@@ -198,9 +202,9 @@ tools:
     output:
       description: How many corpora passed and failed, each corpus's verdict, and the critic's report on each one it read.
     side_effects:
-      - {kind: child_process, target: 'sh, git, and agent-kernel running the corpus-critic profile once for each corpus', state: read_only, description: 'Reads the corpora, their charters, and the agents and tags they cite; writes only its own temporary directory, and opens and removes a worktree when the request names a commit the checkout does not hold.'}
+      - {kind: child_process, target: 'sh, git, jq, and agent-kernel running the corpus-critic profile once for each corpus', state: read_only, description: 'Reads the corpora, their charters, and the agents and tags they cite; writes only its own temporary directory, and opens and removes a worktree when the request names a commit the checkout does not hold.'}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: The audit writes nothing to reverse.}
     errors:
-      - {signal: ToolFailed, condition: 'the corpus-critic profile or agent-kernel cannot be found, or a command fails outside the critic''s findings', message_shape: 'corpus audit: <reason>, or the failing command''s output', state_after_failure: nothing was written}
+      - {signal: ToolFailed, condition: 'the corpus-critic profile, agent-kernel, or spec-corpus cannot be found, or a command fails outside the critic''s findings', message_shape: 'corpus audit: <reason>, or the failing command''s output', state_after_failure: nothing was written}
       - {signal: CommandError, condition: the shell cannot start, message_shape: 'corpora_audit: <error>', state_after_failure: nothing ran}

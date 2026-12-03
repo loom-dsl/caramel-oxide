@@ -507,7 +507,7 @@ tools:
           [ -f "$agents/corpus-view/profile.yaml" ] && command -v agent-kernel > /dev/null || plan "$system's SRDs are Markdown, and no corpus-view profile at $agents, or no agent-kernel on PATH, reads them; nothing was written"
           jq -n -c --arg dir "$work/remote" --arg out "$work/view" --arg agents "$agents" --arg srds "$srds" '{dir: $dir, paths: [$srds], out: $out, profiles: $agents}' > "$work/view.json" || exit 1
           agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(pwd)" --request "$work/view.json" > "$work/view.out" 2> "$work/view.err" \
-            || plan "$system's SRDs do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null); nothing was written"
+            || plan "$system's SRDs do not read: $(jq -r '.refused // [] | join("; ")' "$work/view.out" 2> /dev/null || head -c 400 "$work/view.out"); nothing was written"
           for v in "$work/view/$srds"/srd*.yaml; do
             [ -f "$v" ] && yq -o=json -I=0 "$srd_tree" "$v" >> "$work/srds.ndjson" || true
           done
@@ -532,7 +532,7 @@ tools:
           cp "$tpl.md" "$work/tsrc/$srds/" || exit 1
           jq -n -c --arg dir "$work/tsrc" --arg out "$work/tview" --arg agents "$agents" --arg srds "$srds" '{dir: $dir, paths: [$srds], out: $out, profiles: $agents}' > "$work/tview.json" || exit 1
           agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$(pwd)" --request "$work/tview.json" > "$work/tview.out" 2> "$work/tview.err" \
-            || plan "the subsystem SRD template does not read: $(jq -r '.refused // [] | join("; ")' "$work/tview.out" 2> /dev/null); nothing was written"
+            || plan "the subsystem SRD template does not read: $(jq -r '.refused // [] | join("; ")' "$work/tview.out" 2> /dev/null || head -c 400 "$work/tview.out"); nothing was written"
           # The view writes keys in order of name; the SRD's own order is the
           # schema's, as the YAML template held it.
           yq -o=json -I=0 . "$work/tview/$srds/srd001-subsystem.yaml" \

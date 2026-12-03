@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # The corpus_write word (st003, ARCHITECTURE decision 17, eng06): sh over git,
 # yq, jq, awk, and jv, with agent-kernel from PATH running corpus-read, the
-# engine's own format parser through its read_resource builtin; no
+# engine's own format parser as the command spec-corpus; no
 # sdlc-manager binary. Its parameters come from the run's request.
 kind: tool-declaration
 schema_version: 1
@@ -158,6 +158,6 @@ tools:
         message_shape: '<the word>: <the reason, naming the document>'
         state_after_failure: nothing in the repository changed
       - signal: CommandError
-        condition: sh, git, yq, jq, awk, jv, or agent-kernel cannot run
+        condition: sh, git, yq, jq, awk, jv, agent-kernel, or spec-corpus cannot run
         message_shape: 'corpus_write: <error>'
         state_after_failure: nothing in the repository changed

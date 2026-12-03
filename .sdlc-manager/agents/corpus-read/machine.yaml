@@ -5,10 +5,11 @@ schema_version: 1
 name: corpus-read
 purpose: |-
   Read one Markdown corpus document into the tree its declaration gives it, with
-  agent-kernel's read_resource builtin in mode parsed_yaml: agent-core's format
-  parser, the one mage convert read the corpus with (st003, ARCHITECTURE decision
-  17). The run's directory holds the document, staged by corpus-view, and its
-  request names the document's path there.
+  the command spec-corpus, which air-apparent releases beside agent-kernel:
+  agent-core's format parser, the one mage convert read the corpus with (st003,
+  ARCHITECTURE decision 17, sdlc-manager#414). The run's directory holds the
+  document, staged by corpus-view, and its request names the document's path
+  there.
 configuration:
   machine: plugin/agents/corpus-read/machine.yaml
   tools: plugin/agents/corpus-read/tools.yaml

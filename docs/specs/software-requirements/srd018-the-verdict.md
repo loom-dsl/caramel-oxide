@@ -217,7 +217,7 @@ The conformance run writes the results file from the same findings, in loom-spec
 - core tests driving the loading exchange from text held in memory (R1.4)
 - CLI tests over a missing named path, an unresolved reference, and a package the command line places nowhere (R1.5)
 - negative-input tests over a YAML syntax error and a two-document stream (R1.6)
-- core tests over composed machines and expanded units and rest-definitions, and a test over every profile vendored under .sdlc-manager/agents against the list of the findings that stand (R1.7)
+- core tests over composed machines and expanded units and rest-definitions, and a test that every profile vendored under .sdlc-manager/agents passes (R1.7)
 
 <!-- field: applicability -->
 #### Applicability

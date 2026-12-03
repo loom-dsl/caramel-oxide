@@ -57,6 +57,15 @@ pub fn raised(tool: &str, signal: &str, output: &str) -> Scripted {
     }
 }
 
+/// Returns the steps of a script with `last` as its end, in place of the step of
+/// that tool and of every one after it.
+pub fn until(mut script: Vec<Scripted>, last: Scripted) -> Vec<Scripted> {
+    let step = script.iter().position(|step| step.tool == last.tool);
+    script.truncate(step.expect("the script has a step of the tool"));
+    script.push(last);
+    script
+}
+
 /// A run that has ended, and what it did.
 pub struct Played {
     pub finished: Finished,

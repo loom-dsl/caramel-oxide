@@ -10,6 +10,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-plan-events-machine
+name: plan-events
 purpose: |-
   plan events: a planned event on each open Sprint Goal of another release that serves an outcome of this one, posted unless an equal one is there (srd031 R4.3, srd006 R8).
 params:

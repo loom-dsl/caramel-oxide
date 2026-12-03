@@ -10,6 +10,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-plan-milestone-machine
+name: plan-milestone
 purpose: |-
   plan milestone: the release's milestone dated in each repository of the program group and of each releasing repository's group outside it (srd031 R4.2).
 params:

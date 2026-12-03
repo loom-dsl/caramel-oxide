@@ -15,6 +15,7 @@ schema_version: 1
 unit: sdlc-manager-plan-write
 imports:
   - plan-types.yaml
+  - predicate-types.yaml
 tools:
   - name: plan_gaps
     type: exec
@@ -92,6 +93,7 @@ tools:
           fi
           [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "the corpus holds Markdown, and no corpus-view profile is vendored here to read it; take the release that reads Markdown with the upgrade"
           command -v agent-kernel > /dev/null || refuse "the corpus holds Markdown, and agent-kernel is not on PATH to read it"
+          command -v spec-corpus > /dev/null || refuse "the corpus holds Markdown, and spec-corpus is not on PATH to read it; air-apparent's install.sh installs it beside agent-kernel"
           jq -R . "$work/baseline.paths" | jq -s -c --arg dir "$(pwd -P)" --arg ref "$tag" --arg out "$work/baseline" --arg agents "$agents" \
             '{dir: $dir, ref: $ref, paths: ., out: $out, profiles: $agents}' > "$work/view.json"
           # A document that does not read at the tag is left out of the view,

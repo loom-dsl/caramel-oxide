@@ -10,6 +10,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-add-worktree-machine
+name: add-worktree
 purpose: |-
   The worktree word: it opens the sibling worktree for the branch beside
   the checkout, or reuses one already there, with the branch checked out

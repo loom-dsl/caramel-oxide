@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the refresh-skills machine: no model anywhere (GH-439).
+kind: tool-selection
+schema_version: 1
+tools:
+  - doctor_request
+  - doctor_facts
+  - install_skills_render
+  - install_skills_plan
+  - install_skills_apply

@@ -20,6 +20,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-release-next-machine
+name: release-next
 purpose: |-
   release next: the artifact's latest version among the checkout's and
   origin's tags, the next patch, minor, and major with their class, and

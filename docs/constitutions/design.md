@@ -267,10 +267,10 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
   - purpose: The vertical and horizontal links of the planning hierarchy, written as context items of each hierarchy document; an issue carries the same links as body lines (srd007). Progress rolls up through parent, never through anchors.
 - thread_fields:
   - plan: "the slices of the document not yet done, in the order they are to be done, a list of one line each: the id of the document below, or text while it has none"
-  - ideas: "what may be done later, a list whose items hold text, date (the day it was added), and source; the idea-add word adds one and the idea-end word takes it out, promoted to a requirement of the document or dropped with a reason"
-  - ended: "an ended idea is in status/ideas/<id>.yaml, with its end, promoted or dropped, the day it ended, and its requirement or its reason"
-  - agreement: "both are outside what was agreed, so a change to them alone needs no sign-off (srd013 R11.2)"
-  - purpose: "The plan and the ideas of a theme, an initiative, and an epic, each a thread (ARCHITECTURE decision 18, srd049), written as the last two context items of the document. The format declares no field for either (D2)."
+  - ideas: what may be done later, a list whose items hold text, date (the day it was added), and source; the idea-add word adds one and the idea-end word takes it out, promoted to a requirement of the document or dropped with a reason
+  - ended: an ended idea is in status/ideas/<id>.yaml, with its end, promoted or dropped, the day it ended, and its requirement or its reason
+  - agreement: both are outside what was agreed, so a change to them alone needs no sign-off (srd013 R11.2)
+  - purpose: The plan and the ideas of a theme, an initiative, and an epic, each a thread (ARCHITECTURE decision 18, srd049), written as the last two context items of the document. The format declares no field for either (D2).
 - theme:
   - location: docs/specs/themes/thNNN-short-name.md in the system repository; the folder's README.md, which the init and onboard profiles write, explains the level and is not itself a hierarchy document
   - format: an SRD in the pinned release's Markdown format (D2), as every hierarchy document is; sdlc-manager's format tools read it with the release's SRD declaration

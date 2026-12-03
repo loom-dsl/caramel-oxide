@@ -12,6 +12,7 @@
 kind: machine
 schema_version: 1
 unit: sdlc-manager-merge-branch-machine
+name: merge-branch
 purpose: |-
   The merge word: it merges the branch --no-ff into the default branch of
   the main checkout, with a message citing the issue and each issue it

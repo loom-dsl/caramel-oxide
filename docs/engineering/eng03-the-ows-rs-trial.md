@@ -12,7 +12,7 @@ The program wants to run workflow documents of the Open Workflow Specification a
 
 The trial worked. One workflow document, run by ows-rs with its source unchanged, created two Loom 2.0 agents on a kind cluster through the agent operator, moved a request from the first to the second, and deleted both. The function that waits for an agent held its wait for five minutes. Had it not, the trial would have stopped there, because the design rests on it.
 
-We recommend that the program depends on ows-rs, unchanged and pinned, with checks of the runner's own in front of it. If it has to be replaced one day, we recommend an interpreter of our own and not a fork. The decision is the owner's.
+We recommend that the program depends on ows-rs, unchanged and pinned, with checks of the runner's own in front of it. If it has to be replaced one day, we recommend an interpreter of our own and not a fork. The owner chose on 2026-12-03 to depend on ows-rs as recommended, on the condition that the code we compile is read first or is built only in a container (decision 14).
 
 How to read the evidence:
 

@@ -18,7 +18,7 @@ caramel-oxide's second role is to run a document of the Open Workflow Specificat
 
 The language's meaning is the specification's, at its release 1.0.3, and is not restated here. This SRD states only what the runner adds or refuses. The agent step and its reply are srd020's, an agent's creation and deletion srd021's, and a workflow as an agent's tool srd022's.
 
-The interpreter behind the runner is ows-rs, which the program's trial ran and recommends. The owner's decision on it is pending (decision 14). Several requirements hold the runner to more than ows-rs does. Each says what the runner promises, whichever interpreter runs the document.
+The interpreter behind the runner is ows-rs, which the owner chose on 2026-12-03 after the program's trial of it (decision 14). Several requirements hold the runner to more than ows-rs does. Each says what the runner promises, whichever interpreter runs the document.
 
 The runner is not built. Where a requirement rests on what ows-rs or the agent operator does, it names the trial's test or run that showed it. `facts::name` is a test in trials/ows-rs/tests/facts.rs, and the other test files are named the same way. `kind.sh runs deleted` is a run on a cluster, which trials/ows-rs/README.md describes. docs/engineering/eng03-the-ows-rs-trial.md reports them all, at ows-rs 3e62718 and the operator 7b66333cb. R6 lists what is still open. Its items keep the numbers by which the report names them, so a number that is missing there held.
 

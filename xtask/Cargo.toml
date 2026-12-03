@@ -8,6 +8,8 @@ publish = false
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
+# The records of `cargo xtask compare`, and what the engines write of a run.
+serde_json = "1"
 # Archived upstream; 0.9.34 is the final release, so this range cannot move.
 # ARCHITECTURE's technology_choices say why: its forks are worse (YAML
 # parsing), and it stays in xtask, reading and writing only the vendored
@@ -15,3 +17,6 @@ serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
 # The vendored specification's pin records each file's SHA-256 (GH-103).
 sha2 = "=0.11.2"
+# A wrapper around an engine passes signals on, and the standard library has no
+# handler for one (GH-202).
+signal-hook = "0.4"

@@ -8,4 +8,5 @@ issues:
     title: The REST client sends what agent-kernel sends and reads each answer
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

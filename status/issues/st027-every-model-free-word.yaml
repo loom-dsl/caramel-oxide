@@ -21,3 +21,13 @@ issues:
     opened: "2026-12-03"
     closed: "2026-12-03"
     state: closed
+  mesh-intelligence/caramel-oxide#220:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/220
+    title: The default row of an exec tool's outcomes may parse its output (R-TOOL-009)
+    opened: "2026-12-03"
+    state: open
+  mesh-intelligence/caramel-oxide#221:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/221
+    title: The checker finds a cycle of an exhausted budget through a join (R-MACH-013)
+    opened: "2026-12-03"
+    state: open

@@ -92,6 +92,7 @@ crates/
   caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, and check
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines
+  caramel-oxide-host/    performs the effects the core asks for: an exec tool as a process
   caramel-oxide-wasm-smoke/  calls the core's checker from a wasm32-wasip1 build under wasmtime
 xtask/                   build automation: audit, test-release, ci, vendor-spec, spec-pin
 trials/

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 //! What a run with a REST step leaves and what ends it: no credential in any
-//! output, no request for a path that leads elsewhere, and a signal
-//! (srd024-the-tool-kinds R5.2, R5.5, srd023-the-run R4.9, R7.2).
+//! output, no request for a path that leads elsewhere, the output of a child's
+//! step, and a signal (srd024-the-tool-kinds R4.5, R5.2, R5.5, srd023-the-run
+//! R4.9, R7.2).
 
 use std::fs;
 use std::io::{ErrorKind, Read};
@@ -15,9 +16,10 @@ use std::thread;
 use caramel_oxide::engine::json::{self, Value};
 use tempfile::TempDir;
 
-use super::cases::{self, CREDENTIAL, Case, PATH_VALUES, cases};
+use super::cases::{self, CREDENTIAL, Case, PATH_VALUES, cases, recorded};
 use super::documents::{ROOT, documents, operations};
-use super::program::serve;
+use super::operations::{AGENT_KERNEL, CARAMEL_OXIDE, is_there};
+use super::program::{self, serve};
 
 /// A profile with one REST step, whose server is this host.
 struct Word {
@@ -44,7 +46,7 @@ impl Word {
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_caramel-oxide"));
+        let mut command = Command::new(CARAMEL_OXIDE);
         command
             .current_dir(self.directory.path())
             .args(["--profile", "profile.yaml", "--request", "request"])
@@ -226,6 +228,72 @@ fn a_server_on_this_host_is_reached_without_a_proxy() {
         let [_, log, _] = word.left_by(&done);
         let ending = "final machine state: EndedGitHubRead\n";
         assert!(log.ends_with(ending), "{variable}: {log}");
+    }
+}
+
+/// The word of one step that runs another one as a child, and what its
+/// declaration names there.
+const PARENT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/ft003_the_first_real_tool/parent"
+);
+const CHILD: &str = "../word/profile.yaml";
+const PARAMETERS: &str = "{first: $from(seed).first, second: $from(seed).second}";
+
+impl Word {
+    /// Lays down a parent beside the profile, which is its child and gets each
+    /// field of `request`.
+    fn add_parent(&self, request: &Value) {
+        // `body` names the message's body, so `body.body` is the field (srd023 R3.4).
+        let fields = request.as_object().expect("an object").keys();
+        let parameters = fields.map(|field| (field.clone(), format!("$from(seed).body.{field}")));
+        let parameters = json::json(&parameters.collect());
+        fs::create_dir(self.directory.path().join("parent")).expect("a directory");
+        for file in fs::read_dir(PARENT).expect("the parent's files") {
+            let file = file.expect("a file");
+            let text = fs::read_to_string(file.path()).expect("a document");
+            let text = text
+                .replace(CHILD, "../profile.yaml")
+                .replace(PARAMETERS, &parameters);
+            let name = file.file_name().into_string().expect("a name");
+            self.write(&format!("parent/{name}"), &text);
+        }
+    }
+}
+
+#[test]
+fn a_child_sends_the_request_and_its_parent_has_the_answer() {
+    let case = usual("create_issue");
+    let request = json::parse(&case.request).expect("a request");
+    let recorded = json::json(&recorded()[&case.name]);
+    let programs = [CARAMEL_OXIDE, AGENT_KERNEL];
+    for program in &programs[..if is_there() { 2 } else { 1 }] {
+        let listener = listener();
+        let port = listener.local_addr().expect("an address").port();
+        let word = Word::new(&case, None, &listener);
+        word.add_parent(&request);
+        let answer = program::bytes(&case.reply, port);
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("a connection");
+            serve(&stream, &answer)
+        });
+        let done = Command::new(program)
+            .current_dir(word.directory.path())
+            .args(["--profile", "parent/profile.yaml", "--request", "request"])
+            .arg("--core-root")
+            .arg(format!("{ROOT}/.sdlc-manager/agent-core"))
+            .env("GH_TOKEN", CREDENTIAL)
+            .stdin(Stdio::null())
+            .output()
+            .expect("it runs");
+        let log = json::text(&done.stderr);
+        let ending = "terminal state: succeeded\nfinal machine state: Done\n";
+        assert!(log.ends_with(ending), "{program}: {log}");
+        let want = json::parse(cases::at(port, &recorded)).expect("an entry");
+        // The child's report ends with a newline, and its parent's with another.
+        let report = format!("{}\n\n", want["output"].as_str().expect("a text"));
+        assert_eq!(json::text(&done.stdout), report, "{program}");
+        assert_eq!(server.join().expect("a request"), want["sent"], "{program}");
     }
 }
 

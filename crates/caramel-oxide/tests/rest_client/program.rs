@@ -173,7 +173,7 @@ fn body(reader: &mut impl BufRead, headers: &[(String, String)]) -> Option<Vec<u
 }
 
 /// Returns what is sent by a server that listens on `port`.
-fn bytes(reply: &Reply, port: u16) -> Vec<u8> {
+pub fn bytes(reply: &Reply, port: u16) -> Vec<u8> {
     match reply {
         Reply::Answer {
             status,

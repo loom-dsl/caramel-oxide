@@ -207,11 +207,12 @@ tools:
           jq -c --arg p "$f" 'select(.path == $p) | .data' "$work/docs.ndjson" > "$work/doc.json"
           jv_check "$f" "$s"
         done < "$work/targets"
-        # Each story's and epic's issues record, status/issues/<id>.yaml, and
-        # the ideas of a document that ended, status/ideas/<id>.yaml, each a
-        # file of its own (st011, eng06; st015): its schema, and the id its
-        # name says.
-        for kind in issues ideas; do
+        # Each story's and epic's issues record, status/issues/<id>.yaml, the
+        # ideas of a document that ended, status/ideas/<id>.yaml, and a
+        # thread's record, status/threads/<id>.yaml, each a file of its own
+        # (st011, eng06; st015; st016): its schema, and the id its name says,
+        # which a thread's record holds as its document.
+        for kind in issues ideas threads; do
           if [ ! -d "status/$kind" ] || [ ! -f "$schemas/$(printf '%s' "$kind")_record.schema.yaml" ]; then continue; fi
           for f in "status/$kind"/*.yaml; do
             [ -f "$f" ] || continue
@@ -219,9 +220,10 @@ tools:
               jq -cn --arg p "$f" --arg e "$(tr '\n' ' ' < "$work/err")" '{path: $p, at: "", m: ("does not read as YAML: " + $e)}' >> "$work/invalid.ndjson"
               continue
             fi
-            id=$(basename "$f" .yaml)
-            if [ "$(jq -r '.id // ""' "$work/doc.json")" != "$id" ]; then
-              jq -cn --arg p "$f" --arg id "$id" '{path: $p, at: "/id", m: ("is not " + $id + ", the record its file name names")}' >> "$work/invalid.ndjson"
+            id=$(basename "$f" .yaml) key=id
+            [ "$kind" != threads ] || key=document
+            if [ "$(jq -r --arg key "$key" 'if type == "object" then .[$key] // "" else "" end' "$work/doc.json")" != "$id" ]; then
+              jq -cn --arg p "$f" --arg id "$id" --arg key "$key" '{path: $p, at: ("/" + $key), m: ("is not " + $id + ", the record its file name names")}' >> "$work/invalid.ndjson"
             fi
             jv_check "$f" "$(printf '%s' "$kind")_record.schema.yaml"
           done
@@ -450,7 +452,7 @@ tools:
             ($docs[] | select(.error == null) | .path as $p | (.kind + ".schema.yaml") as $f
               | if $schemas | has($f) then (($in.invalid[] | select(.path == $p)), (if $p | endswith(".md") then empty else .data | order($schemas[$f]; "") end)) | finding($p; if .at == "" then "/" else .at end; .m)
                 else finding($p; "schema"; "no schema \($f) for its kind") end),
-            ($in.invalid[] | select(.path | test("^status/(issues|ideas)/")) | finding(.path; if .at == "" then "/" else .at end; .m)),
+            ($in.invalid[] | select(.path | test("^status/(issues|ideas|threads)/")) | finding(.path; if .at == "" then "/" else .at end; .m)),
             ($h[] | hierarchy_rules($byid; $components; $arch)),
             ($read[] | select(.kind == "srd") | srd_rules),
             cycles($h | map(select(.data.id | type == "string"))),

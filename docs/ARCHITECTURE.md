@@ -470,6 +470,7 @@ What this document assumes of the workflow runner was read and not tested. ows-r
 - docs/specs/stories/st019-amended-from-the-trial.md
 - docs/engineering/README.md
 - docs/engineering/eng02-the-sans-io-engine.md
+- docs/engineering/eng03-the-ows-rs-trial.md
 - docs/constitutions/design.md
 - docs/constitutions/rust-style.yaml
 - docs/ARCHITECTURE.md

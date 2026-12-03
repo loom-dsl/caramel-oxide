@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 pub mod api;
+pub mod jaq;
 pub mod served;
 
 use std::collections::HashMap;

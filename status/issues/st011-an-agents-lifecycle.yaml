@@ -8,4 +8,5 @@ issues:
     title: A document creates, awaits, and deletes an agent through the Kubernetes API
     who: mesh-intelligence-owner
     opened: "2026-12-03"
-    state: open
+    closed: "2026-12-03"
+    state: closed

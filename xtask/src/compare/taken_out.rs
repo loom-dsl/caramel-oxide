@@ -24,7 +24,15 @@ struct TakenOut {
     find: for<'a> fn(&Circumstances, &Text<'a>) -> Option<Found<'a>>,
 }
 
-const TAKEN_OUT: [TakenOut; 7] = [
+/// The first entry that finds its value at a place takes it.
+const TAKEN_OUT: [TakenOut; 8] = [
+    TakenOut {
+        sign: "<jv>",
+        reason: "corpus-view cuts what the program jv says of a document to 400 bytes, the \
+                 document's path among them, so how much is left of it depends on how long the \
+                 path is",
+        find: what_jv_said,
+    },
     TakenOut {
         sign: "<test>",
         reason: "each test has a directory of its own on each engine, for its files; the word roll \
@@ -182,7 +190,7 @@ fn in_a_branch_name(path: &str) -> String {
 }
 
 /// How many bytes the longest start of `text` has whose characters all pass.
-fn span(text: &str, passes: impl Fn(char) -> bool) -> usize {
+fn span(text: &str, mut passes: impl FnMut(char) -> bool) -> usize {
     text.find(|character| !passes(character))
         .unwrap_or(text.len())
 }
@@ -366,4 +374,23 @@ fn port<'a>(_: &Circumstances, text: &Text<'a>) -> Option<Found<'a>> {
         .any(|host| text.before.ends_with(host));
     let length = span(text.rest, |c| c.is_ascii_digit());
     (local && length > 0).then(|| Found::whole(length))
+}
+
+/// The rest of `<document> fails <kind>.schema.yaml: schema <path>: ok  instance`,
+/// which ends with its line, or with the JSON string that holds it.
+fn what_jv_said<'a>(_: &Circumstances, text: &Text<'a>) -> Option<Found<'a>> {
+    if !text.before.ends_with(": ok  instance ") {
+        return None;
+    }
+    let line = text.before.rsplit(['"', '\n']).next()?;
+    if !line.contains(" fails ") || !line.contains(".schema.yaml: schema ") {
+        return None;
+    }
+    let mut escaped = false;
+    let length = span(text.rest, |c| {
+        let goes_on = c != '\n' && (c != '"' || escaped);
+        escaped = c == '\\' && !escaped;
+        goes_on
+    });
+    Some(Found::whole(length))
 }

@@ -325,6 +325,22 @@ fn what_differs_between_two_runs_of_one_engine_is_taken_out() {
             "http://127.0.0.1:61744/repos localhost:8 example.com:8".to_owned(),
             "http://127.0.0.1:<port>/repos localhost:<port> example.com:8",
         ),
+        // What jv says, wherever it was cut, and not what comes after it.
+        (
+            "[\"d.md: fails epic.schema.yaml: schema /h/epic.schema.yaml: ok  instance \
+             /work/first/TestClose/tmp/d.yaml: failed at \\\"x\\\": mis\",\"e.md: no id\"]"
+                .to_owned(),
+            "[\"d.md: fails epic.schema.yaml: schema /h/epic.schema.yaml: ok  instance <jv>\",\
+             \"e.md: no id\"]",
+        ),
+        (
+            "d.md: fails epic.schema.yaml: schema /h: ok  instance /d.ya\nnext".to_owned(),
+            "d.md: fails epic.schema.yaml: schema /h: ok  instance <jv>\nnext",
+        ),
+        (
+            "the schema is ok  instance /d.yaml".to_owned(),
+            "the schema is ok  instance /d.yaml",
+        ),
     ]
     .map(|(text, want)| (text, want.to_owned()));
     for (text, want) in cases {

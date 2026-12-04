@@ -17,3 +17,10 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-04"
     state: closed
+  mesh-intelligence/caramel-oxide#280:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/280
+    title: The plan of the roll has no Linux
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

@@ -1,0 +1,1384 @@
+[
+  {
+    "name": "read numbers the lines, and the part after the last newline",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two\n3|three\n4|"
+  },
+  {
+    "name": "read a file without a newline at its end",
+    "files": {"b": "one\ntwo"},
+    "tool": "read",
+    "parameters": {"path": "b"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two"
+  },
+  {
+    "name": "read an empty file",
+    "files": {"e": ""},
+    "tool": "read",
+    "parameters": {"path": "e"},
+    "signal": "ToolDone",
+    "output": "1|"
+  },
+  {
+    "name": "read CRLF stays",
+    "files": {"c": "a\r\nb\r\n"},
+    "tool": "read",
+    "parameters": {"path": "c"},
+    "signal": "ToolDone",
+    "output": "1|a\r\n2|b\r\n3|"
+  },
+  {
+    "name": "read a lone CR and other line ends of Unicode end no line",
+    "files": {"c": "a\rb\u2028c\u0085d\fe\n"},
+    "tool": "read",
+    "parameters": {"path": "c"},
+    "signal": "ToolDone",
+    "output": "1|a\rb\u2028c\u0085d\fe\n2|"
+  },
+  {
+    "name": "read the width is that of the last number shown",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\n"},
+    "tool": "read",
+    "parameters": {"path": "f"},
+    "signal": "ToolDone",
+    "output": " 1|l1\n 2|l2\n 3|l3\n 4|l4\n 5|l5\n 6|l6\n 7|l7\n 8|l8\n 9|l9\n10|"
+  },
+  {
+    "name": "read bytes that are no UTF-8",
+    "files": {"f": {"bytes": "ab\u00ff\u00fecaf\u00e9\n"}},
+    "tool": "read",
+    "parameters": {"path": "f"},
+    "signal": "ToolDone",
+    "output": {"bytes": "1|ab\u00ff\u00fecaf\u00e9\n2|"}
+  },
+  {
+    "name": "read a NUL is the 512th byte",
+    "files": {"f": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000"},
+    "tool": "read",
+    "parameters": {"path": "f"},
+    "signal": "ToolFailed",
+    "output": "file appears to be binary: f"
+  },
+  {
+    "name": "read a NUL is the 513th byte",
+    "files": {"f": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000"},
+    "tool": "read",
+    "parameters": {"path": "f"},
+    "signal": "ToolDone",
+    "output": "1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000"
+  },
+  {
+    "name": "read a NUL, raw",
+    "files": {"f": "ab\u0000"},
+    "tool": "read",
+    "parameters": {"path": "f", "raw": true},
+    "signal": "ToolFailed",
+    "output": "file appears to be binary: f"
+  },
+  {
+    "name": "read range: start and end, both inclusive",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 8, "end_line": 11},
+    "signal": "ToolDone",
+    "output": " 8|l8\n 9|l9\n10|l10\n11|l11"
+  },
+  {
+    "name": "read range: start alone",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 11},
+    "signal": "ToolDone",
+    "output": "11|l11\n12|l12\n13|"
+  },
+  {
+    "name": "read range: end alone",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "end_line": 2},
+    "signal": "ToolDone",
+    "output": "1|l1\n2|l2"
+  },
+  {
+    "name": "read range: 0 and a negative number are as none",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 0, "end_line": -1},
+    "signal": "ToolDone",
+    "output": " 1|l1\n 2|l2\n 3|l3\n 4|l4\n 5|l5\n 6|l6\n 7|l7\n 8|l8\n 9|l9\n10|l10\n11|l11\n12|l12\n13|"
+  },
+  {
+    "name": "read range: start after end",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 3, "end_line": 2},
+    "signal": "ToolDone",
+    "output": ""
+  },
+  {
+    "name": "read range: end beyond the last line",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 12, "end_line": 99},
+    "signal": "ToolDone",
+    "output": "12|l12\n13|"
+  },
+  {
+    "name": "read range: start beyond the last line",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 14},
+    "signal": "ToolDone",
+    "output": ""
+  },
+  {
+    "name": "read range: the empty line after the last newline",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "start_line": 13, "end_line": 13},
+    "signal": "ToolDone",
+    "output": "13|"
+  },
+  {
+    "name": "read range: raw takes no notice of a range",
+    "files": {"f": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"},
+    "tool": "read",
+    "parameters": {"path": "f", "raw": true, "start_line": 2, "end_line": 2},
+    "signal": "ToolDone",
+    "output": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"
+  },
+  {
+    "name": "read an empty path",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": ""},
+    "signal": "ToolFailed",
+    "output": "missing required parameter: path"
+  },
+  {
+    "name": "read a missing file",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "b.txt"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: b.txt"
+  },
+  {
+    "name": "read a directory",
+    "files": {"d/b.txt": "b\n", "d/.h": "h\n", "d/sub/x": "x\n", "d/A": "A\n", "d/l": {"symlink": "b.txt"}},
+    "tool": "read",
+    "parameters": {"path": "d"},
+    "signal": "ToolFailed",
+    "output": "path is a directory, not a file: d\nContents: .h, A, b.txt, l, sub\nUse read on a specific file."
+  },
+  {
+    "name": "read an empty directory",
+    "files": {"e": {"dir": true}},
+    "tool": "read",
+    "parameters": {"path": "e"},
+    "signal": "ToolFailed",
+    "output": "path is a directory, not a file: e\nContents: \nUse read on a specific file."
+  },
+  {
+    "name": "read a directory that may not be listed",
+    "files": {"d/x": "x", "d": {"dir": true, "mode": "0000"}},
+    "tool": "read",
+    "parameters": {"path": "d"},
+    "needs": ["not_root"],
+    "output": "path is a directory, not a file: d\nContents: \nUse read on a specific file.",
+    "signal": "ToolFailed"
+  },
+  {
+    "name": "read the workspace as .",
+    "files": {"a.txt": "one\n", ".h": ""},
+    "tool": "read",
+    "parameters": {"path": "."},
+    "signal": "ToolFailed",
+    "output": "path is a directory, not a file: .\nContents: .h, a.txt\nUse read on a specific file."
+  },
+  {
+    "name": "read an absolute path inside",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "{workspace}/a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two\n3|three\n4|"
+  },
+  {
+    "name": "read a slash after a file",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "a.txt/"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two\n3|three\n4|"
+  },
+  {
+    "name": "read .. that stays inside",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "no/.././a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two\n3|three\n4|"
+  },
+  {
+    "name": "read .. out and in again",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "../work/a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two\n3|three\n4|"
+  },
+  {
+    "name": "read a file as a directory",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "a.txt/x"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path a.txt/x: not a directory"
+  },
+  {
+    "name": "read a file outside as a directory, which is told",
+    "files": {"../out/s.txt": "secret\n"},
+    "tool": "read",
+    "parameters": {"path": "../out/s.txt/x"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path ../out/s.txt/x: not a directory"
+  },
+  {
+    "name": "read a tilde is a name",
+    "files": {"~/t": "t\n"},
+    "tool": "read",
+    "parameters": {"path": "~/t"},
+    "signal": "ToolDone",
+    "output": "1|t\n2|"
+  },
+  {
+    "name": "read a name that is not ASCII",
+    "files": {"d/日本 €.txt": "x\n"},
+    "tool": "read",
+    "parameters": {"path": "d/日本 €.txt"},
+    "signal": "ToolDone",
+    "output": "1|x\n2|"
+  },
+  {
+    "name": "read a NUL in the path",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "a\u0000b"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path a\u0000b: lstat {workspace}/a\u0000b: invalid argument"
+  },
+  {
+    "name": "read a name that is too long",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "read",
+    "parameters": {"path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: lstat {workspace}/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: file name too long"
+  },
+  {
+    "name": "read .. that leaves",
+    "files": {"a.txt": "one\n", "../out/s.txt": "secret\n"},
+    "tool": "read",
+    "parameters": {"path": "../out/s.txt"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ../out/s.txt is outside the workspace"
+  },
+  {
+    "name": "read an absolute path outside",
+    "files": {"a.txt": "one\n", "../out/s.txt": "secret\n"},
+    "tool": "read",
+    "parameters": {"path": "{workspace}/../out/s.txt"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path {workspace}/../out/s.txt is outside the workspace"
+  },
+  {
+    "name": "read an absolute path outside, missing",
+    "tool": "read",
+    "parameters": {"path": "/no-such-file"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path /no-such-file is outside the workspace"
+  },
+  {
+    "name": "read a directory whose name begins with that of the workspace",
+    "files": {"../work2/s": "s"},
+    "tool": "read",
+    "parameters": {"path": "../work2/s"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ../work2/s is outside the workspace"
+  },
+  {
+    "name": "read a link to a file",
+    "files": {"a.txt": "one\ntwo\nthree\n", "l": {"symlink": "a.txt"}},
+    "tool": "read",
+    "parameters": {"path": "l"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|two\n3|three\n4|"
+  },
+  {
+    "name": "read a link to a directory in the path",
+    "files": {"d/b.txt": "b\n", "d/.h": "h\n", "d/sub/x": "x\n", "d/A": "A\n", "d/l": {"symlink": "b.txt"}, "ld": {"symlink": "d"}},
+    "tool": "read",
+    "parameters": {"path": "ld/b.txt"},
+    "signal": "ToolDone",
+    "output": "1|b\n2|"
+  },
+  {
+    "name": "read a link to a file outside",
+    "files": {"../out/s.txt": "secret\n", "l": {"symlink": "../out/s.txt"}},
+    "tool": "read",
+    "parameters": {"path": "l"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path l is outside the workspace"
+  },
+  {
+    "name": "read a file behind a link to a directory outside",
+    "files": {"../out/s.txt": "secret\n", "ld": {"symlink": "../out"}},
+    "tool": "read",
+    "parameters": {"path": "ld/s.txt"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ld/s.txt is outside the workspace"
+  },
+  {
+    "name": "read a missing file behind a link to a directory outside",
+    "files": {"../out/s.txt": "secret\n", "ld": {"symlink": "../out"}},
+    "tool": "read",
+    "parameters": {"path": "ld/none"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ld/none is outside the workspace"
+  },
+  {
+    "name": "read .. after a link to a directory outside is taken from the text",
+    "files": {"../out/s.txt": "secret\n", "ld": {"symlink": "../out"}, "a.txt": "one\n"},
+    "tool": "read",
+    "parameters": {"path": "ld/../a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|"
+  },
+  {
+    "name": "read a link out and in again",
+    "files": {"a.txt": "one\n", "../out/s.txt": "secret\n", "up": {"symlink": ".."}},
+    "tool": "read",
+    "parameters": {"path": "up/work/a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|"
+  },
+  {
+    "name": "read a link to nothing outside",
+    "files": {"dangout": {"symlink": "../none"}},
+    "tool": "read",
+    "parameters": {"path": "dangout"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: dangout"
+  },
+  {
+    "name": "read a file behind a link to nothing outside",
+    "files": {"dangout": {"symlink": "../none"}},
+    "tool": "read",
+    "parameters": {"path": "dangout/x"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: dangout/x"
+  },
+  {
+    "name": "read a link to itself",
+    "files": {"loop": {"symlink": "loop"}},
+    "tool": "read",
+    "parameters": {"path": "loop"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path loop: EvalSymlinks: too many links"
+  },
+  {
+    "name": "read a link to itself outside, which is told",
+    "files": {"ld": {"symlink": "../out"}, "../out/loop": {"symlink": "loop"}},
+    "tool": "read",
+    "parameters": {"path": "ld/loop"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path ld/loop: EvalSymlinks: too many links"
+  },
+  {
+    "name": "read a file without permission",
+    "files": {"p": {"text": "x", "mode": "0000"}},
+    "tool": "read",
+    "parameters": {"path": "p"},
+    "needs": ["not_root"],
+    "signal": "ToolFailed",
+    "output": "cannot read p: open {workspace}/p: permission denied"
+  },
+  {
+    "name": "read a file in a directory without permission",
+    "files": {"p/x": "x", "p": {"dir": true, "mode": "0000"}},
+    "tool": "read",
+    "parameters": {"path": "p/x"},
+    "needs": ["not_root"],
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path p/x: lstat {workspace}/p/x: permission denied"
+  },
+  {
+    "name": "read a binary file through a link, named by the file",
+    "files": {"n": "\u0000", "l": {"symlink": "n"}},
+    "tool": "read",
+    "parameters": {"path": "l"},
+    "signal": "ToolFailed",
+    "output": "file appears to be binary: n"
+  },
+  {
+    "name": "read a file without permission through a link, named by the path given",
+    "files": {"n": {"text": "x", "mode": "0000"}, "l": {"symlink": "n"}},
+    "tool": "read",
+    "parameters": {"path": "./l"},
+    "needs": ["not_root"],
+    "signal": "ToolFailed",
+    "output": "cannot read ./l: open {workspace}/n: permission denied"
+  },
+  {
+    "name": "workspace is a link: read of a binary file names it from the link",
+    "files": {"a.txt": "one\n", "n": "\u0000", "d/x": "x\n", "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "read",
+    "parameters": {"path": "n"},
+    "signal": "ToolFailed",
+    "output": "file appears to be binary: ../work/n"
+  },
+  {
+    "name": "workspace is a link: read with the path of the directory itself",
+    "files": {"a.txt": "one\n", "n": "\u0000", "d/x": "x\n", "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "read",
+    "parameters": {"path": "{workspace}/a.txt"},
+    "signal": "ToolDone",
+    "output": "1|one\n2|"
+  },
+  {
+    "name": "workspace is a link: write of an old file names it from the link",
+    "files": {"a.txt": "one\n", "n": "\u0000", "d/x": "x\n", "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "write",
+    "parameters": {"path": "a.txt", "content": "n"},
+    "signal": "ToolDone",
+    "output": "wrote 1 bytes to ../work/a.txt",
+    "after": {"a.txt": "n"},
+    "after_modes": {"a.txt": "0644"}
+  },
+  {
+    "name": "workspace is a link: write of a new file names it by its path",
+    "files": {"a.txt": "one\n", "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "write",
+    "parameters": {"path": "n", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to n",
+    "after": {"n": "new\n"},
+    "after_modes": {"n": "0644"}
+  },
+  {
+    "name": "workspace is a link: write that is refused names the new file by its clean path",
+    "files": {"d": {"dir": true, "mode": "0555"}, "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "write",
+    "parameters": {"path": "d/n", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write d/n: open {top}/wl/d/n: permission denied"
+  },
+  {
+    "name": "workspace is a link: edit names the file from the link",
+    "files": {"a.txt": "one\n", "n": "\u0000", "d/x": "x\n", "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "edit",
+    "parameters": {"path": "a.txt", "old_string": "one", "new_string": "n"},
+    "signal": "EditDone",
+    "output": "replacement applied in ../work/a.txt",
+    "after": {"a.txt": "n\n"},
+    "after_modes": {"a.txt": "0644"}
+  },
+  {
+    "name": "workspace is a link: find gives rg the directory itself",
+    "files": {"a.txt": "one\n", "n": "\u0000", "d/x": "x\n", "../wl": {"symlink": "work"}},
+    "directory": "../wl",
+    "tool": "find",
+    "parameters": {"query": "q", "path": "d"},
+    "rg": {"exit": 0},
+    "signal": "ToolDone",
+    "output": "",
+    "rg_args": ["--no-heading", "--line-number", "q", "{workspace}/d"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q", "{workspace}/d"]}
+  },
+  {
+    "name": "workspace is missing",
+    "files": {"a.txt": "one\n"},
+    "directory": "../none",
+    "tool": "read",
+    "parameters": {"path": "a.txt"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve workspace root: lstat {top}/none: no such file or directory"
+  },
+  {
+    "name": "workspace is a file",
+    "files": {"a.txt": "one\n", "../f": "f"},
+    "directory": "../f",
+    "tool": "read",
+    "parameters": {"path": "x"},
+    "signal": "ToolFailed",
+    "output": "path rejected: cannot resolve path x: not a directory"
+  },
+  {
+    "name": "workspace is relative: read of a file",
+    "files": {"a.txt": "one\n", "d/x": "x\n"},
+    "directory": ".",
+    "tool": "read",
+    "parameters": {"path": "a.txt"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path a.txt is outside the workspace",
+    "departs": {"reason": "a relative workspace is the directory it names", "signal": "ToolDone", "output": "1|one\n2|"}
+  },
+  {
+    "name": "workspace is relative: read of a missing file",
+    "files": {"a.txt": "one\n", "d/x": "x\n"},
+    "directory": ".",
+    "tool": "read",
+    "parameters": {"path": "no"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: no"
+  },
+  {
+    "name": "workspace is relative: write of a new file",
+    "files": {"a.txt": "one\n", "d/x": "x\n"},
+    "directory": ".",
+    "tool": "write",
+    "parameters": {"path": "n.txt", "content": "n"},
+    "signal": "ToolDone",
+    "output": "wrote 1 bytes to n.txt",
+    "after": {"n.txt": "n"},
+    "after_modes": {"n.txt": "0644"}
+  },
+  {
+    "name": "workspace is relative: write of an old file",
+    "files": {"a.txt": "one\n", "d/x": "x\n"},
+    "directory": ".",
+    "tool": "write",
+    "parameters": {"path": "a.txt", "content": "n"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path a.txt is outside the workspace",
+    "departs": {"reason": "a relative workspace is the directory it names", "signal": "ToolDone", "output": "wrote 1 bytes to a.txt", "after": {"a.txt": "n"}, "after_modes": {"a.txt": "0644"}}
+  },
+  {
+    "name": "workspace is relative: find in a directory",
+    "files": {"a.txt": "one\n", "d/x": "x\n"},
+    "directory": ".",
+    "tool": "find",
+    "parameters": {"query": "q", "path": "d"},
+    "rg": {"exit": 0},
+    "signal": "ToolFailed",
+    "output": "path rejected: path d is outside the workspace",
+    "departs": {"reason": "a relative workspace is the directory it names", "signal": "ToolDone", "output": "", "rg_args": ["--no-heading", "--line-number", "--regexp", "q", "{workspace}/d"]}
+  },
+  {
+    "name": "write a new file",
+    "tool": "write",
+    "parameters": {"path": "n.txt", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to n.txt",
+    "after": {"n.txt": "new\n"},
+    "after_modes": {"n.txt": "0644"}
+  },
+  {
+    "name": "write over a file, which keeps its mode",
+    "files": {"x.sh": {"text": "old old\n", "mode": "0750"}},
+    "tool": "write",
+    "parameters": {"path": "x.sh", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to x.sh",
+    "after": {"x.sh": "new\n"},
+    "after_modes": {"x.sh": "0750"}
+  },
+  {
+    "name": "write counts bytes",
+    "tool": "write",
+    "parameters": {"path": "n.txt", "content": "hé 😀\r\n"},
+    "signal": "ToolDone",
+    "output": "wrote 10 bytes to n.txt",
+    "after": {"n.txt": "hé 😀\r\n"},
+    "after_modes": {"n.txt": "0644"}
+  },
+  {
+    "name": "write an empty content",
+    "files": {"a.txt": "one\ntwo\nthree\n"},
+    "tool": "write",
+    "parameters": {"path": "a.txt", "content": ""},
+    "signal": "ToolDone",
+    "output": "wrote 0 bytes to a.txt",
+    "after": {"a.txt": ""},
+    "after_modes": {"a.txt": "0644"}
+  },
+  {
+    "name": "write a NUL",
+    "tool": "write",
+    "parameters": {"path": "n", "content": "a\u0000b"},
+    "signal": "ToolDone",
+    "output": "wrote 3 bytes to n",
+    "after": {"n": "a\u0000b"},
+    "after_modes": {"n": "0644"}
+  },
+  {
+    "name": "write makes the directories above",
+    "tool": "write",
+    "parameters": {"path": "q/r/s.txt", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to q/r/s.txt",
+    "after": {"q/r/s.txt": "new\n"},
+    "after_modes": {"q": "0755", "q/r": "0755", "q/r/s.txt": "0644"}
+  },
+  {
+    "name": "write an empty path",
+    "tool": "write",
+    "parameters": {"path": "", "content": "new\n"},
+    "signal": "ToolFailed",
+    "output": "missing required parameter: path"
+  },
+  {
+    "name": "write a slash after a new name",
+    "tool": "write",
+    "parameters": {"path": "q/", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to q",
+    "after": {"q": "new\n"},
+    "after_modes": {"q": "0644"}
+  },
+  {
+    "name": "write an absolute path inside",
+    "tool": "write",
+    "parameters": {"path": "{workspace}/q/n", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to q/n",
+    "after": {"q/n": "new\n"},
+    "after_modes": {"q": "0755", "q/n": "0644"}
+  },
+  {
+    "name": "write names the file by its clean path",
+    "files": {"d/x": "x"},
+    "tool": "write",
+    "parameters": {"path": "./d/../n.txt", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to n.txt",
+    "after": {"n.txt": "new\n"},
+    "after_modes": {"n.txt": "0644"}
+  },
+  {
+    "name": "write over a file that only its directory protects",
+    "files": {"d/f": "f", "d": {"dir": true, "mode": "0555"}},
+    "tool": "write",
+    "parameters": {"path": "d/f", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to d/f",
+    "after": {"d/f": "new\n"},
+    "after_modes": {"d/f": "0644"}
+  },
+  {
+    "name": "write through a link to a file, named by the file",
+    "files": {"a.txt": "one\ntwo\nthree\n", "l": {"symlink": "a.txt"}},
+    "tool": "write",
+    "parameters": {"path": "l", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to a.txt",
+    "after": {"a.txt": "new\n"},
+    "after_modes": {"a.txt": "0644"}
+  },
+  {
+    "name": "write a new file behind a link to a directory, named by the link",
+    "files": {"d": {"dir": true}, "ld": {"symlink": "d"}},
+    "tool": "write",
+    "parameters": {"path": "ld/n", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to ld/n",
+    "after": {"d/n": "new\n"},
+    "after_modes": {"d/n": "0644"}
+  },
+  {
+    "name": "write an old file behind a link to a directory, named by the file",
+    "files": {"d/o": "o", "ld": {"symlink": "d"}},
+    "tool": "write",
+    "parameters": {"path": "ld/o", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to d/o",
+    "after": {"d/o": "new\n"},
+    "after_modes": {"d/o": "0644"}
+  },
+  {
+    "name": "write through a link to nothing",
+    "files": {"dang": {"symlink": "none"}},
+    "tool": "write",
+    "parameters": {"path": "dang", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to dang",
+    "after": {"none": "new\n"},
+    "after_modes": {"none": "0644"}
+  },
+  {
+    "name": "write through a link to nothing that goes up from nothing",
+    "files": {"l": {"symlink": "none/../n"}},
+    "tool": "write",
+    "parameters": {"path": "l", "content": "new\n"},
+    "signal": "CommandError",
+    "output": "",
+    "error": "write l: open {workspace}/l: no such file or directory"
+  },
+  {
+    "name": "write through a link to nothing outside",
+    "files": {"dangout": {"symlink": "../none"}},
+    "tool": "write",
+    "parameters": {"path": "dangout", "content": "new\n"},
+    "signal": "ToolDone",
+    "output": "wrote 4 bytes to dangout",
+    "after": {"../none": "new\n"},
+    "after_modes": {"../none": "0644"},
+    "departs": {"reason": "a link to nothing is followed before a file is made", "signal": "ToolFailed", "output": "path rejected: path dangout is outside the workspace", "after": null, "after_modes": null}
+  },
+  {
+    "name": "write behind a link to nothing outside",
+    "files": {"dangout": {"symlink": "../none"}},
+    "tool": "write",
+    "parameters": {"path": "dangout/x", "content": "new\n"},
+    "signal": "CommandError",
+    "output": "",
+    "error": "write mkdir dangout/x: mkdir {workspace}/dangout: file exists",
+    "departs": {"reason": "a link to nothing is followed before a file is made", "signal": "ToolFailed", "output": "path rejected: path dangout/x is outside the workspace", "error": null}
+  },
+  {
+    "name": "write .. that leaves",
+    "files": {"a.txt": "one\n", "../out/s.txt": "secret\n"},
+    "tool": "write",
+    "parameters": {"path": "../out/n", "content": "new\n"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ../out/n is outside the workspace"
+  },
+  {
+    "name": "write a link to a file outside",
+    "files": {"../out/s.txt": "secret\n", "l": {"symlink": "../out/s.txt"}},
+    "tool": "write",
+    "parameters": {"path": "l", "content": "new\n"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path l is outside the workspace"
+  },
+  {
+    "name": "write a new directory behind a link to a directory outside",
+    "files": {"../out/s.txt": "secret\n", "ld": {"symlink": "../out"}},
+    "tool": "write",
+    "parameters": {"path": "ld/q/n", "content": "new\n"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ld/q/n is outside the workspace"
+  },
+  {
+    "name": "write a directory",
+    "files": {"d": {"dir": true}},
+    "tool": "write",
+    "parameters": {"path": "d/", "content": "new\n"},
+    "signal": "CommandError",
+    "output": "",
+    "error": "write snapshot d/: d is a directory"
+  },
+  {
+    "name": "write a file that is read-only",
+    "files": {"p": {"text": "x", "mode": "0400"}},
+    "tool": "write",
+    "parameters": {"path": "p", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write p: open {workspace}/p: permission denied"
+  },
+  {
+    "name": "write a file without permission",
+    "files": {"p": {"text": "x", "mode": "0000"}},
+    "tool": "write",
+    "parameters": {"path": "p", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write snapshot p: open {workspace}/p: permission denied"
+  },
+  {
+    "name": "write a new file in a read-only directory",
+    "files": {"d": {"dir": true, "mode": "0555"}},
+    "tool": "write",
+    "parameters": {"path": "d/n", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write d/n: open {workspace}/d/n: permission denied"
+  },
+  {
+    "name": "write a new file in a read-only directory behind a link, named by the link",
+    "files": {"d": {"dir": true, "mode": "0555"}, "ld": {"symlink": "d"}},
+    "tool": "write",
+    "parameters": {"path": "ld/n", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write ld/n: open {workspace}/ld/n: permission denied"
+  },
+  {
+    "name": "write a new directory in a read-only directory",
+    "files": {"d": {"dir": true, "mode": "0555"}},
+    "tool": "write",
+    "parameters": {"path": "d/q/n", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write mkdir d/q/n: mkdir {workspace}/d/q: permission denied"
+  },
+  {
+    "name": "write a new directory in a read-only directory behind a link, named by the link",
+    "files": {"d": {"dir": true, "mode": "0555"}, "ld": {"symlink": "d"}},
+    "tool": "write",
+    "parameters": {"path": "ld/q/r/n", "content": "new\n"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "write mkdir ld/q/r/n: mkdir {workspace}/ld/q: permission denied"
+  },
+  {
+    "name": "write a name that is too long leaves the directories it made",
+    "tool": "write",
+    "parameters": {"path": "q/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "content": "new\n"},
+    "signal": "CommandError",
+    "output": "",
+    "error": "write q/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: open {workspace}/q/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: file name too long",
+    "after_modes": {"q": "0755"}
+  },
+  {
+    "name": "write a link to nothing as a directory",
+    "files": {"dang": {"symlink": "none"}},
+    "tool": "write",
+    "parameters": {"path": "dang/x", "content": "new\n"},
+    "signal": "CommandError",
+    "output": "",
+    "error": "write mkdir dang/x: mkdir {workspace}/dang: file exists"
+  },
+  {
+    "name": "edit one occurrence",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "foo bar", "new_string": "x $1 \\1 &"},
+    "signal": "EditDone",
+    "output": "replacement applied in t",
+    "after": {"t": "x $1 \\1 &\nfoo\n"},
+    "after_modes": {"t": "0644"}
+  },
+  {
+    "name": "edit several occurrences",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "foo", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "ambiguous match: 2 occurrences found in t"
+  },
+  {
+    "name": "edit several occurrences through a link, named by the file",
+    "files": {"n": "a a", "l": {"symlink": "n"}},
+    "tool": "edit",
+    "parameters": {"path": "l", "old_string": "a", "new_string": "b"},
+    "signal": "ToolFailed",
+    "output": "ambiguous match: 2 occurrences found in n"
+  },
+  {
+    "name": "edit the same text, in a file that is read-only",
+    "files": {"p": {"text": "x", "mode": "0400"}},
+    "tool": "edit",
+    "parameters": {"path": "p", "old_string": "x", "new_string": "x"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "edit write p: open {workspace}/p: permission denied"
+  },
+  {
+    "name": "edit occurrences that overlap count once",
+    "files": {"t": "aaa"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "aa", "new_string": "b"},
+    "signal": "EditDone",
+    "output": "replacement applied in t",
+    "after": {"t": "ba"},
+    "after_modes": {"t": "0644"}
+  },
+  {
+    "name": "edit the same text",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "bar", "new_string": "bar"},
+    "signal": "EditDone",
+    "output": "replacement applied in t"
+  },
+  {
+    "name": "edit no occurrence",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "Foo", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "search text not found in t\n\nCurrent file contents:\n1|foo bar\n2|foo\n3|"
+  },
+  {
+    "name": "edit no occurrence, in 100 lines",
+    "files": {"t": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "zz", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "search text not found in t\n\nCurrent file contents:\n  1|l1\n  2|l2\n  3|l3\n  4|l4\n  5|l5\n  6|l6\n  7|l7\n  8|l8\n  9|l9\n 10|l10\n 11|l11\n 12|l12\n 13|l13\n 14|l14\n 15|l15\n 16|l16\n 17|l17\n 18|l18\n 19|l19\n 20|l20\n 21|l21\n 22|l22\n 23|l23\n 24|l24\n 25|l25\n 26|l26\n 27|l27\n 28|l28\n 29|l29\n 30|l30\n 31|l31\n 32|l32\n 33|l33\n 34|l34\n 35|l35\n 36|l36\n 37|l37\n 38|l38\n 39|l39\n 40|l40\n 41|l41\n 42|l42\n 43|l43\n 44|l44\n 45|l45\n 46|l46\n 47|l47\n 48|l48\n 49|l49\n 50|l50\n 51|l51\n 52|l52\n 53|l53\n 54|l54\n 55|l55\n 56|l56\n 57|l57\n 58|l58\n 59|l59\n 60|l60\n 61|l61\n 62|l62\n 63|l63\n 64|l64\n 65|l65\n 66|l66\n 67|l67\n 68|l68\n 69|l69\n 70|l70\n 71|l71\n 72|l72\n 73|l73\n 74|l74\n 75|l75\n 76|l76\n 77|l77\n 78|l78\n 79|l79\n 80|l80\n 81|l81\n 82|l82\n 83|l83\n 84|l84\n 85|l85\n 86|l86\n 87|l87\n 88|l88\n 89|l89\n 90|l90\n 91|l91\n 92|l92\n 93|l93\n 94|l94\n 95|l95\n 96|l96\n 97|l97\n 98|l98\n 99|l99\n100|l100"
+  },
+  {
+    "name": "edit no occurrence, in more than 100 lines",
+    "files": {"t": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "zz", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "search text not found in t\n\nCurrent file contents:\n  1|l1\n  2|l2\n  3|l3\n  4|l4\n  5|l5\n  6|l6\n  7|l7\n  8|l8\n  9|l9\n 10|l10\n 11|l11\n 12|l12\n 13|l13\n 14|l14\n 15|l15\n 16|l16\n 17|l17\n 18|l18\n 19|l19\n 20|l20\n 21|l21\n 22|l22\n 23|l23\n 24|l24\n 25|l25\n 26|l26\n 27|l27\n 28|l28\n 29|l29\n 30|l30\n 31|l31\n 32|l32\n 33|l33\n 34|l34\n 35|l35\n 36|l36\n 37|l37\n 38|l38\n 39|l39\n 40|l40\n 41|l41\n 42|l42\n 43|l43\n 44|l44\n 45|l45\n 46|l46\n 47|l47\n 48|l48\n 49|l49\n 50|l50\n 51|l51\n 52|l52\n 53|l53\n 54|l54\n 55|l55\n 56|l56\n 57|l57\n 58|l58\n 59|l59\n 60|l60\n 61|l61\n 62|l62\n 63|l63\n 64|l64\n 65|l65\n 66|l66\n 67|l67\n 68|l68\n 69|l69\n 70|l70\n 71|l71\n 72|l72\n 73|l73\n 74|l74\n 75|l75\n 76|l76\n 77|l77\n 78|l78\n 79|l79\n 80|l80\n 81|l81\n 82|l82\n 83|l83\n 84|l84\n 85|l85\n 86|l86\n 87|l87\n 88|l88\n 89|l89\n 90|l90\n 91|l91\n 92|l92\n 93|l93\n 94|l94\n 95|l95\n 96|l96\n 97|l97\n 98|l98\n 99|l99\n100|l100\n\n... 2 lines omitted"
+  },
+  {
+    "name": "edit an empty old_string",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "missing required parameter: old_string"
+  },
+  {
+    "name": "edit an empty new_string",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "bar", "new_string": ""},
+    "signal": "ToolFailed",
+    "output": "missing required parameter: new_string"
+  },
+  {
+    "name": "edit a text with LF in a file with CRLF",
+    "files": {"t": "a\r\nb\r\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "a\nb", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "search text not found in t\n\nCurrent file contents:\n1|a\r\n2|b\r\n3|"
+  },
+  {
+    "name": "edit a text with CRLF",
+    "files": {"t": "a\r\nb\r\n"},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "a\r\nb", "new_string": "x\ny"},
+    "signal": "EditDone",
+    "output": "replacement applied in t",
+    "after": {"t": "x\ny\r\n"},
+    "after_modes": {"t": "0644"}
+  },
+  {
+    "name": "edit a binary file",
+    "files": {"t": {"bytes": "\u0000\u00fffoo\u00fe"}},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "foo", "new_string": "bar"},
+    "signal": "EditDone",
+    "output": "replacement applied in t",
+    "after": {"t": {"bytes": "\u0000\u00ffbar\u00fe"}},
+    "after_modes": {"t": "0644"}
+  },
+  {
+    "name": "edit no occurrence, in a binary file",
+    "files": {"t": {"bytes": "\u0000\u00ff\n"}},
+    "tool": "edit",
+    "parameters": {"path": "t", "old_string": "foo", "new_string": "bar"},
+    "signal": "ToolFailed",
+    "output": {"bytes": "search text not found in t\n\nCurrent file contents:\n1|\u0000\u00ff\n2|"}
+  },
+  {
+    "name": "edit keeps the mode",
+    "files": {"x": {"text": "ab", "mode": "0750"}},
+    "tool": "edit",
+    "parameters": {"path": "x", "old_string": "a", "new_string": "é"},
+    "signal": "EditDone",
+    "output": "replacement applied in x",
+    "after": {"x": "éb"},
+    "after_modes": {"x": "0750"}
+  },
+  {
+    "name": "edit a missing file",
+    "files": {"t": "foo bar\nfoo\n"},
+    "tool": "edit",
+    "parameters": {"path": "no", "old_string": "a", "new_string": "b"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: no"
+  },
+  {
+    "name": "edit a directory",
+    "files": {"d/x": "x"},
+    "tool": "edit",
+    "parameters": {"path": "d/", "old_string": "a", "new_string": "b"},
+    "signal": "CommandError",
+    "output": "",
+    "error": "edit read d/: read {workspace}/d: is a directory"
+  },
+  {
+    "name": "edit a link to a file, named by the file",
+    "files": {"a.txt": "one\ntwo\nthree\n", "l": {"symlink": "a.txt"}},
+    "tool": "edit",
+    "parameters": {"path": "l", "old_string": "one", "new_string": "1"},
+    "signal": "EditDone",
+    "output": "replacement applied in a.txt",
+    "after": {"a.txt": "1\ntwo\nthree\n"},
+    "after_modes": {"a.txt": "0644"}
+  },
+  {
+    "name": "edit a link to a file outside",
+    "files": {"../out/s.txt": "secret\n", "l": {"symlink": "../out/s.txt"}},
+    "tool": "edit",
+    "parameters": {"path": "l", "old_string": "secret", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path l is outside the workspace"
+  },
+  {
+    "name": "edit a link to nothing outside",
+    "files": {"dangout": {"symlink": "../none"}},
+    "tool": "edit",
+    "parameters": {"path": "dangout", "old_string": "a", "new_string": "b"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: dangout"
+  },
+  {
+    "name": "edit .. that leaves",
+    "files": {"a.txt": "one\n", "../out/s.txt": "secret\n"},
+    "tool": "edit",
+    "parameters": {"path": "../out/s.txt", "old_string": "secret", "new_string": "x"},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ../out/s.txt is outside the workspace"
+  },
+  {
+    "name": "edit a file that is read-only",
+    "files": {"p": {"text": "x", "mode": "0400"}},
+    "tool": "edit",
+    "parameters": {"path": "p", "old_string": "x", "new_string": "y"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "edit write p: open {workspace}/p: permission denied"
+  },
+  {
+    "name": "edit a file without permission",
+    "files": {"p": {"text": "x", "mode": "0000"}},
+    "tool": "edit",
+    "parameters": {"path": "p", "old_string": "x", "new_string": "y"},
+    "needs": ["not_root"],
+    "signal": "CommandError",
+    "output": "",
+    "error": "edit read p: open {workspace}/p: permission denied"
+  },
+  {
+    "name": "find without a path",
+    "tool": "find",
+    "parameters": {"query": "a b|c"},
+    "rg": {"stdout": "a.txt:1:x\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "a.txt:1:x",
+    "rg_args": ["--no-heading", "--line-number", "a b|c"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "a b|c"]}
+  },
+  {
+    "name": "find an empty path is none",
+    "tool": "find",
+    "parameters": {"query": "q", "path": ""},
+    "rg": {"stdout": "a.txt:1:x\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "a.txt:1:x",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find a path is made absolute",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "q", "path": "./d/"},
+    "rg": {"stdout": "y\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "y",
+    "rg_args": ["--no-heading", "--line-number", "q", "{workspace}/d"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q", "{workspace}/d"]}
+  },
+  {
+    "name": "find a path through a link is that of the directory",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n", "ld": {"symlink": "d"}},
+    "tool": "find",
+    "parameters": {"query": "q", "path": "ld"},
+    "rg": {"exit": 0},
+    "signal": "ToolDone",
+    "output": "",
+    "rg_args": ["--no-heading", "--line-number", "q", "{workspace}/d"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q", "{workspace}/d"]}
+  },
+  {
+    "name": "find the workspace as .",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "q", "path": "."},
+    "rg": {"exit": 0},
+    "signal": "ToolDone",
+    "output": "",
+    "rg_args": ["--no-heading", "--line-number", "q", "{workspace}"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q", "{workspace}"]}
+  },
+  {
+    "name": "find a file as the path",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "q", "path": "a.txt"},
+    "rg": {"stdout": "1:one\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "1:one",
+    "rg_args": ["--no-heading", "--line-number", "q", "{workspace}/a.txt"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q", "{workspace}/a.txt"]}
+  },
+  {
+    "name": "find a query that begins with - is an option for rg",
+    "tool": "find",
+    "parameters": {"query": "-q"},
+    "rg": {"exit": 0},
+    "signal": "ToolDone",
+    "output": "",
+    "rg_args": ["--no-heading", "--line-number", "-q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "-q"]}
+  },
+  {
+    "name": "find an empty query",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "", "path": "d"},
+    "rg": {"exit": 0},
+    "signal": "ToolFailed",
+    "output": "missing required parameter: query"
+  },
+  {
+    "name": "find the newlines at the end go, and nothing else",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "\n x \t\r\n\n\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "\n x \t\r",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find standard error of a success is dropped",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "x\n", "stderr": "warning\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "x",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find exit status 1 gives an empty text, whatever it printed",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "x\n", "stderr": "e\n", "exit": 1},
+    "signal": "ToolDone",
+    "output": "",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find exit status 2 with a part of the matches",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "x\ny\n\n", "stderr": "e: denied\n", "exit": 2},
+    "signal": "ToolFailed",
+    "output": "find failed (exit 2): x\ny\nNote: query uses ripgrep regex syntax, not glob. Use \\.go$ to match Go files.",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find exit status 2 without a match",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stderr": "regex parse error\n", "exit": 2},
+    "signal": "ToolFailed",
+    "output": "find failed (exit 2): \nNote: query uses ripgrep regex syntax, not glob. Use \\.go$ to match Go files.",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find another exit status",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"exit": 3},
+    "signal": "ToolFailed",
+    "output": "find failed (exit 3): \nNote: query uses ripgrep regex syntax, not glob. Use \\.go$ to match Go files.",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find rg ended by a signal",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "x\n", "signal": 9},
+    "signal": "ToolFailed",
+    "output": "find error: <nil>",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find 200 lines",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find 201 lines",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\n", "exit": 0},
+    "signal": "ToolDone",
+    "output": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\n\n... 1 lines omitted",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find 201 lines and exit status 2",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": {"stdout": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\n", "exit": 2},
+    "signal": "ToolFailed",
+    "output": "find failed (exit 2): l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\nl41\nl42\nl43\nl44\nl45\nl46\nl47\nl48\nl49\nl50\nl51\nl52\nl53\nl54\nl55\nl56\nl57\nl58\nl59\nl60\nl61\nl62\nl63\nl64\nl65\nl66\nl67\nl68\nl69\nl70\nl71\nl72\nl73\nl74\nl75\nl76\nl77\nl78\nl79\nl80\nl81\nl82\nl83\nl84\nl85\nl86\nl87\nl88\nl89\nl90\nl91\nl92\nl93\nl94\nl95\nl96\nl97\nl98\nl99\nl100\nl101\nl102\nl103\nl104\nl105\nl106\nl107\nl108\nl109\nl110\nl111\nl112\nl113\nl114\nl115\nl116\nl117\nl118\nl119\nl120\nl121\nl122\nl123\nl124\nl125\nl126\nl127\nl128\nl129\nl130\nl131\nl132\nl133\nl134\nl135\nl136\nl137\nl138\nl139\nl140\nl141\nl142\nl143\nl144\nl145\nl146\nl147\nl148\nl149\nl150\nl151\nl152\nl153\nl154\nl155\nl156\nl157\nl158\nl159\nl160\nl161\nl162\nl163\nl164\nl165\nl166\nl167\nl168\nl169\nl170\nl171\nl172\nl173\nl174\nl175\nl176\nl177\nl178\nl179\nl180\nl181\nl182\nl183\nl184\nl185\nl186\nl187\nl188\nl189\nl190\nl191\nl192\nl193\nl194\nl195\nl196\nl197\nl198\nl199\nl200\nl201\nNote: query uses ripgrep regex syntax, not glob. Use \\.go$ to match Go files.",
+    "rg_args": ["--no-heading", "--line-number", "q"],
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "rg_args": ["--no-heading", "--line-number", "--regexp", "q"]}
+  },
+  {
+    "name": "find no rg",
+    "tool": "find",
+    "parameters": {"query": "q"},
+    "rg": "missing",
+    "signal": "ToolFailed",
+    "output": "find error: exec: \"rg\": executable file not found in $PATH"
+  },
+  {
+    "name": "find a missing path",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "q", "path": "no"},
+    "rg": {"exit": 0},
+    "signal": "ToolFailed",
+    "output": "path rejected: path not found: no"
+  },
+  {
+    "name": "find .. that leaves",
+    "files": {"a.txt": "one\n", "../out/s.txt": "secret\n"},
+    "tool": "find",
+    "parameters": {"query": "secret", "path": "../out"},
+    "rg": {"exit": 0},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ../out is outside the workspace"
+  },
+  {
+    "name": "find a link to a directory outside",
+    "files": {"../out/s.txt": "secret\n", "ld": {"symlink": "../out"}},
+    "tool": "find",
+    "parameters": {"query": "secret", "path": "ld"},
+    "rg": {"exit": 0},
+    "signal": "ToolFailed",
+    "output": "path rejected: path ld is outside the workspace"
+  },
+  {
+    "name": "find rg: without a path",
+    "files": {"d/b.txt": "x\nfoo bar\n", ".h": "foo\n"},
+    "tool": "find",
+    "parameters": {"query": "^foo\\b"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": "d/b.txt:2:foo bar"
+  },
+  {
+    "name": "find rg: with a path",
+    "files": {"d/b.txt": "x\nfoo\nfoo\n", "a": "foo\n"},
+    "tool": "find",
+    "parameters": {"query": "foo", "path": "d"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": "{workspace}/d/b.txt:2:foo\n{workspace}/d/b.txt:3:foo"
+  },
+  {
+    "name": "find rg: a file",
+    "files": {".h": "foo\n"},
+    "tool": "find",
+    "parameters": {"query": "foo", "path": ".h"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": "1:foo"
+  },
+  {
+    "name": "find rg: no match",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "zzz"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": ""
+  },
+  {
+    "name": "find rg: a regular expression that is wrong",
+    "files": {"a.txt": "one\n", "d/b.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "*.txt"},
+    "rg": "real",
+    "signal": "ToolFailed",
+    "output": "find failed (exit 2): \nNote: query uses ripgrep regex syntax, not glob. Use \\.go$ to match Go files."
+  },
+  {
+    "name": "find rg: .gitignore outside a git repository is not obeyed",
+    "files": {".gitignore": "i\n", "i": "foo\n"},
+    "tool": "find",
+    "parameters": {"query": "foo"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": "i:1:foo"
+  },
+  {
+    "name": "find rg: a link is not followed",
+    "files": {"../out/s.txt": "secret\n", "l": {"symlink": "../out/s.txt"}, "ld": {"symlink": "../out"}, "a.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "secret"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": ""
+  },
+  {
+    "name": "find rg: an option in the query follows a link out",
+    "files": {"../out/s.txt": "secret\n", "ld": {"symlink": "../out"}, "a.txt": "one\n"},
+    "tool": "find",
+    "parameters": {"query": "-Lesecret"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": "ld/s.txt:1:secret",
+    "departs": {"reason": "a query is a pattern, whatever it begins with", "output": ""}
+  },
+  {
+    "name": "find rg: bytes that are no UTF-8",
+    "files": {"f": {"bytes": "caf\u00e9 foo\n"}},
+    "tool": "find",
+    "parameters": {"query": "foo"},
+    "rg": "real",
+    "signal": "ToolDone",
+    "output": {"bytes": "f:1:caf\u00e9 foo"}
+  },
+  {
+    "name": "find rg: one file without permission fails the whole search",
+    "files": {"a": "foo\n", "p": {"text": "x", "mode": "0000"}},
+    "tool": "find",
+    "parameters": {"query": "foo"},
+    "rg": "real",
+    "needs": ["not_root"],
+    "signal": "ToolFailed",
+    "output": "find failed (exit 2): a:1:foo\nNote: query uses ripgrep regex syntax, not glob. Use \\.go$ to match Go files."
+  }
+]

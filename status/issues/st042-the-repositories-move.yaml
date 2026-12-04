@@ -17,3 +17,9 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-04"
     state: closed
+  mesh-intelligence/caramel-oxide#288:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/288
+    title: The record of the move of the program's repositories to caramel-oxide
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    state: open

@@ -4,7 +4,7 @@
 document: ep006-every-repository-on-caramel-oxide
 phase: plan
 active: st037-native-tool-calls
-next: 'After the owner agrees to the epic: st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), which does not wait for the trial. st038 to st042 wait for the trial''s record (mesh-intelligence/caramel-oxide#244, about 2026-12-08)'
+next: 'The sdlc-manager chat has the plan and the building since 2026-12-04, by the owner''s word. It brings the three open decisions to the owner. On a yes: st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), which does not wait for the trial. st038 to st042 wait for the trial''s record (mesh-intelligence/caramel-oxide#244, about 2026-12-08)'
 waiting:
   - text: 'Do you agree to the plan of the roll, ep006-every-repository-on-caramel-oxide with its six stories (26 points, to about 2027-01-05)? My advice: yes, and in004 R3 then takes that day in place of 2026-12-15.'
     date: "2026-12-04"
@@ -13,6 +13,14 @@ waiting:
   - text: 'How do the two engines live side by side in writing-manager, cohere-demo-private, and examples (eng05)? My advice: agent-kernel starts the words, and an application names its engine, air-apparent.'
     date: "2026-12-04"
 history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#278
+    text: The roll's stories hold the Go engine's installer and the comparison until the gate makes it
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#276
+    text: The plan of the roll keeps the choosing program, since the repositories share one machine
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#274

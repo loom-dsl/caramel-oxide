@@ -51,7 +51,7 @@ The Validator consumes a `Machine` and returns a `ValidatedMachine`, and the dis
 
 ## Scope and status
 
-The checker for Loom 2.0 and the engine for a machine without a model exist, and the program `caramel-oxide` runs a word whose steps are programs ([Run a word](#run-a-word)). The table below counts the older specification set, whose first implementation target is release 00.0.
+The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs a word without a model ([Run a word](#run-a-word)). The table below counts the older specification set, whose first implementation target is release 00.0.
 
 Table 1. Specification and implementation counts
 
@@ -108,7 +108,7 @@ State persistence through a key-value storage port with schema-versioned envelop
 
 ## Build and test
 
-What builds today is the core crate's syntax, model, check, and engine components, the host for every kind of tool that a word without a model uses, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
+What builds today is the core crate's syntax, model, check, and engine components, the host for every kind of tool that a word uses, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
 
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
@@ -188,7 +188,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-Every kind of tool that a word without a model uses is built, and so are `corpus-read` and `corpus-critic`. Only the words with a model do not run: a word whose profile selects the builtin `invoke_llm`, and each word that starts one. They are refused before they run, with a message that names the word and says to put `AGENT_KERNEL_ENGINE=agent-kernel` before the command to run it on the Go engine while [the canary](#the-canary) is on. The release sdlc-manager/v0.20261204.0 has nine: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks.
+Every kind of tool that a word uses is built. Only the words with a model do not run, until each has been compared: a word whose profile selects the builtin `invoke_llm`, and each word that starts one. They are refused before they run, with a message that names the word and says to put `AGENT_KERNEL_ENGINE=agent-kernel` before the command to run it on the Go engine while [the canary](#the-canary) is on. The release sdlc-manager/v0.20261204.0 has nine: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks.
 
 `caramel-oxide --version` names the commit that the program was built from when the build was told one, in the variable `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`), and otherwise says that it is a build of no named commit.
 

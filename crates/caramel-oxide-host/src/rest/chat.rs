@@ -20,6 +20,7 @@ use super::{RestHost, Unanswered, answer, reason};
 
 /// The most requests of one exchange.
 const MAX_REQUESTS: u32 = 10;
+
 /// What stands in place of a password.
 const HIDDEN: &str = "***";
 

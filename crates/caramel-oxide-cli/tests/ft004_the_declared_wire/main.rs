@@ -16,3 +16,4 @@ mod operations;
 #[path = "../../../caramel-oxide/tests/rest_client/program.rs"]
 mod program;
 mod runs;
+mod talk;

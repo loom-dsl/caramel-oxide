@@ -967,38 +967,6 @@ fn an_engine_is_known_by_what_it_says_of_its_version() {
 }
 
 #[test]
-fn only_a_caramel_oxide_that_knows_it_gets_the_flag_for_a_model() {
-    let directory: PathBuf = crate::workspace_root().join("target/compare-fixtures/model-flag");
-    fs::create_dir_all(&directory).expect("make the directory");
-    let flag = |file: &str, name: &str, knows: &str, given: &[&str]| {
-        let program = directory.join(file);
-        let script = format!(
-            "#!/bin/sh\nfor flag; do case $flag in --version{knows}) ;; *) exit 1 ;; esac; done\n\
-             echo '{name} version 1'\n"
-        );
-        fs::write(&program, script).expect("write the engine");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
-        let started = Started {
-            arguments: given.iter().map(|&argument| argument.to_owned()).collect(),
-            ..Started::default()
-        };
-        let engine = Engine::at(&program).expect("an engine");
-        engine.model_flag(&started)
-    };
-    let knows = "|--allow-model";
-    assert_eq!(
-        flag("knows", "caramel-oxide", knows, &["--profile", "p"]),
-        Some("--allow-model")
-    );
-    assert_eq!(
-        flag("knows", "caramel-oxide", knows, &["--allow-model"]),
-        None
-    );
-    assert_eq!(flag("does-not", "caramel-oxide", "", &[]), None);
-    assert_eq!(flag("kernel", "agent-kernel", knows, &[]), None);
-}
-
-#[test]
 fn the_time_of_the_fixtures_is_noon() {
     // Holds the calendar of `taken_out` to a date known from `date -u -r`.
     let noon = UNIX_EPOCH + Duration::from_secs(NOON);

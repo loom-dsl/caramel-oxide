@@ -58,7 +58,6 @@ impl Station {
             "program": program,
             "version": "caramel-oxide 0",
             "dialect": "CaramelOxide",
-            "takes_model_flag": true,
         });
         fs::write(root.join("engine.json"), engine.to_string()).expect("name the engine");
         // As the command places it, whose source says why.
@@ -366,8 +365,6 @@ fn compare_keeps_what_a_run_sends_to_its_model() {
     );
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"yes\nyes\n");
-    let said = String::from_utf8_lossy(&output.stderr);
-    assert!(said.contains(" --allow-model "), "{said}");
 
     for (number, body) in ["{\"turn\": 1}", "{\"turn\": 2, \"a\": \"\\u003c\"}"]
         .into_iter()

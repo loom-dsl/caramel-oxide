@@ -25,7 +25,6 @@
 
 mod args;
 mod load;
-mod model;
 mod moment;
 mod record;
 mod render;

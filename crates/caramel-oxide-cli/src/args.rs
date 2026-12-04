@@ -135,13 +135,6 @@ pub(crate) struct Word {
     #[arg(default_value = "false", hide_default_value = true)]
     pub(crate) validate_config: bool,
 
-    /// Run a word with a model, which is refused otherwise. The tests and the
-    /// comparison of the engines alone use it, and it goes away when every word
-    /// does the same on both (st036-every-word-the-same). A child is not given
-    /// it.
-    #[arg(long, hide = true)]
-    pub(crate) allow_model: bool,
-
     /// Print the program's name and version, and run nothing.
     #[arg(long, short = 'v', value_name = "TRUTH", value_parser = truth, action = ArgAction::Set)]
     #[arg(num_args = 0..=1, require_equals = true, default_missing_value = "true")]

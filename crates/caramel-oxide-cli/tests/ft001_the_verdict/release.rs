@@ -16,7 +16,7 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const WORDS: &str = ".sdlc-manager/agents";
 
 /// How many words the release has, so a listing that finds none is no pass.
-const COUNT: usize = 92;
+const COUNT: usize = 93;
 
 /// What every invocation here begins with.
 const CHECK: [&str; 5] = [

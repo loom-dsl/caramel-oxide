@@ -9,9 +9,9 @@
 //! --core-root .sdlc-manager/agent-core <profile>` loads it. The checker passes
 //! every word, and each yields the agent an engine runs, with no parameter
 //! reference left in it. The engine builds every tool of such an agent of a kind
-//! it has, `NO_PARAMETERS` apart, so nothing it refuses on its own stands in a
-//! word (srd024-the-tool-kinds). It takes every word whole, and the children that
-//! one without a model starts.
+//! it has, so nothing it refuses on its own stands in a word
+//! (srd024-the-tool-kinds). It takes every word whole, those with a model among
+//! them, and the children that each one starts.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -37,18 +37,10 @@ const WORDS: &str = ".sdlc-manager/agents";
 const CORE: &str = ".sdlc-manager/agent-core";
 
 /// How many words the release has, so a listing that finds none is no pass.
-const COUNT: usize = 92;
+const COUNT: usize = 93;
 
 /// The builtin that calls a model, which a word with a model has a tool of.
 const MODEL: &str = "invoke_llm";
-
-/// The one tool of a word that starts no child: its `seed` has no parameters.
-/// agent-kernel v0.20261203.0 refuses a run with such a tool as well.
-const NO_PARAMETERS: (&str, &str, &str) = (
-    ".sdlc-manager/agents/tasks/profile.yaml",
-    "backlog_components",
-    "config field \"seed.parameters\" is missing, empty, or of another type",
-);
 
 /// What begins a parameter reference (R-MACH-008).
 const REFERENCE: &str = "$param(";
@@ -74,7 +66,6 @@ fn every_word_yields_the_agent_an_engine_runs() {
 fn the_engine_builds_the_tools_of_every_word() {
     let mut built: BTreeMap<&str, usize> = BTreeMap::new();
     let mut problems = Vec::new();
-    let mut drawn = false;
     for profile in profiles() {
         let agent = checked(&profile);
         let agent = agent.get();
@@ -95,15 +86,10 @@ fn the_engine_builds_the_tools_of_every_word() {
             let Some(fault) = fault else {
                 continue;
             };
-            if (&*profile, &**name, &*fault) == NO_PARAMETERS {
-                drawn = true;
-            } else {
-                problems.push(format!("{profile}: {name}: {fault}"));
-            }
+            problems.push(format!("{profile}: {name}: {fault}"));
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-    assert!(drawn, "no word draws {NO_PARAMETERS:?}");
     let kinds: Vec<&str> = built.into_keys().collect();
     assert_eq!(
         kinds,
@@ -118,14 +104,12 @@ fn the_engine_builds_the_tools_of_every_word() {
 }
 
 #[test]
-fn the_engine_takes_every_word_without_a_model_and_its_children() {
+fn the_engine_takes_every_word_and_its_children() {
     let words = profiles();
-    let mut children = 0;
+    let (mut children, mut with_model) = (0, 0);
     for profile in &words {
         let agent = checked(profile);
-        if has_model(agent.get()) {
-            continue;
-        }
+        with_model += usize::from(has_model(agent.get()));
         let engine = match Engine::new(agent, None) {
             Ok(engine) => engine,
             Err(error) => panic!("{profile}: {error}"),
@@ -139,25 +123,7 @@ fn the_engine_takes_every_word_without_a_model_and_its_children() {
         }
     }
     assert!(children > 0, "some word starts a child");
-}
-
-#[test]
-fn the_engine_takes_every_word_with_a_model() {
-    let mut words = 0;
-    for profile in profiles() {
-        let agent = checked(&profile);
-        if !has_model(agent.get()) {
-            continue;
-        }
-        words += 1;
-        let refused = Engine::new(agent, None)
-            .err()
-            .map(|error| error.to_string());
-        let (word, tool, fault) = NO_PARAMETERS;
-        let known = (profile == word).then(|| format!("tool {tool}: {fault}"));
-        assert_eq!(refused, known, "{profile}");
-    }
-    assert_eq!(words, 9);
+    assert_eq!(with_model, 9);
 }
 
 /// Returns the agent of a word, which the checker passes.

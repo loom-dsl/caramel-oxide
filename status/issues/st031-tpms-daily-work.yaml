@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st031-tpms-daily-work
+issues:
+  mesh-intelligence/caramel-oxide#244:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/244
+    title: 'tpm works on caramel-oxide: the log each day, and the record'
+    opened: "2026-12-04"
+    state: open

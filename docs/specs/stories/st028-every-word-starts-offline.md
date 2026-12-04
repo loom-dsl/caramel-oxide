@@ -50,7 +50,7 @@ Each model-free word of sdlc-manager's main is started by at least one test that
 <!-- req: R1.2 -->
 ### R1.2
 
-The tests of a word hold one run that ends in its Done state, with what it wrote to the stand-in or to the disk, and one run that the word refuses.
+The tests of a word hold one run that ends in its Done state, or in Passed for `corpus-audit` and `corpus-critic`, with what it wrote to the stand-in or to the disk, and one run that the word refuses.
 
 <!-- req: R1.3 -->
 ### R1.3
@@ -65,7 +65,7 @@ The test of reports-init comes first, because st023-the-first-words-run runs tha
 <!-- req: R1.5 -->
 ### R1.5
 
-A release of sdlc-manager has the tests, and this repository takes it.
+A release of sdlc-manager has the tests, and this repository takes it. The work is in mesh-intelligence/sdlc-manager: #429, #433, #435, #437, and #441 are in sdlc-manager/v0.20261203.3, and #446, the runs that are refused, is in sdlc-manager/v0.20261203.4, which this repository took in mesh-intelligence/caramel-oxide#242. The evidence is in eng04-two-engines-over-a-release and in the comments of mesh-intelligence/caramel-oxide#151.
 
 <!-- field: non_goals -->
 ## Non-goals

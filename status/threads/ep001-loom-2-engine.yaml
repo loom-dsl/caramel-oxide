@@ -1,0 +1,169 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep001-loom-2-engine
+history:
+  - date: "2026-11-30"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#145
+    text: ep001's test names sdlc-manager's check profile, not scrum-master's
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#136
+    text: xtask's serde_yaml comment cites ARCHITECTURE's technology choices, not a decision 8 it no longer has
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#134
+    text: ARCHITECTURE describes the verdict slice as built, with assert_cmd and wasmtime
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#111
+    text: The checker is callable from the core's wasm32 build
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#110
+    text: caramel check prints the verdict and writes machine-readable findings
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#131
+    text: ARCHITECTURE says check returns Checked<DocumentSet>, and the engine's Checked<Machine> is projected from it
+  - date: "2026-11-27"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#131
+    text: 'ARCHITECTURE decision 3 changed, The Checked type gate: ARCHITECTURE says check returns Checked<DocumentSet>, and the engine''s Checked<Machine> is projected from it'
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#109
+    text: The application checks pass, and a clean set yields the checked value
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#108
+    text: The tool, REST and profile checks pass their fixtures
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#107
+    text: The machine checks pass their fixtures
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#106
+    text: The check component and the fixture harness, with the INTRO and MODEL checks
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#105
+    text: The model maps profiles, REST tools, types and applications
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#104
+    text: The model maps the header, machines and tools into typed kinds
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#121
+    text: ARCHITECTURE names saphyr-parser and sha2, as the core and xtask build on them
+  - date: "2026-11-27"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#121
+    text: 'ARCHITECTURE decision 2 changed, Library-parsed YAML, hand-written mapping: ARCHITECTURE names saphyr-parser and sha2, as the core and xtask build on them'
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#103
+    text: The core crate parses YAML into a spanned tree
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#102
+    text: The sweep's specification gaps are filed in loom-specification
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#101
+    text: The fixture sweep's test suite
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#117
+    text: A test suite that traces SRD requirements may be named test-<name>.yaml
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#100
+    text: ARCHITECTURE's interfaces carry the verdict's contract
+  - date: "2026-11-27"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#100
+    text: 'ARCHITECTURE decision 6 changed, Findings are data: ARCHITECTURE''s interfaces carry the verdict''s contract'
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#99
+    text: srd018 states caramel check's contract
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#96
+    text: st007 and st008 are agreed for caramel-oxide's first sprint
+  - date: "2026-11-27"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#94
+    text: ep001 is agreed
+  - date: "2026-11-26"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#90
+    text: st004, st005, and st006 are agreed for caramel-oxide's first sprint
+  - date: "2026-11-26"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#83
+    text: ft006 serves requests; a run can write a timing file
+  - date: "2026-11-26"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#81
+    text: 'ft002 to ft005: each differential portion is what caramel-oxide controls'
+  - date: "2026-11-26"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#79
+    text: ft001's differential portion is what caramel-oxide controls
+  - date: "2026-11-26"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#75
+    text: 'ep001 follows in020 R5: the suite compares, caramel-oxide publishes'
+  - date: "2026-11-25"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#73
+    text: ft001 to ft005 carry their differential portions
+  - date: "2026-11-25"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#71
+    text: ft001-the-verdict breaks into its five stories
+  - date: "2026-11-25"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#69
+    text: ft001-the-verdict is agreed
+  - date: "2026-11-25"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'The Rust architecture settles: sans-io core, crate split, and five tracer features'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 1 taken: A sans-io core'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 2 taken: Library-parsed YAML, hand-written mapping'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 3 taken: The Checked type gate'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 4 taken: The crate split enforces the I/O boundary'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 6 taken: Findings are data'
+  - date: "2026-11-24"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#59
+    text: Fill the Markdown foundation documents from the YAML corpus
+  - date: "2026-11-24"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#55
+    text: 'Take the name caramel: ep001 and the repository''s own documents'
+  - date: "2026-11-24"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#53
+    text: 'Plan ep001: loom-engine implements Loom 2.0'

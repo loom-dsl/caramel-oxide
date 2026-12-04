@@ -10,15 +10,15 @@ title: "The Words of a Release on Two Engines: agent-kernel and caramel-oxide"
 
 caramel-oxide is to run sdlc-manager's words in place of `agent-kernel` (ep003-runs-sdlc-manager-words). This document is the record of what decides whether it can, for the words without a model. It has two parts. The first is the comparison of every word, offline, which st027-every-model-free-word asks for. The second is the words that write, against the real GitHub, which st029-writes-to-the-real-github asks for.
 
-On 2026-12-03 each of the 83 model-free words of sdlc-manager/v0.20261203.4 did the same on both engines: the same transitions, the same report, and the same exit. None was different and none was not run. The other nine words have a model and were not compared. The release before it, v0.20261203.3, gave the same result for its 80 words earlier that day.
+On 2026-12-04, in UTC, each of the 83 model-free words of sdlc-manager/v0.20261204.0 did the same on both engines: the same transitions, the same report, and the same exit. None was different and none was not run. The other nine words have a model and were not compared. The two releases before it gave the same result on the day before: v0.20261203.4 for the same 83 words, and v0.20261203.3 for its 80.
 
 Against the real GitHub, 15 of the 22 targets of sdlc-manager's suite that need it passed on both engines. The other seven failed on both, each for a reason in the suite. The words that those seven would have shown were then started by hand, and they did the same on both engines too.
 
 | what | version |
 | --- | --- |
-| sdlc-manager | sdlc-manager/v0.20261203.4, commit 571f198, as installed in `~/.local/share/sdlc-manager` and vendored in .sdlc-manager |
+| sdlc-manager | sdlc-manager/v0.20261204.0, commit eb40266, as installed in `~/.local/share/sdlc-manager` and vendored in .sdlc-manager |
 | agent-kernel | v0.20261203.0, commit e0345dbf6577 |
-| caramel-oxide | 0.1.0, built from commit b15493e of this repository |
+| caramel-oxide | 0.1.0, built from commit a7f16da of this repository |
 | machine | macOS 27.2.1, arm64 |
 
 These are the versions of the comparison. The targets ran before that release was installed, and their section names theirs.
@@ -33,9 +33,9 @@ cargo xtask compare --jobs 3
 
 No engine and no word was named, and the exit status was 0. The command runs the tests of sdlc-manager's own suite, at the tag of the release, first on one engine and then on the other. It records each run of a word, child runs too, and holds the two records against each other (README, Build and test; xtask/src/compare). All that a model-free word started in the second run was on caramel-oxide. Only the comparison's own recorder stood before an engine, the same one before both.
 
-The comparison held 958 runs of model-free words against each other, in eleven minutes. The suite's 426 tests took 16 min 3 s added up on agent-kernel and 15 min 54 s on caramel-oxide, three at a time. Nothing is decided by the time (st027, Non-goals).
+The comparison held 956 runs of model-free words against each other. The suite's 429 tests took 16 min 51 s added up on agent-kernel and 17 min 0 s on caramel-oxide, three at a time. Nothing is decided by the time (st027, Non-goals).
 
-The same command with `--engine "$(command -v agent-kernel)"` compares agent-kernel with itself, which checks the list of what is taken out. Over the same release it found the 83 words the same and none different, also over 958 runs.
+The same command with `--engine "$(command -v agent-kernel)"` compares agent-kernel with itself, which checks the list of what is taken out. Over the same release it found the 83 words the same and none different, also over 956 runs.
 
 <!-- section: the-words -->
 ## The words
@@ -92,7 +92,7 @@ Each of the 83 words has among these runs one that succeeded and one that it ref
 | merge | the same | 16 |  |
 | milestone | the same | 6 |  |
 | onboard | the same | 3 |  |
-| pass-end | the same | 26 |  |
+| pass-end | the same | 23 |  |
 | peer-read | the same | 3 |  |
 | people-allocate | the same | 10 |  |
 | people-list | the same | 8 |  |
@@ -108,7 +108,7 @@ Each of the 83 words has among these runs one that succeeded and one that it ref
 | pop | the same | 8 |  |
 | reconcile | the same | 4 |  |
 | recur | the same | 3 |  |
-| refresh-skills | the same | 2 |  |
+| refresh-skills | the same | 3 |  |
 | release | the same | 3 |  |
 | release-gate | the same | 6 |  |
 | release-milestone | the same | 11 |  |
@@ -225,13 +225,13 @@ The engines got the credential from the environment, as in daily use. Afterwards
 
 - **The nine words with a model.** caramel-oxide has no tool that asks a model. They are the next sprint's (ep003 R6.3).
 - **The transitions against the real GitHub.** There the suite's assertions and the 43 steps decide, and no record of the two engines was held against the other (st029, Non-goals).
-- **The words of v0.20261203.4 against the real GitHub.** The targets ran over the release before it. It changes nothing in how a word writes to GitHub, and its three new words, pass-end, thread-brief, and thread-record, do not write there. Over both releases the comparison found all words the same.
+- **The words of v0.20261204.0 against the real GitHub.** The targets ran over v0.20261203.3. What has changed since in how a word writes there is one thing: `pass-end` and `thread-record`, which are newer than the targets' release, push a commit to origin's default branch (mesh-intelligence/sdlc-manager#466). No run of them here pushed to the real GitHub. In the suite their origin is a bare repository on the machine. They also ran over tpm's own documents and the real tracker, with such a repository for origin: seven runs on each engine, `thread-brief` among them, five of which saved a record. The reports and the saved records were the same.
 - **Every answer that GitHub can give.** No run met its limit on calls, an outage, or an answer that was cut off.
 - **Linux.** Both engines ran on macOS.
 - **The tests that did not run.** They were left out on both engines, and every model-free word has a run in another test:
 
 - mage integration:siteProfile runs the site profile on agent-kernel (1): TestSiteProfileOnAgentKernel
-- needs the Go engine's source in a declarative-agents checkout beside the suite, to convert a corpus or to audit one that cites it (69): TestAdmissionLintsAsTheGoWord, TestAuditFailsOnMissingIndexedDocument, TestBacklogArchitectureReadsMarkdown, TestBacklogCheckFindsWhatTheViewRefuses, TestBacklogCheckReadsTheMarkdownTwin, TestBacklogComponentsReadsAMarkdownArchitecture, TestBacklogListReadsTheMarkdownTwin, TestBacklogMarkdownTemplatesAreTheirYAMLs, TestBacklogTemplateNamesTheEpicsOwnerInMarkdown, TestCheckRunsCorpusAudit, TestControlReadsAsLoadPolicy, TestConvertWritesRetiredInAsAString, TestConvertWritesTheFixtureCorpusAsYAMLThatPassesItsSchemas, TestCorpusGateReadsAnEncryptedBranch, TestCorpusViewReadsEachKindAsMageConvertWritesIt, TestDesignModelReadsAMarkdownArchitecture, TestDoctorChecksAndRepairsAMarkdownSystemSRD, TestDoctorExtendsForASettingNotAComment, TestDoctorReadsTheDeclaredCode, TestDoctorRefreshesACopyAReleaseLaidDown, TestDraftCheckWritesInTheFormTheCorpusHolds, TestDraftModelWritesMarkdownInAMarkdownCorpus, TestEpicIssuesReadsMarkdown, TestGoalsOverTheMarkdownCorpus, TestIdeaWords, TestIdeasOnKernel, TestInstallScriptInstallsAVerifiedRelease, TestIssueFileAndAdmissionDecideTheSameOverMarkdownSRDs, TestIssueFileDerivesAsTheGoWord, TestIssueListListsAnEpicsStoriesInMarkdown, TestMarkdownChangesNothingOnASecondRun, TestMarkdownConvertsUseCasesAndTestSuites, TestMarkdownLeavesTheRoadMapUnlinked, TestMarkdownMovesTheIssuesIntoRecords, TestMarkdownRefusesAYAMLComment, TestMarkdownRoundTripsTheFixtureCorpora, TestMarkdownWritesNothingWhenADocumentFails, TestMergeAuditsTheCorporaABranchChanges, TestMergeChecksAWatchedDocs, TestMergeDocumentReviewersReadsAConversion, TestParityInventoryIsComplete, TestPassEndKeepsWhatWaits, TestPassEndMovesThePhase, TestPlanBacklogOverTheMarkdownCorpus, TestPlanCandidatesOverTheMarkdownCorpus, TestPlanCorpusReadsTheMarkdownCorpus, TestPlanGapsReadsTheBaselineInEitherForm, TestPlanGapsRefusesWithNoCorpusCommand, TestPlanPushOverTheMarkdownCorpus, TestPlanWriteOverTheMarkdownCorpus, TestProgramWordsReadTheMarkdownCorpus, TestReadControlReadsMarkdownSRDs, TestReleaseCommitsComparesTheRequirementsInEitherForm, TestReleaseNextOverTheMarkdownCorpus, TestReleasePolicyReadsMarkdownSubsystems, TestSignOffPassesOverThePlanAndIdeas, TestSiteHistoryNotesAPairItCannotCompare, TestSiteReadsAMarkdownCorpus, TestSiteSourcesRefuseADocumentThatDoesNotRead, TestSprintEndStoriesReadsAndWritesMarkdown, TestThreadBriefHoldsTheFrame, TestThreadBriefReadsWhatIsMerged, TestThreadRecordKeepsWhatItCannotRead, TestThreadRecordWritesTheHistory, integration:backlog, integration:backlogReads, integration:hierarchyGate, integration:objectivesAudit, integration:siteMarkdown
+- needs the Go engine's source in a declarative-agents checkout beside the suite, to convert a corpus or to audit one that cites it (72): TestAdmissionLintsAsTheGoWord, TestAuditFailsOnMissingIndexedDocument, TestBacklogArchitectureReadsMarkdown, TestBacklogCheckFindsWhatTheViewRefuses, TestBacklogCheckReadsTheMarkdownTwin, TestBacklogComponentsReadsAMarkdownArchitecture, TestBacklogListReadsTheMarkdownTwin, TestBacklogMarkdownTemplatesAreTheirYAMLs, TestBacklogTemplateNamesTheEpicsOwnerInMarkdown, TestCheckRunsCorpusAudit, TestControlReadsAsLoadPolicy, TestConvertWritesRetiredInAsAString, TestConvertWritesTheFixtureCorpusAsYAMLThatPassesItsSchemas, TestCorpusGateReadsAnEncryptedBranch, TestCorpusViewReadsEachKindAsMageConvertWritesIt, TestDesignModelReadsAMarkdownArchitecture, TestDoctorChecksAndRepairsAMarkdownSystemSRD, TestDoctorExtendsForASettingNotAComment, TestDoctorReadsTheDeclaredCode, TestDoctorRefreshesACopyAReleaseLaidDown, TestDraftCheckWritesInTheFormTheCorpusHolds, TestDraftModelWritesMarkdownInAMarkdownCorpus, TestEpicIssuesReadsMarkdown, TestGoalsOverTheMarkdownCorpus, TestIdeaWords, TestIdeasOnKernel, TestInstallScriptInstallsAVerifiedRelease, TestIssueFileAndAdmissionDecideTheSameOverMarkdownSRDs, TestIssueFileDerivesAsTheGoWord, TestIssueListListsAnEpicsStoriesInMarkdown, TestMarkdownChangesNothingOnASecondRun, TestMarkdownConvertsUseCasesAndTestSuites, TestMarkdownLeavesTheRoadMapUnlinked, TestMarkdownMovesTheIssuesIntoRecords, TestMarkdownRefusesAYAMLComment, TestMarkdownRoundTripsTheFixtureCorpora, TestMarkdownWritesNothingWhenADocumentFails, TestMergeAuditsTheCorporaABranchChanges, TestMergeChecksAWatchedDocs, TestMergeDocumentReviewersReadsAConversion, TestParityInventoryIsComplete, TestPassEndKeepsThePassThatLandedFirst, TestPassEndKeepsWhatWaits, TestPassEndMovesThePhase, TestPassEndSavesToTheDefaultBranch, TestPassEndSaysWhatIsNotSaved, TestPlanBacklogOverTheMarkdownCorpus, TestPlanCandidatesOverTheMarkdownCorpus, TestPlanCorpusReadsTheMarkdownCorpus, TestPlanGapsReadsTheBaselineInEitherForm, TestPlanGapsRefusesWithNoCorpusCommand, TestPlanPushOverTheMarkdownCorpus, TestPlanWriteOverTheMarkdownCorpus, TestProgramWordsReadTheMarkdownCorpus, TestReadControlReadsMarkdownSRDs, TestReleaseCommitsComparesTheRequirementsInEitherForm, TestReleaseNextOverTheMarkdownCorpus, TestReleasePolicyReadsMarkdownSubsystems, TestSignOffPassesOverThePlanAndIdeas, TestSiteHistoryNotesAPairItCannotCompare, TestSiteReadsAMarkdownCorpus, TestSiteSourcesRefuseADocumentThatDoesNotRead, TestSprintEndStoriesReadsAndWritesMarkdown, TestThreadBriefHoldsTheFrame, TestThreadBriefReadsWhatIsMerged, TestThreadRecordKeepsWhatItCannotRead, TestThreadRecordWritesTheHistory, integration:backlog, integration:backlogReads, integration:hierarchyGate, integration:objectivesAudit, integration:siteMarkdown
 - needs the real GitHub, and the comparison has no credential and no network (22): integration:backlogRig, integration:cleanUp, integration:closeReleased, integration:issueGroup, integration:labels, integration:lint, integration:mergeBranch, integration:mergeGates, integration:mergeProfile, integration:onboardProfile, integration:planPush, integration:pop, integration:programWords, integration:push, integration:releaseMilestone, integration:releaseRig, integration:reports, integration:specifyFixesARefusal, integration:specifyProfile, integration:sprintEndRig, integration:tasks, integration:weeklyStatus
 - pass -spec-tool to build and run the tool (1): TestSpecToolConvertsAndFormats
 - this application is in no monorepo that holds agent-core (1): TestRuntimeGatesPassInTheMonorepo
@@ -246,6 +246,6 @@ The engines got the credential from the environment, as in daily use. Afterwards
 - docs/specs/software-requirements/srd023-the-run.md and docs/specs/software-requirements/srd024-the-tool-kinds.md (each behaviour, with the run that showed it)
 - README.md, Build and test (how to repeat the comparison)
 - mesh-intelligence/loom-specification issue 83 (what Loom 2.0 does not state)
-- mesh-intelligence/air-apparent issues 1047, 1052, and 1053, and mesh-intelligence/sdlc-manager issues 414 (the corpus words run a command), 446 (a refused run of each word), and 457 (the seven targets)
+- mesh-intelligence/air-apparent issues 1047, 1052, and 1053, and mesh-intelligence/sdlc-manager issues 414 (the corpus words run a command), 446 (a refused run of each word), 457 (the seven targets), and 466 (the push of `pass-end` and `thread-record`)
 - mesh-intelligence/caramel-oxide issue 233 (the targets' table, the starts of each word, and the steps by hand)
 - tpm's in004-loom-2-rust, R3.1 and R3.2

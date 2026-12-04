@@ -10,3 +10,9 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-04"
     state: closed
+  mesh-intelligence/caramel-oxide#265:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/265
+    title: Every word of a release does the same, and the refusal of a word with a model goes
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    state: open

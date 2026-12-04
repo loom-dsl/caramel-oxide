@@ -11,8 +11,14 @@ purpose: |-
   phase is the phase the thread is in, plan, design, trial, build, or test, and
   ended says it is done, which moves it on, or failed, which takes a trial back
   to design and a test back to build. decided takes out the decisions that were
-  decided, one to a line. Run it in an issue's worktree with commit true, and
-  merge the issue.
+  decided, one to a line.
+
+  The run saves the record in one step: one commit of that file alone on origin's
+  default branch, pushed, so the plate and the next brief show it at once. It
+  needs no issue and no merge, and it runs in any checkout of the repository that
+  holds the document. It leaves everything else of the person's as it is, the
+  document's own changes among it, which take an issue. Tell the person it is
+  saved only when the run ends in Done; a Refused run says why it is not.
 
   The document is its id, or its number, such as ep005. phase stays as the record
   holds it when the request names none, and goes on without ended. A last phase
@@ -30,8 +36,10 @@ configuration:
   tools: plugin/agents/pass-end/tools.yaml
 invariants:
 - Every step is a word; no model acts anywhere in this machine
-- A refusal ends the run in Refused, with the word's reason, and writes nothing
-- The record is written once, its history and what the pass sets together
+- A refusal ends the run in Refused, with the word's reason, and nothing is saved
+- The record is saved once, its history and what the pass sets together, in a commit that changes no other file
+- The pass is worked out over the record origin holds, so a pass that landed first stays
+- No edit, commit, or branch of the person's is committed, pushed, or lost
 - A decision leaves the record only when the request names it
 - The record's session is neither read nor written
 lifecycle: |-
@@ -42,15 +50,16 @@ lifecycle: |-
   5. Control → System (ControlRead): thread_system names it, or this checkout where there is none
   6. System → Registry (SystemNamed): registry_read_system reads the program's repositories
   7. Registry → History (RegistryRead): thread_history reads what was done and decided
-  8. History → Write (HistoryRead): thread_record_write writes the record
-  9. Write → Report (RecordWritten): pass_end_report says where the thread stands
+  8. History → Save (HistoryRead): thread_record_save pushes the record to origin's default branch
+  9. Save → Report (RecordSaved): pass_end_report says where the thread stands
+  9a. Save → Request (RecordMoved): another push changed the record first, so the run starts over on it
   10. Report → Done (Reported)
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 30m
-  max_iterations: 20
+  max_iterations: 100
 states:
 - name: Idle
   meaning: Initial state before the first word.
@@ -68,18 +77,18 @@ states:
   meaning: registry_read_system reads the program's repositories and where each is checked out.
 - name: History
   meaning: thread_history reads the history from the repositories and the closed issues.
-- name: Write
-  meaning: thread_record_write puts what the pass sets, the threads, and the history in the record.
+- name: Save
+  meaning: thread_record_save puts what the pass sets, the threads, and the history in the record, and pushes it.
 - name: Report
   meaning: pass_end_report writes where the thread stands.
 - name: Done
   run_status: succeeded
   meaning: |
-    Terminal. The record holds the pass, and the run's output says where the thread stands.
+    Terminal. Origin's record holds the pass, and the run's output says where the thread stands.
 - name: Refused
   run_status: failed
   meaning: |
-    Terminal. Nothing was written, and the reason is the run's last output.
+    Terminal. Nothing was saved, and the reason is the run's last output.
 - name: Failed
   run_status: failed
   meaning: Terminal. A tool could not run.
@@ -97,11 +106,11 @@ signals:
 - name: DocumentFound
   trigger: The document is found.
 - name: DocumentRefused
-  trigger: The document is none here.
+  trigger: The document is none here, or origin cannot be read.
 - name: PassRead
   trigger: What the pass sets is worked out.
 - name: PassRefused
-  trigger: The run is on the default branch, or the phase or a decision does not fit the record.
+  trigger: The phase or a decision does not fit the record.
 - name: ControlRead
   trigger: The control files are read, or none is found and this repository stands alone.
 - name: ControlRefused
@@ -114,10 +123,12 @@ signals:
   trigger: The history is read.
 - name: HistoryRefused
   trigger: The document or its record does not read.
-- name: RecordWritten
-  trigger: The record holds the pass and the history.
+- name: RecordSaved
+  trigger: Origin's record holds the pass and the history.
+- name: RecordMoved
+  trigger: Another push changed the record after this run read it.
 - name: RecordRefused
-  trigger: The record would not pass its schema.
+  trigger: The record would not pass its schema, or origin did not take it.
 - name: Reported
   trigger: The report is written.
 - name: CommandError
@@ -134,10 +145,11 @@ transitions:
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: System, signal: SystemNamed, next: Registry, action: registry_read_system, label: registry}
 - {state: Registry, signal: RegistryRead, next: History, action: thread_history, label: history}
-- {state: History, signal: HistoryRead, next: Write, action: thread_record_write, label: record}
+- {state: History, signal: HistoryRead, next: Save, action: thread_record_save, label: record}
 - {state: History, signal: HistoryRefused, next: Refused}
-- {state: Write, signal: RecordWritten, next: Report, action: pass_end_report, summary: true}
-- {state: Write, signal: RecordRefused, next: Refused}
+- {state: Save, signal: RecordSaved, next: Report, action: pass_end_report, summary: true}
+- {state: Save, signal: RecordMoved, next: Request, action: pass_end_request, label: request}
+- {state: Save, signal: RecordRefused, next: Refused}
 - {state: Report, signal: Reported, next: Done}
 - {state: Idle, signal: CommandError, next: Failed}
 - {state: Request, signal: CommandError, next: Failed}
@@ -147,5 +159,5 @@ transitions:
 - {state: System, signal: CommandError, next: Failed}
 - {state: Registry, signal: CommandError, next: Failed}
 - {state: History, signal: CommandError, next: Failed}
-- {state: Write, signal: CommandError, next: Failed}
+- {state: Save, signal: CommandError, next: Failed}
 - {state: Report, signal: CommandError, next: Failed}

@@ -5,11 +5,12 @@
 # corpus-view. thread_document finds the document a request names, for every
 # thread word. thread_history reads what was done under a theme, an initiative,
 # or an epic from the program's repositories as origin holds them, and
-# thread_record_write puts it in status/threads/<id>.yaml, with what a pass sets
-# of it. A machine that writes a record runs thread_document labelled document,
-# read_control, thread_system labelled system, and registry_read_system labelled
-# registry before them, since the run may be in any of the program's
-# repositories.
+# thread_record_save puts it in status/threads/<id>.yaml, with what a pass sets
+# of it, as one commit on origin's default branch (GH-466). A machine that saves
+# a record runs thread_document labelled document, read_control, thread_system
+# labelled system, and registry_read_system labelled registry before them, since
+# the run may be in any of the program's repositories, and starts over
+# on RecordMoved.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-threads
@@ -52,9 +53,10 @@ tools:
         set -eu
         # The theme, initiative, or epic a request names, by its id, its number,
         # or its path, and where it and its record are read: $1 is the request.
-        # A word that writes the record reads this checkout. With merged true, as
-        # for a brief, each of the two is read as origin's default branch holds
-        # it, unless this checkout's branch changed it.
+        # The record is read as origin's default branch holds it, after a fetch.
+        # For a brief so is the document, unless this checkout's branch changed
+        # it. With save true, for a word that saves the record, it is whenever
+        # origin holds it, and a run that cannot fetch is refused.
         refuse() { printf '%s\n' "$*"; exit 1; }
         work=$(mktemp -d)
         trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
@@ -74,31 +76,49 @@ tools:
           ep[0-9]*) folder=docs/specs/epics kind=epic ;;
           *) refuse "\"$document\" is no theme, initiative, or epic; only they are threads" ;;
         esac
-        # What origin's default branch holds, where the checkout has one.
-        main=
-        for r in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master; do
-          if git rev-parse -q --verify "$r^{commit}" > /dev/null; then main=$r; break; fi
-        done
-        default=
-        if [ -n "$main" ]; then default=$(git rev-parse --abbrev-ref "$main" | sed 's|^origin/||'); fi
-        ref= note=
-        if [ "$(printf '%s' "$1" | jq -r '.merged // false')" = true ] && [ -n "$main" ]; then
-          ref=$main
-          git fetch -q origin 2> "$work/err" || note="origin was not fetched, so this is as the checkout last had it: $(head -n 1 "$work/err")"
+        save=$(printf '%s' "$1" | jq -r '.save // false')
+        # The default branch is the one origin names now. Another run's fetch
+        # may hold a ref's lock, so a fetch that fails is made once more.
+        note= main=
+        if git fetch -q origin 2> "$work/err" || { sleep 1; git fetch -q origin 2> "$work/err"; }; then
+          now=$(git ls-remote --symref origin HEAD 2> /dev/null | sed -n -E 's|^ref: refs/heads/(.*)[[:space:]]HEAD$|\1|p')
+          if [ -n "$now" ] && git rev-parse -q --verify "refs/remotes/origin/$now^{commit}" > /dev/null; then main=refs/remotes/origin/$now; fi
+        elif [ "$save" = true ]; then
+          refuse "Not saved, and nothing was changed: origin could not be read, so what it holds now is not known. Run it again when it can be reached. git says: $(grep -v '^$' "$work/err" | head -n 2 | paste -sd ' ' -)"
+        else
+          note="origin was not fetched, so this is as the checkout last had it: $(head -n 1 "$work/err")"
         fi
-        # place FILE: the ref FILE is read at, nothing for the checkout itself.
+        for r in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master; do
+          if [ -z "$main" ] && git rev-parse -q --verify "$r^{commit}" > /dev/null; then main=$r; fi
+        done
+        ref= default=
+        if [ -n "$main" ]; then
+          ref=$(git rev-parse "$main^{commit}")
+          default=$(git rev-parse --abbrev-ref "$main" | sed 's|^origin/||')
+        elif [ "$save" = true ]; then
+          refuse "Not saved, and nothing was changed: origin has no default branch to save to"
+        fi
+        # changed FILE: whether this checkout changed FILE, committed or not, to
+        # something else than origin holds.
+        changed() {
+          base=$(git merge-base HEAD "$ref") || base=$ref
+          if [ -z "$(git status --porcelain -- "$1")" ] && git diff --quiet "$base" HEAD -- "$1"; then return 1; fi
+          [ -n "$(git ls-files -o -- "$1")" ] || ! git diff --quiet "$ref" -- "$1"
+        }
+        # place FILE: the ref the document is read at, nothing for the checkout.
         place() {
           [ -n "$ref" ] || return 0
-          base=$(git merge-base HEAD "$ref") || base=$ref
-          # Nothing of it changed here, or what did is what origin holds.
-          if [ -z "$(git status --porcelain -- "$1")" ] && git diff --quiet "$base" HEAD -- "$1"; then echo "$ref"
-          elif [ -z "$(git ls-files -o -- "$1")" ] && git diff --quiet "$ref" -- "$1"; then echo "$ref"; fi
+          if [ "$save" = true ]; then ! git cat-file -e "$ref:$1" 2> /dev/null || echo "$ref"
+          elif ! changed "$1"; then echo "$ref"; fi
         }
         held() { if [ -n "$2" ]; then git cat-file -e "$2:$1" 2> /dev/null; else [ -f "$1" ]; fi; }
-        # A number alone, such as ep005, is the one document it numbers.
+        # A number alone, such as ep005, is the one document it numbers. A record
+        # is saved for the one origin numbers, where it has one.
         if printf '%s\n' "$name" | grep -Eq '^[a-z]+[0-9]+$'; then
-          { ls "$folder" 2> /dev/null || true; if [ -n "$ref" ]; then git ls-tree --name-only "$ref" "$folder/" | sed 's|^.*/||'; fi; } \
-            | sed -n -E "s/^($name-.*)[.](md|yaml)\$/\1/p" | sort -u > "$work/numbered"
+          numbered() { sed -n -E "s/^($name-.*)[.](md|yaml)\$/\1/p"; }
+          if [ -n "$ref" ]; then git ls-tree --name-only "$ref" "$folder/" | sed 's|^.*/||' | numbered; fi > "$work/numbers"
+          if [ "$save" != true ] || [ ! -s "$work/numbers" ]; then { ls "$folder" 2> /dev/null || true; } | numbered >> "$work/numbers"; fi
+          sort -u "$work/numbers" > "$work/numbered"
           n=$(wc -l < "$work/numbered" | tr -d ' ')
           [ "$n" -eq 1 ] || refuse "$folder holds $n documents numbered $name; name one by its id"
           name=$(cat "$work/numbered")
@@ -109,17 +129,23 @@ tools:
           if held "$f" "$at"; then path=$f; break; fi
         done
         [ -n "$path" ] || refuse "$root holds no document $document; run the word in the checkout of the repository that holds it"
+        # A document only this checkout holds is a new one, not one origin dropped
+        # or renamed since.
+        if [ "$save" = true ] && [ -z "$at" ] && git cat-file -e "$(git merge-base HEAD "$ref"):$path" 2> /dev/null; then
+          refuse "Not saved, and nothing was changed: origin's $default no longer holds $path; bring this checkout up to date and name the document it holds now"
+        fi
         record=status/threads/$name.yaml
-        record_at=$(place "$record")
-        jq -n -c --arg document "$name" --arg path "$path" --arg kind "$kind" --arg ref "$at" --arg record "$record" --arg record_ref "$record_at" \
+        own_record=false
+        if [ -n "$ref" ] && changed "$record"; then own_record=true; fi
+        jq -n -c --arg document "$name" --arg path "$path" --arg kind "$kind" --arg ref "$at" --arg record "$record" --arg record_ref "$ref" --argjson own_record "$own_record" \
           --arg repository "$own" --arg root "$root" --arg branch "$(git branch --show-current)" --arg default "$default" --arg note "$note" \
-          '{document: $document, path: $path, kind: $kind, ref: $ref, record: $record, record_ref: $record_ref, repository: $repository, root: $root, branch: $branch, default: $default, note: $note}'
+          '{document: $document, path: $path, kind: $kind, ref: $ref, record: $record, record_ref: $record_ref, own_record: $own_record, repository: $repository, root: $root, branch: $branch, default: $default, note: $note}'
       - thread-document
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
     visibility: internal
     category: word
-    description: "Find the theme, initiative, or epic a request names by its id, its number, or its path in the checkout the run is in, and, with merged true, the ref of origin's default branch at which it and its record are read, empty for one this branch changed."
+    description: "Find the theme, initiative, or epic a request names by its id, its number, or its path in the checkout the run is in, and the commit of origin's default branch at which its record is read, and the document too, unless this branch changed it and the request saves no record."
     signature:
       input: builtin.Message<sdlc-manager-threads-types.DocumentInput>
       emits:
@@ -133,11 +159,11 @@ tools:
     output:
       description: The document, its record, and where each is read.
     side_effects:
-      - {kind: filesystem_write, target: the checkout's git directory, description: 'Fetches origin, with merged true.'}
+      - {kind: filesystem_write, target: the checkout's git directory, description: 'Fetches origin.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
     errors:
-      - {signal: DocumentRefused, condition: "the run is in no checkout, or the document is no theme, initiative, or epic there, or its number is several", message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: DocumentRefused, condition: "the run is in no checkout, or the document is no theme, initiative, or epic there, or its number is several, or a record is to be saved and origin cannot be fetched, or no longer holds the document", message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, git, or jq cannot run', message_shape: 'thread_document: <error>', state_after_failure: nothing was written}
 
   - name: thread_history
@@ -161,7 +187,7 @@ tools:
         export LC_ALL=C GIT_TERMINAL_PROMPT=0
         cat > "$work/registry.json"
         field() { printf '%s' "$1" | jq -r --arg f "$2" '.[$f]'; }
-        name=$(field "$1" document) path=$(field "$1" path) kind=$(field "$1" kind) root=$(field "$1" root)
+        name=$(field "$1" document) path=$(field "$1" path) kind=$(field "$1" kind) root=$(field "$1" root) at_ref=$(field "$1" ref) record_ref=$(field "$1" record_ref)
         stem=$(printf '%s' "$path" | sed -E 's/[.](md|yaml)$//')
         cd "$root"
         project_path() { printf '%s' "$1" | sed -E 's|/$||; s|\.git$||; s|^[^:]*://[^/]*/||; s|^[^/:]+:||; s|^/+||; s|/+$||'; }
@@ -185,9 +211,9 @@ tools:
           agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$v_out.json" < /dev/null > "$v_out.out" 2> "$v_out.err"
         }
         why() { jq -rR 'fromjson? | .refused // [] | join("; ")' "$1.out" 2> /dev/null | grep . || head -c 300 "$1.out"; }
-        # The document, in the working tree, so a thread can have a record on the
-        # branch that adds it.
-        view "$root" "" "$work/own" "$stem" || refuse "$(why "$work/own")"
+        # The document as origin holds it, or in the working tree while only this
+        # branch does, so a thread can have a record before it is merged.
+        view "$root" "$at_ref" "$work/own" "$stem" || refuse "$(why "$work/own")"
         [ "$(jq -r '.id // ""' "$work/own/$stem.yaml")" = "$name" ] || refuse "$path does not hold the id $name"
 
         # What a planning document cites, as the history needs it: a decision by
@@ -255,7 +281,7 @@ tools:
           if [ -z "$dir" ]; then
             blind "$p is not checked out, so nothing merged or released there is read; the checkouts profile lays it down"
           else
-            git -C "$dir" fetch -q --tags origin 2> "$out/err" || unread "$p was not fetched, so it is as its checkout last had it: $(head -n 1 "$out/err")"
+            git -C "$dir" fetch -q --tags origin 2> "$out/err" || { sleep 1; git -C "$dir" fetch -q --tags origin 2> "$out/err"; } || unread "$p was not fetched, so it is as its checkout last had it: $(head -n 1 "$out/err")"
             ref=$(ref_of "$dir") || blind "$p's checkout holds no commit"
           fi
           printf '%s\n' "$ref" > "$out/ref"
@@ -325,7 +351,7 @@ tools:
         done
         note() { printf '%s\n' "$1" >> "$work/notes"; }
         if [ "$system" = "$own" ] && [ "$n" -eq 1 ]; then note "no registry names the program's other repositories, so only $own is read: $(jq -r '.refusal // "" | if . == "" then "the system repository registers none" else . end' "$work/registry.json")"; fi
-        # The document's own tree is this checkout's.
+        # The document's own tree is the one viewed above.
         jq -c -L "$work" --arg p "$own" 'include "threads"; document($p)' "$work/own/$stem.yaml" > "$work/self"
         jq -c --slurpfile self "$work/self" 'select(.p != $self[0].p or .id != $self[0].id)' "$work/docs" > "$work/others"
         cat "$work/self" "$work/others" > "$work/docs"
@@ -496,10 +522,10 @@ tools:
             elif $first then $line + {text: "The document'"'"'s first requirements at \($tag.name), \($ids): \($by)"}
             else $line + {text: "\($ids) \($what) at \($tag.name): \($by)"} end' >> "$work/lines"
 
-        # The ideas that ended, from this checkout, where idea-end wrote them.
+        # The ideas that ended, where idea-end wrote them.
         ideas=status/ideas/$name.yaml
-        if [ -f "$ideas" ]; then
-          yq -o=json -I=0 '.ideas // []' "$ideas" > "$work/ideas" || refuse "$ideas does not read as YAML"
+        if git cat-file -e "$record_ref:$ideas" 2> /dev/null; then
+          git cat-file --textconv "$record_ref:$ideas" | yq -o=json -I=0 '.ideas // []' > "$work/ideas" || refuse "$ideas does not read as YAML"
           jq -c --arg ref "$own:$ideas" '.[] | {date: ("\(.ended)T23:59:59Z" | fromdateiso8601), source: "idea", ref: $ref,
             text: ((if .end == "promoted" then "Idea promoted to \(.requirement): " else "Idea dropped, \(.reason | sub("[.]$"; "")): " end) + .text | gsub("\\s+"; " "))}' "$work/ideas" >> "$work/lines"
         fi
@@ -508,9 +534,10 @@ tools:
         # stand as they are, in place of what this one worked out of it, and with
         # a repository whose documents are not read every earlier line stands. A
         # line that stands keeps its place in its day. An idea is in this
-        # checkout, so it is always read.
+        # repository, so it is always read.
         echo '{}' > "$work/held"
-        if [ -f "status/threads/$name.yaml" ]; then yq -o=json -I=0 '.' "status/threads/$name.yaml" > "$work/held" || refuse "status/threads/$name.yaml does not read as YAML"; fi
+        record=status/threads/$name.yaml
+        if git cat-file -e "$record_ref:$record" 2> /dev/null; then git cat-file --textconv "$record_ref:$record" | yq -o=json -I=0 '.' > "$work/held" || refuse "$record does not read as YAML"; fi
         for f in unread blind notes; do jq -R . "$work/$f" | jq -s . > "$work/$f.json"; done
         jq -n -c --arg id "$name" --arg path "$path" --arg kind "$kind" --slurpfile facts "$work/facts" --slurpfile lines "$work/lines" --slurpfile held "$work/held" \
           --slurpfile unread "$work/unread.json" --slurpfile blind "$work/blind.json" --slurpfile notes "$work/notes.json" '
@@ -558,24 +585,34 @@ tools:
       - {signal: HistoryRefused, condition: "the checkout has no origin that names its repository, or the document or its record does not read", message_shape: <the reason>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, git, yq, jq, or agent-kernel cannot run', message_shape: 'thread_history: <error>', state_after_failure: nothing was written}
 
-  - name: thread_record_write
+  - name: thread_record_save
     type: exec
     binary: sh
     args:
       - -c
       - |
         set -eu
-        # Put the history read into status/threads/<id>.yaml: $1 is the request,
-        # whose set holds the fields a pass sets, and thread_history's output is
-        # stdin. Only document, threads, history, and those fields are written;
-        # the rest of the record, and the file's comments, stay as they are.
+        # Put the history read into status/threads/<id>.yaml, and that file alone
+        # into one commit on origin's default branch, which is pushed (srd049 R6,
+        # R8, GH-466): $1 is the request, whose set holds the fields a pass sets,
+        # $2 is thread_document's output, and thread_history's is stdin. Only
+        # document, threads, history, and those fields are written; the rest of
+        # the record origin holds, and its comments, stay as they are.
+        #
+        # The commit is made with an index of its own on origin's commit, so no
+        # checkout, index, or branch of the person's takes part in it, and a run
+        # that ends early leaves nothing behind.
         refuse() { printf '%s\n' "$*"; exit 1; }
         work=$(mktemp -d)
-        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        # Exit 3 says that origin's record is another one than the run read.
+        trap 'status=$?; if [ "$status" -gt 1 ] && [ "$status" -ne 3 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
         trap 'exit 2' HUP INT TERM
         exec 2> "$work/log"
+        export LC_ALL=C GIT_TERMINAL_PROMPT=0
         cat > "$work/read.json"
-        root=$(git rev-parse --show-toplevel)
+        printf '%s' "$2" > "$work/document.json"
+        d() { jq -r --arg f "$1" '.[$f]' "$work/document.json"; }
+        root=$(d root) rec=$(d record) start=$(d record_ref) branch=$(d default) id=$(d document)
         cd "$root"
         agents=$(printenv SDLC_MANAGER_AGENTS || true)
         if [ -z "$agents" ]; then
@@ -585,88 +622,153 @@ tools:
         fi
         schema=$(dirname "$agents")/schemas/threads_record.schema.yaml
         [ -f "$schema" ] || refuse "$schema is not there; take the release that has the thread record with the upgrade"
-        id=$(jq -r .document "$work/read.json")
-        rec=status/threads/$id.yaml
+        # blob COMMIT: the record COMMIT holds, as git names its content.
+        blob() { git rev-parse -q --verify "$1:$rec" || echo none; }
         echo '{}' > "$work/before.json"
-        if [ -f "$rec" ]; then yq -o=json -I=0 '.' "$rec" > "$work/before.json" || refuse "$rec does not read as YAML"; fi
+        if [ "$(blob "$start")" != none ]; then
+          git cat-file --textconv "$start:$rec" > "$work/held.yaml"
+          yq -o=json -I=0 '.' "$work/held.yaml" > "$work/before.json" || refuse "$rec does not read as YAML"
+        fi
         # An epic has no thread under it, so a list in its record is not the
         # documents' to write.
         printf '%s' "$1" | jq -c '.set // {}' > "$work/set.json"
         jq -c --slurpfile r "$work/read.json" --slurpfile set "$work/set.json" '((. // {}) + $set[0] | with_entries(select(.value != null))) + ($r[0] | {document, threads, history} | if .threads == [] then del(.threads) else . end)
           | if $r[0].kind != "epic" and $r[0].threads == [] then del(.threads) else . end' "$work/before.json" > "$work/after.json"
-        action=unchanged
-        if ! jq -e -n --slurpfile a "$work/before.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null; then
-          if ! jv "$schema" "$work/after.json" > "$work/jv" 2>&1; then
-            refuse "$rec would fail its schema, so it is as it was: $(grep "^ *- at '" "$work/jv" | sed -E 's/^ *- //' | paste -sd ';' - | head -c 400)"
-          fi
-          action=updated
-          if [ -f "$rec" ]; then cp "$rec" "$work/record.yaml"; else
-            action=created
-            # Headed by its document's license comments, as an issues record is.
-            path=$(jq -r .path "$work/read.json")
-            case "$path" in
-              *.md) sed -n -E 's/^<!-- ((Copyright |SPDX-License-Identifier:).*) -->[[:space:]]*$/# \1/p' "$path" ;;
-              *) grep -E '^# (Copyright |SPDX-License-Identifier:)' "$path" || true ;;
-            esac > "$work/head"
-            { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi; printf 'document: %s\n' "$id"; } > "$work/record.yaml"
-          fi
-          jq -c '.history' "$work/after.json" > "$work/history.json"
-          jq -c '.threads // null' "$work/after.json" > "$work/threads.json"
-          # A field a pass sets is written where its value changed, and null takes
-          # it out.
-          jq -c --slurpfile b "$work/before.json" 'with_entries(select(.value != ($b[0] // {})[.key]))' "$work/set.json" > "$work/changed.json"
-          for key in $(jq -r 'keys[]' "$work/changed.json"); do
-            jq -c --arg key "$key" '.[$key]' "$work/changed.json" > "$work/value.json"
-            if [ "$(cat "$work/value.json")" = null ]; then KEY=$key yq -i 'del(.[strenv(KEY)])' "$work/record.yaml"; continue; fi
-            KEY=$key VALUE=$work/value.json yq -i '.[strenv(KEY)] = load(strenv(VALUE)) | (.[strenv(KEY)] | ..) style = ""
-              | (.[strenv(KEY)] | .. | select(tag == "!!map") | .[] | key) style = "" | (.[strenv(KEY)] | select(tag == "!!seq") | .[] | .date) style = "double"' "$work/record.yaml"
-          done
-          ID=$id THREADS=$work/threads.json HISTORY=$work/history.json yq -i '
-            .document = strenv(ID) | .threads = load(strenv(THREADS)) | .history = load(strenv(HISTORY))
-            | (.threads | ..) style = "" | (.history | ..) style = "" | (.history[] | .date) style = "double"
-            | (.threads | .. | select(tag == "!!map") | .[] | key) style = "" | (.history | .. | select(tag == "!!map") | .[] | key) style = ""
-            | del(.threads | select(. == null))
-            | pick((["document", "session", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
-          yq -o=json -I=0 '.' "$work/record.yaml" > "$work/written.json"
-          jq -e -n --slurpfile a "$work/written.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null || { echo "$rec does not read back as it was meant" >&2; exit 2; }
-          mkdir -p status/threads
-          cp "$work/record.yaml" "$rec"
+        # What this checkout's own change of the record has waiting and the saved
+        # one has not.
+        echo '[]' > "$work/apart.json"
+        if [ "$(d own_record)" = true ] && [ -f "$rec" ] && yq -o=json -I=0 '.waiting // []' "$rec" > "$work/own.json"; then
+          jq -c --slurpfile a "$work/after.json" 'def plain: tostring | ascii_downcase | gsub("\\s+"; " ");
+            [$a[0].waiting // [] | .[].text | plain] as $saved | [.[] | select(.text | plain | IN($saved[]) | not)]' "$work/own.json" > "$work/apart.json" || echo '[]' > "$work/apart.json"
         fi
-        commit=
-        if [ "$(printf '%s' "$1" | jq -r .commit)" = true ] && [ -n "$(git status --porcelain -- "$rec")" ]; then
-          git add -- "$rec"
-          git commit -q -m "$(printf '%s' "$1" | jq -r --arg id "$id" 'if .set then "\($id): a pass ended, and the thread is in \(.set.phase) (the pass-end profile)" else "\($id): its thread record (the thread-record profile)" end')" -- "$rec"
-          commit=$(git rev-parse HEAD)
+        # report ACTION COMMIT CHECKOUT
+        report() {
+          jq -c --arg record "$rec" --arg action "$1" --arg commit "$2" --arg checkout "$3" --arg branch "$branch" --slurpfile d "$work/document.json" --slurpfile apart "$work/apart.json" '{document, record: $record, action: $action,
+            lines: (reduce .history[] as $l ({issue: 0, decision: 0, release: 0, requirement: 0, idea: 0}; .[$l.source] += 1)),
+            branch: $branch, commit: $commit, checkout: $checkout, merged: ($d[0].ref != ""), own_record: $d[0].own_record, apart: $apart[0], notes} | if .commit == "" then del(.commit, .checkout) else . end' "$work/read.json"
+        }
+        if jq -e -n --slurpfile a "$work/before.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null; then report unchanged "" ""; exit 0; fi
+        if ! jv "$schema" "$work/after.json" > "$work/jv" 2>&1; then
+          refuse "$rec would fail its schema, so it is as it was: $(grep "^ *- at '" "$work/jv" | sed -E 's/^ *- //' | paste -sd ';' - | head -c 400)"
         fi
-        jq -c --arg record "$rec" --arg action "$action" --arg commit "$commit" '{document, record: $record, action: $action,
-          lines: (reduce .history[] as $l ({issue: 0, decision: 0, release: 0, requirement: 0, idea: 0}; .[$l.source] += 1)), commit: $commit, notes} | if .commit == "" then del(.commit) else . end' "$work/read.json"
-      - thread-record-write
+        action=updated
+        if [ -f "$work/held.yaml" ]; then cp "$work/held.yaml" "$work/record.yaml"; else
+          action=created
+          # Headed by its document's license comments, as an issues record is.
+          path=$(d path) ref=$(d ref)
+          if [ -n "$ref" ]; then git cat-file --textconv "$ref:$path"; else cat "$path"; fi > "$work/source"
+          case "$path" in
+            *.md) sed -n -E 's/^<!-- ((Copyright |SPDX-License-Identifier:).*) -->[[:space:]]*$/# \1/p' "$work/source" ;;
+            *) grep -E '^# (Copyright |SPDX-License-Identifier:)' "$work/source" || true ;;
+          esac > "$work/head"
+          { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi; printf 'document: %s\n' "$id"; } > "$work/record.yaml"
+        fi
+        jq -c '.history' "$work/after.json" > "$work/history.json"
+        jq -c '.threads // null' "$work/after.json" > "$work/threads.json"
+        # A field a pass sets is written where its value changed, and null takes
+        # it out.
+        jq -c --slurpfile b "$work/before.json" 'with_entries(select(.value != ($b[0] // {})[.key]))' "$work/set.json" > "$work/changed.json"
+        for key in $(jq -r 'keys[]' "$work/changed.json"); do
+          jq -c --arg key "$key" '.[$key]' "$work/changed.json" > "$work/value.json"
+          if [ "$(cat "$work/value.json")" = null ]; then KEY=$key yq -i 'del(.[strenv(KEY)])' "$work/record.yaml"; continue; fi
+          KEY=$key VALUE=$work/value.json yq -i '.[strenv(KEY)] = load(strenv(VALUE)) | (.[strenv(KEY)] | ..) style = ""
+            | (.[strenv(KEY)] | .. | select(tag == "!!map") | .[] | key) style = "" | (.[strenv(KEY)] | select(tag == "!!seq") | .[] | .date) style = "double"' "$work/record.yaml"
+        done
+        ID=$id THREADS=$work/threads.json HISTORY=$work/history.json yq -i '
+          .document = strenv(ID) | .threads = load(strenv(THREADS)) | .history = load(strenv(HISTORY))
+          | (.threads | ..) style = "" | (.history | ..) style = "" | (.history[] | .date) style = "double"
+          | (.threads | .. | select(tag == "!!map") | .[] | key) style = "" | (.history | .. | select(tag == "!!map") | .[] | key) style = ""
+          | del(.threads | select(. == null))
+          | pick((["document", "session", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
+        yq -o=json -I=0 '.' "$work/record.yaml" > "$work/written.json"
+        jq -e -n --slurpfile a "$work/written.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null || { echo "$rec does not read back as it was meant" >&2; exit 2; }
+
+        # The content as git stores the file here, its filters applied.
+        content=$(git hash-object -w --path="$rec" "$work/record.yaml")
+        message=$(printf '%s' "$1" | jq -r --arg id "$id" 'if .set then "\($id): a pass ended, and the thread is in \(.set.phase) (the pass-end profile)" else "\($id): its thread record (the thread-record profile)" end')
+        sign=
+        if [ "$(git config --type=bool commit.gpgSign || true)" = true ]; then sign=-S; fi
+        # commit_on COMMIT: a commit on COMMIT that changes the record alone.
+        commit_on() {
+          rm -f "$work/index"
+          GIT_INDEX_FILE=$work/index git read-tree "$1"
+          GIT_INDEX_FILE=$work/index git update-index --add --cacheinfo "100644,$content,$rec"
+          git commit-tree $sign -p "$1" -m "$message" "$(GIT_INDEX_FILE=$work/index git write-tree)"
+        }
+        # said FILE: what git says in it, without its advice.
+        said() { sed -E 's/^remote: *//; s/[[:space:]]+/ /g; s/^ //; s/ $//; /^(hint:|To |error: failed to push|$)/d' "$1" | head -n 6 | paste -sd ' ' - | head -c 600; }
+        # not_saved FILE: why the push failed, as git says in FILE.
+        not_saved() {
+          if grep -Eiq 'protected branch|GH006|GH013|rule violations|hook declined' "$1"; then why="origin does not let this login push to $branch, which a rule or a hook there protects"
+          elif grep -Eiq 'permission .*denied|denied to|error: 40[13]|authentication failed|could not read (username|password)|write access|repository not found' "$1"; then why="this login may not push to the repository"
+          elif grep -Eiq 'could not resolve|unable to access|could not read from remote|connection|network|timed out|does not appear to be a git repository|hung up' "$1"; then why="origin could not be reached; run it again when it can be"
+          else why="git did not push it"; fi
+          refuse "Not saved, and nothing was changed: $why. git says: $(said "$1")"
+        }
+        # The push takes the one commit: no tag, and no submodule. One that fails
+        # is made again on what origin holds then, as long as origin moves.
+        base=$start tries=0
+        while :; do
+          commit=$(commit_on "$base" 2> "$work/made") || refuse "Not saved, and nothing was changed: git did not make the commit. git says: $(said "$work/made")"
+          if git push -q --no-follow-tags --recurse-submodules=no origin "$commit:refs/heads/$branch" 2> "$work/push"; then break; fi
+          git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2> "$work/fetch" || { sleep 1; git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2> "$work/fetch"; } || not_saved "$work/push"
+          now=$(git rev-parse "refs/remotes/origin/$branch")
+          # An answer that was lost: origin holds the commit.
+          if git merge-base --is-ancestor "$commit" "$now"; then break; fi
+          tries=$((tries + 1))
+          if [ "$now" = "$base" ]; then
+            # Nothing moved: only another push at the same moment is worth a try.
+            if [ "$tries" -gt 5 ] || ! grep -Eiq 'cannot lock ref|failed to update ref|incorrect old value|fetch first|non-fast-forward' "$work/push"; then not_saved "$work/push"; fi
+            sleep 1
+          elif [ "$(blob "$now")" != "$(blob "$start")" ]; then
+            echo "another push changed $rec, so this is worked out again over it"
+            exit 3
+          fi
+          [ "$tries" -le 30 ] || refuse "Not saved, and nothing was changed: other pushes reached $branch first $tries times; run it again"
+          base=$now
+        done
+
+        # The checkout on the default branch follows where git can move it without
+        # touching what the person changed there, a file git ignores among it.
+        dir=$(git worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree / { d = substr($0, 10) } $0 == b { print d; exit }')
+        if [ -z "$dir" ] || [ ! -d "$dir" ]; then checkout="No checkout here is on $branch, so none was moved."
+        elif git -C "$dir" merge-base --is-ancestor "$commit" HEAD; then checkout="$dir holds it too."
+        elif ! git -C "$dir" merge-base --is-ancestor HEAD "$commit"; then checkout="$dir was left as it is, since its $branch has commits origin does not."
+        elif git -C "$dir" -c merge.autoStash=false merge -q --ff-only --no-overwrite-ignore "$commit" > "$work/forward" 2>&1; then checkout="$dir holds it too."
+        else checkout="$dir was left as it is, since what came in touches what is changed there; git pull brings it once that is committed or put away."; fi
+        report "$action" "$commit" "$checkout"
+      - thread-record-save
     stdin_source: $from(history).$
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
+      - {field: document, positional: true, position: 2, source: $from(document).$}
     visibility: internal
     category: word
-    description: "Write a thread's record, status/threads/<id>.yaml (srd049 R6): the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and stay as the record holds them where none does, as its session always does. A record that already holds what was read is not written."
+    description: "Save a thread's record, status/threads/<id>.yaml (srd049 R6, R8), in one commit of that file alone on origin's default branch, and push it: the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and stay as origin's record holds them where none does, as its session always does. A push another one beat is made again on what origin holds then, and where that push changed the record the run starts over. Nothing else of the person's is committed, pushed, or changed. A record that already holds what was read is not written."
     signature:
       input: builtin.Message<sdlc-manager-threads-types.HistoryInput>
       emits:
-        - {signal: RecordWritten, message: builtin.Message<sdlc-manager-threads-types.ThreadRecord>}
+        - {signal: RecordSaved, message: builtin.Message<sdlc-manager-threads-types.ThreadRecord>}
         - {signal: RecordRefused, message: builtin.Message<builtin.Text>}
+        - {signal: RecordMoved, message: builtin.Message<builtin.Text>}
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     outcomes:
-      - {exit: 0, signal: RecordWritten, parse: json}
+      - {exit: 0, signal: RecordSaved, parse: json}
       - {exit: 1, signal: RecordRefused}
+      - {exit: 3, signal: RecordMoved}
       - {default: CommandError}
     output:
-      description: The record, whether it was created, updated, or unchanged, how many lines came from each source, the commit, and what could not be read.
+      description: The record, whether it was created, updated, or unchanged, how many lines came from each source, the commit and its branch, what became of the checkout on that branch, whether this checkout changed the record itself and what waits in that copy alone, and what could not be read.
     side_effects:
-      - {kind: filesystem_write, target: status/threads, description: "Writes the record, and with commit commits it on the current branch."}
+      - {kind: filesystem_write, target: the checkout's git directory, description: 'Writes the commit and origin''s refs, and fast-forwards the checkout on the default branch where git can without touching a change of the person''s.'}
+      - {kind: external_api, target: origin, state: mutating, description: "Pushes one commit of the one record to origin's default branch."}
     reversibility:
       classification: irreversible
       requires_confirmation: false
     undo:
       strategy: noop
-      description: "The history follows the tracker; the next run writes it again, and git holds the fields before."
+      description: "The history follows the tracker, and the next run writes it again. git holds the fields before, and a person sets them back with another pass."
     errors:
-      - {signal: RecordRefused, condition: "the record does not read, or would fail its schema, as with a phase that is none", message_shape: <the reason>, state_after_failure: the record is as it was}
-      - {signal: CommandError, condition: 'sh, git, yq, jq, or jv cannot run, or git refuses the commit', message_shape: 'thread_record_write: <error>', state_after_failure: 'the record is as it was, or written and not committed'}
+      - {signal: RecordRefused, condition: "the record does not read, or would fail its schema, as with a phase that is none, or origin cannot be reached, protects its default branch, or refuses the login", message_shape: 'Not saved, and nothing was changed: <the reason>', state_after_failure: 'origin, the checkout, and its branches are as they were'}
+      - {signal: RecordMoved, condition: "another push changed the record after the run read it", message_shape: <the record>, state_after_failure: 'nothing of this run was pushed, and the run starts over'}
+      - {signal: CommandError, condition: 'sh, git, yq, jq, or jv cannot run', message_shape: 'thread_record_save: <error>', state_after_failure: 'origin holds the record as it was, or the whole commit'}

@@ -1,12 +1,48 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
 # The refresh-skills machine's words (GH-439): the declarations in
-# plugin/units' doctor.yaml and install.yaml. No tool here names an
-# sdlc-manager binary.
+# plugin/units' doctor.yaml and install.yaml, and the refusal of a checkout
+# that vendors no release (GH-449). No tool here names an sdlc-manager
+# binary.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-refresh-skills-declarations
 imports:
   - ../../units/install.yaml
   - ../../units/doctor.yaml
-tools: []
+tools:
+  - name: refresh_skills_release
+    type: exec
+    binary: jq
+    args:
+      - -c
+      - |-
+        if .from == "vendored" then {release}
+        else
+          (if .reason != "" and .vendored != "" then .reason
+           else "refresh-skills: this checkout vendors no sdlc-manager release in .sdlc-manager; run the upgrade profile to vendor the one installed on this host" end)
+          + "\n" | halt_error(1)
+        end
+    stdin_source: $from(source).$
+    visibility: internal
+    category: word
+    description: Hold the checkout to a vendored release, whose skills refresh-skills installs; the one installed on this host is the upgrade profile's to bring (GH-449).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ReleaseVendored, message: builtin.Message<builtin.Object>}
+        - {signal: NoReleaseVendored, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ReleaseVendored, parse: json}
+      - {exit: 1, signal: NoReleaseVendored}
+      - {default: CommandError}
+    output:
+      description: The release vendored, or why there is none to install the skills of.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads what doctor_facts found.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: NoReleaseVendored, condition: '.sdlc-manager holds no release', message_shape: 'refresh-skills: <why, and how to vendor one>', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'refresh_skills_release: <error>', state_after_failure: nothing was written}

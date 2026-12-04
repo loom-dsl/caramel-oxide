@@ -17,7 +17,7 @@ tools:
       - |-
         def refuse($why): ($why + "\n") | halt_error(1);
         # "-" is a field the request does not set.
-        {document: (($ARGS.positional[0] // "-") | gsub("^\\s+|\\s+$"; "") | if . == "-" then "" else . end), merged: true}
+        {document: (($ARGS.positional[0] // "-") | gsub("^\\s+|\\s+$"; "") | if . == "-" then "" else . end)}
         | if .document == "" then refuse("name the document, a theme, an initiative, or an epic, by its id or its number, such as in024") else . end
       - --args
       - --
@@ -37,7 +37,7 @@ tools:
       - {exit: 1, signal: RequestRefused}
       - {default: CommandError}
     output:
-      description: The document, to be read as origin holds it.
+      description: The document.
     side_effects:
       - {kind: none, target: command_state, description: Reads the request.}
     reversibility: {classification: reversible}
@@ -54,7 +54,7 @@ tools:
       - |
         set -eu
         # A thread's brief (srd049 R7), from thread_document's output, $1: the
-        # document through corpus-view, and the record, each at its own ref.
+        # document through corpus-view, and the record, as origin holds it.
         refuse() { printf '%s\n' "$*"; exit 1; }
         work=$(mktemp -d)
         trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
@@ -98,7 +98,8 @@ tools:
             "\($d.kind) in \($d.repository), " + (if ($t.status // "") == "agreed" then "agreed" elif ($t.status // "") == "retired" then "retired" else "not agreed yet" end) + (if $c.parent then ", under \($c.parent | tostring | sub("[?#].*$"; "") | sub("^.*/"; "") | sub("[.](md|yaml)$"; ""))" else "" end),
             (if $held == null then "No record yet: no pass has ended on this thread, so its phase, its next step, and what waits are not known."
              elif $r.phase then "phase: \($r.phase)" else "No pass has ended on this thread, so its record holds its history alone." end),
-            (if $d.ref == "" and $d.default != "" or $held != null and $d.record_ref == "" and $d.default != "" then "Read from " + (if $d.branch == "" then "this checkout" else "branch \($d.branch)" end) + ", and not merged yet." else empty end),
+            (if $d.ref == "" and $d.default != "" then "The document is read from " + (if $d.branch == "" then "this checkout" else "branch \($d.branch)" end) + ", and not merged yet." else empty end),
+            (if $d.own_record then "This checkout changed \($d.record) itself, and that copy is not shown. Below is what is saved; pass-end saves the rest." else empty end),
             (if $d.note != "" then $d.note else empty end),
             section("## Waiting on you: \($r.waiting // [] | length | count("decision"))"; [($r.waiting // []) | sort_by(.date)[] | "  \(.date)  \(.text | one)"]),
             "", "## Now",

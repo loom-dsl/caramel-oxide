@@ -192,6 +192,54 @@ tools:
         - {signal: CommandError, message: builtin.Message<builtin.Text>}
     config: {left: $from(branch).sdlc_manager_changed, op: eq, right: "true", operand_type: string, satisfied: ReleaseMerged, unsatisfied: NoReleaseMerged}
 
+  - name: merge_skills_in
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        # refresh-skills installs for the agents whose skills are in the
+        # worktree. pop copies the main checkout's there; a worktree opened
+        # another way has none, and the main checkout would keep the older
+        # release's (GH-464). A file the worktree holds is its own.
+        set -eu
+        main=$(jq -r '.main // ""')
+        here=$(git rev-parse --show-toplevel)
+        exclude=$(git rev-parse --path-format=absolute --git-path info/exclude)
+        files=
+        if [ -n "$main" ] && [ "$main" != "$here" ] && [ -f "$exclude" ]; then
+          files=$(sed -n -e '/^# skill install: /,/^# end skill install$/p' "$exclude" | grep '^/' || true)
+        fi
+        given=$(printf '%s\n' "$files" | while IFS= read -r file; do
+          [ -n "$file" ] && [ -f "$main$file" ] || continue
+          if [ -e "$here$file" ] || [ -L "$here$file" ]; then continue; fi
+          mkdir -p "$(dirname "$here$file")"
+          cp "$main$file" "$here$file"
+          printf '%s\n' "$file"
+        done)
+        printf '%s' "$given" | jq -Rsc --arg worktree "$here" '{worktree: $worktree, given: (split("\n") | map(select(. != "")))}'
+      - merge_skills_in
+    stdin_source: $from(branch).$
+    visibility: internal
+    category: word
+    description: Give the issue's worktree each installed skill file of the main checkout it lacks, the ones install's block in the clone's shared exclude lists, so refresh-skills finds the agents they serve in a worktree pop did not open (GH-464). A file the worktree holds is left as it is.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: SkillsGiven, message: builtin.Message<builtin.Object>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: SkillsGiven, parse: json}
+      - {default: CommandError}
+    output:
+      description: The worktree, and the skill files it was given.
+    side_effects:
+      - {kind: filesystem_write, target: worktree, description: Writes the skill files the worktree lacks; git ignores them.}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: 'The files are untracked copies; a re-run writes only what is missing.'}
+    errors:
+      - {signal: CommandError, condition: 'sh, git, or jq cannot start, or a file cannot be copied', message_shape: 'merge_skills_in: <error>', state_after_failure: the delivery stands; the worktree holds the files given before the failure}
+
   - name: refresh_skills
     type: builtin
     init: self_invoke

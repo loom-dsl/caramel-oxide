@@ -12,9 +12,9 @@ purpose: |-
 
   It holds the decisions waiting on the owner, oldest first, the active slice
   and the next step, the last lines of the history, the plan, and the document's
-  requirements. It is read from the document and its record alone, as
-  origin's default branch holds them, or as this branch does where it changed
-  them. The run starts in a checkout of the repository that holds the document.
+  requirements. It is read from the document and its record alone: the record as
+  origin's default branch holds it, and the document too, or as this branch does
+  where it changed it. The run starts in a checkout of the repository that holds the document.
   It writes nothing and reads no conversation.
 configuration:
   machine: plugin/agents/thread-brief/machine.yaml

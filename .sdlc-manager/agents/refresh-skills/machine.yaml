@@ -25,7 +25,9 @@ lifecycle: |-
   1. Idle → Request (Seed): doctor_request names the agents whose skills are
      installed here, and no force
   2. Request → Facts: doctor_facts finds the release .sdlc-manager holds
-  3. Facts → Render → Plan: its skills are rendered, and the ones that
+  2a. Facts → Release: refresh_skills_release refuses a checkout that vendors
+     none (GH-449)
+  3. Release → Render → Plan: its skills are rendered, and the ones that
      differ from those installed are planned
   4. Plan → Apply → Done: they are written
 external_labels:
@@ -39,6 +41,7 @@ states:
   meaning: Initial state before the request is read.
 - {name: Request, meaning: doctor_request names the agents whose skills are installed here.}
 - {name: Facts, meaning: 'doctor_facts finds the release the checkout vendors, as the doctor does.'}
+- {name: Release, meaning: 'refresh_skills_release holds the checkout to a vendored release.'}
 - {name: Render, meaning: install_skills_render renders that release's skills.}
 - {name: Plan, meaning: install_skills_plan decides which installed skills differ.}
 - {name: Apply, meaning: install_skills_apply writes them and lists them in the clone's exclude block.}
@@ -50,8 +53,8 @@ states:
 - name: NotRefreshed
   run_status: failed
   meaning: |
-    Terminal. The skills could not be rendered, read, or written, and the
-    output says why; a rerun finishes.
+    Terminal. The checkout vendors no release, or its skills could not be
+    rendered, read, or written, and the output says why; a rerun finishes.
 - name: Failed
   run_status: failed
   meaning: Terminal. An infrastructure error outside the words' refusals.
@@ -62,7 +65,9 @@ terminal_states:
 signals:
 - {name: Seed, trigger: Loop initialization.}
 - {name: InstallRequested, trigger: The agents whose skills are installed are named.}
-- {name: FactsRead, trigger: The vendored release is found.}
+- {name: FactsRead, trigger: The checkout and its release are read.}
+- {name: ReleaseVendored, trigger: .sdlc-manager holds a release.}
+- {name: NoReleaseVendored, trigger: It holds none.}
 - {name: SkillsRendered, trigger: The skills are rendered.}
 - {name: SkillsUnrendered, trigger: They could not be.}
 - {name: SkillsPlanned, trigger: The skills that differ are known.}
@@ -74,8 +79,11 @@ transitions:
 - {state: Idle, signal: Seed, next: Request, action: doctor_request, label: install_request}
 - {state: Request, signal: InstallRequested, next: Facts, action: doctor_facts, label: source}
 - {state: Request, signal: CommandError, next: Failed}
-- {state: Facts, signal: FactsRead, next: Render, action: install_skills_render, label: skills_render}
+- {state: Facts, signal: FactsRead, next: Release, action: refresh_skills_release}
 - {state: Facts, signal: CommandError, next: Failed}
+- {state: Release, signal: ReleaseVendored, next: Render, action: install_skills_render, label: skills_render}
+- {state: Release, signal: NoReleaseVendored, next: NotRefreshed}
+- {state: Release, signal: CommandError, next: Failed}
 - {state: Render, signal: SkillsRendered, next: Plan, action: install_skills_plan, label: skills_plan}
 - {state: Render, signal: SkillsUnrendered, next: NotRefreshed}
 - {state: Render, signal: CommandError, next: Failed}

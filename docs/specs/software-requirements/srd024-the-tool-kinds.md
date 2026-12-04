@@ -1,6 +1,6 @@
 ---
 id: srd024-the-tool-kinds
-title: "The kinds of tool that a word without a model uses"
+title: "The kinds of tool that a word uses"
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,9 @@ authors: petar-djukic
 
 A word of sdlc-manager without a model uses five kinds of tool: `exec`, `value_predicate`, `compose`, `self_invoke`, and `rest_client_invoke`. Loom 2.0 states what an exec tool is (R-TOOL-009), what a REST definition holds (R-REST-001), and what a child's run returns (R-RUN-004). It names no builtin, and it leaves open how an argument is built, what an output is, and which signal each failure has.
 
-This SRD states the five kinds for st020-the-run-spec: the fields each one reads, what the engine hands to the host, the output, and the signal of each outcome. srd023-the-run states the run around them. The two follow the same rule. A requirement cites the Loom 2.0 statement that holds it, or names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03 in small profiles, with a server on the same machine in GitHub's place. The fields are those that the 285 exec tools, 71 predicates, 4 composed texts, 47 children, and 26 REST operations of sdlc-manager/v0.20261203.1 use.
+A word with a model uses ten builtins more: `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done` for the conversation, and `file_read`, `file_write`, `file_edit`, and `file_find` for the model to work with files. Loom 2.0 states what a chat dialect is (R-MODEL-007) and which tools a model may choose (R-MACH-010, R-TOOL-010), and not the words that the model gets.
+
+This SRD states the five kinds for st020-the-run-spec in R1 to R5 and the ten builtins for st032-the-model-step-spec in R7 to R10: the fields each one reads, what the engine hands to the host, the output, and the signal of each outcome. srd023-the-run states the run around them. The two follow the same rule. A requirement cites the Loom 2.0 statement that holds it, or names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03 in small profiles, with a server on the same machine in GitHub's place. The fields are those that the 285 exec tools, 71 predicates, 4 composed texts, 47 children, and 26 REST operations of sdlc-manager/v0.20261203.1 use.
 
 The program that an exec tool runs is outside every check (R-TOOL-009). So is what a server answers.
 
@@ -240,16 +242,118 @@ No model-free word declares `retry`, so a request is sent once. `side_effects`, 
 
 mesh-intelligence/loom-specification#83 lists these behaviours with those of srd023-the-run R8.1: the order of the arguments, the optional entry and the empty text, and the texts of a failed input (R1.2 to R1.5); the output of an exec tool, and the program that a signal ended (R1.6, R1.7); `git_repo` (R1.8); the two ends of a time limit (R1.10); all of `value_predicate`, `compose`, and the part of `self_invoke` that R-RUN-004 leaves open (R2, R3, R4); and of a REST client the path's and the body's form, the redirects, the policy's texts, the output, the stages, and the limits (R5.2 to R5.11). It also proposes that Loom states the refusal of `.` and `..` in a path's value (R5.2).
 
+The runs for st032-the-model-step-spec add the messages of a request, the text of the system message and the manifest, and what `output_cap` cuts (R7.2 to R7.4); the failures of a provider (R7.5 to R7.7); how a call is found in a reply, and the words of each refusal (R8.2 to R8.6); the outputs of the four small builtins (R9); and the file tools (R10).
+
 <!-- req: R6.2 -->
 ### R6.2
 
 Where a text of agent-kernel names its own language or its own requirement, as R1.3 and R1.7 do, the issue proposes a text without it. caramel-oxide keeps agent-kernel's until the switch, because a word prints these texts and the comparison is over what a word prints.
 
+<!-- req: R7 -->
+## R7 - invoke_llm
+
+<!-- req: R7.1 -->
+### R7.1
+
+`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, and `num_ctx`. The first six have to be there, and `temperature` is 0 and `seed` 42 where they are not. `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
+
+<!-- req: R7.2 -->
+### R7.2
+
+`dialect` is an llm-configuration (R-MODEL-007), and a path under `/opt/<name>` names a file of the library that the profile's `libraries` bind to the name. The request is a POST to `provider_url`, without slashes at its end, followed by `path`. The body is `body`, in which `{{ params.<name> }}` is the value of `model`, `messages`, `temperature`, `seed`, or `num_ctx`, with its type. An entry whose parameter has no value is left out, and `num_ctx` has none when it is absent or not above 0. The body is JSON as srd023-the-run R3.7 writes it, with `Content-Type: application/json`. `auth` with another `type` than `none` refuses the profile. (agent-kernel v0.20261203.0: `{"messages":[...],"model":"m1","options":{"seed":42,"temperature":0},"stream":false}` for the dialect of Ollama; `http://host/base/` gave `/base/api/chat`.)
+
+<!-- req: R7.3 -->
+### R7.3
+
+`messages` is a list of objects with `content` and `role`. The first one has the role `system` and is not a part of the conversation. It is made for each request from the step's own `config`. Then comes the conversation, at whose end stands now the output of the step that ended last, with the role `user`. When the tool of that step has an `output_cap` above 0 and the output has more lines, it has the first `output_cap` lines, an empty line, and `... <n> lines omitted`. When the reply is there, its text follows with the role `assistant`, also when it is empty. A call that fails leaves the conversation with the user's message at its end. (agent-kernel v0.20261203.0: six lines under a cap of 5 gave `5\n\n... 1 lines omitted`; an output of 3,000,000 bytes without a cap was sent whole; a second call after a failed one sent two messages of the user.)
+
+<!-- req: R7.4 -->
+### R7.4
+
+The system message starts with `system_prompt` as it is written. After it comes this text, in which `\n` is a newline: `\n\n\n\n## Available Tools\n\nIMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] tags. Call one tool at a time. Do not include any other text. The format is:\n\n[tool_call]\n{"tool": "<tool_name>", "parameters": {<parameters>}}\n[/tool_call]\n\nWhen you have completed the task, call the done tool:\n\n[tool_call]\n{"tool": "done", "parameters": {"summary": "<brief summary of what you did>"}}\n[/tool_call]\n\nThe available tools and their parameter schemas are listed below.`. It is the text of the `response_profile` with the name `qwen`, and another one refuses the profile.
+
+Then comes the manifest, one part for each tool that the model may choose in `manifest_state` (srd023-the-run R9.3), sorted by name. `done` is not among them. A part is ``\n\n### <name>\n<description>\n\n```json\n<schema>\n``` ``, without a newline at the end. The description is the tool's as it is written. The schema is that of the body of the tool's input, as JSON with the types that it names put in, the fields sorted by name, each level two spaces further in, an empty list and an empty object on one line, and the characters of srd023-the-run R3.7 escaped. An input that carries nothing has `{"properties": {}, "type": "object"}`. (agent-kernel v0.20261203.0: as shown, for the tools of agent-core and for small ones; it has profiles for other models as well, which no word names.)
+
+<!-- req: R7.5 -->
+### R7.5
+
+A reply with the status 200 has its text at `response.text` and its tokens at `response.input_tokens` and `response.output_tokens`. A text that is not there, or that is no text, is the empty one. A token count that is not there is 0, and a fraction is cut off. A reply that is compressed with gzip is read. (agent-kernel v0.20261203.0: as shown, for `{"message": {}}`, a `content` of 5, and 7.9 tokens.)
+
+<!-- req: R7.6 -->
+### R7.6
+
+A failed call ends the step with `CommandError` and is not made again. Its text begins with the dialect's `provider_name`, here `<name>`. Without a connection, without a reply in `max_time`, and when the connection breaks before one, it is `<name> chat request failed: Post "<URL>": ` and the reason, which is the host's own text and is not compared. For a status other than 200 it is `<name> <path> returned status <n> (<signal>): <body>`, with the signal that `failures` gives the status or `unmapped`, and of the body at most 4096 bytes, without white space at its ends. For a body that is no JSON it is `decode <name> response: ` and the fault as in R8.3. For a token count that is no number it is `<name> usage at <path> is <kind>, not a number`, with the kinds of R1.3. For a body longer than 1,048,576 bytes, and for one that breaks off, it is `read <name> chat response: exceeds 1048576 bytes or failed`. (agent-kernel v0.20261203.0: as shown, for 401, 403, 429, 500, 503, 404, 400, 201, and 204; `Retry-After` changed nothing.)
+
+<!-- req: R7.7 -->
+### R7.7
+
+A redirect is followed, at most ten requests in all. 301, 302, and 303 make the second request a GET without a body, and 307 and 308 send the same one again. A proxy is used as R5.6 says. No network policy holds this request: the profile itself names the provider. (agent-kernel v0.20261203.0: as shown for 302 and 307 to another port, and `HTTP_PROXY` got a request for a host that is not the machine.)
+
+<!-- req: R8 -->
+## R8 - parse_response
+
+<!-- req: R8.1 -->
+### R8.1
+
+`parse_response` reads the reply that arrived as one call of a tool. `config` holds `manifest_state` alone. (agent-kernel v0.20261203.0 also takes `response_profile` there, which no word has.) A call ends the step with `ToolDone` and `{"tool":<name>,"parameters":<arguments>}`, in that order and without white space. Arguments that stood under `parameters` keep their order and the spelling of their numbers, with the characters of srd023-the-run R3.7 escaped. Anything else ends it with `ParseFailed` and the reason. (agent-kernel v0.20261203.0: `{"tool":"echo_it","parameters":{"text":"a","z":1,"n":2.0,"b":"\\u003c\\u0026é"}}`.)
+
+<!-- req: R8.2 -->
+### R8.2
+
+The JSON text of a reply is found in four steps. First, each `<think>` with all up to the next `</think>` is taken out, wherever it stands, and after that each `<thinking>` up to the next `</thinking>`. One that is not closed takes all that follows it along. Second, when the rest holds `[tool_call]` with a `[/tool_call]` after it, the text is what stands between the first of them and the next end. Third, when there is no such pair and the rest holds a `{`, the text goes from the first one to the last `}`, or to the end when no `}` follows. `[tool_call]` or a code fence may stand before it. Fourth, without a `{`, it is the whole rest.
+
+White space at its ends is left out, and a newline, a carriage return, or a tab inside a string counts as `\n`, `\r`, or `\t`. So a call in a code fence, between `<tool_call>` tags, in an array, or with words around it is read, and two calls without tags are not. (agent-kernel v0.20261203.0: as shown, on some 90 replies.)
+
+<!-- req: R8.3 -->
+### R8.3
+
+A text that is no JSON is refused with `malformed JSON: ` and its first fault. The faults are `unexpected end of JSON input`, ``invalid escape sequence `<what>` in string``, and `invalid character '<c>' ` with the place: `looking for beginning of value`, `looking for beginning of object key string`, `after object key`, `after object key:value pair`, `after array element`, `after top-level value`, `in string`, or `in literal <word> (expecting '<c>')`. JSON that is no object is refused with `malformed JSON: json: cannot unmarshal <kind> into Go value of type llm.responseEnvelope`, where the kind is `array`, `string`, `number`, or `bool`, and a `tool` that is no text with `malformed JSON: json: cannot unmarshal <kind> into Go struct field responseEnvelope.tool of type string`, where it can be `object` too. `null` is as an empty object.
+
+These words reach the model, so they are kept as they are while the engines are compared. (agent-kernel v0.20261203.0: `not json` gave `invalid character 'o' in literal null (expecting 'u')`, an empty reply `unexpected end of JSON input`, and a byte 1 in a string `invalid character '\x01' in string`.)
+
+<!-- req: R8.4 -->
+### R8.4
+
+The object has `tool` and `parameters`. Both names count in any case of their letters, and of a name that stands twice the last one counts. Without `parameters` the arguments are the object's other fields, sorted by name, and fields beside `parameters` are ignored. A `tool` that is missing, null, or empty is refused with `missing required field "tool"`. (agent-kernel v0.20261203.0: `{"tool":"echo_it","text":"b","name":"z"}` gave the arguments `{"name":"z","text":"b"}`, and `{"tool":"echo_it","arguments":{"text":"a"}}` lacked `text`.)
+
+<!-- req: R8.5 -->
+### R8.5
+
+`done` ends the step with `TaskCompleted`, whether the profile selects it or not. The output is the argument `summary` when that is a text that is not empty, and else the arguments as JSON, `{}` without any. (agent-kernel v0.20261203.0: `{"summary":5}` for a number and `"fin"` for parameters that are a text.)
+
+<!-- req: R8.6 -->
+### R8.6
+
+A name that is no external tool of the profile is refused with `unknown tool "<name>"; available tools: [<names>]`, with the names of R7.4 and `, ` between them. An external tool that the model may not choose in `manifest_state` is refused with `tool "<name>" is not available in state "<state>"; available tools: [<names>]` (R-MACH-010). Arguments that lack a field which the tool's input type requires, or that are no object, are refused with `tool "<name>" missing required parameters: [<names>]`, with the names sorted and `, ` between them. Arguments of a tool that requires nothing pass here and are held to their type by `$tool` (srd023-the-run R9.4). (agent-kernel v0.20261203.0: as shown, with two states that each have a `$tool`; an internal tool was unknown.)
+
+<!-- req: R9 -->
+## R9 - report_parse_error, reset_history, nudge_reread, and done
+
+<!-- req: R9.1 -->
+### R9.1
+
+`report_parse_error` ends with `ToolDone` and `config.feedback_template`, in which each `{{error}}` is the output that arrived. An empty template refuses the profile. srd023-the-run R9.5 says when it ends with `BudgetExhausted` or `CommandError`. (agent-kernel v0.20261203.0: `{{ error }}` was left.)
+
+<!-- req: R9.2 -->
+### R9.2
+
+`reset_history` empties the conversation and ends with `ToolDone` and the output `Begin.`, which the next request then has as the only message after the system's. (agent-kernel v0.20261203.0: as shown.)
+
+<!-- req: R9.3 -->
+### R9.3
+
+`nudge_reread` ends with `ToolDone` and the output that arrived, an empty line, and `config.nudge_text`. (agent-kernel v0.20261203.0: as shown, after an `edit`.)
+
+<!-- req: R9.4 -->
+### R9.4
+
+`done` as the action of a transition ends with `TaskCompleted` and the output `task completed`. No word runs it. The model calls it, and `parse_response` answers that call (R8.5). (agent-kernel v0.20261203.0: as shown.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
 - `read_resource`, `load_corpus`, and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
-- The builtins of the words with a model.
+- The other builtins of agent-core, the native tool calls and the other dialects of its providers, and the response profiles beside `qwen`. No word uses them.
 - REST servers (R-REST-002), and `auth` of another type than `bearer`.
 - Undo, receipts, and compensation, which no model-free word runs.
 
@@ -389,6 +493,44 @@ An issue in mesh-intelligence/loom-specification holds the list of R6.
 #### Tests
 
 - owner review (R6.1, R6.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC6 -->
+### AC6
+
+A run asks a model with the request that R7 states, and reads its reply as R7 and R8 say.
+
+<!-- field: traces -->
+#### Traces
+
+- [R7.1](#r71)
+- [R7.2](#r72)
+- [R7.3](#r73)
+- [R7.4](#r74)
+- [R7.5](#r75)
+- [R7.6](#r76)
+- [R7.7](#r77)
+- [R8.1](#r81)
+- [R8.2](#r82)
+- [R8.3](#r83)
+- [R8.4](#r84)
+- [R8.5](#r85)
+- [R8.6](#r86)
+- [R9.1](#r91)
+- [R9.2](#r92)
+- [R9.3](#r93)
+- [R9.4](#r94)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of the request of each turn, of the manifest for each form of an input type, and of the cap (R7.1 to R7.4)
+- core tests of each reply and of each refusal, with the replies that agent-kernel was given (R7.5, R7.6, R8.1 to R8.6, R9.1 to R9.4)
+- host tests against a local server for the limits, the redirects, the proxy, and each way that a provider does not answer (R7.6, R7.7)
 
 <!-- field: applicability -->
 #### Applicability

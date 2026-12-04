@@ -72,7 +72,9 @@ expression: played.record
 {"type":"step","tool":"close_delivered","label":"closed","signal":"ToolDone"}
 {"type":"transition","state":"Close","signal":"ToolDone","tool":"merge_skills_wanted","label":null,"next":"SkillsWanted"}
 {"type":"step","tool":"merge_skills_wanted","label":null,"signal":"ReleaseMerged"}
-{"type":"transition","state":"SkillsWanted","signal":"ReleaseMerged","tool":"refresh_skills","label":"skills","next":"RefreshSkills"}
+{"type":"transition","state":"SkillsWanted","signal":"ReleaseMerged","tool":"merge_skills_in","label":null,"next":"SkillsIn"}
+{"type":"step","tool":"merge_skills_in","label":null,"signal":"SkillsGiven"}
+{"type":"transition","state":"SkillsIn","signal":"SkillsGiven","tool":"refresh_skills","label":"skills","next":"RefreshSkills"}
 {"type":"step","tool":"refresh_skills","label":"skills","signal":"ToolDone"}
 {"type":"transition","state":"RefreshSkills","signal":"ToolDone","tool":"merge_skills_back","label":"refreshed","next":"Skills"}
 {"type":"step","tool":"merge_skills_back","label":"refreshed","signal":"SkillsRefreshed"}
@@ -85,4 +87,4 @@ expression: played.record
 {"type":"transition","state":"Cleanup","signal":"ToolDone","tool":"merge_report","label":"report","next":"Report"}
 {"type":"step","tool":"merge_report","label":"report","signal":"Reported"}
 {"type":"transition","state":"Report","signal":"Reported","tool":null,"label":null,"next":"Done"}
-{"type":"end","state":"Done","status":"succeeded","iterations":41}
+{"type":"end","state":"Done","status":"succeeded","iterations":42}

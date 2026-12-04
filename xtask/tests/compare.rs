@@ -11,11 +11,13 @@
 #![deny(unsafe_code)]
 
 use std::fs::{self, File};
-use std::io::Read;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -43,34 +45,22 @@ struct Station {
 }
 
 impl Station {
-    fn new(name: &str, engine: &str) -> Self {
-        Self::with_model(name, engine, "caramel-oxide", engine)
-    }
-
-    /// The station of a second run, where `first`, which is the program of that
-    /// name, runs the word `design`.
-    fn with_model(name: &str, script: &str, first_name: &str, first: &str) -> Self {
+    fn new(name: &str, script: &str) -> Self {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         // Best effort: a leftover of an earlier run may not be there.
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("bin")).expect("make bin");
         fs::create_dir_all(root.join("runs")).expect("make runs");
-        let engine = |file: &str, name: &str, script: &str| {
-            let program = root.join(file);
-            fs::write(&program, format!("#!/bin/sh\n{script}")).expect("write the engine");
-            fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
-            let dialect = match name {
-                "agent-kernel" => "AgentKernel",
-                _ => "CaramelOxide",
-            };
-            json!({"program": program, "version": format!("{name} 0"), "dialect": dialect})
-        };
-        let engines = json!({
-            "engine": engine("engine", "caramel-oxide", script),
-            "first": engine("first", first_name, first),
-            "with_model": ["design"],
+        let program = root.join("engine");
+        fs::write(&program, format!("#!/bin/sh\n{script}")).expect("write the engine");
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
+        let engine = json!({
+            "program": program,
+            "version": "caramel-oxide 0",
+            "dialect": "CaramelOxide",
+            "takes_model_flag": true,
         });
-        fs::write(root.join("engines.json"), engines.to_string()).expect("name the engines");
+        fs::write(root.join("engine.json"), engine.to_string()).expect("name the engine");
         // As the command places it, whose source says why.
         let (xtask, place) = (env!("CARGO_BIN_EXE_xtask"), root.join("bin/agent-kernel"));
         if cfg!(target_os = "macos") {
@@ -124,6 +114,15 @@ fn send(signal: i32, process: u32) {
         .status()
         .expect("kill runs");
     assert!(status.success(), "the process {process} is there");
+}
+
+fn is_there(process: &str) -> bool {
+    Command::new("/bin/kill")
+        .args(["-0", process])
+        .stderr(Stdio::null())
+        .status()
+        .expect("kill runs")
+        .success()
 }
 
 fn ended(mut child: Child) -> std::process::ExitStatus {
@@ -228,64 +227,277 @@ fn compare_records_a_child_that_no_flag_of_the_run_names() {
     assert_eq!([profile("000000"), profile("000001")], ["first", "last"]);
 }
 
-/// A word with a model, which starts the model-free word of its own copy of the
-/// release twice, from a script and as the engine starts a child, and then ends.
-const DESIGN: &str = r#"
-    child=agent-kernel
-    for argument; do
-        case $before in
-            --profile) agents=${argument%/design/profile.yaml} ;;
-            --child-agent-binary) child=$argument ;;
-        esac
-        before=$argument
+/// The engine of a word with a model: it reads the address of its provider in the
+/// binding beside its profile, asks once for each line of its standard input, and
+/// ends with the status that curl has when one fails.
+const ASKS: &str = r#"
+    flags=$*
+    profile=$2
+    url=$(sed -n 's/.*provider_url: \([^ ]*\).*/\1/p' "${profile%/*}/llm/default.yaml")
+    while read -r body; do
+        curl --silent --show-error --noproxy '*' "$url/api/chat" --data "$body" || exit
     done
-    agent-kernel --profile "$agents/close/profile.yaml" --directory by-a-script
-    "$child" --profile "$agents/close/profile.yaml" --directory as-a-child
+    echo "$flags" >&2
 "#;
 
-#[test]
-fn compare_runs_a_word_with_a_model_on_the_first_engine_and_what_it_starts_on_the_second() {
-    for first in ["agent-kernel", "caramel-oxide"] {
-        // The suite names the program of a child for some runs.
-        for named in [false, true] {
-            for agents in ["agents", "/work/second/TestA/tmp/TestA1/001/plugin/agents"] {
-                let station = Station::with_model("with-a-model", RUNS, first, DESIGN);
-                let bin = station.root.join("bin");
-                let mut command = station.wrapper();
-                command
-                    .arg("--profile")
-                    .arg(format!("{agents}/design/profile.yaml"))
-                    .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
-                if named {
-                    command
-                        .arg("--child-agent-binary")
-                        .arg(bin.join("agent-kernel"));
-                }
-                let output = command.output().expect("the wrapper runs");
-                let case = format!("{first}, {named}, {agents}");
-                assert!(output.status.success(), "{case}: {output:?}");
+/// A model that answers each request with `answer`, once it has told of it.
+struct Model {
+    address: String,
+    asked: mpsc::Receiver<String>,
+}
 
-                let on = |run| {
-                    let started = station.json(run, "started.json");
-                    let profile = started["arguments"][1].as_str().map(str::to_owned);
-                    let program = started["engine"]["program"].as_str().map(str::to_owned);
-                    (profile.expect("a profile"), program.expect("a program"))
-                };
-                let want = |word: &str, engine: &str| {
-                    let program = station.root.join(engine);
-                    let profile = format!("{agents}/{word}/profile.yaml");
-                    (profile, program.to_string_lossy().into_owned())
-                };
-                assert_eq!(on("000000"), want("design", "first"), "{case}");
-                assert_eq!(on("000001"), want("close", "engine"), "{case}");
-                assert_eq!(on("000002"), want("close", "engine"), "{case}");
-                // The second engine's script wrote them.
-                for run in ["000001", "000002"] {
-                    assert_eq!(station.file(run, "stdout"), "the report\n", "{case}");
+impl Model {
+    fn new(answer: impl Fn(TcpStream) + Send + 'static) -> Self {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a port");
+        let address = listener.local_addr().expect("its address").to_string();
+        let (tell, asked) = mpsc::channel();
+        thread::spawn(move || {
+            for connection in listener.incoming() {
+                let mut connection = connection.expect("a connection");
+                let mut request = String::new();
+                let mut chunk = [0; 1024];
+                while !request.ends_with('}') {
+                    let length = connection.read(&mut chunk).expect("read the request");
+                    if length == 0 {
+                        break;
+                    }
+                    request.push_str(&String::from_utf8_lossy(&chunk[..length]));
+                }
+                // The test can be over.
+                if tell.send(request).is_ok() {
+                    answer(connection);
                 }
             }
+        });
+        Self { address, asked }
+    }
+
+    /// One that answers each request with the same.
+    fn answering() -> Self {
+        Self::new(|mut connection| {
+            let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nyes\n";
+            connection.write_all(answer).expect("answer");
+        })
+    }
+
+    fn was_asked(&self) -> String {
+        let asked = self.asked.recv_timeout(HANGS_AFTER);
+        asked.expect("the model is asked")
+    }
+}
+
+/// A word with a model at `provider`, in a directory, and its binding.
+struct Design {
+    profile: PathBuf,
+    binding: PathBuf,
+}
+
+impl Design {
+    fn new(directory: &Path, provider: &str) -> Self {
+        let agent = directory.join("agents/design");
+        // Best effort: a leftover of an earlier run may not be there.
+        let _ = fs::remove_dir_all(&agent);
+        fs::create_dir_all(agent.join("llm")).expect("make the directory");
+        let files = [
+            (
+                "profile.yaml",
+                "kind: agent-profile\nschema_version: 1\nname: design\nmachine: machine.yaml\n\
+                 tools: [tools.yaml]\ntool_declarations: [llm/default.yaml]\n"
+                    .to_owned(),
+            ),
+            (
+                "tools.yaml",
+                "kind: tool-selection\nschema_version: 1\ntools: [ask]\n".to_owned(),
+            ),
+            (
+                "llm/default.yaml",
+                format!(
+                    "kind: tool-declaration\nschema_version: 1\nunit: u\ntools:\n  - name: ask\n    \
+                     type: builtin\n    init: invoke_llm\n    config:\n      \
+                     provider_url: http://{provider} # the stand-in\n"
+                ),
+            ),
+        ];
+        for (file, text) in files {
+            fs::write(agent.join(file), text).expect("write the file");
+        }
+        Self {
+            profile: agent.join("profile.yaml"),
+            binding: agent.join("llm/default.yaml"),
         }
     }
+
+    /// What the binding is: its mode, its time, and its text.
+    fn state(&self) -> (u32, i64, i64, String) {
+        let data = fs::metadata(&self.binding).expect("the binding is there");
+        let text = fs::read_to_string(&self.binding).expect("read the binding");
+        (data.mode(), data.mtime(), data.mtime_nsec(), text)
+    }
+
+    /// Starts the engine of the station, which asks with each line of `bodies`.
+    fn start(&self, station: &Station, bodies: &str) -> Child {
+        let input = station.root.join("input");
+        fs::write(&input, bodies).expect("write the input");
+        let mut command = station.wrapper();
+        command
+            .arg("--profile")
+            .arg(&self.profile)
+            .stdin(File::open(&input).expect("open the input"))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command.spawn().expect("the wrapper starts")
+    }
+
+    fn run(&self, station: &Station, bodies: &str) -> Output {
+        let child = self.start(station, bodies);
+        child.wait_with_output().expect("the wrapper ends")
+    }
+}
+
+#[test]
+fn compare_keeps_what_a_run_sends_to_its_model() {
+    let station = Station::new("asks", ASKS);
+    let model = Model::answering();
+    let design = Design::new(&station.root.join("tmp/TestA1/001"), &model.address);
+    let before = design.state();
+    let output = design.run(
+        &station,
+        "{\"turn\": 1}\n{\"turn\": 2, \"a\": \"\\u003c\"}\n",
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"yes\nyes\n");
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains(" --allow-model "), "{said}");
+
+    for (number, body) in ["{\"turn\": 1}", "{\"turn\": 2, \"a\": \"\\u003c\"}"]
+        .into_iter()
+        .enumerate()
+    {
+        assert!(model.was_asked().ends_with(body), "{body}");
+        assert_eq!(
+            station.file("000000", &format!("sent/{number:06}")),
+            format!("POST /api/chat\n{body}")
+        );
+    }
+    assert!(!station.root.join("runs/000000/sent/000002").exists());
+    assert_eq!(design.state(), before, "the binding is put back");
+}
+
+#[test]
+fn compare_lets_the_engine_see_that_no_model_is_there() {
+    /// curl's status for a connection that was refused.
+    const REFUSED: i32 = 7;
+    let station = Station::new("refuses", ASKS);
+    let gone = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .and_then(|listener| listener.local_addr())
+        .expect("a port that was free");
+    let design = Design::new(&station.root.join("tmp"), &gone.to_string());
+    let before = design.state();
+    let output = design.run(&station, "{}\n");
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert_eq!(design.state(), before);
+    for nothing in ["sent", "not-kept"] {
+        let path = station.root.join("runs/000000").join(nothing);
+        assert!(!path.exists(), "{}", path.display());
+    }
+}
+
+#[test]
+fn compare_lets_the_engine_see_that_its_model_broke_off() {
+    /// curl's status for an answer that is empty.
+    const EMPTY: i32 = 52;
+    let station = Station::new("breaks-off", ASKS);
+    let model = Model::new(drop);
+    let design = Design::new(&station.root.join("tmp"), &model.address);
+    let output = design.run(&station, "{}\n");
+    assert_eq!(output.status.code(), Some(EMPTY), "{output:?}");
+    assert_eq!(station.file("000000", "sent/000000"), "POST /api/chat\n{}");
+}
+
+#[test]
+fn compare_changes_no_binding_but_a_tests_own() {
+    let station = Station::new("elsewhere", ASKS);
+    let model = Model::answering();
+    let release = Path::new(env!("CARGO_TARGET_TMPDIR")).join("elsewhere-release");
+    let repository = station.root.join("tmp/program");
+    fs::create_dir_all(repository.join(".git")).expect("make a repository");
+    for (run, directory, why) in [
+        ("000000", &release, "is no file of the test's own"),
+        ("000001", &repository, "lies in the repository"),
+    ] {
+        let design = Design::new(directory, &model.address);
+        let before = design.state();
+        let output = design.run(&station, "{\"a\": 1}\n");
+        assert!(output.status.success(), "{output:?}");
+        // It went there, and past the record.
+        let asked = model.was_asked();
+        assert!(asked.contains(&model.address), "{asked}");
+        assert!(!station.root.join("runs").join(run).join("sent").exists());
+        let reason = station.file(run, "not-kept");
+        assert!(reason.contains(why), "{reason}");
+        assert_eq!(design.state(), before);
+    }
+}
+
+#[test]
+fn compare_puts_the_binding_back_after_a_signal() {
+    // The engine itself has the connection, as a real one does.
+    let engine = format!(
+        "echo $$ > \"${{0%/*}}/engine.pid\"\n{}",
+        ASKS.replace("curl", "exec curl")
+    );
+    // The last one ends the wrapper, and the engine has to end with it.
+    for (signal, name) in [(SIGTERM, "told"), (SIGKILL, "killed-asking")] {
+        let station = Station::new(name, &engine);
+        // It holds the connection and answers nothing.
+        let (hold, _held) = mpsc::channel();
+        let model = Model::new(move |connection| {
+            hold.send(connection).expect("the test holds it");
+        });
+        let design = Design::new(&station.root.join("tmp"), &model.address);
+        let before = design.state();
+        let child = design.start(&station, "{\"a\": 1}\n");
+        let engine = station.wait_for("engine.pid");
+        model.was_asked();
+        assert_ne!(design.state(), before, "the binding names the relay");
+        send(signal, child.id());
+        assert_eq!(ended(child).signal(), Some(signal));
+        if signal == SIGKILL {
+            until("the engine ends with its wrapper", || {
+                (!is_there(&engine)).then_some(())
+            });
+            until("the binding is put back", || {
+                (design.state() == before).then_some(())
+            });
+        }
+        assert_eq!(design.state(), before, "the binding is put back");
+        assert_eq!(
+            station.file("000000", "sent/000000"),
+            "POST /api/chat\n{\"a\": 1}"
+        );
+    }
+}
+
+#[test]
+fn compare_waits_for_a_model_that_answers_late() {
+    let station = Station::new("late", ASKS);
+    let (hold, connections) = mpsc::channel();
+    let model = Model::new(move |connection| hold.send(connection).expect("the test holds it"));
+    let design = Design::new(&station.root.join("tmp"), &model.address);
+    let mut child = design.start(&station, "{}\n");
+    let mut connection: TcpStream = connections.recv_timeout(HANGS_AFTER).expect("a connection");
+    // A part of the answer comes through before the rest of it.
+    connection
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nno")
+        .expect("begin to answer");
+    connection.set_nonblocking(true).expect("look only");
+    let error = connection.read(&mut [0; 8]).expect_err("nobody gave up");
+    assert_eq!(error.kind(), ErrorKind::WouldBlock);
+    assert!(child.try_wait().expect("look").is_none());
+    connection.write_all(b"w\n").expect("answer");
+    let output = child.wait_with_output().expect("the wrapper ends");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"now\n");
 }
 
 #[test]
@@ -341,12 +553,7 @@ fn compare_ends_the_engine_when_the_wrapper_is_killed_and_leaves_the_record() {
     send(SIGKILL, child.id());
     assert_eq!(ended(child).signal(), Some(SIGKILL));
     until("the engine ends with its wrapper", || {
-        let there = Command::new("/bin/kill")
-            .args(["-0", &engine])
-            .stderr(Stdio::null())
-            .status()
-            .expect("kill runs");
-        (!there.success()).then_some(())
+        (!is_there(&engine)).then_some(())
     });
     assert!(station.file("000000", "transitions").contains("\"Seed\""));
     assert!(

@@ -6,20 +6,24 @@
 //! tests/compare.rs, which runs it.
 
 use std::fs;
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, TcpListener};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
-use super::engine::{Engine, Engines, Transition};
+use super::engine::{Engine, Transition};
 use super::engines;
 use super::pairing::{self, Comparable, Compared, Subject};
-use super::record::{Exit, Recording, Run, Started};
+use super::record::{Exit, Recording, Request, Run, Started};
 use super::suite::Outcome;
 use super::table::{self, Table, Tested, Verdict};
 use super::taken_out::Circumstances;
-use super::words::Words;
+use super::wrapper::{Listening, Station};
 
 const TEST_DIRECTORY: &str = "/work/first/TestClose";
 
@@ -83,15 +87,13 @@ fn run(request: &str) -> Run {
             "final machine state: Done".to_owned(),
         ],
         exit: Some(Exit::Status(0)),
+        sent: Ok(Vec::new()),
     }
 }
 
 /// `close`, and `design`, which has a model.
-fn words() -> Words {
-    Words {
-        all: vec!["close".to_owned(), "design".to_owned()],
-        with_model: vec!["design".to_owned()],
-    }
+fn words() -> Vec<String> {
+    vec!["close".to_owned(), "design".to_owned()]
 }
 
 fn comparable(run: Run) -> Comparable {
@@ -164,6 +166,229 @@ fn each_kind_of_difference_is_found_and_named() {
     ];
     for (found, want) in cases {
         assert_eq!(found, [Some(want.to_owned())]);
+    }
+}
+
+/// Requests to a model with these bodies.
+fn sent(bodies: &[&str]) -> Vec<Request> {
+    let request = |body: &&str| Request {
+        target: "POST /api/chat".to_owned(),
+        body: (*body).to_owned(),
+    };
+    bodies.iter().map(request).collect()
+}
+
+#[test]
+fn what_a_run_sends_to_its_model_is_compared() {
+    let said = |text: &str| format!("{{\"messages\":[{{\"content\":\"{text}\"}}],\"n\":1.0}}");
+    let begins = said("begin");
+    let in_a_test = |test: &str| said(&format!("in /work/first/TestClose/tmp/TestClose{test}/001"));
+    let changed = |one, other| {
+        let runs = [one, other].map(|sent| Run { sent, ..run("{}") });
+        let [one, other] = runs;
+        let found = differences(vec![one], vec![other]);
+        found.into_iter().next().expect("one pair")
+    };
+    let wrong_place = Ok(vec![Request {
+        target: "POST /api/generate".to_owned(),
+        body: begins.clone(),
+    }]);
+    let not_kept = |why: &str| Err(why.to_owned());
+    let cases = [
+        (
+            Ok(sent(&[&begins, &in_a_test("7")])),
+            Ok(sent(&[&begins, &in_a_test("8")])),
+            None,
+        ),
+        (
+            Ok(sent(&[&begins, &said("one")])),
+            Ok(sent(&[&begins, &said("two")])),
+            Some("request 2: messages.0.content: `\"one\"` on one, `\"two\"` on two"),
+        ),
+        // The same value, as another number and as another text.
+        (
+            Ok(sent(&[&begins])),
+            Ok(sent(&[&begins.replace("1.0", "1")])),
+            Some("request 1: n: `1.0` on one, `1` on two"),
+        ),
+        (
+            Ok(sent(&[&said("\\u003c")])),
+            Ok(sent(&[&said("<")])),
+            Some("request 1: messages.0.content: `\"\\u003c\"` on one, `\"<\"` on two"),
+        ),
+        (
+            Ok(sent(&[&begins])),
+            Ok(sent(&[&begins, &said("one")])),
+            Some("the requests to the model: `1 of them` on one, `2 of them` on two"),
+        ),
+        (
+            Ok(sent(&[&begins])),
+            wrong_place,
+            Some("request 1: `POST /api/chat` on one, `POST /api/generate` on two"),
+        ),
+        (
+            Ok(sent(&[])),
+            not_kept("it is gone"),
+            Some("the requests to the model: `kept` on one, `not kept, as it is gone` on two"),
+        ),
+        (
+            not_kept("/work/first/TestClose/x is no file"),
+            not_kept("/work/first/TestClose/x is no file"),
+            Some("the requests to the model: kept on neither engine, as <test>/x is no file"),
+        ),
+    ];
+    for (one, other, want) in cases {
+        assert_eq!(changed(one, other).as_deref(), want);
+    }
+}
+
+#[test]
+fn what_a_run_sends_is_told_after_all_else() {
+    let mut other = run("{}");
+    other.sent = Ok(sent(&["{}"]));
+    other.exit = Some(Exit::Status(2));
+    let found = differences(vec![run("{}")], vec![other]);
+    let want = "the exit: `status 0` on one, `status 2` on two";
+    assert_eq!(found, [Some(want.to_owned())]);
+}
+
+/// The files of `design` with a model at `provider`, under `directory`.
+fn write_design(directory: &Path, provider: &str) -> PathBuf {
+    let agent = directory.join("plugin/agents/design");
+    fs::create_dir_all(agent.join("llm")).expect("make the directory");
+    let header = |kind: &str| format!("kind: {kind}\nschema_version: 1\n");
+    for (file, text) in [
+        (
+            "profile.yaml",
+            header("agent-profile")
+                + "name: design\nmachine: machine.yaml\ntools: [tools.yaml]\n\
+                   tool_declarations: [llm/default.yaml]\n",
+        ),
+        ("tools.yaml", header("tool-selection") + "tools: [ask]\n"),
+        (
+            "llm/default.yaml",
+            header("tool-declaration")
+                + "unit: u\ntools:\n  - name: ask\n    type: builtin\n    init: invoke_llm\n    \
+                   config:\n      provider_url: "
+                + provider
+                + "\n",
+        ),
+    ] {
+        fs::write(agent.join(file), text).expect("write the file");
+    }
+    agent.join("profile.yaml")
+}
+
+/// Runs `script`, an engine that finds the binding as its first argument, in a test
+/// of its own, and returns the runs as they are compared. Its model answers each
+/// request with nothing.
+fn run_of_design(name: &str, script: &str) -> Vec<Comparable> {
+    let root = crate::workspace_root()
+        .join("target/compare-fixtures/asking")
+        .join(name);
+    // Best effort: a leftover of an earlier run may not be there.
+    let _ = fs::remove_dir_all(&root);
+    let model = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a model");
+    let address = model.local_addr().expect("its address");
+    thread::spawn(move || {
+        for connection in model.incoming() {
+            let mut connection = connection.expect("a connection");
+            let (mut asked, mut chunk) = (Vec::new(), [0; 1024]);
+            while !asked.ends_with(b"}") {
+                let length = connection.read(&mut chunk).expect("read the request");
+                if length == 0 {
+                    break;
+                }
+                asked.extend_from_slice(&chunk[..length]);
+            }
+            // The engine can have broken off.
+            let _ = connection
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        }
+    });
+    let engine = engine("caramel-oxide");
+    // Nothing starts the wrapper here.
+    let wrapper = root.with_extension("wrapper");
+    fs::create_dir_all(&root).expect("make the directory");
+    fs::write(&wrapper, "").expect("write a file");
+    let station = Station::lay_down(&root, &wrapper, &engine).expect("a station");
+    let profile = write_design(
+        &root.join("tmp/TestDesign1/001"),
+        &format!("http://{address}"),
+    );
+    let binding = profile.with_file_name("llm/default.yaml");
+    let before = fs::read_to_string(&binding).expect("read the binding");
+
+    let started = Started {
+        arguments: vec!["--profile".to_owned(), profile.display().to_string()],
+        directory: "/".to_owned(),
+        request: None,
+    };
+    let recording = Recording::begin(&station.runs(), &started, &engine).expect("a record");
+    let listening = Listening::begin(&station, &started, &recording).expect("no error");
+    let status = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(format!(
+            "url=$(sed -n 's/.*provider_url: //p' \"$0\")\n\
+             ask() {{ curl -s --noproxy '*' \"$url/api/chat\" -d \"$1\" || exit; }}\n{script}"
+        ))
+        .arg(&binding)
+        .status()
+        .expect("the engine runs");
+    assert!(status.success(), "{status}");
+    let listening = listening.expect("the model is there");
+    listening.end().expect("all is kept");
+    recording.end(Exit::Status(0)).expect("end the recording");
+    let after = fs::read_to_string(&binding).expect("read the binding");
+    assert_eq!(after, before, "the binding is put back");
+
+    let now = SystemTime::now();
+    let here = Circumstances::new(&root, now, now);
+    Run::read_all(&station.runs())
+        .expect("the records are read")
+        .into_iter()
+        .filter_map(|run| Comparable::new(run, &words(), &here))
+        .collect()
+}
+
+/// Two engines that differ only in what they send (st036-every-word-the-same AC1).
+#[test]
+fn two_engines_that_send_the_same_are_the_same_and_no_others() {
+    const FIRST: &str = "ask '{\"messages\":[\"begin\"]}'\n";
+    let first = run_of_design(
+        "first",
+        &format!("{FIRST}ask \"{{\\\"messages\\\":[\\\"begin\\\",\\\"$url in $0\\\"]}}\""),
+    );
+    for (name, second, want) in [
+        (
+            // Its relay has another port, and its binding lies elsewhere.
+            "same",
+            "ask \"{\\\"messages\\\":[\\\"begin\\\",\\\"$url in $0\\\"]}\"",
+            None,
+        ),
+        (
+            "other-message",
+            "ask '{\"messages\":[\"begin\",\"again\"]}'",
+            Some(
+                "request 2: messages.1: \
+                 `\"http://127.0.0.1:<port> in <test>/tmp/TestDesign#/#/plugin/agents/design/llm/default.yaml\"` \
+                 on one, `\"again\"` on two",
+            ),
+        ),
+        (
+            "fewer",
+            ":",
+            Some("the requests to the model: `2 of them` on one, `1 of them` on two"),
+        ),
+    ] {
+        let second = run_of_design(name, &format!("{FIRST}{second}"));
+        let compared = pairing::compare(&first, &second, &names());
+        let [compared] = compared.as_slice() else {
+            panic!("{name}: {compared:?}");
+        };
+        assert_eq!(compared.subject, Subject::Word("design".to_owned()));
+        assert_eq!(compared.requests, 2);
+        assert_eq!(compared.difference.as_deref(), want, "{name}");
     }
 }
 
@@ -296,41 +521,6 @@ fn a_profile_is_a_word_by_its_place_and_its_name() {
 }
 
 #[test]
-fn a_word_with_a_model_is_the_first_engines_in_both_runs_and_is_not_compared() {
-    let engines = Engines {
-        engine: engine("caramel-oxide"),
-        first: engine("agent-kernel"),
-        with_model: words().with_model,
-    };
-    let started = |profile: &str| {
-        let mut run = run("{}");
-        run.started.arguments[1] = profile.to_owned();
-        run
-    };
-    for profile in [
-        "/home/agents/design/profile.yaml",
-        ".sdlc-manager/agents/design/profile.yaml",
-        "/work/second/TestA/tmp/TestA9/002/plugin/agents/design/profile.yaml",
-    ] {
-        let run = started(profile);
-        assert_eq!(engines.of(&run.started), &engines.first, "{profile}");
-        assert_eq!(Comparable::new(run, &words(), &here()), None, "{profile}");
-    }
-    for profile in [
-        "/home/agents/close/profile.yaml",
-        "/work/second/TestA/tmp/TestA9/002/design/profile.yaml",
-    ] {
-        let run = started(profile);
-        assert_eq!(engines.of(&run.started), &engines.engine, "{profile}");
-        assert!(
-            Comparable::new(run, &words(), &here()).is_some(),
-            "{profile}"
-        );
-    }
-    assert_eq!(engines.of(&Started::default()), &engines.engine);
-}
-
-#[test]
 fn what_differs_between_two_runs_of_one_engine_is_taken_out() {
     let id = "0544e1d90c941aecab7941929b4f0af7686ead96";
     let temporary = std::env::temp_dir();
@@ -390,6 +580,14 @@ fn what_differs_between_two_runs_of_one_engine_is_taken_out() {
         (
             "v0.1.0 at 046617991944: pass, {\"commit\":\"1234567\"}".to_owned(),
             "v0.1.0 at <short commit>: pass, {\"commit\":\"<short commit>\"}",
+        ),
+        (
+            "[5-the-week 8492614] The week\n[main (root-commit) 0544e1d] It".to_owned(),
+            "[5-the-week <short commit>] The week\n[main (root-commit) <short commit>] It",
+        ),
+        (
+            "[1, 8492614] [\"a 8492614] 8492614] ".to_owned(),
+            "[1, 8492614] [\"a 8492614] 8492614] ",
         ),
         ("core/v0.20261203.0".to_owned(), "core/v0.20261203.0"),
         ("1234567 bytes".to_owned(), "1234567 bytes"),
@@ -571,6 +769,7 @@ fn compared(word: &str, only_checked: bool, difference: Option<&str>) -> Compare
         subject: Subject::Word(word.to_owned()),
         only_checked,
         alone: false,
+        requests: 2,
         difference: difference.map(str::to_owned),
     }
 }
@@ -599,7 +798,13 @@ fn a_word_is_the_same_only_when_a_run_of_it_was_compared() {
         ),
     ];
     let judge = |word: &str| table::judge(word, &tests, || "no test".to_owned());
-    assert_eq!(judge("close"), Verdict::Same { runs: 2 });
+    assert_eq!(
+        judge("close"),
+        Verdict::Same {
+            runs: 2,
+            requests: 4
+        }
+    );
     assert_eq!(
         judge("pop"),
         Verdict::NotRun {
@@ -611,6 +816,7 @@ fn a_word_is_the_same_only_when_a_run_of_it_was_compared() {
         judge("merge"),
         Verdict::Different {
             runs: 3,
+            requests: 6,
             different: 2,
             test: "TestB".to_owned(),
             first: "the exit".to_owned()
@@ -641,7 +847,10 @@ fn a_check_that_a_stopped_test_never_came_to_is_no_difference_of_the_word() {
     let failed = || Outcome::Failed("init is refused".to_owned());
     assert_eq!(
         judged(failed(), alone(check(0))),
-        Verdict::Same { runs: 1 },
+        Verdict::Same {
+            runs: 1,
+            requests: 2
+        },
         "the test is listed as one that ended otherwise"
     );
     assert!(
@@ -674,11 +883,18 @@ fn the_table_has_a_row_for_each_word_and_the_tests_that_say_nothing() {
         took: [Duration::from_secs(61), Duration::from_secs(59)],
         jobs: 2,
         rows: [
-            ("close", Verdict::Same { runs: 2 }),
+            (
+                "close",
+                Verdict::Same {
+                    runs: 2,
+                    requests: 0,
+                },
+            ),
             (
                 "merge",
                 Verdict::Different {
                     runs: 3,
+                    requests: 5,
                     different: 1,
                     test: "TestB".to_owned(),
                     first: "line 1 of the report: `a|b` on one".to_owned(),
@@ -690,7 +906,6 @@ fn the_table_has_a_row_for_each_word_and_the_tests_that_say_nothing() {
                     reason: "no test".to_owned(),
                 },
             ),
-            ("design", Verdict::WithModel),
         ]
         .into_iter()
         .map(|(word, verdict)| (word.to_owned(), verdict))
@@ -717,11 +932,10 @@ fn the_table_has_a_row_for_each_word_and_the_tests_that_say_nothing() {
     table.markdown(&mut text).expect("a String takes the text");
     for line in [
         "- one: the suite's tests took 1 min 1 s added up, 2 at a time",
-        "- 4 words: 1 the same, 1 different, 1 not run, 1 with a model and not compared",
-        "| close | the same | 2 |  |",
-        "| merge | different | 3 | TestB, line 1 of the report: `a\\|b` on one (1 of its runs differ) |",
-        "| pop | not run | 0 | no test |",
-        "| design | has a model | 0 | not compared: every run of it is on one |",
+        "- 3 words: 1 the same, 1 different, 1 not run",
+        "| close | the same | 2 | 0 |  |",
+        "| merge | different | 3 | 5 | TestB, line 1 of the report: `a\\|b` on one (1 of its runs differ) |",
+        "| pop | not run | 0 | 0 | no test |",
         "- TestA: passed on one, failed (a_test.go:3: no) on two",
         "- bad (1): TestB",
         "- gh is not logged in (1): integration:pop",
@@ -750,6 +964,38 @@ fn an_engine_is_known_by_what_it_says_of_its_version() {
     assert_eq!(oxide.expect("caramel-oxide").version, "caramel-oxide 0.1.0");
     let error = says("other", "bash version 5").expect_err("another program is no engine");
     assert!(error.to_string().contains("bash version 5"), "{error}");
+}
+
+#[test]
+fn only_a_caramel_oxide_that_knows_it_gets_the_flag_for_a_model() {
+    let directory: PathBuf = crate::workspace_root().join("target/compare-fixtures/model-flag");
+    fs::create_dir_all(&directory).expect("make the directory");
+    let flag = |file: &str, name: &str, knows: &str, given: &[&str]| {
+        let program = directory.join(file);
+        let script = format!(
+            "#!/bin/sh\nfor flag; do case $flag in --version{knows}) ;; *) exit 1 ;; esac; done\n\
+             echo '{name} version 1'\n"
+        );
+        fs::write(&program, script).expect("write the engine");
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
+        let started = Started {
+            arguments: given.iter().map(|&argument| argument.to_owned()).collect(),
+            ..Started::default()
+        };
+        let engine = Engine::at(&program).expect("an engine");
+        engine.model_flag(&started)
+    };
+    let knows = "|--allow-model";
+    assert_eq!(
+        flag("knows", "caramel-oxide", knows, &["--profile", "p"]),
+        Some("--allow-model")
+    );
+    assert_eq!(
+        flag("knows", "caramel-oxide", knows, &["--allow-model"]),
+        None
+    );
+    assert_eq!(flag("does-not", "caramel-oxide", "", &[]), None);
+    assert_eq!(flag("kernel", "agent-kernel", knows, &[]), None);
 }
 
 #[test]

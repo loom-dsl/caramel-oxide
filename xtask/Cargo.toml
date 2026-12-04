@@ -9,8 +9,8 @@ anyhow = "1"
 # `cargo xtask canary` puts the canary's program in place and reads its log, and
 # `cargo xtask compare` looks behind it (GH-234).
 canary = { path = "../canary" }
-# `cargo xtask compare` reads a release's declarations as the engine does, to find
-# the words with a model (GH-217).
+# `cargo xtask compare` reads a word's declarations as the engine does, to find
+# where its model is (GH-217, GH-261).
 caramel-oxide = { path = "../crates/caramel-oxide" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -26,6 +26,10 @@ sha2 = "=0.11.3"
 # A wrapper around an engine passes signals on, and the standard library has no
 # handler for one (GH-202).
 signal-hook = "0.4"
+# The relay between an engine and a model passes the reset of a connection on, and
+# the standard library's `set_linger` is unstable (GH-261). caramel-oxide-host has
+# the crate already, through its HTTP client.
+socket2 = "0.6"
 
 [dev-dependencies]
 # A prefix and some repositories for one test, outside this one.

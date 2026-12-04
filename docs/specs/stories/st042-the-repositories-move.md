@@ -74,7 +74,7 @@ A document in docs/engineering is the record: each member, its day, the engine's
 <!-- req: R3.1 -->
 ### R3.1
 
-The program of the trial and `cargo xtask canary` are removed, and tpm's documents name caramel-oxide as the engine of the words.
+The list of the choosing program holds every member but kernel-of-truth, and tpm's documents name caramel-oxide as the engine of the words. The choosing program stays for kernel-of-truth and petar-djukic/go-unix-utils (eng05), and their words answer with the Go engine after the last move.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -112,7 +112,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-No file here and none in tpm names the program of the trial.
+tpm's documents name caramel-oxide, and a word of kernel-of-truth and one of go-unix-utils still start the Go engine.
 
 <!-- field: traces -->
 #### Traces
@@ -122,7 +122,7 @@ No file here and none in tpm names the program of the trial.
 <!-- field: tests -->
 #### Tests
 
-- git grep for canary outside closed stories and records
+- the choosing program's answer in each checkout of the program, after the last move
 
 <!-- field: applicability -->
 #### Applicability

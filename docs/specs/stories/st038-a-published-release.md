@@ -28,7 +28,7 @@ The trial runs a build of a commit that `cargo xtask canary` puts in place, and 
 <!-- field: goals -->
 ## Goals
 
-- G1: One command installs the engine that runs the words, and another goes back.
+- G1: One command installs the engine that runs the words, and one moves a repository to it or back.
 
 <!-- req: R1 -->
 ## R1 - The release
@@ -49,7 +49,7 @@ The program prints its release with `--version`, and a run's record names it.
 <!-- req: R2.1 -->
 ### R2.1
 
-An installer puts the program on the `PATH` as `agent-kernel`, checks the checksum, writes nothing outside the home, and keeps an engine that is there as `air-apparent`.
+An installer checks the checksum, writes nothing outside the home, and keeps an engine that is there as `air-apparent`. Where one was there, it puts the choosing program of eng05 on the `PATH` as `agent-kernel`, and every repository keeps the engine it had. Where none was there, `agent-kernel` is caramel-oxide itself.
 
 <!-- req: R2.2 -->
 ### R2.2
@@ -59,7 +59,7 @@ It says how `spec-corpus` is installed, which stays air-apparent's, and refuses 
 <!-- req: R2.3 -->
 ### R2.3
 
-One command goes back to the engine that was there before, for one repository or for all, and one says which engine answers.
+The choosing program reads a list of the repositories whose words run on caramel-oxide. One command adds a repository or takes it out, one takes out all, and one says which engine answers in a folder. A repository that is not on the list, on a machine with no Go engine, is refused with a message that names both ways out.
 
 <!-- req: R3 -->
 ## R3 - sdlc-manager's side
@@ -72,7 +72,7 @@ sdlc-manager's install.sh names caramel-oxide's installer for the engine and air
 <!-- req: R3.2 -->
 ### R3.2
 
-The program of the trial and `cargo xtask canary` go once the last member has moved (st042).
+`cargo xtask canary` goes once tpm's entry of the trial is in the list. The choosing program is part of the release from then on.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -86,7 +86,7 @@ The program of the trial and `cargo xtask canary` go once the last member has mo
 <!-- ac: AC1 -->
 ### AC1
 
-In an empty home the installer gives an `agent-kernel` that runs the check word, and the way back restores the engine that was there.
+In an empty home the installer gives an `agent-kernel` that runs the check word. In a home with the Go engine, one repository moves and goes back, and another answers with the Go engine all the time.
 
 <!-- field: traces -->
 #### Traces

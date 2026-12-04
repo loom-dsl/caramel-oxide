@@ -52,7 +52,7 @@ The targets that need the real GitHub run on caramel-oxide against the rig repos
 <!-- req: R2.1 -->
 ### R2.1
 
-Once no member runs the Go engine for its words, the gate runs on caramel-oxide alone, and the comparison goes.
+Once no member that takes new releases runs the Go engine for its words, the gate runs on caramel-oxide alone, and the comparison goes. kernel-of-truth stays on an old release and does not hold this up.
 
 <!-- field: non_goals -->
 ## Non-goals

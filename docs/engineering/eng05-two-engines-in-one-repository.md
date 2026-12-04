@@ -21,7 +21,7 @@ With the roll, caramel-oxide takes the name `agent-kernel` and runs sdlc-manager
 | an application on Kubernetes | air-apparent's engine | the image of the release that the repository pins |
 | a person or a declared check that types `agent-kernel` for an application, such as issue-orchestrator's checks and the slides of agent-architecture | `agent-kernel` | the first one on the `PATH` |
 
-So only the last row meets the change of name. An application's build and its deployment name their engine already.
+So only the last row meets the change of name in an application. An application's build and its deployment name their engine already.
 
 caramel-oxide lacks parts of Loom 2.0 that these applications use: the application and the population statements, the served endpoints, and the dialects of providers other than Ollama. It is not planned to get them, because Loom 3.0 leaves them to the workflow (tpm's ARCHITECTURE decision 11).
 
@@ -30,13 +30,28 @@ caramel-oxide lacks parts of Loom 2.0 that these applications use: the applicati
 
 | choice | what it means | what speaks against it |
 | --- | --- | --- |
-| 1. The `PATH` is for the words, and an application names its engine | `agent-kernel` on the `PATH` is caramel-oxide, everywhere. The Go engine is installed as `air-apparent`, at the release the repository pins, and the commands of the last row above name it | a handful of commands and slides change |
-| 2. The choosing program stays | `agent-kernel` stays a small program that picks an engine by repository | a third program to install and keep, and the same command means another engine in another folder |
+| 1. The `PATH` is for the words, and an application names its engine | `agent-kernel` on the `PATH` runs the words, on caramel-oxide once the repository has moved. The Go engine is installed as `air-apparent`, at the release the repository pins, and the commands of the last row above name it | a handful of commands and slides change |
+| 2. The choosing program starts the applications too | `agent-kernel` picks an engine by repository, for words and applications alike | it would have to tell a word from an application by the path of the profile, and the same command then means another engine for another file |
 | 3. The three repositories stay on the Go engine whole | nothing changes there | the words of the program run on two engines without end, and each sdlc-manager release must work on both |
 
-Recommended: the first. A command then always means the same engine, and the Go engine is needed only where an application pins it. It leaves with the last application.
+Recommended: the first. `agent-kernel` then always means a word, and the Go engine is started by its own name where an application pins it.
 
 issue-orchestrator is the exception to look at. It is an application, but it uses the same parts of Loom 2.0 as the words and starts a target's words as its children. It runs on caramel-oxide if its four acceptance tests pass there, and then names no engine of its own.
+
+<!-- section: the-choosing-program -->
+## The choosing program stays for the words
+
+The repositories of the program are checkouts on one machine, and a word starts the first `agent-kernel` on its `PATH`. If that were caramel-oxide itself, every repository would move at the same moment, and none could go back alone. So the small program of the trial, which chooses the engine by the repository's origin, stays during the roll. It reads a list of the repositories whose words run on caramel-oxide. A move adds one to the list, and going back takes it out.
+
+Two repositories stay on the Go engine after the roll, because they stay on old sdlc-manager releases. On 2026-12-04 both engines checked each of their words without running it (`--validate-config`, caramel-oxide bda9668 and agent-kernel v0.20261203.0):
+
+| repository | sdlc-manager | words | the Go engine loads | caramel-oxide loads |
+| --- | --- | --- | --- | --- |
+| mesh-intelligence/kernel-of-truth | v0.2.4 | 74 | 74 | 50 |
+| petar-djukic/go-unix-utils | v0.3.4 | 82 | 82 | 51 |
+| mesh-intelligence/tpm, to compare | v0.20261204.1 | 93 | 93 | 93 |
+
+`check`, `pop`, and `merge` are among the words that caramel-oxide refuses in both. The old words it does load were never compared, so they are no reason to run them there. The choosing program goes when neither repository is left on such a release. A machine that has none of them, such as sdlc-manager's image, has caramel-oxide as `agent-kernel` and no choosing program.
 
 <!-- section: the-order -->
 ## The order
@@ -49,12 +64,12 @@ Recommended: from the repository where a fault costs least to the one where it c
 4. sdlc-manager and air-apparent. Their merges are the longest, and they are where the words and the Go engine are made.
 5. writing-manager, cohere-demo-private, and examples, with the first choice above.
 
-kernel-of-truth does not move. It changes by Nokia's releases alone. petar-djukic/go-unix-utils is a program of its own, and it moves when its owner takes an sdlc-manager release that names the new engine.
+kernel-of-truth does not move. It changes by Nokia's releases alone. petar-djukic/go-unix-utils is a program of its own, and it moves when its owner takes an sdlc-manager release that was compared on both engines.
 
 <!-- section: the-way-back -->
 ## The way back
 
-The trial has a command that goes back to the Go engine at once. The roll keeps one until the last repository has moved: the Go engine stays installed as `air-apparent`, and one command puts it first under the name `agent-kernel` for one repository or for all. A fault that writes something wrong uses it first and looks for the cause after.
+The trial has a command that goes back to the Go engine at once. The roll keeps one: the Go engine stays installed as `air-apparent`, and one command takes a repository, or all of them, off the list of the choosing program. A fault that writes something wrong uses it first and looks for the cause after.
 
 <!-- field: references -->
 ## References

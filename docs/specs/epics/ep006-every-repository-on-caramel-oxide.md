@@ -40,13 +40,15 @@ tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08
 
 **The comparison is made by hand.** A chat ran it before each sdlc-manager release. The targets that need the real GitHub last ran over v0.20261203.3, and the words that push a thread's record are newer than that.
 
+**All repositories find one `agent-kernel`.** They are checkouts on one machine, and two of them, kernel-of-truth and petar-djukic/go-unix-utils, stay on old sdlc-manager releases. caramel-oxide refuses 24 of the 74 words of the one and 31 of the 82 of the other. So the program that chooses the engine by repository stays for them (eng05).
+
 **Three repositories need both engines.** writing-manager, cohere-demo-private, and examples have applications that use parts of Loom 2.0 that caramel-oxide does not have. eng05-two-engines-in-one-repository describes the choices and recommends one.
 
 <!-- field: goals -->
 ## Goals
 
-- G1: Each member of the program runs its words on caramel-oxide, installed from a published release under the name `agent-kernel`.
-- G2: Going back takes one command, for one repository or for all, until the last one has moved.
+- G1: Each member of the program but kernel-of-truth runs its words on caramel-oxide, installed from a published release and started as `agent-kernel`.
+- G2: Moving a repository and going back take one command each, and no other repository changes its engine with it.
 - G3: No sdlc-manager release goes out whose words do not do the same on the engine that runs them.
 
 <!-- req: R1 -->
@@ -60,7 +62,7 @@ caramel-oxide loads and runs a word whose binding uses native tool calls, as age
 <!-- req: R1.2 -->
 ### R1.2
 
-caramel-oxide has a published release, with an installer that gives its program the name `agent-kernel`. The release says where `spec-corpus` comes from, which stays air-apparent's (st038-a-published-release).
+caramel-oxide has a published release, with an installer. `agent-kernel` starts it in each repository that has moved, and the Go engine in the others. The release says where `spec-corpus` comes from, which stays air-apparent's (st038-a-published-release).
 
 <!-- req: R1.3 -->
 ### R1.3

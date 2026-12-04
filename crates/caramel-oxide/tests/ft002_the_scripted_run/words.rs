@@ -172,21 +172,29 @@ fn goals_push_ends_in_refused_when_the_plan_is_of_another_release() {
 
 #[test]
 fn goals_push_ends_in_unfiled_at_the_first_write_that_is_refused() {
+    let refusal = "plan_file was refused after 0 writes that were made\n";
     let mut script = goals_push_until(WRITES);
-    script.push(raised("plan_file", "ToolFailed", "not admitted\n"));
+    script.extend([
+        raised("plan_file", "ToolFailed", "not admitted\n"),
+        exit("writes_refused", 0, refusal),
+    ]);
     let played = play(word("goals-push"), Some(PLAN), &script);
-    assert_eq!(played.end(), "failed in Unfiled after 7");
+    assert_eq!(played.end(), "failed in Unfiled after 8");
+    assert_eq!(played.report(), refusal);
 }
 
 #[test]
 fn goals_push_ends_in_unposted_when_an_event_is_refused() {
+    let refusal = "github_create_comment was refused after 0 writes that were made\n";
     let mut script = goals_push_until("");
     script.extend([
         exit("goals_events", 0, EVENT),
         raised("github_create_comment", "GitHubForbidden", ANSWER),
+        exit("writes_refused", 0, refusal),
     ]);
     let played = play(word("goals-push"), Some(PLAN), &script);
-    assert_eq!(played.end(), "failed in Unposted after 9");
+    assert_eq!(played.end(), "failed in Unposted after 10");
+    assert_eq!(played.report(), refusal);
 }
 
 #[test]
@@ -339,7 +347,7 @@ fn merge_steps() -> Vec<Scripted> {
         exit(
             "merge_request",
             0,
-            r#"{"project": "o/r", "owner": "o", "name": "r", "issue": "4", "cite": "o/r#4", "branch_project": "o/r", "issue_project": "", "branch": "", "closes": [], "closes_text": "", "schemas": "", "control": "", "ref": "", "system": "", "dry_run": "false", "clean_up": "true"}"#,
+            r#"{"project": "o/r", "owner": "o", "name": "r", "issue": "4", "cite": "o/r#4", "branch_project": "o/r", "issue_project": "", "branch": "", "closes": [], "closes_text": "", "issues": "o/r#4", "schemas": "", "control": "", "ref": "", "system": "", "dry_run": "false", "clean_up": "true"}"#,
         ),
         raised("github_get_user", "GitHubRead", CALLER),
         raised("github_get_issue", "GitHubRead", OPEN),
@@ -402,6 +410,11 @@ fn merge_steps() -> Vec<Scripted> {
         ),
         raised("backlog_record", "ToolDone", "{\"pushed\": true}\n"),
         raised(
+            "thread_update",
+            "ToolDone",
+            "{\"saved\": [], \"not_saved\": []}\n",
+        ),
+        raised(
             "clean_up",
             "ToolDone",
             "{\"worktree_action\": \"removed\"}\n",
@@ -422,7 +435,7 @@ fn merge_until(last: Scripted) -> Played {
 #[test]
 fn merge_ends_in_done_with_the_delivery() {
     let played = play(word("merge"), Some(TAKEN), &merge_steps());
-    assert_eq!(played.end(), "succeeded in Done after 42");
+    assert_eq!(played.end(), "succeeded in Done after 43");
     assert!(played.report().contains(r#""closed": ["o/r#4"]"#));
     insta::assert_snapshot!(played.record);
 }
@@ -460,7 +473,7 @@ fn merge_ends_in_failed_from_both_templates_and_from_its_own_states() {
         ),
         (
             exit("merge_report", 5, "jq: error\n"),
-            "failed in Failed after 42",
+            "failed in Failed after 43",
         ),
     ] {
         assert_eq!(merge_until(last).end(), end);

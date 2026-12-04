@@ -15,12 +15,12 @@ expression: played.record
 {"type":"transition","state":"Push","signal":"Pushed","tool":null,"label":null,"next":"Filed"}
 {"type":"step","tool":"plan_file","label":null,"signal":"ToolDone","index":0}
 {"type":"step","tool":"github_update_issue_body","label":null,"signal":"GitHubWritten","index":1}
-{"type":"step","tool":"for_each.join","label":"filed","signal":"Applied"}
+{"type":"step","tool":"for_each.join","label":"writes","signal":"Applied"}
 {"type":"transition","state":"Filed","signal":"Applied","tool":"goals_events","label":"events","next":"Events"}
 {"type":"step","tool":"goals_events","label":"events","signal":"EventsNamed"}
 {"type":"transition","state":"Events","signal":"EventsNamed","tool":null,"label":null,"next":"Posted"}
 {"type":"step","tool":"github_create_comment","label":null,"signal":"GitHubCreated","index":0}
-{"type":"step","tool":"for_each.join","label":"posted","signal":"Applied"}
+{"type":"step","tool":"for_each.join","label":"writes","signal":"Applied"}
 {"type":"transition","state":"Posted","signal":"Applied","tool":"goals_report","label":"report","next":"Report"}
 {"type":"step","tool":"goals_report","label":"report","signal":"Reported"}
 {"type":"transition","state":"Report","signal":"Reported","tool":null,"label":null,"next":"Done"}

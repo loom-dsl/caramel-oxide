@@ -37,7 +37,7 @@ const WORDS: &str = ".sdlc-manager/agents";
 const CORE: &str = ".sdlc-manager/agent-core";
 
 /// How many words the release has, so a listing that finds none is no pass.
-const COUNT: usize = 93;
+const COUNT: usize = 96;
 
 /// The builtin that calls a model, which a word with a model has a tool of.
 const MODEL: &str = "invoke_llm";

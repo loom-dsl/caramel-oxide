@@ -80,11 +80,13 @@ expression: played.record
 {"type":"step","tool":"merge_skills_back","label":"refreshed","signal":"SkillsRefreshed"}
 {"type":"transition","state":"Skills","signal":"SkillsRefreshed","tool":"backlog_record","label":"recorded","next":"Record"}
 {"type":"step","tool":"backlog_record","label":"recorded","signal":"ToolDone"}
-{"type":"transition","state":"Record","signal":"ToolDone","tool":"merge_clean_up_wanted","label":null,"next":"CleanUpAsked"}
+{"type":"transition","state":"Record","signal":"ToolDone","tool":"thread_update","label":"threads","next":"Threads"}
+{"type":"step","tool":"thread_update","label":"threads","signal":"ToolDone"}
+{"type":"transition","state":"Threads","signal":"ToolDone","tool":"merge_clean_up_wanted","label":null,"next":"CleanUpAsked"}
 {"type":"step","tool":"merge_clean_up_wanted","label":null,"signal":"CleanUp"}
 {"type":"transition","state":"CleanUpAsked","signal":"CleanUp","tool":"clean_up","label":"cleaned","next":"Cleanup"}
 {"type":"step","tool":"clean_up","label":"cleaned","signal":"ToolDone"}
 {"type":"transition","state":"Cleanup","signal":"ToolDone","tool":"merge_report","label":"report","next":"Report"}
 {"type":"step","tool":"merge_report","label":"report","signal":"Reported"}
 {"type":"transition","state":"Report","signal":"Reported","tool":null,"label":null,"next":"Done"}
-{"type":"end","state":"Done","status":"succeeded","iterations":42}
+{"type":"end","state":"Done","status":"succeeded","iterations":43}

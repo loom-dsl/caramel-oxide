@@ -5,9 +5,11 @@
 # links.CheckTarget and ImplementsKind accepted, the document that holds it,
 # X.md else X.yaml and never both (st006, ARCHITECTURE decision 17), pinned in
 # the team's scrum repository when the issue's repository holds no such
-# document (GH-2907), the issue's body with its one Implements line, the
-# GitHub rest unit's update_issue_body, and issue lint again (relint.yaml).
-# No word is an sdlc-manager binary.
+# document (GH-2907), the document, the initiative, or the reason for none that
+# a request gives as issue-file's does (issue-documents.yaml, st024), the
+# issue's body with its one Implements or Unplanned line, the GitHub rest
+# unit's update_issue_body, and issue lint again (relint.yaml). No word is an
+# sdlc-manager binary.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-issue-link-declarations
@@ -15,6 +17,7 @@ imports:
   - declarations-types.yaml
   - ../../units/request.yaml
   - ../../units/control.yaml
+  - ../../units/issue-documents.yaml
   - ../../units/relint.yaml
   - ../../units/predicate-types.yaml
   - ../../units/github-words.yaml
@@ -46,12 +49,13 @@ tools:
                 else {raw: $raw, project: "\($seg[0])/\($seg[1])", tag: $r.tag, path: $r.path, anchor: ($m.anchor // "")} end
               end
             end;
-        # links.CheckPinned, and CheckPinnedDocument when $document: the
-        # reason a reference is not pinned, or null.
+        # The reason a reference is not pinned, or null. An Implements line,
+        # $document, names a whole document and no version of it, so it needs
+        # no anchor, and the default branch will do, as for one named by its id.
         def check_pinned($raw; $document):
           parse_ref($raw) as $r
           | if $r.error then $r.error
-            elif (["main", "master", "develop", "HEAD", "trunk"] | holds($r.tag)) then "\($r.raw) is pinned to branch \($r.tag | quote), not a release tag"
+            elif ($document | not) and (["main", "master", "develop", "HEAD", "trunk"] | holds($r.tag)) then "\($r.raw) is pinned to branch \($r.tag | quote), not a release tag"
             elif ($r.tag | test("^[0-9a-f]{7,40}$")) then "\($r.raw) is pinned to commit \($r.tag | quote), not a release tag"
             elif $r.anchor == "" and ($document | not) then "\($r.raw) has no requirement or interface anchor"
             else null end;
@@ -63,6 +67,8 @@ tools:
           | if $x == null then ""
             elif ($x.id | startswith("st")) and ($x.dir == "" or $x.dir == "docs/specs/stories") then "story"
             elif ($x.id | startswith("ep")) and ($x.dir == "" or $x.dir == "docs/specs/epics") then "epic"
+            elif ($x.id | test("^in[0-9]")) and ($x.dir == "" or $x.dir == "docs/specs/initiatives") then "initiative"
+            elif ($x.id | test("^obj[0-9]")) and ($x.dir == "" or $x.dir == "docs/specs/objectives") then "initiative"
             else "" end;
         # links.CheckTarget: why a link line's target is malformed, or null.
         def check_target($l):
@@ -71,18 +77,18 @@ tools:
             elif ($t | test("://")) then
               check_pinned($t; $l.kind == "Implements") as $e
               | if $e != null then $e
-                elif $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story or an epic"
+                elif $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story, an epic, or an initiative"
                 else null end
             elif ($t | doc_id) then
-              if $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story or an epic" else null end
+              if $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story, an epic, or an initiative" else null end
             elif ($t | test("^[A-Za-z0-9._/-]+#[0-9]+$")) and $l.kind != "Implements" then null
-            elif $l.kind == "Implements" then "Implements target \($t | quote) is not a story or epic id, or a pinned URL to one"
+            elif $l.kind == "Implements" then "Implements target \($t | quote) is not the id of a story, an epic, or an initiative, or a URL to one"
             else "\($l.kind) target \($t | quote) is not PROJECT#IID, a document id, or a pinned URL" end;
         def refuse($why): ($why + "\n") | halt_error(1);
-        def article: if . == "epic" then "an epic" else "a story" end;
+        def article: if . == "epic" or . == "initiative" then "an " + . else "a " + . end;
         $ARGS.positional[0] as $r
         | ($r.story // "" | tostring) as $story | ($r.epic // "" | tostring) as $epic
-        | if ($story == "") == ($epic == "") then refuse("link needs project, issue, and one of epic or story") else . end
+        | if ($story == "") == ($epic == "") then refuse("link needs project, issue, and one of document, story, epic, initiative, or unplanned") else . end
         | (if $story != "" then {kind: "story", target: $story} else {kind: "epic", target: $epic} end) as $t
         | check_target({kind: "Implements", target: $t.target}) as $e
         | if $e != null then refuse($e) else . end
@@ -244,9 +250,12 @@ tools:
             else ($desc | sub("\\n+$"; "")) + "\n\n" + $line + "\n" end;
         $ARGS.positional[0] as $r | $ARGS.positional[1] as $t | ($ARGS.positional[2].body.body // "") as $desc
         | "\($r.project)#\($r.issue)" as $ref
-        | ([$desc | split("\n")[] | trim | select(startswith("Implements:")) | ltrimstr("Implements:") | trim | select(. != $t.target)] | first) as $other
+        | ($t.key // "Implements") as $key
+        | ([$desc | split("\n")[] | trim | select(startswith("Implements:")) | ltrimstr("Implements:") | trim | select($key != "Implements" or . != $t.target)] | first) as $other
         | if $other != null and ($r.force != true) then refuse("\($ref) already implements \($other); force replaces it") else . end
-        | with_line($desc; "Implements"; $t.target) as $new
+        # The issue belongs to a document or to none, so the other line is dropped.
+        | ([$desc | split("\n")[] | select(trim | startswith(if $key == "Implements" then "Unplanned:" else "Implements:" end) | not)] | join("\n")) as $kept
+        | with_line($kept; $key; $t.target) as $new
         | {text: $new, action: (if $new != $desc then "linked" else "unchanged" end), change_count: (if $new != $desc then 1 else 0 end)}
       - --jsonargs
     argv:
@@ -255,7 +264,7 @@ tools:
       - {field: issue, positional: true, position: 3, source: $from(issue).$}
     visibility: internal
     category: word
-    description: The issue's body with its one Implements line naming the target, refusing to replace another unless the request says force (srd007 R6.6).
+    description: The issue's body with its one Implements line naming the target, or its Unplanned line with the reason for none, refusing to replace another document unless the request says force (srd007 R6.6).
     signature:
       input: builtin.Message<sdlc-manager-issue-link-declarations-types.BodyInput>
       emits:
@@ -273,7 +282,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A plan changes nothing.}
     errors:
-      - {signal: BodyRefused, condition: the issue already implements another story or epic and the request does not say force, message_shape: '<ref> already implements <target>; force replaces it', state_after_failure: nothing was written}
+      - {signal: BodyRefused, condition: the issue already implements another document and the request does not say force, message_shape: '<ref> already implements <target>; force replaces it', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'link_body: <error>', state_after_failure: nothing was written}
 
   - name: link_changes
@@ -304,7 +313,7 @@ tools:
       - --compact-output
       - |-
         $ARGS.positional[0] as $r | $ARGS.positional[1] as $t | $ARGS.positional[2] as $b | $ARGS.positional[3] as $v
-        | {ref: "\($r.project)#\($r.issue)", implements: $t.target, action: $b.action, lint: $v}
+        | {ref: "\($r.project)#\($r.issue)"} + (if $t.key == "Unplanned" then {unplanned: $t.target} else {implements: $t.target} end) + {action: $b.action, lint: $v}
       - --jsonargs
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
@@ -323,7 +332,7 @@ tools:
       - {exit: 0, signal: Reported, parse: json}
       - {default: CommandError}
     output:
-      description: The issue, the target, what changed, and the lint's verdict.
+      description: The issue, the target or the reason for none, what changed, and the lint's verdict.
     side_effects:
       - {kind: none, target: command_state, description: "Reads the run's steps; nothing is written."}
     reversibility: {classification: reversible}

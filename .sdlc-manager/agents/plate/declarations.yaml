@@ -6,7 +6,8 @@
 # checkout on another branch, or with changes, shows what is merged. A thread's
 # record, status/threads/<id>.yaml, is read at the same ref (st018). What is
 # done is read from three places, since none holds all of it: the sprint-end
-# summaries, the issues records, and the closed issues that name a story.
+# summaries, the issues records, and the closed issues that name a story. One
+# function, placed in plate_read, says what an issue is under, for both views.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-plate-declarations
@@ -23,10 +24,12 @@ tools:
         def refuse($why): ($why + "\n") | halt_error(1);
         # A run with no request has no seed, so each field is its own argument.
         def field($i; $default): ($ARGS.positional[$i] // "-") | if . == "-" or . == "" then $default else . end;
-        {format: field(0; "text"), today: field(1; ""), others: field(2; ""), view: field(3; "open")}
+        {format: field(0; "text"), today: field(1; ""), others: field(2; ""), view: field(3; "open"), issues: [field(4; "") | splits("[, ]+") | select(. != "")], abroad: field(5; "")}
         | if (.format | IN("text", "json") | not) then refuse("format is text or json, not \(.format | @json)")
-          elif (.view | IN("open", "sprints") | not) then refuse("view is open, what is outstanding, or sprints, each theme and initiative by sprint, not \(.view | @json)")
+          elif (.view | IN("open", "short", "sprints") | not) then refuse("view is open, what is outstanding, short, its decisions and its sprint alone, or sprints, each theme and initiative by sprint, not \(.view | @json)")
           elif .today != "" and (.today | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) then refuse("today must be YYYY-MM-DD, not \(.today | @json)")
+          elif any(.issues[]; test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+$") | not) then refuse("issues is a list of owner/name#12, with commas between, not \(.issues | join(",") | @json)")
+          elif .issues != [] and .format != "json" then refuse("issues asks where each issue is placed, which only format json prints")
           else . end
       - --args
     argv:
@@ -34,9 +37,11 @@ tools:
       - {field: today, positional: true, position: 2, source: $from(seed).today, optional: true, default: "-"}
       - {field: others, positional: true, position: 3, source: $from(seed).others, optional: true, default: "-"}
       - {field: view, positional: true, position: 4, source: $from(seed).view, optional: true, default: "-"}
+      - {field: issues, positional: true, position: 5, source: $from(seed).issues, optional: true, default: "-"}
+      - {field: abroad, positional: true, position: 6, source: $from(seed).abroad, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the plate's request: its view, open or sprints, its format, text or json, the day it is made for, and whether the other programs are read. A run with no request takes the defaults."
+    description: "Read the plate's request: its view, open, short, or sprints, its format, text or json, the day it is made for, whether the other programs are read, the issues it is to place, and the file with another program's issues that a run for this one may be given. A run with no request takes the defaults."
     signature:
       input: builtin.Message<sdlc-manager-plate-declarations-types.RequestInput>
       emits:
@@ -48,13 +53,13 @@ tools:
       - {exit: 1, signal: RequestRefused}
       - {default: CommandError}
     output:
-      description: format, today, others, and view, each a string.
+      description: format, today, others, view, and abroad, each a string, and issues, a list of references.
     side_effects:
       - {kind: none, target: command_state, description: Reads the request.}
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: A read changes nothing.}
     errors:
-      - {signal: RequestRefused, condition: 'the view, the format, or the day is malformed', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: RequestRefused, condition: 'the view, the format, the day, or an issue is malformed, or issues is asked for as text', message_shape: <the reason>, state_after_failure: nothing was read or written}
       - {signal: CommandError, condition: jq cannot start, message_shape: 'plate_request: <error>', state_after_failure: nothing was read or written}
 
   - name: plate_read
@@ -88,29 +93,90 @@ tools:
           done
           return 1
         }
-        # What an issue says it is for, as a thread's history reads it
-        # (threads.yaml): the documents its title names, by id or by number, and
-        # the epics, features, and stories its body says it is for. The sprints
-        # view places a closed issue by them, so it alone reads the text.
+        # An issue, with what it says it is for, as a thread's history reads it
+        # (threads.yaml): its Implements lines, the documents its title names, by
+        # id or by number, and the epics, features, and stories its body says it
+        # is for; or that it is unplanned, which is under none of them. writes are
+        # the stories whose own files its text names, other than in those lines.
         cat > "$work/links.jq" <<'JQ'
-        def links($title; $body): {titled: [$title | scan("(?<![A-Za-z0-9-])(?:th|in|ep|ft|st)[0-9]{3}(?:-[a-z0-9-]*[a-z0-9])?(?![A-Za-z0-9])")],
-          named: ([$body | (scan("(?i)(?:\\b(?:epics?|features?|story|stories|serves|advances|builds|under|part of)\\b(?!')[^.;\n]{0,60}?(?<![a-z0-9-])|\\([a-z0-9_.-]+/[a-z0-9_.-]+#[0-9]+, )((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])"),
-            scan("(?<![A-Za-z0-9-])((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])(?:,? [(]?R[0-9]| plans\\b)")) | .[0]] | unique)};
+        def issue($p): .title as $title | .body as $body
+          | def target($k): [$body | scan("(?m)^[ \t]*" + $k + ":[ \t]*([^ \t\r\n]+)") | .[0]];
+          del(.body) + {p: $p, ref: "\($p)#\(.number)", closed: .at[:10],
+            implements: target("Implements"), unplanned: (target("Unplanned") != []), blocked: (target("Blocked-by") + target("Depends-on")),
+            serves: ([$body | scan("<!-- sdlc-manager goals sprint-goal [^>]*serves=([^ >]+)") | .[0]] | first // ""),
+            titled: [$title | scan("(?<![A-Za-z0-9-])(?:th|in|ep|ft|st)[0-9]{3}(?:-[a-z0-9-]*[a-z0-9])?(?![A-Za-z0-9])")],
+            named: ([$body | (scan("(?i)(?:\\b(?:epics?|features?|story|stories|serves|advances|builds|under|part of)\\b(?!')[^.;\n]{0,60}?(?<![a-z0-9-])|\\([a-z0-9_.-]+/[a-z0-9_.-]+#[0-9]+, )((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])"),
+              scan("(?<![A-Za-z0-9-])((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])(?:,? [(]?R[0-9]| plans\\b)")) | .[0]] | unique),
+            writes: [$body | gsub("(?m)^[ \t]*Implements:[^\n]*"; "") | scan("(?<![A-Za-z0-9/])docs/specs/stories/(st[0-9]{3}-[a-z0-9-]*[a-z0-9])[.](?:md|yaml)") | .[0]]};
+        # The issues a saved step names: by their URL, as owner/name#12, as name#12
+        # of a repository of the program, or as #12 of the record's own.
+        def step_issues($p; $known): [scan("https?://[^/\\s]+/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:issues|pull)/([0-9]+)") | "\(.[0])#\(.[1])"]
+          + [scan("(?<![A-Za-z0-9_./#-])([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)?#([0-9]+)(?![0-9A-Za-z])") | (.[0] // $p) as $of
+              | (if $of | contains("/") then $of else first($known[] | select(endswith("/" + $of))) // $of end) + "#" + .[1]] | unique;
         JQ
-        text=
-        if [ "$view" = sprints ]; then text=', title, body: (.body // "")'; fi
+        # What gh gives of an issue. One closed as not planned, or as another
+        # issue's duplicate, did nothing.
+        fields='{number, state, title: (.title // ""), body: (.body // ""), labels: [(.labels // [])[] | .name], milestone: (.milestone.title // ""), created: ((.created_at // "")[:10]),
+          at: (.closed_at // ""), planned: (.state_reason | IN("not_planned", "duplicate") | not), who: [(.assignees // [])[] | .login], pull: (.pull_request != null)}'
+        # fetch DIR FILE: fetches DIR's origin, and leaves in FILE why it could not.
+        fetch() { git -C "$1" fetch -q origin 2> "$2.err" || head -n 1 "$2.err" > "$2"; }
+        # The system repository is read first, since its road map and milestones
+        # say when the running sprint began, and what was closed since then is
+        # read whatever its labels.
+        fetch "$root" "$work/behind" < /dev/null &
+        { gh api --paginate "repos/$system/milestones?state=all&per_page=100" --jq '.[] | {title, due: ((.due_on // "")[:10])} | tojson' > "$work/milestones" 2> "$work/err" || : > "$work/milestones"; } < /dev/null &
+        wait
+        main=$(ref_of "$root") || main=HEAD
+        for f in docs/road-map control/policy control/program; do
+          echo '{}' > "$work/$(basename "$f").json"
+          if git -C "$root" cat-file -e "$main:$f.yaml" 2> /dev/null; then git -C "$root" cat-file --filters "$main:$f.yaml" | yq -o=json -I=0 '.' > "$work/$(basename "$f").json" || exit 1; fi
+        done
+        # The sprint is the road map's first release with a milestone that is not
+        # released; its last day is the milestone's due date, and its first the
+        # day after the sprint before it.
+        jq -c --slurpfile milestones "$work/milestones" --slurpfile policy "$work/policy.json" '
+          def last_day: . as $name | [$milestones[] | select(.title == $name) | .due] | first // "" | if . == "" and ($name | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) then $name else . end;
+          def day: strptime("%Y-%m-%d") | mktime / 86400 | floor;
+          def date: . * 86400 | strftime("%Y-%m-%d");
+          [.releases // [] | .[] | {release: ., name: (.release.publication.milestone // "" | tostring)} | select(.name != "") | .to = (.name | last_day)] as $all
+          | ([$all[] | select(.release.status != "released")] | first // {release: null, name: "", to: ""}) as $now
+          | (($policy[0].sprint.length_days // 21) | tonumber) as $length
+          | ([$all[].to | select(. != "" and . < $now.to)] | max) as $before
+          | {release: $now.release, name: $now.name, ends: $now.to, length: $length, last_end: ([$all[] | select(.release.status == "released") | .to | select(. != "")] | max // ""),
+             from: (if $now.to == "" then "" elif $before then ($before | day) + 1 | date else ($now.to | day) - $length + 1 | date end)}' "$work/road-map.json" > "$work/sprint.json" || exit 1
+        since=$(jq -r 'if .from == "" then "" else "\(.from)T00:00:00Z" end' "$work/sprint.json")
         # read_one PROJECT DIR OUT: one repository's documents, records, threads,
         # summaries, and issues, each a file of JSON lines in OUT. What cannot be
         # read is a note, and the rest is read.
         read_one() {
           p=$1 dir=$2 out=$3
-          for f in docs records threads ends open closed blind notes; do : > "$out/$f"; done
+          for f in docs records threads ends open closed blind unread notes locked; do : > "$out/$f"; done
           note() { printf '%s\n' "$1" >> "$out/notes"; }
+          # read_at FILE OUT: a YAML file of the repository as JSON, through its
+          # filter, which git-crypt decrypts by. A checkout with no key gives the
+          # file as it is stored, or its filter fails.
+          read_at() {
+            if git -C "$dir" cat-file --filters "$ref:$1" > "$out/stored" 2> "$out/err" && yq -o=json -I=0 '.' "$out/stored" > "$2" 2> "$out/yq"; then return 0; fi
+            if grep -q 'smudge filter' "$out/err" || [ "$(head -c 9 "$out/stored" | tail -c 8)" = GITCRYPT ]; then printf '%s\n' "$1" >> "$out/locked"
+            else note "$p: $1 does not read, so what it records is not shown"; fi
+            return 1
+          }
+          # list NAME QUERY: the repository's issues the query gives, in OUT/NAME.
+          # One that fails is asked once more.
+          ask() { gh api --paginate "repos/$p/issues?$2&per_page=100" --jq ".[] | $fields | select(.pull | not) | tojson" > "$out/$1" 2> "$out/$1.err"; }
+          list() { ask "$@" || { sleep 1; ask "$@"; } || head -n 1 "$out/$1.err" > "$out/$1.failed"; }
+          # The closed ones are the process's own, which carry a plane, and
+          # whatever was closed in the running sprint, so a repository's older
+          # tracker is not read through.
+          { list opened 'state=open'; list closed-control 'state=closed&labels=plane::control'; } &
+          list closed-data 'state=closed&labels=plane::data' &
+          { list closed-management 'state=closed&labels=plane::management'; if [ -n "$since" ]; then list closed-since "state=closed&since=$since"; fi; } &
           ref=
           if [ -z "$dir" ]; then
             note "$p is not checked out, so its planning documents are not read; the checkouts profile lays it down"
           else
-            git -C "$dir" fetch -q origin 2> "$out/err" || note "$p was not fetched, so its documents are as its checkout last had them: $(head -n 1 "$out/err")"
+            if [ "$p" != "$system" ]; then fetch "$dir" "$out/behind"; elif [ -f "$work/behind" ]; then cp "$work/behind" "$out/behind"; fi
+            [ ! -f "$out/behind" ] || note "$p was not fetched, so its documents are as its checkout last had them: $(cat "$out/behind")"
             ref=$(ref_of "$dir") || note "$p's checkout holds no commit"
           fi
           if [ -n "$ref" ]; then
@@ -122,7 +188,12 @@ tools:
                 jq -n -c --arg dir "$dir" --arg ref "$ref" --arg out "$out/view" --arg agents "$agents" \
                   '{dir: $dir, ref: $ref, out: $out, profiles: $agents, paths: ["docs/specs/themes", "docs/specs/initiatives", "docs/specs/epics", "docs/specs/features", "docs/specs/stories", "docs/sprint-ends"]}' > "$out/view.json"
                 agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$out/view.json" < /dev/null > "$out/view.out" 2> "$out/err" \
-                  || note "$p: a planning document does not read: $(jq -r '.refused // [] | join("; ")' "$out/view.out" 2> /dev/null || head -c 300 "$out/view.out")"
+                  || {
+                    locked=': is encrypted, and this checkout has no key to read it'
+                    jq -rR --arg l "$locked" 'fromjson? | (.refused // [])[] | select(endswith($l))' "$out/view.out" >> "$out/locked"
+                    why=$(jq -r --arg l "$locked" '.refused // [] | map(select(endswith($l) | not)) | join("; ")' "$out/view.out" 2> /dev/null || head -c 300 "$out/view.out")
+                    if [ -n "$why" ] || [ ! -s "$out/locked" ]; then note "$p: a planning document does not read: $why"; fi
+                  }
               fi
             fi
             (cd "$out/view" 2> /dev/null && find docs/specs -name '*.yaml' | sort | xargs yq -o=json -I=0 '{"id": .id, "title": .title, "status": .status, "parent": .context.parent, "rank": .context.rank, "plan": .context.plan, "requirements": .requirements}') \
@@ -145,34 +216,36 @@ tools:
               if [ -f "$f" ]; then yq -o=json -I=0 '.stories_done // []' "$f" | jq -c --arg p "$p" '.[] | tostring | if test("#") then {p: split("#")[0], id: split("#")[1]} else {p: $p, id: .} end' >> "$out/ends"; fi
             done
             grep '^status/issues/.*[.]yaml$' "$out/tree" | while IFS= read -r f; do
-              git -C "$dir" show "$ref:$f" | yq -o=json -I=0 '.' | jq -c --arg p "$p" '(.id // "" | tostring) as $id | (.issues // {}) | to_entries[] | select(.value.state == "closed") | {p: $p, id: $id, issue: .key}' >> "$out/records"
+              if read_at "$f" "$out/record"; then jq -c --arg p "$p" '(.id // "" | tostring) as $id | (.issues // {}) | to_entries[] | select(.value.state == "closed") | {p: $p, id: $id, issue: .key}' "$out/record" >> "$out/records"; fi
             done
-            # A thread's record, without the history, which the plate does not show.
+            # A thread's record, without the history, which the plate does not show,
+            # and the day it was last saved.
+            git -C "$dir" log --first-parent --format='@%ct' --name-only "$ref" -- status/threads \
+              | awk '/^@/ { t = substr($0, 2); next } /[.]yaml$/ && !($0 in at) { at[$0] = t } END { for (f in at) print f "\037" at[f] }' \
+              | jq -R 'split("\u001f") | {key: .[0], value: (.[1] | tonumber | strftime("%Y-%m-%d"))}' | jq -s 'from_entries' > "$out/saved"
             grep '^status/threads/.*[.]yaml$' "$out/tree" | while IFS= read -r f; do
-              if git -C "$dir" show "$ref:$f" | yq -o=json -I=0 '.' > "$out/thread" && jq -c --arg p "$p" --arg id "$(basename "$f" .yaml)" \
-                '{p: $p, id: $id, phase: (.phase // "" | tostring), active: (.active // "" | tostring), next: (.next // "" | tostring), mark: (.mark // null | if type == "object" then map_values(tostring) else null end), waiting: [(.waiting // [])[] | {date: (.date | tostring), text: (.text | tostring)}]}' "$out/thread" > "$out/thread.json"; then cat "$out/thread.json" >> "$out/threads"
+              if ! read_at "$f" "$out/thread"; then continue; fi
+              if jq -c --arg p "$p" --arg f "$f" --arg id "$(basename "$f" .yaml)" --slurpfile saved "$out/saved" \
+                '{p: $p, id: $id, saved: ($saved[0][$f] // ""), phase: (.phase // "" | tostring), active: (.active // "" | tostring), next: (.next // "" | tostring), mark: (.mark // null | if type == "object" then map_values(tostring) else null end), met: ([(.met // [])[] | {key: (.requirement | tostring), value: (.date | tostring)}] | from_entries), waiting: [(.waiting // [])[] | {date: (.date | tostring), text: (.text | tostring)}]}' "$out/thread" > "$out/thread.json"; then cat "$out/thread.json" >> "$out/threads"
               else note "$p: $f does not read, so its thread is listed as one with no record"; fi
             done
+            if [ -s "$out/locked" ]; then note "$p is encrypted and its checkout has no key, so $(awk 'END { print NR }' "$out/locked") of its files are not read; git-crypt unlock gives it the key"; fi
           fi
-          # A pull request is no issue. A closed one that was not planned did
-          # nothing. The closed ones are the process's own, which carry the data
-          # plane, so a repository's older tracker is not read through.
-          link='def target($k): [(.body // "") | scan("(?m)^" + $k + ":[ \t]*([^ \t\r\n]+)") | .[0]];'
-          if ! gh api --paginate "repos/$p/issues?state=open&per_page=100" --jq "$link"' .[] | select(.pull_request == null and .state == "open")
-              | {number, title, labels: [(.labels // [])[] | .name], milestone: (.milestone.title // ""), created: ((.created_at // "")[:10]), who: [(.assignees // [])[] | .login],
-                 implements: (target("Implements") | first // ""), blocked: (target("Blocked-by") + target("Depends-on")),
-                 serves: ([(.body // "") | scan("<!-- sdlc-manager goals sprint-goal [^>]*serves=([^ >]+)") | .[0]] | first // "")} | tojson' > "$out/gh" 2> "$out/err"; then
-            note "$p: its open issues are not read: $(head -n 1 "$out/err")"
+          wait
+          if [ -f "$out/opened.failed" ]; then
+            note "$p: its open issues are not read: $(cat "$out/opened.failed")"
             printf '%s\n' "$p" > "$out/blind"
           else
-            jq -c --arg p "$p" '. + {p: $p, ref: "\($p)#\(.number)"}' "$out/gh" > "$out/open"
+            jq -c -L "$work" --arg p "$p" 'include "links"; select(.state == "open") | issue($p)' "$out/opened" > "$out/open"
           fi
-          if gh api --paginate "repos/$p/issues?state=closed&labels=plane::data&per_page=100" --jq "$link"' .[] | select(.pull_request == null and .state == "closed")
-              | {number, planned: (.state_reason != "not_planned"), implements: (target("Implements") | first // ""), closed: ((.closed_at // "")[:10])'"$text"'} | tojson' > "$out/gh" 2> "$out/err"; then
-            jq -c -L "$work" --arg p "$p" 'include "links"; {p: $p, planned, implements, closed, issue: "\($p)#\(.number)"} + links(.title // ""; .body // "")' "$out/gh" > "$out/closed"
-          else
-            note "$p: its closed issues are not read, so a story they finished may show as open: $(head -n 1 "$out/err")"
-          fi
+          for f in "$out"/closed-*.failed; do
+            if [ ! -f "$f" ]; then continue; fi
+            note "$p: its closed issues are not all read, so a story they finished may show as open: $(cat "$f")"
+            printf '%s\n' "$p" > "$out/unread"
+            break
+          done
+          for f in data control management since; do if [ -f "$out/closed-$f" ]; then cat "$out/closed-$f"; fi; done \
+            | jq -c -L "$work" --arg p "$p" --arg since "$since" 'include "links"; select(.state == "closed") | issue($p) | select(any(.labels[]; startswith("plane::")) or .at >= $since)' > "$out/closed"
         }
         jq -r --arg root "$root" --arg system "$system" '([{project: $system, checkout: $root}] + [.repositories[] | select(.role != "checkout")])[] | [.project, .checkout] | join("\u001f")' "$work/registry.json" > "$work/repos" || exit 1
         sep=$(printf '\037')
@@ -183,52 +256,76 @@ tools:
           read_one "$project" "$dir" "$work/r$n" < /dev/null &
           [ $((n % 6)) -ne 0 ] || wait
         done < "$work/repos"
+        cut -d "$sep" -f 1 "$work/repos" | jq -R . | jq -s . > "$work/known.json"
+        # An issue of another program may implement a document of this one, by its
+        # URL (srd049 R2.3): each one that the system repositories of the programs
+        # control/program.yaml lists hold, where they are checked out, and those
+        # that a run for another program hands over. Work there carries
+        # plane::data. Nothing else of such an issue places it here.
+        jq -r '(.other_programs // [])[] | select(.checkout != "") | .project' "$work/registry.json" > "$work/programs"
+        m=0
+        while IFS= read -r p; do
+          m=$((m + 1))
+          mkdir -p "$work/o$m"
+          { gh api --paginate "repos/$p/issues?state=all&labels=plane::data&per_page=100" --jq ".[] | $fields | select(.pull | not) | tojson" > "$work/o$m/read" 2> "$work/o$m/err" \
+              || echo "$p, another program: its issues are not read, so those that implement a document here are not counted: $(head -n 1 "$work/o$m/err")" > "$work/o$m/note"
+            jq -c -L "$work" --arg p "$p" 'include "links"; issue($p)' "$work/o$m/read" > "$work/o$m/issues"; } < /dev/null &
+        done < "$work/programs"
         wait
         : > "$work/notes"
-        for f in docs records threads ends open closed blind notes; do
+        for f in docs records threads ends open closed blind unread notes; do
           i=0
           while [ "$i" -lt "$n" ]; do i=$((i + 1)); cat "$work/r$i/$f"; done > "$work/$f"
         done
+        abroad=$(jq -r '.abroad' "$work/request.json")
+        : > "$work/theirs"
+        while [ "$m" -gt 0 ]; do
+          cat "$work/o$m/issues" >> "$work/theirs"
+          if [ -f "$work/o$m/note" ]; then cat "$work/o$m/note" >> "$work/notes"; fi
+          m=$((m - 1))
+        done
+        if [ -n "$abroad" ]; then cat "$abroad" >> "$work/theirs" || exit 1; fi
+        jq -s -c --slurpfile known "$work/known.json" 'unique_by(.ref)[]
+          | .implements |= map(select(test("://") and ((sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/")) as $of | $known[0] | index([$of]) != null)))
+          | select(.implements != []) | . + {theirs: true, unplanned: false, titled: [], named: [], serves: "", milestone: ""}' "$work/theirs" > "$work/ours"
+        for s in open closed; do jq -c --arg s "$s" 'select(.state == $s)' "$work/ours" >> "$work/$s"; done
         # An issue that a requirement names may carry no plane, so one that
-        # neither list holds is asked for by its number. gh prints the answer of
-        # one that is not there too, which has no state.
-        jq -n -r --slurpfile docs "$work/docs" --slurpfile open "$work/open" --slurpfile closed "$work/closed" '
-          ([$open[].ref, $closed[].issue] | map({key: ., value: true}) | from_entries) as $read
-          | [$docs[] | select(.status != "retired") | .names[][]] | unique[] | select($read[.] | not) | split("#") | join("\u001f")' > "$work/asked" || exit 1
+        # neither list holds is asked for by its number, and so is each the
+        # request names, since a list may be older than a close made just now. With
+        # such a request, so is each that a saved step names. gh prints the answer
+        # of one that is not there too, which has no state.
+        jq -n -r -L "$work" --slurpfile docs "$work/docs" --slurpfile open "$work/open" --slurpfile closed "$work/closed" --slurpfile request "$work/request.json" --slurpfile threads "$work/threads" --slurpfile known "$work/known.json" '
+          include "links";
+          ([$open[].ref, $closed[].ref] | map({key: ., value: true}) | from_entries) as $read
+          | (if $request[0].issues == [] then [] else [$threads[] | .p as $p | .active, .next | step_issues($p; $known[0])[] | select(contains("/"))] end) as $steps
+          | [$request[0].issues[], ($steps[], ($docs[] | select(.status != "retired") | .names[][]) | select($read[.] | not))] | unique[] | split("#") | join("\u001f")' > "$work/asked" || exit 1
         mkdir -p "$work/named"
         n=0
         while IFS="$sep" read -r project number; do
           n=$((n + 1))
-          gh api "repos/$project/issues/$number" --jq '{state, planned: (.state_reason != "not_planned"), pull: (.pull_request != null), closed: ((.closed_at // "")[:10])} | tojson' 2> /dev/null < /dev/null \
-            | jq -c --arg ref "$project#$number" 'select(.state | IN("open", "closed")) + {ref: $ref}' > "$work/named/$n" &
+          gh api "repos/$project/issues/$number" --jq "$fields | tojson" 2> /dev/null < /dev/null \
+            | jq -c -L "$work" --arg p "$project" --argjson n "$number" 'include "links"; select(.state | IN("open", "closed")) | .number = $n | issue($p)' > "$work/named/$n" &
           [ $((n % 8)) -ne 0 ] || wait
         done < "$work/asked"
         wait
         : > "$work/asked.json"
         for f in "$work/named"/*; do [ ! -f "$f" ] || cat "$f" >> "$work/asked.json"; done
-        # The sprint is the road map's first release with a milestone that is not
-        # released; its last day is the milestone's due date.
-        ref=$(ref_of "$root") || ref=HEAD
-        for f in docs/road-map control/policy control/program; do
-          echo '{}' > "$work/$(basename "$f").json"
-          if git -C "$root" cat-file -e "$ref:$f.yaml" 2> /dev/null; then git -C "$root" show "$ref:$f.yaml" | yq -o=json -I=0 '.' > "$work/$(basename "$f").json" || exit 1; fi
-        done
         # The road map at each commit of the default branch that changed it, for
         # what a sprint held and did not deliver.
         : > "$work/roads"
         if [ "$view" = sprints ]; then
-          git -C "$root" log --first-parent --reverse --date=short --format='%H %cd' "$ref" -- docs/road-map.yaml > "$work/changes"
+          git -C "$root" log --first-parent --reverse --date=short --format='%H %cd' "$main" -- docs/road-map.yaml > "$work/changes"
           while read -r commit day; do
-            git -C "$root" show "$commit:docs/road-map.yaml" 2> /dev/null | yq -o=json -I=0 '.releases // []' 2> /dev/null \
+            git -C "$root" cat-file --filters "$commit:docs/road-map.yaml" 2> /dev/null | yq -o=json -I=0 '.releases // []' 2> /dev/null \
               | jq -c --arg day "$day" '{day: $day, releases: [.[] | {name: (.release.publication.milestone // "" | tostring), deliverables: [(.deliverables // [])[] | tostring]}]}' >> "$work/roads" || true
           done < "$work/changes"
         fi
-        gh api --paginate "repos/$system/milestones?state=all&per_page=100" --jq '.[] | {title, due: ((.due_on // "")[:10])} | tojson' > "$work/milestones" 2> "$work/err" || : > "$work/milestones"
         jq -R . "$work/notes" | jq -s . > "$work/notes.json"
-        jq -R . "$work/blind" | jq -s . > "$work/blind.json"
-        jq -n -c --arg view "$view" --slurpfile roads "$work/roads" --arg today "$today" --arg system "$system" --slurpfile repos "$work/registry.json" --slurpfile docs "$work/docs" --slurpfile records "$work/records" --slurpfile threads "$work/threads" --slurpfile ends "$work/ends" \
-          --slurpfile open "$work/open" --slurpfile closed "$work/closed" --slurpfile asked "$work/asked.json" --slurpfile road "$work/road-map.json" --slurpfile policy "$work/policy.json" --slurpfile program "$work/program.json" \
-          --slurpfile milestones "$work/milestones" --slurpfile notes "$work/notes.json" --slurpfile blind "$work/blind.json" '
+        for f in blind unread; do jq -R . "$work/$f" | jq -s . > "$work/$f.json"; done
+        jq -n -c -L "$work" --arg view "$view" --slurpfile known "$work/known.json" --slurpfile request "$work/request.json" --slurpfile now "$work/sprint.json" --slurpfile roads "$work/roads" --arg today "$today" --arg system "$system" --slurpfile repos "$work/registry.json" --slurpfile docs "$work/docs" --slurpfile records "$work/records" --slurpfile threads "$work/threads" --slurpfile ends "$work/ends" \
+          --slurpfile open "$work/open" --slurpfile closed "$work/closed" --slurpfile asked "$work/asked.json" --slurpfile road "$work/road-map.json" --slurpfile program "$work/program.json" \
+          --slurpfile milestones "$work/milestones" --slurpfile notes "$work/notes.json" --slurpfile blind "$work/blind.json" --slurpfile unread "$work/unread.json" '
+          include "links";
           def day: strptime("%Y-%m-%d") | mktime / 86400 | floor;
           # What a link names: its repository and the document id, from a bare id
           # or a pinned URL.
@@ -244,51 +341,84 @@ tools:
           | def passed: ($held[.].phase // "") != "";
             # A thread that is done or on hold, and the day the last sprint ended.
             def mark: $held[.].mark.state // "";
+            # The day a requirement of an initiative was met, empty when it is not:
+            # its own mark, a group whose every item is marked, or its group.
+            def met($r): . as $k | ($held[$k].met // {}) as $met | ([$by[$k].items // {} | keys[] | select(startswith($r + "."))] | map($met[.])) as $items
+              | $met[$r] // (if $items != [] and all($items[]; .) then $items | max else $met[$r | split(".")[0]] end) // "";
             def last_day: . as $name | [$milestones[] | select(.title == $name) | .due] | first // "" | if . == "" and ($name | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) then $name else . end;
-            ($docs | map(select(.status == "retired") | key)) as $retired
-          | ($live | group_by(.id) | map({key: .[0].id, value: map(key)}) | from_entries) as $ids
+            ($docs | map(select(.status == "retired"))) as $gone
+          | ($gone | map(key)) as $retired
           # The document a link names: where it says, else in the system
           # repository, else the only one of that id in the program, since a
           # repository that moved keeps its ids.
-          | def find: key as $k | "\($system) \(.id)" as $s
-              | if $by[$k] then $k elif $by[$s] then $s elif (($ids[.id] // []) | length) == 1 then $ids[.id][0] else null end;
+          | def known: {by: (map({key: key, value: true}) | from_entries), ids: (group_by(.id) | map({key: .[0].id, value: map(key)}) | from_entries)};
+            def find_in($in): key as $k | "\($system) \(.id)" as $s
+              | if $in.by[$k] then $k elif $in.by[$s] then $s elif (($in.ids[.id] // []) | length) == 1 then $in.ids[.id][0] else null end;
+            ($live | known) as $here | ($gone | known) as $past
+          | def find: find_in($here);
           ($live | map({key: key, parent: (if .parent == "" then null else (.p as $own | .parent | link($own) | find) end)})) as $edges
           | ($edges | map({key: .key, value: .parent}) | from_entries) as $parent
           | (reduce ($edges[] | select(.parent != null and .parent != .key)) as $e ({}; .[$e.parent] += [$e.key])) as $children
           | def below($depth): . as $k | if $depth == 0 then empty else ($children[$k] // [])[] | ., below($depth - 1) end;
+            def up($depth): if . == null or $depth == 0 then empty else ., ($parent[.] | up($depth - 1)) end;
           # The running sprint.
-          ([$road[0].releases // [] | .[] | select((.release.publication.milestone // "") != "" and .status != "released")] | first) as $release
-          | ($release.release.publication.milestone // "" | tostring) as $sprint
-          | (($policy[0].sprint.length_days // 21) | tonumber) as $length
-          | ($sprint | last_day) as $ends_on
-          | ([$road[0].releases // [] | .[] | select(.status == "released") | .release.publication.milestone // "" | tostring | select(. != "") | last_day] | max // "") as $last_end
+          $now[0] as {$release, name: $sprint, $length, ends: $ends_on, $last_end}
           | (reduce (($release.deliverables // [])[] | tostring) as $d ({}; ($d | link($system) | find) as $k | if $k then .[$k] += [$d | split("#")[1:] | join("#") | select(. != "")] else . end)) as $deliverables
-          # The open issues by the document each names, and what is done.
-          | ([$open[] | . + {target: (if .implements == "" then null else (.p as $own | .implements | link($own) | find) end)}]) as $issues
+          # Where an issue belongs, for both views: the documents its Implements
+          # lines name, else the one its title does, else the one its body says it
+          # is for, when that is one line of parents, else the ones whose
+          # requirements name it. The title and the body of one that says it is
+          # unplanned place it nowhere. A retired document holds its issues still,
+          # and is not shown, so under leaves it out. What a document has done and
+          # has open is worked out from work alone, the issues that implement it or
+          # that it names, since the issue that wrote a document has its name too.
+          | (reduce ($live[], $gone[]) as $d ({}; reduce ($d.names | add // [] | unique[]) as $ref (.; .[$ref] += [$d | key]))) as $naming
+          | (reduce ($live[], $gone[]) as $d ({}; .["\($d.p) \($d.id[:5])"] //= ($d | key))) as $numbered
+          | def anywhere: find // find_in($past);
+            def titled($p): . as $x | if test("^[a-z]+[0-9]+-") then {p: $p, id: $x} | anywhere else first((if test("^(th|in)") then $system, $p else $p, $system end) | $numbered["\(.) \($x)"] // empty) // null end;
+            def line: unique as $c | [first($c[] | . as $k | [up(7)] as $above | select(all($c[]; . as $o | $above | index([$o]))))];
+            def level: ["story", "feature", "epic", "initiative", "theme"] as $levels | $by[.].kind as $kind | $levels | index([$kind]);
+            def shown: map(select($by[.])) | sort_by(level);
+            def placed: . as $i | ([.implements[] | link($i.p) | anywhere // empty] | unique) as $own | ($naming[.ref] // []) as $named
+              | first((select(.unplanned | not) | [first(.titled[] | titled($i.p) // empty)], ([.named[] | {p: $i.p, id: .} | anywhere // empty] | line) | select(. != [])), $named) as $told
+              | (if $own != [] then $own else $told end) as $places
+              | . + {own: $own, work: (if $own != [] then $own else $named end | shown), places: $places, under: ($places | shown)};
+          # The open issues and the closed ones. One asked for by its number is as
+          # that answer says.
+          ([$asked[] | select(.pull | not)] | map({key: .ref, value: .}) | from_entries) as $fresh
+          | ([$open[] | select(($fresh[.ref].state // "open") == "open") | placed]) as $issues
+          | ([($fresh[] | select(.state == "closed")), $closed[]] | unique_by(.ref) | map(select(.planned) | placed)) as $done
           | ([$issues[].ref] | map({key: ., value: true}) | from_entries) as $refs
           | ([$issues[] | . as $i | $i + {
                 waits: [.blocked[] | (if startswith("#") then $i.p + . else . end) | select($refs[.])],
                 sprint: (.milestone != "" and .milestone == $sprint), taken: ((.who | length) > 0)}]) as $issues
-          # An issue that names no document it implements is under the ones
-          # whose requirements name it.
-          | (reduce ($live[] | key as $k | .names | add // [] | unique[] | {ref: ., k: $k}) as $n ({}; .[$n.ref] += [$n.k])) as $naming
-          | ([$issues[] | . + {under: (if .target then [.target] else $naming[.ref] // [] end)}]) as $issues
-          | (reduce ($issues[] | . as $i | .under[] | {k: ., i: $i}) as $u ({}; .[$u.k] += [$u.i])) as $at
-          | (reduce (($closed[] | select(.planned and .implements != "") | .p as $own | .implements | link($own) | find), ($records[] | find)) as $k ({}; if $k then .[$k] = true else . end)) as $worked
+          | (reduce ($issues[] | . as $i | .work[] | {k: ., i: $i}) as $u ({}; .[$u.k] += [$u.i])) as $at
+          # An issue that plans is no work of the epic it names. The work of a story
+          # may be a document, so such an issue is work of a story it names, unless
+          # it wrote or changed the story itself.
+          | def plans($k): any(.labels[]; IN("plane::management", "kind::spec")) and ($by[$k].kind != "story" or (.writes | index([$by[$k].id]) != null));
+            ($done | map({key: .ref, value: .}) | from_entries) as $over
+          # A record holds an issue that was closed as not planned as any other.
+          | ([($fresh[] | select(.state == "closed")), $closed[]] | map(select(.planned | not) | {key: .ref, value: true}) | from_entries) as $dropped
+          | (reduce (($done[] | . as $i | .own[] | select(. as $k | $i | plans($k) | not)),
+               ($records[] | select($dropped[.issue] | not) | $over[.issue] as $i | find | select(. as $k | $k and ($i == null or ($i | plans($k) | not))))) as $k ({}; .[$k] = true)) as $worked
+          | (reduce ($done[] | ($naming[.ref] // [])[]) as $k ({}; .[$k] = true)) as $touched
           # What became of each issue a requirement names. One that does not read
           # has no state, and a pull request is no issue.
-          | (($issues | map({key: .ref, value: "open"})) + ($closed | map({key: .issue, value: (if .planned then "closed" else "dropped" end)}))
+          | (($issues | map({key: .ref, value: "open"})) + ($closed | map({key: .ref, value: (if .planned then "closed" else "dropped" end)}))
              + ($asked | map({key: .ref, value: (if .pull then "pull" elif .state == "open" then "open" elif .planned then "closed" else "dropped" end)})) | from_entries) as $state
-          | (reduce ($live[] | key as $k | select(any(.names[][]; $state[.] == "closed")) | $k) as $k ({}; .[$k] = true)) as $touched
           | (reduce ($ends[] | find) as $k ({}; if $k then .[$k] = true else . end)) as $ended
-          | def own_issues: $at[.] // [];
+          # What the running sprint holds of a document, with the day it was met.
+          | def goals: . as $k | ($deliverables[$k] // [])[] | . as $r | {id: $r, title: ($by[$k].items[$r] // $r), met: ($k | met($r))};
+            def own_issues: $at[.] // [];
           def all_issues: [., below(6)] | unique | map($at[.] // []) | add // [];
           def story_done: own_issues as $o | $ended[.] == true or ($worked[.] == true and ($o | length) == 0);
           def stories: [below(6)] | unique | map(select($by[.].kind == "story"));
           def in_sprint: any(.[]; .sprint or .taken);
           # The next issue to take up: free before blocked, then taken, then the
           # sprint, then the oldest.
-          def pick: sort_by([(.waits | length) > 0, (.taken | not), (.sprint | not), .p, .number]) | first
+          def first_issue: sort_by([(.waits | length) > 0, (.taken | not), (.sprint | not), .p, .number]) | first;
+          def pick: first_issue
             | if . == null then null else "\(.ref) \(.title)" + (if .taken then " (taken by \(.who | join(", ")))" else "" end) + (if (.waits | length) > 0 then " (waits for \(.waits | join(", ")))" else "" end) end;
           def epic: . as $k | stories as $st | all_issues as $o | [$st[] | select(story_done | not)] as $left
             | ($left | sort_by((own_issues | ((any(.[]; .taken) | not), (any(.[]; .sprint) | not), (length == 0))), $by[.].rank, .) | first) as $slice
@@ -299,11 +429,13 @@ tools:
                finished: (($k | mark) == "done" or (($st | length) > 0 or $worked[$k] == true or (($by[$k].names | length) > 0 and all($by[$k].names[]; length > 0 and all(.[]; $state[.] | IN("closed", "dropped"))))) and ($left | length) == 0 and ($o | length) == 0),
                done: (($st | length) - ($left | length)), of: ($st | length),
                named: ($by[$k].names | add // [] | unique | {done: ([.[] | select($state[.] | IN("closed", "dropped"))] | length), of: length}),
-               slice: (if $slice then $by[$slice].id elif any($o[]; .target == $k) then "the issues that name it" elif ($o | length) > 0 then "the issues its requirements name" else "" end),
+               slice: (if $slice then $by[$slice].id elif any($o[]; .own | index([$k])) then "the issues that name it" elif ($o | length) > 0 then "the issues its requirements name" else "" end),
                next: (if $slice then (($slice | own_issues | pick) // "break \($by[$slice].id) into issues") else (($o | pick) // "write its stories") end)};
           ([$live[] | select(.kind == "epic") | key as $k | {key: $k, value: ($k | epic)}] | from_entries) as $epics
-          # A level above epics is worked out from the level below it.
-          | def above($below; $one): . as $k | [($children[$k] // [])[] | select($below[.] != null)] as $c | own_issues as $o
+          # A level above epics is worked out from the level below it. An initiative
+          # with a requirement that is due after today, and not met, has more to come.
+          | def to_come: . as $k | $by[$k].kind == "initiative" and any($by[$k].dues[]; .due > $today and (.id as $r | $k | met($r)) == "");
+            def above($below; $one): . as $k | [($children[$k] // [])[] | select($below[.] != null)] as $c | own_issues as $o
               # One below it that is marked is not its next slice.
               | ($c | map(select($below[.].sprint and mark == ""))) as $now
               # With nothing below it in the sprint, the first that is begun, else
@@ -311,13 +443,17 @@ tools:
               | ($c | map(select(($below[.].finished | not) and mark == "")) | to_entries | sort_by(($below[.value].started | not), $below[.value].filed == 0, .key) | map(.value)) as $left
               | (if ($now | length) > 0 then $now else $left[:1] end) as $slices
               | ([$issues[] | select(.serves != "") | select((.serves | link($system) | find) == $k)]) as $goals
+              | (($slices | map(all_issues) | add // []) + $o) as $work
               | {sprint: (($now | length) > 0 or $deliverables[$k] != null or ($o | in_sprint)),
                  filed: (all_issues | length),
                  started: (any($c[]; $below[.].started) or ($k | passed) or $touched[$k] == true or ($o | in_sprint)),
-                 finished: (($k | mark) == "done" or (($c | length) > 0 and all($c[]; $below[.].finished) and ($o | length) == 0)),
+                 finished: (($k | mark) == "done" or (($c | length) > 0 and all($c[]; $below[.].finished) and ($o | length) == 0 and ($k | to_come | not))),
                  done: ([$c[] | select($below[.].finished)] | length), of: ($c | length),
-                 slice: ([$slices[] | $by[.].id] + (if $deliverables[$k] then [($deliverables[$k] | join(", ")) + " of the sprint"] else [] end) | join("; ")),
-                 next: ((($slices | map(all_issues) | add // []) + $o | pick) // (if ($slices | length) > 0 then $below[$slices[0]].next else null end) // ($goals | pick) // "write its \($one)")};
+                 # A goal that is met is none of it.
+                 slice: ([$slices[] | $by[.].id] + ([$k | goals | select(.met == "") | .id] | if . != [] then [join(", ") + " of the sprint"] else [] end) | join("; ")),
+                 # The one below it whose step that is, or null for a step of its own.
+                 from: (($work | first_issue) as $i | if $i then first($slices[] | select(any(all_issues[]; .ref == $i.ref))) // null else $slices[0] end),
+                 next: (($work | pick) // (if ($slices | length) > 0 then $below[$slices[0]].next else null end) // ($goals | pick) // "write its \(if $c == [] then "" else "next " end)\($one)")};
           ([$live[] | select(.kind == "initiative") | key as $k | {key: $k, value: ($k | above($epics; "epics"))}] | from_entries) as $initiatives
           | ([$live[] | select(.kind == "theme") | key as $k | {key: $k, value: ($k | above($initiatives; "initiatives"))}] | from_entries) as $themes
           | ($themes + $initiatives + $epics) as $facts
@@ -325,15 +461,28 @@ tools:
           | def lineage($depth): if $depth == 0 then [] else . as $k | ($parent[$k] | if . == null then [] else lineage($depth - 1) end) + [$by[$k].id, $by[$k].p] end;
           # A marked document is listed by its mark alone, and what is below it is
           # not listed unless it is in the sprint.
-          def up($depth): if . == null or $depth == 0 then empty else ., ($parent[.] | up($depth - 1)) end;
           def shelved: mark != "" or (($facts[.].sprint | not) and any($parent[.] | up(6); mark != ""));
           ([$live[] | select($facts[key] != null) | key as $k | $facts[$k] + {id, kind, title, repository: .p, agreed: (.status == "agreed"), parent: (if $parent[$k] then $by[$parent[$k]].id else "" end), order: ($k | lineage(6)),
-              mark: $held[$k].mark, shelved: ($k | shelved), open: ([$k | all_issues[].ref] | unique)}
+              mark: $held[$k].mark, shelved: ($k | shelved), open: ([$k | all_issues[].ref] | unique), met: [$k | goals | select(.met != "")]}
+              # With every slice done there is no step left but to say so.
+              + (if $facts[$k].finished then {next: "say whether it is done, or plan its next slice"} else {} end)
               # What its record holds, in place of what is worked out, once a pass
-              # has ended.
+              # has ended. Where a merge took a step out, the one worked out stands.
               + ($held[$k] as $r | {record: ($r != null), phase: ($r.phase // ""), decisions: ($r.waiting // [] | sort_by(.date))}
-                 + if $k | passed then {slice: $r.active} + (if $r.next != "" then {next: $r.next} else {} end) else {} end)] | sort_by(.order) | map(del(.order))) as $documents
+                 + if $k | passed then {slice: $r.active, next: $r.next} | with_entries(select(.value != "")) | . + {worked_out: (["slice", "next"] - keys)} else {worked_out: []} end)] | sort_by(.order) | map(del(.order))) as $documents
           | ($documents | map(select(.shelved | not) | del(.mark, .shelved, .open))) as $all
+          # The threads the plate lists. A theme or an initiative whose step is that of
+          # one listed below it names that one: the one its step is worked out from, or
+          # one that has the step its own record holds.
+          | ([$all[] | select(.sprint or .phase != "" or (.started and (.finished | not)))]) as $listed
+          | ($listed | map({key: "\(.repository) \(.id)", value: .}) | from_entries) as $on
+          | def next_of: . as $t | "\(.repository) \(.id)" as $k
+              | if .phase != "" and (.worked_out | index(["next"]) | not) then first([$k | below(6)] | unique | sort_by(level)[] | select($on[.].next == $t.next)) // null
+                elif .finished then null else .from end
+              | if . != null and $on[.] then $by[.] | {id, repository: .p} else null end;
+          ($listed | map(next_of as $of | del(.from) + {next_of: $of})) as $listed
+          # The day the last issue under a document, or below it, was closed.
+          | (reduce ($done[] | select(.closed != "") | .closed as $day | [.under[] | up(7)] | unique[] | {k: ., day: $day}) as $w ({}; .[$w.k] = ([.[$w.k] // "", $w.day] | max))) as $last_work
           | ([$documents[] | select(.shelved) | "\(.repository) \(.id)"]) as $shelf
           # The sprints view: the sprints, past, running, and the next four, and
           # what each initiative did, holds, and has in them.
@@ -354,34 +503,28 @@ tools:
                 def title: . as $k | {id: ($by[$k].id // ""), title: ($by[$k].title // "")};
                 def to_kind($kind): first(., ($parent[.] | up(7)) | select($by[.].kind == $kind)) // null;
                 # A deliverable, by its document and its requirement.
-                def asked: . as $d | ($d | link($system) | find) as $k | select($k) | ($d | split("#")[1:] | join("#")) as $r | {k: ($k | to_kind("initiative")), id: $r, text: (if $r == "" then $by[$k].title else $by[$k].items[$r] // "" end)} | select(.k);
+                def asked: . as $d | ($d | link($system) | find) as $k | select($k) | ($d | split("#")[1:] | join("#")) as $r | {k: ($k | to_kind("initiative")), id: $r, text: (if $r == "" then $by[$k].title else $by[$k].items[$r] // "" end), day: (if $r == "" then "" else $k | met($r) end)} | select(.k);
                 # What the sprint held on its first day, or took after it. A sprint
                 # that was renamed is the one in its place.
                 def held: . as $s | (if $s.from != "" then $s.from else ($s.to | day) - $length + 1 | date end) as $start
                   | [([$roads[] | select(.day <= $start)] | last // empty), ($roads[] | select(.day > $start and .day <= $s.to))]
                   | [.[] | first((.releases[] | select(.name == $s.name)), (.releases[$s.at] // empty | select(.name as $n | any($named[]; .name == $n) | not))) | .deliverables[]] | unique;
-              ([$sprints[] | . as $s | select(.state != "next" or .deliverables != []) | (.deliverables | map(asked + {sprint: $s.name, how: {past: "delivered", running: "holds", next: "holds"}[$s.state]}))[],
+              ([$sprints[] | . as $s | select(.state != "next" or .deliverables != []) | (.deliverables | map(asked + {sprint: $s.name} | .how = (if $s.state == "past" then "delivered" elif .day != "" then "met" else "holds" end)))[],
                   (if .state == "next" then empty else (held - .deliverables)[] | asked + {sprint: $s.name, how: "dropped"} end)]) as $asked_for
-              # A closed issue is under what its Implements line names, else what its
-              # title does, else what its body says, when that is one line of
-              # parents, else the document whose requirement names it.
-              | (reduce $live[] as $d ({}; .["\($d.p) \($d.id[:5])"] //= ($d | key))) as $numbered
-              | def titled($p): . as $x | if test("^[a-z]+[0-9]+-") then {p: $p, id: $x} | find else first((if test("^(th|in)") then $system, $p else $p, $system end) | $numbered["\(.) \($x)"] // empty) // null end;
-                def placed: . as $i | (if .implements == "" then null else .implements | link($i.p) | find end)
-                  // first(.titled[] | titled($i.p) // empty)
-                  // (([.named[] | {p: $i.p, id: .} | find // empty] | unique) as $c | first($c[] | . as $k | [up(7)] as $above | select(all($c[]; . as $o | $above | index([$o])))))
-                  // ($naming[$i.issue] // [])[0] // null;
-              ([($closed[], ($asked[] | select(.state == "closed" and (.pull | not)) | {p: (.ref | sub("#.*$"; "")), planned, closed, implements: "", issue: .ref, titled: [], named: []}))
-                  | select(.planned and .closed != "") | . as $i | ([placed] | first // null) as $k | select($k) | ($k | to_kind("initiative")) as $in | select($in)
+              # A requirement that is met is in the sprint of that day, once.
+              | ([$live[] | select(.kind == "initiative") | key as $k | .items | to_entries[] | .key as $r | {k: $k, id: $r, text: .value, day: ($k | met($r)), how: "met"}
+                  | select(.day != "" and ($held[$k].met[$r] != null or ($r | contains(".") | not))) | .sprint = (.day | closed_in)
+                  | select(. as $m | any($asked_for[]; .k == $k and .id == $r and .sprint == $m.sprint and .how != "dropped") | not)] | sort_by(.day)) as $met_in
+              | ([$done[] | select(.closed != "" and .under != []) | . as $i | .under[0] as $k | ($k | to_kind("initiative")) as $in | select($in)
                   | {k: $in, sprint: ($i.closed | closed_in), under: (($k | to_kind("epic")) // $in)}]) as $closings
-              | ([$issues[] | select(.sprint or .taken) | . as $i | [.under[] | to_kind("initiative") // empty] | unique[] | {k: ., sprint: $now, ref: $i.ref, title: $i.title}]) as $opened
+              | ([$issues[] | select(.sprint or .taken) | . as $i | [.work[] | to_kind("initiative") // empty] | unique[] | {k: ., sprint: $now, ref: $i.ref, title: $i.title}]) as $opened
               | ([$live[] | select((.plan // []) != [] and (any(key | up(7); mark != "") | not)) | . as $d | (key | to_kind("initiative")) as $in | select($in) | .plan[] | {k: $in, day, of: (($d | key | title) + {own: (($d | key) == $in)}), sprint: (if .day == "" then "" else .day | sprint_of end),
                   text: ((.text | link($d.p) | find) as $k | if $k then $by[$k].title else .text end)}]) as $planned
-              | ([$live[] | select(.kind == "initiative") | key as $k | .dues[] | {k: $k, id, title, day: .due, sprint: (.due | sprint_of)}]) as $dues
+              | ([$live[] | select(.kind == "initiative") | key as $k | .dues[] | .id as $r | select(($k | met($r)) == "") | {k: $k, id, title, day: .due, sprint: (.due | sprint_of)}]) as $dues
               | (($sprints | map({name, state})) + [{name: "later", state: "next"}]) as $columns
               | def at($k; $name): [.[] | select(.k == $k and .sprint == $name) | del(.k, .sprint)];
                 def column($k; $over): . as $c | {sprint: .name, state}
-                  + {asked: ($asked_for | at($k; $c.name)), closed: ($closings | at($k; $c.name) | group_by(.under) | map((.[0].under | title) + {own: (.[0].under == $k), n: length}) | sort_by(-.n, .id)), open: ($opened | at($k; $c.name))}
+                  + {asked: ($asked_for + $met_in | at($k; $c.name)), closed: ($closings | at($k; $c.name) | group_by(.under) | map((.[0].under | title) + {own: (.[0].under == $k), n: length}) | sort_by(-.n, .id)), open: ($opened | at($k; $c.name))}
                   # What is done or waits has nothing to come.
                   + (if $over then {planned: [], due: []} else {planned: ($planned | at($k; $c.name) | sort_by(.day)), due: ($dues | at($k; $c.name) | sort_by(.day))} end);
               {sprints: ($sprints | map({name, title, state, from, to})),
@@ -396,25 +539,59 @@ tools:
             end) as $axis
           | def brief: {id, kind, title, repository, parent, agreed};
             def marked($state): [$documents[] | select(.mark.state == $state) | brief + {mark}] | sort_by(.mark.date, .id);
+            def members: [{project: $system, checkout: $repos[0].root}] + [$repos[0].repositories[] | select(.role != "checkout")];
+            # What names no document and need not: a release, and what a word files
+            # or a person tracks.
+            def needs_none: any(.labels[]; startswith("type::") or . == "kind::release" or (startswith("op::") and . != "op::file"));
+            def finished: . as $k | if $facts[$k] then $facts[$k].finished elif $by[$k].kind == "story" then story_done else (stories | length > 0 and all(.[]; story_done)) and ($k | all_issues) == [] end;
+            # What the slice or the next step saved in the record of $k names, each
+            # with whether it is over: an issue that is closed, or a document that is
+            # finished or retired. A number is the document below $k that has it,
+            # else the one a title would mean. What does not read is not over.
+            def named($k): . as $text | $by[$k].p as $p
+              | ([$asked[] | {key: .ref, value: .state}] | from_entries) as $answer
+              | [(step_issues($p; $known[0])[] | {name: ., over: (($answer[.] // (if $refs[.] then "open" else $state[.] // "" end)) | IN("closed", "dropped"))}),
+                 (($text | [scan("https?://[^\\s()]+/blob/[^\\s()]+[.](?:md|yaml)") | {text: ., key: (link($p) | select(.id | test("^(th|in|ep|ft|st)[0-9]")) | anywhere)}])
+                  + ($text | gsub("https?://[^\\s]+"; " ") | [scan("(?<![A-Za-z0-9-])(?:th|in|ep|ft|st)[0-9]{3}(?:-[a-z0-9-]*[a-z0-9])?(?![A-Za-z0-9])") | . as $x
+                     | {text: ., key: (([$k | below(6) | select($by[.].id | startswith($x + "-"))] | unique | if length == 1 then .[0] else null end) // ($x | titled($p)))}])
+                  | .[] | .key as $d | {name: ($d // .text), over: ($d != null and (($by[$d] | not) or ($d | finished)))})] | unique;
+            # A document an issue is under, as a word that saves its record needs it.
+            def whole: . as $k | $by[$k] | {id, kind, title, repository: .p, checkout: (.p as $p | first(members[] | select(.project == $p) | .checkout) // ""),
+              open: ([$k | all_issues[].ref] | unique), mark: $held[$k].mark, finished: ($k | finished),
+              steps: [("active", "next") as $f | $held[$k][$f] // "" | select(. != "") | {field: $f, text: ., names: named($k)}]};
+          # An issue that names a document of no repository here, and so may be under
+          # one of another program.
+          def elsewhere: .own == [] and (.theirs | not) and any(.implements[] | select(test("://")) | link("").p; . as $r | all(members[]; .project != $r));
           {system: $system, today: $today, sprint: {name: $sprint, ends: $ends_on, length: $length, days_left: (if $ends_on == "" then null else ($ends_on | day) - ($today | day) end)},
            decisions: [$threads[] | select(key as $k | $retired + $shelf | index([$k]) | not) | . as $r | .waiting[] | . + {id: $r.id, repository: $r.p}] | sort_by(.date, .id, .text),
-           threads: [$all[] | select(.sprint or .phase != "" or (.started and (.finished | not)))],
+           threads: $listed,
            on_hold: marked("on_hold"), done: [marked("done")[] | select(.mark.date >= $last_end)], last_end: $last_end,
            documents: [$documents[] | brief + {mark, open}], blind: $blind[0], axis: $axis,
-           finished: [$all[] | select((.sprint | not) and .phase == "" and .finished) | brief],
+           finished: [$all[] | select(.finished) | brief],
            waiting: [$all[] | select((.sprint or .started or .agreed) | not) | brief],
            queued: [$all[] | select((.sprint or .started | not) and .filed > 0) | brief],
            idle: [$all[] | select((.sprint or .started or .finished | not) and .filed == 0 and .agreed) | brief],
-           debt: [([$system] + [$repos[0].repositories[] | select(.role != "checkout") | .project])[] as $p
+           unplaced: [members[].project | select($now[0].from != "" and (. as $p | $unread[0] | index([$p]) | not)) | . as $p
+             | [$done[] | select(.p == $p and .closed >= $now[0].from and (needs_none | not))] as $closed
+             | [$closed[] | select(.places == [] and (.unplanned | not) and (elsewhere | not))] as $lost
+             | {repository: $p, closed: ($closed | length), unplaced: ($lost | length), unplanned: ([$closed[] | select(.places == [] and .unplanned)] | length),
+                newest: ($lost | max_by(.at, .number) | if . == null then null else {ref, title, closed} end)} | select(.unplaced + .unplanned > 0)],
+           old_records: [$documents[] | select(.shelved | not) | "\(.repository) \(.id)" as $k | select(($held[$k].saved // "") != "" and $held[$k].saved < ($last_work[$k] // "")) | brief + {saved: $held[$k].saved, worked: $last_work[$k]}],
+           issues: [$request[0].issues[] as $ref | first($issues[], $done[], $fresh[] | select(.ref == $ref)) // {ref: $ref, state: ""}
+             | {ref, state, title: (.title // ""), closed: (.closed // ""), planned: (.planned // false), unplanned: (.unplanned // false), retired: ((.places // []) != [] and (.under // []) == []),
+                implements: [(.implements // [])[] | select(link("").id | test("^(th|in|ep|ft|st)[0-9]"))],
+                documents: ([(.under // [])[] | up(7)] | reduce .[] as $k ([]; if index([$k]) then . else . + [$k] end) | sort_by(level) | map(whole))}],
+           debt: [members[].project as $p
              | [$issues[] | select(.p == $p)] as $mine
              | [$mine[] | select(.created != "" and ($today | day) - (.created | day) > $length)] as $old
              | [$old[] | select(.labels | index(["kind::defect"]))] as $defects
              | [$old[] | select((.labels | index(["needs-triage"])) or all(.labels[]; startswith("plane::") | not))] as $untriaged
              | {repository: $p, open: ($mine | length),
-                loose: ([$mine[] | select(.under == [] and .serves == "" and (any(.labels[]; startswith("type::") or . == "plane::management") | not))] | length),
+                loose: ([$mine[] | select(.work == [] and .serves == "" and (elsewhere | not) and (any(.labels[]; startswith("type::") or . == "plane::management") | not))] | length),
                 defects: ($defects | length), untriaged: ($untriaged | length),
                 oldest: ($defects + $untriaged | sort_by(.created, .number) | first | if . == null then null else {ref, title, created} end)}],
            other_programs: [($program[0].other_programs // [])[] | tostring],
+           abroad: [$issues[], $done[] | select(elsewhere) | del(.own, .work, .places, .under, .waits, .sprint, .taken)],
            # A named issue that is none is noted, as a number of another
            # repository is when it is written without the repository.
            notes: ($notes[0] + [$live[] | . as $d | [.names[][] | select($state[.] | not)] | unique | select(length > 0)
@@ -425,7 +602,7 @@ tools:
       - {field: request, positional: true, position: 1, source: $from(request).$}
     visibility: internal
     category: word
-    description: "Read one program's threads (srd049 R1): the themes, initiatives, epics, features, and stories of the system repository and each registered one, at the default branch origin holds; the stories the sprint-end summaries, the issues records, and the closed issues show done; the open issues; and the running sprint from the road map and its milestone. From them it works out each thread's slice and next step, or takes them from the thread's record with its phase and the decisions that wait (srd049 R9), the documents not agreed, not begun, and finished, and each repository's old defects and untriaged issues. What cannot be read is a note."
+    description: "Read one program's threads (srd049 R1): the themes, initiatives, epics, features, and stories of the system repository and each registered one, at the default branch origin holds; the stories the sprint-end summaries, the issues records, and the closed issues show done; the open issues; and the running sprint from the road map and its milestone. From them it works out each thread's slice and next step, or takes them from the thread's record with its phase and the decisions that wait (srd049 R9), and whose step a theme's or an initiative's is (srd049 R1.9), the documents not agreed, not begun, and finished, and each repository's old defects and untriaged issues. It places the closed issues of every plane by the documents they name, and counts the ones closed in the running sprint that it cannot place, and the records older than the work under them. What cannot be read is a note."
     signature:
       input: builtin.Message<sdlc-manager-plate-declarations-types.ReadInput>
       emits:
@@ -437,7 +614,7 @@ tools:
     output:
       description: The program's plate, as facts.
     side_effects:
-      - {kind: external_api, target: github.issues, state: read_only, description: 'Reads each repository''s open issues, its closed ones of the data plane, and the system''s milestones with gh.'}
+      - {kind: external_api, target: github.issues, state: read_only, description: 'Reads each repository''s open issues, its closed ones with a plane or closed in the running sprint, and the system''s milestones with gh.'}
       - {kind: filesystem_write, target: 'each checkout''s git directory', description: 'Fetches origin, and caches the trees of the documents read.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
@@ -471,7 +648,10 @@ tools:
         project_path() { printf '%s' "$1" | sed -E 's|/$||; s|\.git$||; s|^[^:]*://[^/]*/||; s|^[^/:]+:||; s|^/+||; s|/+$||'; }
         if [ "$(jq -r '.others' "$work/request.json")" != false ]; then
           jq -r '.other_programs[]' "$work/plate.json" > "$work/others" || exit 1
-          jq -c --arg today "$(jq -r '.today' "$work/plate.json")" --arg view "$(jq -r '.view' "$work/request.json")" -n '{format: "json", others: "false", today: $today, view: $view}' > "$work/child.json"
+          # An issue here may implement a document there, so each run is given those
+          # that name a document which is none of this program's.
+          jq -c '.abroad[]' "$work/plate.json" > "$work/abroad"
+          jq -c --arg today "$(jq -r '.today' "$work/plate.json")" --arg view "$(jq -r '.view' "$work/request.json")" --arg abroad "$work/abroad" -n '{format: "json", others: "false", today: $today, view: $view, abroad: $abroad}' > "$work/child.json"
           while IFS= read -r written; do
             project=$(project_path "$written")
             # Its system checkout is at its group path, else beside this one.
@@ -487,7 +667,15 @@ tools:
           done < "$work/others"
         fi
         jq -R . "$work/notes" | jq -s . > "$work/notes.json"
-        jq -s -c --slurpfile notes "$work/notes.json" '{programs: ., notes: $notes[0]}' "$work/programs"
+        # An open issue that names a document of none of the programs that were
+        # read is under nothing, and is named. A run that leaves the others out
+        # cannot say so.
+        jq -s -c --slurpfile notes "$work/notes.json" --arg others "$(jq -r '.others' "$work/request.json")" '
+          def repository: sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/");
+          [.[].debt[].repository] as $read
+          | {programs: (if $others == "false" then . else map(.notes += ([.abroad[] | select(.state == "open") | {ref, to: (.implements[] | select(test("://")) | repository)} | select(.to as $to | $read | index([$to]) | not)]
+                | group_by(.to) | map("\(.[0].to) is in no program that is read here, so what \(map(.ref) | unique | join(", ")) implements is not shown")) | del(.abroad)) end),
+             notes: $notes[0]}' "$work/programs"
       - plate_others
     stdin_source: $from(plate).$
     argv:
@@ -531,8 +719,8 @@ tools:
             def mark: "  " + (.state | sub("_"; " ")) + " since \(.date): \(.reason)", (.waits_for // empty | "  waits for: \(.)");
             def more($n): if length > $n then .[:$n] + ["and \(length - $n) more"] else . end;
             def lines: . as $c
-              | (.asked[] | (if .how == "dropped" then (if $c.state == "past" then "not done" else "taken out" end) else .how end) as $how
-                  | (if .text == "" then "\(.id), which the document no longer holds" else (.text | short(120)) + (if .id == "" then "" else " (\(.id))" end) end) | row($how)),
+              | (.asked[] | .day as $day | (if .how == "dropped" then (if $c.state == "past" then "not done" else "taken out" end) else .how end) as $how
+                  | (if .text == "" then "\(.id), which the document no longer holds" else (.text | short(120)) + (if .id == "" then "" else " (\(.id))" end) end) | if $how == "met" then "\($day)  \(.)" else . end | row($how)),
                 (.closed | if length == 0 then empty
                   else length as $of | "\(map(.n) | add | count("issue")): " + (map((if .own then "under no epic" else .title | short(90) end) + (if $of == 1 then "" else " (\(.n))" end)) | more(5) | join("; ")) | row("closed") end),
                 (.open | map((.title | short(120)) + " (\(.ref | sub("^.*/"; "")))") | more(5)[] | row("open")),
@@ -545,6 +733,8 @@ tools:
                elif .plan.slices == 0 then "  No plan yet, " + (if any(.columns[]; .due != []) then "only due days." else "and no due day." end)
                elif .plan.loose.n > 0 then "  Planned, in no sprint yet: \(.plan.loose.n | count("slice")). The first: \(.plan.loose.first.text | short(120))"
                else empty end);
+            # What was closed in the running sprint and is under no document.
+            def unplaced: [.unplaced[] | "  \(.repository): \(.unplaced) of \(.closed)" + (if .newest then "; newest \(.newest.ref) of \(.newest.closed), \(.newest.title | short(90))" else "" end) + (if .unplanned == 1 then "; 1 says it is unplanned" elif .unplanned > 1 then "; \(.unplanned) say they are unplanned" else "" end)];
             def program: "", "# \(.system)", "",
               (.axis.sprints as $s | if ($s | length) == 0 then "It has no sprint."
                else ($s[] | select(.state == "past") | "  past     \(.name)  \(.title)"),
@@ -553,56 +743,84 @@ tools:
               ((.axis.sprints == []) as $none | .axis.themes[] | "", "## " + (if .theme then .theme.title + (if .theme.agreed then "" else ", not agreed yet" end) else "Under no theme" end), (.theme.mark // empty | mark), (.initiatives[] | initiative($none)),
                 (if .initiatives == [] then "", "It has no initiative." else empty end)),
               (if (.axis.themes | length) == 0 then "", "It has no theme and no initiative." else empty end),
+              (if .unplaced != [] then "", "## Finished in the running sprint, and under no document", "", unplaced[] else empty end),
               (if (.notes | length) > 0 then "", "## Not read", "", (.notes[] | "  " + .) else empty end);
             "Themes and initiatives by sprint, on \(.programs[0].today)",
             (.programs[] | program),
             (if (.notes | length) > 0 then "", "# Other programs not read", "", (.notes[] | "  " + .) else empty end),
-            "", "A sprint is named by its last day. delivered, not done, and holds are what the road map gave it, and closed is the issues closed in its days, by epic. planned is a slice whose plan names the sprint. due is the day a requirement names, which is a date and no plan."'
+            "", "A sprint is named by its last day. delivered, not done, and holds are what the road map gave it. met is a requirement that was marked met, with the day. closed is the issues closed in its days, by epic. planned is a slice whose plan names the sprint. due is the day a requirement names, which is a date and no plan. An issue is under a document when it names one, or when a requirement names the issue. One under no document is in no count of closed issues."'
         fi
-        exec jq -r '
+        exec jq -r --arg view "$(printf '%s' "$1" | jq -r '.view')" '
           def some($n): if length > $n then (.[:$n] | join(", ")) + ", and \(length - $n) more" else join(", ") end;
           def short: gsub("\\s+"; " ") | if length > 110 then .[:107] + "..." else . end;
           def count($one): if . == 1 then "1 \($one)" else "\(.) \($one)s" end;
+          def kind: {theme: "a theme", initiative: "an initiative", epic: "an epic"}[.kind];
+          # What the record of a thread a pass ended on does not hold.
+          def guess($f): if .worked_out | index([$f]) then " (worked out, and not saved)" else "" end;
+          # The thread of the list, below this one, whose step this one has (srd049
+          # R1.9), or null.
+          def below($list): .next_of as $of | if $of == null then null
+            else (first($list[] | select(.id == $of.id and .repository == $of.repository)) // null) as $t | if $t then ($t | below($list)) // $t else null end end;
+          def step($list; own): below($list) as $t | if $t then "that of \($t.id), below" else own end;
           # Documents named by repository, with no detail.
           def named: group_by(.repository) | map("  \(.[0].repository): " + (map(.id) | some(8)));
-          def thread: "  \(.id)  \(.title | short)",
+          def thread($list): "  \(.id)  \(.title | short)",
             "      \(if .phase != "" then "phase \(.phase)" elif .record then "no pass ended yet" else "no record" end), in \(.repository)" + (if .parent != "" then ", under \(.parent)" else "" end) + (if .of > 0 then ", \(.done) of \(.of) \({theme: "initiatives", initiative: "epics", epic: "stories"}[.kind]) done" elif (.named.of // 0) > 0 then ", \(.named.done) of the \(.named.of) issues it names closed" else "" end) + (if .agreed then "" else ", not agreed yet" end),
-            "      slice: \(if .slice == "" then "none" else .slice end)",
-            "      next:  \(if .phase != "" then .next else .next | short end)",
+            "      slice: \(if .slice == "" then "none" else .slice + guess("slice") end)",
+            (.met[] | "      met:   \(.title | short), on \(.met)"),
+            "      next:  \(step($list; if .phase != "" then .next else .next | short end))\(guess("next"))",
             (.decisions | if length > 0 then "      waits: \(length | count("decision")) of yours, since \(.[0].date)" else empty end);
           def section($title; $lines): if ($lines | length) > 0 then "", $title, "", $lines[] else empty end;
+          # What was closed in the running sprint and is under no document.
+          def unplaced: [.unplaced[] | "  \(.repository): \(.unplaced) of \(.closed)" + (if .newest then "; newest \(.newest.ref) of \(.newest.closed), \(.newest.title | short)" else "" end) + (if .unplanned == 1 then "; 1 says it is unplanned" elif .unplanned > 1 then "; \(.unplanned) say they are unplanned" else "" end)];
           def marked: "  \(.id)  \(.title | short)", "      since \(.mark.date), in \(.repository): \(.mark.reason)", (.mark.waits_for // empty | "      waits for: \(.)");
+          def sprint: if .name == "" then "No sprint is running." else "Sprint \(.name)" + (if .days_left == null then "" elif .days_left < 0 then ", ended \(.ends)" else ", \(.days_left | count("day")) left" end) end;
           def program:
-            .today as $today
+            .threads as $list
             | "", "# \(.system)", "",
-            (if .sprint.name == "" then "No sprint is running." else "Sprint \(.sprint.name)" + (if .sprint.days_left == null then "" elif .sprint.days_left < 0 then ", ended \(.sprint.ends)" else ", \(.sprint.days_left | count("day")) left" end) end),
-            section("## In the sprint, or taken"; [.threads[] | select(.sprint) | thread]),
-            section("## Under way, and not in the sprint"; [.threads[] | select(.sprint | not) | thread]),
+            (.sprint | sprint),
+            section("## In the sprint, or taken"; [.threads[] | select(.sprint) | thread($list)]),
+            section("## Under way, and not in the sprint"; [.threads[] | select(.sprint | not) | thread($list)]),
             (if (.threads | length) == 0 then "", "No thread is under way." else empty end),
             section("## Done" + (if .last_end == "" then "" else " since the sprint that ended on \(.last_end)" end); [.done[] | marked]),
             section("## On hold"; [.on_hold[] | marked]),
             section("## Waiting on you: documents not agreed yet"; .waiting | named),
             section("## Issues filed, none begun"; .queued | named),
-            section("## Agreed, and no issue names them"; .idle | named),
-            section("## Every slice done, and not closed"; .finished | named),
+            section("## Agreed, and none of their work is filed"; .idle | named),
+            section("## Are they done? Every slice of each is, and it has no mark"; .finished | if length == 0 then [] else map("  \(.id)  \(.title | short), \(kind) in \(.repository)") + ["  Mark one that is done with thread-mark. One that goes on is asked about until it has a new slice."] end),
+            section("## Finished in this sprint, and under no document"; unplaced),
+            section("## Records older than the work under them"; [.old_records[] | "  \(.id)  \(.title | short)", "      saved \(.saved), and the last work under it was finished on \(.worked), in \(.repository)"]),
             section("## Old defects and untriaged issues, older than one sprint of \(.sprint.length | count("day"))";
               [.debt[] | select(.defects + .untriaged > 0) | "  \(.repository): \(.defects | count("defect")), \(.untriaged) untriaged; oldest \(.oldest.ref) of \(.oldest.created), \(.oldest.title | short)"]),
             section("## Open issues that name no thread"; [.debt[] | select(.loose > 0)] | if length == 0 then [] else ["  " + (map("\(.repository) \(.loose)") | join(", "))] end),
             section("## Not read"; [.notes[] | "  " + .]);
-          "The plate on \(.programs[0].today)",
+          # The short form (srd049 R15): of a step its first sentence, in one line,
+          # and what it does not list as a count.
+          def line: gsub("\\s+"; " ") as $all | $all | sub("[.] (?=[A-Z]).*$"; "") | if length > 157 then .[:157] | sub(" [^ ]*$"; "") | sub("[ .,;:(]+$"; "") else . end | if . != $all then . + "..." else . end;
+          def in_short: [.threads[] | select(.sprint)] as $list
+            | "", "# \(.system)", "", (.sprint | sprint), (if $list == [] and .sprint.name == "" then empty else "" end),
+              ($list[] | "  \(.id)  \(.title | short)", "      next:  \(step($list; .next | line))"),
+              (if $list == [] and .sprint.name != "" then "  No thread is in the sprint." else empty end),
+              ([([.threads[] | select(.sprint | not)] | length | select(. > 0) | count("thread") + " under way and not in the sprint"),
+                (.on_hold | length | select(. > 0) | "\(.) on hold"),
+                (.waiting | length | select(. > 0) | count("document") + " not agreed yet"),
+                (.finished | length | select(. > 0) | count("document") + " that may be done"),
+                ([.debt[].loose] | add // 0 | select(. > 0) | count("open issue") + " under no document"),
+                (.notes | length | select(. > 0) | count("note") + " on what is not read")] | if . == [] then empty else "", "Not listed: " + join(", ") end);
+          "The plate on \(.programs[0].today)" + (if $view == "short" then ", in its short form" else "" end),
           ([.programs[].decisions[]] | sort_by(.date)
             | if length == 0 then "", "No decision waits on you in a thread'"'"'s record."
               else "", "# Waiting on you: \(length | count("decision")), oldest first", "", (.[] | "  \(.date)  \(.text)", "      \(.id) in \(.repository)") end),
-          (.programs[] | program),
+          (.programs[] | if $view == "short" then in_short else program end),
           section("# Other programs not read"; [.notes[] | "  " + .]),
-          "", "A thread marked no record, or no pass ended yet, has no phase and no decision to show, and its slice and next step are worked out from the stories'"'"' ranks and the open issues. The pass-end profile of the thread skill saves them. Not shown for any thread: the order its plan gives its slices."'
+          "", if $view == "short" then "The plate with no view set lists the rest, with the phase and the slice of each thread." else "A thread marked no record, or no pass ended yet, has no phase and no decision to show, and its slice and next step are worked out from the stories'"'"' ranks and the open issues. The pass-end profile of the thread skill saves them. Not shown for any thread: the order its plan gives its slices." end'
       - plate_report
     stdin_source: $from(others).$
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
     visibility: internal
     category: word
-    description: Write the plate as the list a person reads (srd049 R1 to R4, R9, R10), the decisions that wait first, or with the view sprints each theme and initiative by sprint (srd049 R11), or with format json the facts behind it.
+    description: Write the plate as the list a person reads (srd049 R1 to R4, R9, R10, R12), the decisions that wait first, or with the view short its short form (srd049 R15), or with the view sprints each theme and initiative by sprint (srd049 R11), or with format json the facts behind it.
     signature:
       input: builtin.Message<sdlc-manager-plate-declarations-types.ReadInput>
       emits:

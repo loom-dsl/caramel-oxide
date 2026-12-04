@@ -41,7 +41,7 @@ types:
     schema:
       description: Admission's verdict on one issue (srd013 R1.1) and the labels and comment it leaves.
       type: object
-      required: [admitted, reasons, notes, milestone, triaged, labels, note]
+      required: [admitted, reasons, document, notes, milestone, triaged, labels, note]
       properties:
         admitted:
           description: Whether the issue passes every admission check.
@@ -50,6 +50,9 @@ types:
           description: Why it does not, one entry per failed check.
           type: array
           items: {type: string}
+        document:
+          description: 'missing where the policy has the rule names-document and the issue has neither an Implements nor an Unplanned line; empty otherwise.'
+          type: string
         notes:
           description: What admission waived, such as the one-component rule before the program declares a component.
           type: array

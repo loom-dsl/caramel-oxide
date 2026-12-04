@@ -1,0 +1,101 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: thread-update
+purpose: |-
+  Bring the record of each theme, initiative, and epic above some closed issues
+  up to date (srd049 R14). A merge runs it for the issues it closed. Run it alone
+  when a merge's report says under threads that a record is not saved, once what
+  it says is put right. issues is the list that the report gives, such as
+  "owner/name#12,owner/name#13".
+
+  The plate says where each issue is placed. Each document above it then gets its
+  history written again, as thread-record does, in one commit of its record alone
+  on the default branch of its own repository, and a record where it had none. A
+  saved next step or active slice leaves the record when one of the issues
+  finished it and nothing it names is open. The plate then shows the step it
+  works out. The run writes no next step, no phase, and no mark.
+
+  ask in its output is each document whose last work this was. Put the question to
+  the owner in their words, by the document's title. Where the answer is that it is
+  done, run thread-mark as run says, with the owner's reason. Where more is to
+  come, write it in the document's plan or as a story. Do not decide it yourself.
+configuration:
+  machine: plugin/agents/thread-update/machine.yaml
+  tools: plugin/agents/thread-update/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- The plate runs once, and thread-record once for each document, in the checkout of the document's own repository
+- A record that is not saved keeps no other from being saved, and the report names it with why and what to run
+- No next step, no phase, and no mark is written, and a second run over the same tracker saves nothing
+lifecycle: |-
+  1. Idle → Request (Seed): update_request reads the issues
+  2. Request → Control (RequestRead): read_control finds the program's system checkout
+  3. Control → Update (ControlRead): thread_update runs the plate there, then thread-record for each document above the issues
+  4. Update → Done (RecordsSaved)
+  4a. Update → NotSaved (RecordsLeft): a record is not saved, and the report says which, why, and what to run
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 45m
+  max_iterations: 10
+states:
+- name: Idle
+  meaning: Initial state before the first word.
+- name: Request
+  meaning: update_request reads the issues.
+- name: Control
+  meaning: read_control finds the checkout of the program's system repository.
+- name: Update
+  meaning: thread_update places the issues with the plate and saves the record of each document above them.
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. Origin holds the record of each document above the issues, or the issues have none above them.
+- name: NotSaved
+  run_status: failed
+  meaning: |
+    Terminal. At least one record is not saved. The run's output names it, with why and what to run, and the ones that are saved.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. Nothing was saved, and the reason is the run's last output.
+- name: Failed
+  run_status: failed
+  meaning: Terminal. A tool could not run.
+terminal_states:
+- Done
+- NotSaved
+- Refused
+- Failed
+signals:
+- name: Seed
+  trigger: Loop initialization.
+- name: RequestRead
+  trigger: The request is read.
+- name: RequestRefused
+  trigger: The request names no issue, or not as owner/name#12.
+- name: ControlRead
+  trigger: The control files are read, or none is found and this repository is of no program.
+- name: ControlRefused
+  trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'
+- name: RecordsSaved
+  trigger: Every record above the issues is saved, or there is none.
+- name: RecordsLeft
+  trigger: A record is not saved, or the plate did not read.
+- name: CommandError
+  trigger: Infrastructure-level error (not a refusal).
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: update_request, label: request}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Control, signal: ControlRead, next: Update, action: thread_update, summary: true}
+- {state: Control, signal: ControlRefused, next: Refused}
+- {state: Update, signal: RecordsSaved, next: Done}
+- {state: Update, signal: RecordsLeft, next: NotSaved}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Control, signal: CommandError, next: Failed}
+- {state: Update, signal: CommandError, next: Failed}

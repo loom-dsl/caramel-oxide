@@ -33,10 +33,11 @@ def issue_components($nodes; $tracked):
 def node_page($nodes; $tracked; $held; $inits; $arch):
   . as $n
   | ($n | issue_components($nodes; $tracked)) as $inferred
-  | def link($id): $nodes[$id] as $c | "\(badge($c.kind)) [\($c.title)](\(rel_link($n.page; $c.page))): \($c.status)" + (($c | points_text) as $p | if $p != "" then ", " + $p else "" end);
+  | def link($id): $nodes[$id] as $c | "\(badge($c.kind)) [\($c.title)](\(rel_link($n.page; $c.page))): \($c.status | state_text)" + (($c | points_text) as $p | if $p != "" then ", " + $p else "" end);
     def list($title; $none; $ids): "## \($title)\n\n" + (if ($ids | length) == 0 then $none + "\n\n" else ([$ids[] | $tracked[.] | "- \(item_link): \(.status)\n"] | join("")) + "\n" end);
   generated("hierarchy"; "the timeline facts") + ($n | crumbs($nodes)) + "# \($n.title)\n\n"
-  + ([badge($n.kind) + " `" + $n.id + "`", $n.status] + [($n.horizon // ""), ($n | release_text), ($n | points_text), ($n.owner // "") | select(. != "")] | join(" · ")) + "\n\n"
+  + ([badge($n.kind) + " `" + $n.id + "`", ($n.status | state_text)] + [($n.horizon // ""), ($n | release_text), ($n | points_text), ($n.owner // "") | select(. != "")] | join(" · ")) + "\n\n"
+  + (if $n.mark != null then "**\(if $n.status == "done" then "Done" else "On hold" end)** \($n | mark_text).\n\n" else "" end)
   + (if ($n.statement // "") != "" then "> \($n.statement)\n\n" else "" end)
   + (if $n.kind == "epic" then people_line($n.page; $n.people // []) else "" end)
   + ($n | mirror_line) + ($n | authors_line($n.page)) + ($n | reviewer_line($n.page))
@@ -112,7 +113,7 @@ def sprint_pages($f; $nodes):
           $head + "# \($sp.title)\n\n\($r.sprint.start) to \($r.sprint.end). Release \($r.version), \($r.status)" + (if ($r.tag // "") != "" then ", tag \($r.tag)" else "" end)
           + ". [The program's timeline](../timeline/index.md) draws it among the others.\n\n"
           + "## Epics\n\n" + (if ($epics | length) == 0 then "No epic is planned in this sprint.\n\n"
-              else "| epic | state | points | planned | stories in this sprint |\n| --- | --- | --- | --- | --- |\n" + ([$epics[] | "| \(link) | \(.status) | \(points_cell) | \(.planned | span_cell) | \($in[.id] // 0) |\n"] | join("")) + "\n" end)
+              else "| epic | state | points | planned | stories in this sprint |\n| --- | --- | --- | --- | --- |\n" + ([$epics[] | "| \(link) | \(.status | state_text) | \(points_cell) | \(.planned | span_cell) | \($in[.id] // 0) |\n"] | join("")) + "\n" end)
           + "## Stories\n\n" + (if ($stories | length) == 0 then "No story is planned into this sprint yet.\n\n"
               else "| story | epic | state | points |\n| --- | --- | --- | --- |\n" + ([$stories[] | "| \(link) | \(epic_of($nodes) | if . == null then "" else link end) | \(.status) | \(points_cell) |\n"] | join("")) + "\n" end)
           + "## Sprint Goals\n\n" + (if ($goals | length) == 0 then "No Sprint Goal is committed for this release yet.\n"
@@ -151,7 +152,7 @@ def scrums($f; $nodes):
        ([$order[] | select(owns)]) as $own
      | $own as $mine
      | ([$mine[] | select($nodes[.].kind == "story" or $nodes[.].kind == "feature")] | sort_by_rank($nodes)) as $docs
-     | ([$mine[] | $nodes[.] | select(.kind == "story")]) as $stories
+     | ([$mine[] | $nodes[.] | select(.kind == "story" and .status != "retired")]) as $stories
      | (reduce $mine[] as $id ([]; ($nodes[$id] | if .kind == "epic" then . else epic_of($nodes) end) as $e | if $e != null and (index([$e.id]) | not) then . + [$e.id] else . end) | sort_by_rank($nodes)) as $epics
      | ([$f.items[] | select(.kind == "sprint_goal" and ((.id | split("#")[0]) as $p | $t.repositories | index([$p])))]
         | isort(.[0] as $a | .[1] as $b | if ($a.status == "done") != ($b.status == "done") then $a.status != "done" else ($a.release // "") > ($b.release // "") end)) as $goals
@@ -258,7 +259,7 @@ def list_rows($kind; $nodes):
       | ((($n.people // []) + [$issues[] | (.who // [])[]]) | unique) as $who
       | ($n | if .kind == "epic" then . else epic_of($nodes) end) as $e
       | {id: $n.id, title: $n.title, repository: ($n | doc_repository), state: $n.status} + opt("release"; $n.release // "") + opt("horizon"; $n.horizon // "")
-        + opt("owner"; $n.owner // "") + opt("who"; $who) + {points: $n.points, points_done: $n.points_done} + opt("below"; $n | below($nodes))
+        + opt("owner"; $n.owner // "") + opt("mark"; $n | mark_text) + opt("who"; $who) + {points: $n.points, points_done: $n.points_done} + opt("below"; $n | below($nodes))
         + opt("statement"; $n.statement // "") + {open_issues: ([$issues[] | select(.state != "closed")] | length), closed_issues: ([$issues[] | select(.state == "closed")] | length)}
         + (if $e != null and $e.id != $n.id then {epic: $e.id, epic_title: $e.title} else {} end));
 
@@ -272,14 +273,14 @@ def list_index($folder; $kind; $title; $rows; $f):
   + "As the planning documents held them on \($f.today), when this page was generated.\n\n"
   + (if (($f.unread // []) | length) > 0 then "No checkout of \($f.unread | join(", ")) here, so what they hold may be missing; sdlc-manager checkouts lays them down.\n\n" else "" end)
   + (if ($rows | length) == 0 then "No \($noun) yet. A \($noun) appears here once its document is in a repository with a checkout beside the system's, and the timeline word has read it.\n\n" else "" end)
-  + "Every \($noun) of the plan, read from the checkouts, never the tracker. The board's columns are the plan's states: future, active, and done. Open is anything not done, closed is done, and it filters by repository, state, release, owner, and who; the tables are the forge's view of the same rows.\n\n"
+  + "Every \($noun) of the plan, read from the checkouts, never the tracker. The board's columns are the plan's states: future, active, and done, with on hold and retired where there are any. Open is anything not done or retired, closed is the rest, and it filters by repository, state, release, owner, and who; the tables are the forge's view of the same rows.\n\n"
   + "<iframe class=\"timeline\" src=\"\($folder)/\($folder).html?embed=1\" title=\"The \($title | ascii_downcase), filterable\"></iframe>\n"
-  + ([[["Open", "No \($noun) is open.", [$rows[] | select(.state != "done")]], ["Closed", "No \($noun) is closed.", [$rows[] | select(.state == "done")]]][] as [$heading, $none, $rs]
+  + ([[["Open", "No \($noun) is open.", [$rows[] | select({status: .state} | over | not)]], ["Closed", "No \($noun) is closed.", [$rows[] | select({status: .state} | over)]]][] as [$heading, $none, $rs]
      | "\n## \($heading)\n\n"
        + if ($rs | length) == 0 then $none + "\n"
          else "| \($noun) | state | repository | release | owner | points | issues | " + (if $kind == "story" then "epic |\n" else "under it |\n" end) + "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
            + ([$rs[] | (if $kind == "story" then (if (.epic // "") != "" then "[\(.epic_title)](\(rel_link($folder + "/index.md"; "hierarchy/" + .epic + ".md")))" else "" end) else (.below // "") end) as $last
-               | "| [\(.title)](\(rel_link($folder + "/index.md"; "hierarchy/" + .id + ".md"))) | \(.state) | \(.repository) | \(.release // "") | \(.owner // "") | \(.points_done) of \(.points) | \(.open_issues) open, \(.closed_issues) closed | \($last) |\n"] | join(""))
+               | "| [\(.title)](\(rel_link($folder + "/index.md"; "hierarchy/" + .id + ".md"))) | \(.state | state_text) | \(.repository) | \(.release // "") | \(.owner // "") | \(.points_done) of \(.points) | \(.open_issues) open, \(.closed_issues) closed | \($last) |\n"] | join(""))
          end] | join(""));
 
 # fill(template; fields): a page's template with its fields in place, as

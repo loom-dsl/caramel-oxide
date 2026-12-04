@@ -79,14 +79,14 @@ signals:
 - {name: PlanRefused, trigger: 'A release item names no item of its initiative, or a recommended repository cannot be read.'}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: plan_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Idle, signal: Seed, next: Request, action: plan_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Sources, action: goals_sources, label: sources}
+- {state: Control, signal: ControlRead, next: Sources, action: goals_sources, label: sources, summary: true}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
-- {state: Sources, signal: SourcesRead, next: Forge, action: goals_forge, label: forge}
+- {state: Sources, signal: SourcesRead, next: Forge, action: goals_forge, label: forge, summary: true}
 - {state: Sources, signal: SourcesRefused, next: Refused}
 - {state: Sources, signal: CommandError, next: Failed}
 - {state: Forge, signal: ForgeRead, next: Plan, action: goals_plan, label: plan, summary: true}

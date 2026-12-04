@@ -13,8 +13,8 @@ purpose: |-
   No word is an sdlc-manager binary (st012, ARCHITECTURE decision 8): the
   model's issue_file and issue_lint calls become the requests the
   issue-file and issue-lint profiles run over as children on the same
-  agent-kernel, and backlog_components asks for the backlog-components
-  profile the same way.
+  agent-kernel, and issue_documents and backlog_components ask for the
+  issue-documents and backlog-components profiles the same way.
   The input is the request, the project path of this repository, and the
   system repository path. A question the skill allows is asked in the
   conversation that invoked it.
@@ -26,16 +26,17 @@ invariants:
 - the word sets the plane, kind, and component from the paths; the model never does
 - The model acts only in the Draft state, through the declared tools
 - A the word refusal is fed back to the model, which fixes the body and lints again
-- Nothing is asked of the person but the kind of project work and a missing test
+- Nothing is asked of the person but the kind of project work, a missing test, and the document the issue belongs to
 lifecycle: |-
   1. Idle → Guide (Seed): backlog_guide puts the plan-vs-architecture
      guide before the request (GH-59)
   2. Guide → Draft (ToolDone): the model writes the body and files through
      the words
   3. Draft ↔ Parse: the model loop — invoke_llm, parse_response, $tool;
-     issue_file, issue_lint, and backlog_components ask (FileAsked,
-     LintAsked, ComponentsAsked), and file_child, lint_child, and
-     components_child run those words on what they ask
+     issue_documents, issue_file, issue_lint, and backlog_components ask
+     (DocumentsAsked, FileAsked, LintAsked, ComponentsAsked), and
+     documents_child, file_child, lint_child, and components_child run those
+     words on what they ask
   4. Parse → Done (TaskCompleted): the model called done with the issue's
      reference and admission verdict
 external_labels:
@@ -61,10 +62,17 @@ states:
     only for choices already made. Save the body to issue.md. List the paths
     the request changes, as the request names them. Ask the person only for
     what is missing — the kind of project work when no path is under docs/ or
-    control/, and the test of a criterion that names none — and nothing else.
-    File with issue_file (--project, --system, --title, --body-file, one
-    --path per named path, --kind when asked); the word sets the plane, kind, and
-    component from the paths. When admission did not admit it, the reasons
+    control/, the test of a criterion that names none, and the document the
+    issue belongs to — and nothing else. For the document, run
+    issue_documents (--project, --title, --body-file), which lists the stories,
+    the epics, and the initiatives under way, best fit first: offer the person
+    the two to four that fit, by title, and that it belongs to none. Do not ask
+    when the request names it. File with issue_file (--project, --system,
+    --title, --body-file, one --path per named path, --kind when asked), and
+    --document with the one they pick or --unplanned with their reason for
+    none; the word sets the plane, kind, and component from the paths, and
+    writes the line that names the document. When admission did not admit it,
+    the reasons
     come back: fix issue.md and run issue_lint with --body-file issue.md,
     which puts the fixed body on the issue before it lints it (#149), then
     call done. When the person asks to file and take the issue at once, add
@@ -111,6 +119,8 @@ signals:
   trigger: The model called issue_lint; its fields are the issue-lint word's request.
 - name: ComponentsAsked
   trigger: The model called backlog_components; its fields are the backlog-components word's request.
+- name: DocumentsAsked
+  trigger: The model called issue_documents; its fields are the issue-documents word's request.
 - name: EditDone
   trigger: A file edit tool completed — triggers a re-read nudge.
 - name: CommandError
@@ -155,6 +165,10 @@ transitions:
   next: Draft
   action: components_child
 - state: Draft
+  signal: DocumentsAsked
+  next: Draft
+  action: documents_child
+- state: Draft
   signal: ArgumentsRejected
   next: Draft
   action: invoke_llm
@@ -178,6 +192,9 @@ transitions:
   next: Draft
   action: nudge_reread
 - state: Draft
+  signal: BudgetExhausted
+  next: BudgetExceeded
+- state: Parse
   signal: BudgetExhausted
   next: BudgetExceeded
 - state: Draft

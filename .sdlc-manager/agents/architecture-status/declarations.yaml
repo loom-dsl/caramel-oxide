@@ -121,7 +121,7 @@ tools:
           for t in $(yq -r '.releases[]? | select(.status == "released") | .release.publication.tag // ""' docs/road-map.yaml 2>/dev/null); do
             git rev-parse --verify -q "$t^{commit}" >/dev/null 2>&1 || continue
             if git cat-file -e "$t:docs/road-map.yaml" 2>/dev/null; then
-              at=$(git show "$t:docs/road-map.yaml" | yq -r ".releases[]? | select(.release.publication.tag == \"$t\") | .status" 2>/dev/null | head -n 1)
+              at=$(git cat-file --filters "$t:docs/road-map.yaml" | yq -r ".releases[]? | select(.release.publication.tag == \"$t\") | .status" 2>/dev/null | head -n 1)
               if [ -n "$at" ] && [ "$at" != released ]; then continue; fi
             fi
             tag=$t
@@ -137,7 +137,7 @@ tools:
         relink=no
         if [ -n "$tag" ]; then
           if git cat-file -e "$tag:docs/ARCHITECTURE.yaml" 2>/dev/null; then
-            git show "$tag:docs/ARCHITECTURE.yaml" | yq -o=json -I=0 '[.components[]? | select(.name | tag == "!!str")]' 2>/dev/null \
+            git cat-file --filters "$tag:docs/ARCHITECTURE.yaml" | yq -o=json -I=0 '[.components[]? | select(.name | tag == "!!str")]' 2>/dev/null \
               | jq -c 'map({key: .name, value: tojson}) | from_entries' > "$work/shipped" || echo '{}' > "$work/shipped"
             [ "$arch" = ARCHITECTURE.yaml ] || relink=yes
           elif git cat-file -e "$tag:docs/ARCHITECTURE.md" 2>/dev/null; then
@@ -146,7 +146,7 @@ tools:
               yq -o=json -I=0 '[.components[]? | select(.name | tag == "!!str")]' "$v/docs/ARCHITECTURE.yaml" \
                 | jq -c 'map({key: .name, value: tojson}) | from_entries' > "$work/shipped" || echo '{}' > "$work/shipped"
             else
-              git show "$tag:docs/ARCHITECTURE.md" | sed -n 's/^<!-- component: \([a-z0-9_-]*\) -->$/\1/p' \
+              git cat-file --filters "$tag:docs/ARCHITECTURE.md" | sed -n 's/^<!-- component: \([a-z0-9_-]*\) -->$/\1/p' \
                 | jq -Rsc 'split("\n") | map(select(. != "") | {key: ., value: "unchanged"}) | from_entries' > "$work/shipped"
             fi
           fi

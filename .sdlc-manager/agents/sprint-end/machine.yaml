@@ -77,7 +77,11 @@ states:
        program still on a central reports repository,
        --artifact, --control).
     3. Draft the period's summary from the reports and those facts; this is
-       the one model-written text.
+       the one model-written text. It says what the facts' plate holds
+       (srd049 R12): how many issues finished in the sprint are under no
+       document, by repository, and which threads' records are older than
+       the work under them. Where the plate did not read, it says so and
+       why, and the close goes on.
     4. Ask the owner what to change in the summary, the Sprint Goals, or the
        release, which Sprint Goals are complete, and which stories each Sprint
        Goal lists are done. Apply the answers in the worktree.
@@ -185,6 +189,9 @@ transitions:
   next: Summarize
   action: nudge_reread
 - state: Summarize
+  signal: BudgetExhausted
+  next: BudgetExceeded
+- state: Parse
   signal: BudgetExhausted
   next: BudgetExceeded
 - state: Summarize

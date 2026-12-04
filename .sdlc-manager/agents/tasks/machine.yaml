@@ -167,6 +167,9 @@ transitions:
 - state: Decompose
   signal: BudgetExhausted
   next: BudgetExceeded
+- state: Parse
+  signal: BudgetExhausted
+  next: BudgetExceeded
 - state: Decompose
   signal: CommandError
   next: Failed

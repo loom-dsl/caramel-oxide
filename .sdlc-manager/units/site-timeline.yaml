@@ -57,14 +57,17 @@ tools:
         }
         # view TREE OUT: the tree's corpus as the words read it, written at OUT:
         # the view of its documents, OUT/.paths.json naming the document each
-        # view file holds, and its issues records (st011). It fails, the reason
-        # in $work/why, when a document is refused, the others written.
+        # view file holds, its issues records (st011), and its threads' records.
+        # It fails, the reason in $work/why, when a document is refused, the
+        # others written.
         view() {
           v_tree=$(cd "$1" && pwd -P)
           v_out=$2
           mkdir -p "$v_out"
           echo '{}' > "$v_out/.paths.json"
-          if [ -d "$v_tree/status/issues" ]; then mkdir -p "$v_out/status" && cp -R "$v_tree/status/issues" "$v_out/status/"; fi
+          for v_records in issues threads; do
+            if [ -d "$v_tree/status/$v_records" ]; then mkdir -p "$v_out/status" && cp -R "$v_tree/status/$v_records" "$v_out/status/"; fi
+          done
           [ -f "$agents/corpus-view/profile.yaml" ] || { echo "no corpus-view profile at $agents reads its Markdown; take the release that reads Markdown with the upgrade" > "$work/why"; return 1; }
           command -v agent-kernel > /dev/null || { echo "agent-kernel is not on PATH to read its Markdown" > "$work/why"; return 1; }
           v_aux=$(mktemp "$work/view.XXXXXX")
@@ -82,7 +85,9 @@ tools:
         # line naming its own path, its team, and its checkout's root TOP, empty
         # for a tree outside one (hierarchy.Load). A story's or an epic's issues
         # and mirror are its record's, status/issues/<id>.yaml, where it has one
-        # (st011).
+        # (st011). A theme's, an initiative's, or an epic's mark, done or on hold,
+        # is its thread's, status/threads/<id>.yaml (srd049 R10), and so are the
+        # requirements of an initiative that are met (srd049 R13.3).
         hierarchy() {
           h_root=$1 h_team=$2 h_top=$3 h_out=$4 h_base=$1
           [ $# -lt 5 ] || h_base=$5
@@ -97,14 +102,24 @@ tools:
           if [ -f "$h_base/.paths.json" ]; then cp "$h_base/.paths.json" "$work/hpaths.json"; else echo '{}' > "$work/hpaths.json"; fi
           for r in "$h_base"/status/issues/*.yaml; do [ ! -f "$r" ] || yq -o=json -I=0 '.' "$r" 2> /dev/null || true; done \
             | jq -s -c 'map(select(type == "object" and (.id // "") != "") | {key: (.id | tostring), value: .}) | from_entries' > "$work/hrecords.json"
+          for r in "$h_base"/status/threads/*.yaml; do
+            [ -f "$r" ] || continue
+            if yq -o=json -I=0 '.' "$r" > "$work/hthread" 2> /dev/null && jq -c --arg id "$(basename "$r" .yaml)" '
+                if type != "object" then error("no record") else {key: $id, value: {mark: (.mark // null | if . then map_values(tostring) else . end),
+                  met: (.met // [] | map({key: .requirement, value: .date}) | from_entries)}} end' "$work/hthread" > "$work/hmark" 2> /dev/null; then
+              cat "$work/hmark"
+            else
+              note "$(printf '%s' "$h_team" | sed 's/..*/&: /')status/threads/$(basename "$r") does not read, so its mark of done or on hold is not shown"
+            fi
+          done | jq -s -c 'from_entries' > "$work/hmarks.json"
           jq -c --arg root "$h_root" --arg team "$h_team" --arg top "$h_top" --arg origin "$h_origin" \
-            --slurpfile paths "$work/hpaths.json" --slurpfile records "$work/hrecords.json" '
+            --slurpfile paths "$work/hpaths.json" --slurpfile records "$work/hrecords.json" --slurpfile marks "$work/hmarks.json" '
             .rel = ($paths[0][.rel] // .rel)
             | ($records[0][.data.id // "" | tostring] // null) as $r
             | (if $r == null then .
                else (if $r.issues != null then .data.issues = $r.issues else . end)
                  | (if ($r.issue // "") != "" then .data.context.issue = $r.issue | .data.context.issue_url = ($r.issue_url // .data.context.issue_url) else . end) end)
-            | . + {path: ($root + "/" + .rel), team: $team, root: $top, origin: $origin}' "$work/hdocs" >> "$h_out"
+            | . + {path: ($root + "/" + .rel), team: $team, root: $top, origin: $origin} + ($marks[0][.data.id // "" | tostring] // {mark: null, met: {}})' "$work/hdocs" >> "$h_out"
         }
         top=$(cat "$src/top")
         origin=$(cat "$src/origin")

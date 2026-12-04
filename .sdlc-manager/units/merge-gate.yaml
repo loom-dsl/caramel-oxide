@@ -121,6 +121,7 @@ tools:
             branch_project: $branch_project,
             issue_project: (if $project == $branch_project then "" else $project end),
             branch: $branch, closes: $closes, closes_text: ($closes | join(",")),
+            issues: (["\($project)#\($c.number)"] + $closes | join(",")),
             schemas: $schemas, control: $control, ref: $at, system: $system,
             dry_run: $dry, clean_up: $clean
           } end
@@ -301,13 +302,26 @@ tools:
             # templates, and vendored trees among them, is code, as a path in no
             # docs/ is. The corpus audit roots the corpora it finds the same way
             # (sdlc-manager#335): a change to one is a change to both.
+            # A docs/ below the root that holds no corpus document, neither on
+            # the branch nor where it left the base, is a directory of that name
+            # and no corpus, as a web interface's sources in ui/docs/. A change
+            # of anything but Markdown in it is code too (sdlc-manager#473).
             awk -F/ '
               function out(s) { return s ~ /^([.]git|[.]sdlc-manager|worktrees|testdata|templates|vendor|third_party|node_modules)$/ }
               { for (i = 1; i < NF; i++) {
                   if (out($i)) break
                   if ($i == "docs") { s = ""; for (j = 1; j <= i; j++) s = s $j "/"; if ($0 != "docs/external-pins.yaml") print s; next }
                 }
-                print "code" }' "$work/paths" | sort -u > "$work/roots"
+                print "code" }' "$work/paths" | sort -u > "$work/named"
+            fork=$(git -C "$main" merge-base "$upstream" "$ref") || exit 2
+            while IFS= read -r c; do
+              if [ "$c" != code ] && [ "$c" != docs/ ] && c=$c awk 'index($0, ENVIRON["c"]) == 1 && !/[.]md$/ { found = 1 } END { exit !found }' "$work/paths"; then
+                for at in "$ref" "$fork"; do git -C "$main" -c core.quotePath=false ls-tree -r --full-tree --name-only "$at" -- "$c" || exit 2; done > "$work/held"
+                awk -v n="${#c}" '{ print substr($0, n + 1) }' "$work/held" |
+                  grep -E -e '^(VISION|ARCHITECTURE|SPECIFICATIONS|road-map)[.](md|yaml)$' -e '^corpus-charter[.]yaml$' -e '^engineering/eng[0-9]+-.*[.](md|yaml)$' -e '^specs/.+[.](md|yaml)$' > /dev/null || c=code
+              fi
+              printf '%s\n' "$c"
+            done < "$work/named" | sort -u > "$work/roots"
             grep -vx code "$work/roots" > "$work/corpora"
             if [ -s "$work/corpora" ]; then
               docs=true
@@ -388,7 +402,7 @@ tools:
           for f in policy people; do
             if [ -n "$ref" ]; then
               if git -C "$dir" cat-file -e "$ref:control/$f.yaml" 2> /dev/null; then
-                git -C "$dir" show "$ref:control/$f.yaml" | yq -o=json -I=0 '.' > "$work/$f.json" || { echo "control/$f.yaml at $ref in $dir does not parse as YAML"; exit 1; }
+                git -C "$dir" cat-file --filters "$ref:control/$f.yaml" | yq -o=json -I=0 '.' > "$work/$f.json" || { echo "control/$f.yaml at $ref in $dir does not parse as YAML"; exit 1; }
               fi
             elif [ -f "$dir/control/$f.yaml" ]; then
               yq -o=json -I=0 '.' "$dir/control/$f.yaml" > "$work/$f.json" || { echo "control/$f.yaml in $dir does not parse as YAML"; exit 1; }
@@ -633,7 +647,7 @@ tools:
             esac
             return 1
           }
-          at() { git -C "$main" cat-file --textconv "$1:$2" 2> /dev/null; }
+          at() { git -C "$main" cat-file --filters "$1:$2" 2> /dev/null; }
           # What was agreed: the document less its issues record, its plan and
           # its ideas, and its people.
           agreed() {
@@ -1148,8 +1162,55 @@ tools:
         work=$(mktemp -d)
         trial=
         trap 'status=$?; if [ -n "$trial" ]; then git -C "$1" worktree remove --force "$trial" > /dev/null 2>&1; rm -rf "$trial"; fi; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 143' HUP INT TERM
         exec 2> "$work/log"
         cat > "$work/policy.json"
+        # The seconds all the checks have together (sdlc-manager#443). It is
+        # below the merge's command_timeout, so this word ends a check that
+        # hangs, and says so, before the engine ends the word, which then can
+        # say nothing and leaves its trial behind. It is a guard and no speed
+        # limit: the checks' own limits are longer than they ever take.
+        limit=${5:-13800}
+        start=$(date +%s)
+        # started <pid>: when a process began, nothing where it is gone. A
+        # number is used again, and then by a process that began later.
+        started() {
+          if command -v ps > /dev/null; then LC_ALL=C ps -o lstart= -p "$1" 2> /dev/null | tr -s ' '; elif kill -0 "$1" 2> /dev/null; then echo running; fi
+        }
+        # A trial that an ended merge left is removed, and the one of a merge
+        # that still runs never is: each names the process it belongs to. One
+        # that names none is of an older release or being made, so a day passes
+        # first.
+        for old in "$(dirname "$1")/$(basename "$1")"-merge-check.??????; do
+          [ -d "$old" ] || continue
+          own=$(git -C "$old" rev-parse --path-format=absolute --git-dir 2> /dev/null) || own=
+          if [ -n "$own" ] && [ -f "$own/merge-check" ]; then
+            IFS='|' read -r pid began < "$own/merge-check"
+            [ "$(started "$pid")" != "$began" ] || continue
+          elif [ -z "$(find "$old" -prune -mtime +0)" ]; then
+            continue
+          fi
+          git -C "$1" worktree remove --force "$old" > /dev/null 2>&1 || true
+          rm -rf "$old"
+        done
+        # below: whether one of the processes to end still runs.
+        below() {
+          while read -r p; do if kill -0 "$p" 2> /dev/null; then return 0; fi; done < "$work/below"
+          return 1
+        }
+        # stop <pid>: end a check and everything it started, which are in the
+        # process group of this word, so that ending the word ends them too.
+        stop() {
+          ps -A -o pid= -o ppid= 2> /dev/null | awk -v top="$1" '
+            { up[$1] = $2 }
+            END { for (p in up) { a = p; for (n = 0; n < 100 && a != top && a in up; n++) a = up[a]; if (a == top) print p } }' > "$work/below"
+          [ -s "$work/below" ] || echo "$1" > "$work/below"
+          for signal in TERM KILL; do
+            n=0
+            while read -r p; do kill -s "$signal" "$p" 2> /dev/null || true; done < "$work/below"
+            while [ "$n" -lt 10 ] && below; do sleep 1; n=$((n + 1)); done
+          done
+        }
         # The trial merge: origin's default branch with the branch merged in,
         # in a worktree beside the main checkout, so a check that reads a
         # sibling checkout, as a module's tests may, finds it, and so two
@@ -1163,9 +1224,10 @@ tools:
           echo "the merge checks cannot open a trial worktree at $trial: $out"
           exit 1
         fi
+        own=$(git -C "$trial" rev-parse --path-format=absolute --git-dir)
+        printf '%s|%s\n' "$$" "$(started "$$")" > "$own/merge-check"
         common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)
         if [ -d "$common/git-crypt" ]; then
-          own=$(git -C "$trial" rev-parse --path-format=absolute --git-dir)
           [ -e "$own/git-crypt" ] || ln -s "$common/git-crypt" "$own/git-crypt"
         fi
         if ! out=$(git -C "$trial" checkout -q 2>&1); then
@@ -1183,7 +1245,22 @@ tools:
         while [ "$i" -lt "$n" ]; do
           name=$(jq -r --argjson i "$i" '.merge_checks[$i].name' "$work/policy.json")
           command=$(jq -r --argjson i "$i" '.merge_checks[$i].command' "$work/policy.json")
-          if ! (cd "$trial" && sh -c "$command") > "$work/out" 2>&1; then
+          began=$(date +%s)
+          (cd "$trial" && exec sh -c "$command") > "$work/out" 2>&1 &
+          pid=$!
+          while kill -0 "$pid" 2> /dev/null; do
+            now=$(date +%s)
+            if [ $((now - start)) -ge "$limit" ]; then
+              stop "$pid"
+              echo "the merge check $name was ended after $(((now - began) / 60)) minutes, at the $((limit / 60)) minutes the checks have together, so nothing merged: $command"
+              echo "no check failed. Passed before it: $(if [ -s "$work/passed" ]; then paste -sd, "$work/passed"; else echo none; fi)"
+              echo "its last 20 lines:"
+              tail -n 20 "$work/out"
+              exit 1
+            fi
+            sleep 0.2 2> /dev/null || sleep 1
+          done
+          if ! wait "$pid"; then
             echo "the merge check $name failed on $4 merged with $2, so nothing merged: $command"
             # go test prints its packages' results last, so a failed test can
             # be named above the last lines. Each one named there goes first,
@@ -1217,7 +1294,7 @@ tools:
       - {field: branch, positional: true, position: 4, source: $from(branch).branch}
     visibility: internal
     category: boundary
-    description: 'The merge checks merge_changed_checks kept, in order, each run with sh from the root of a trial merge of the branch into origin''s default branch, a temporary worktree beside the main checkout, with the repository''s git-crypt key linked where it has one, removed when they end; a branch that does not merge cleanly, or a check that fails, is refused with its output (sdlc-manager#87).'
+    description: 'The merge checks merge_changed_checks kept, in order, each run with sh from the root of a trial merge of the branch into origin''s default branch, a temporary worktree beside the main checkout, with the repository''s git-crypt key linked where it has one, removed when they end; a branch that does not merge cleanly, or a check that fails, is refused with its output (sdlc-manager#87). The checks have 230 minutes together, and one that is running then is ended with all it started and named, with how long it ran. A trial that an ended merge left is removed first, and one whose merge still runs is not (sdlc-manager#443).'
     signature:
       input: builtin.Message<sdlc-manager-merge-gate-types.ChecksInput>
       emits:
@@ -1235,7 +1312,7 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: The trial worktree is removed when the checks end.}
     errors:
-      - {signal: ChecksFailed, condition: 'the branch does not merge cleanly with the default branch, or a check exits non-zero', message_shape: 'the merge check <name> failed on <branch> merged with <base>, so nothing merged: <command> <the tests it names as failed above its last lines, the first 10, and why> <its last lines>', state_after_failure: nothing merged; the trial worktree is removed}
+      - {signal: ChecksFailed, condition: 'the branch does not merge cleanly with the default branch, a check exits non-zero, or the time the checks have is over', message_shape: 'the merge check <name> failed on <branch> merged with <base>, so nothing merged: <command> <the tests it names as failed above its last lines, the first 10, and why> <its last lines>', state_after_failure: nothing merged; the trial worktree is removed}
       - {signal: CommandError, condition: 'sh cannot start, or the trial directory cannot be made', message_shape: 'merge_code_checks: <error>', state_after_failure: nothing merged}
 
   - name: merge_why

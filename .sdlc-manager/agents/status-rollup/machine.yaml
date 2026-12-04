@@ -186,6 +186,9 @@ transitions:
 - state: Rollup
   signal: BudgetExhausted
   next: BudgetExceeded
+- state: Parse
+  signal: BudgetExhausted
+  next: BudgetExceeded
 - state: Pop
   signal: CommandError
   next: Failed

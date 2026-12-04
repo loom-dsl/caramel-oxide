@@ -68,7 +68,8 @@ tools:
         # record on the default branch of the main checkout and pushes it, and what
         # stops that is a note; --program refreshes the system repository and each
         # team's scrum repository checked out beside it, and pushes each
-        # (record-program). --dry-run reports the same record and writes none of it:
+        # (record-program), and so is a repository with stories of its own whose
+        # team's scrum repository is another. --dry-run reports the same record and writes none of it:
         # the documents are read from each checkout as it stands and recorded in a
         # copy, so no file, commit, or branch changes, and nothing is fetched or
         # pushed (GH-366).
@@ -141,8 +142,32 @@ tools:
           return 1
         }
         fail() { jq -cn --arg e "$1" '{error: $e}'; }
+        # holds <checkout>: whether it has a story or an epic of its own.
+        holds() {
+          for d in "$1"/docs/specs/stories/st[0-9]* "$1"/docs/specs/epics/ep[0-9]*; do
+            if [ -f "$d" ]; then return 0; fi
+          done
+          return 1
+        }
+        mkdir "$work/projects"
+        # read_issues <project> <label>: its issues, those with the label where one
+        # is given, as JSON lines in the file at, since several records of a run may
+        # ask for the same; or why they do not read, in at.failed.
+        read_issues() {
+          at=$work/projects/$(printf '%s' "$1" | tr / ' ')
+          if [ ! -f "$at" ] && [ ! -f "$at.failed" ]; then
+            p=$1
+            if [ -n "$2" ]; then set -- --label "$2"; else set --; fi
+            if gh issue list -R "$p" --state all --limit 1000 "$@" --json number,title,url,state,assignees,author,createdAt,closedAt,body > "$at.read" 2> "$at.err"; then
+              jq -c --arg p "$p" '.[] | . + {project: $p}' "$at.read" > "$at"
+            else tr '\n' ' ' < "$at.err" > "$at.failed"; fi
+          fi
+          [ -f "$at" ]
+        }
 
-        # record_one <dir> <story> <commit> <push>: one repository's record, as JSON.
+        # record_one <dir> <story> <commit> <push> <own>: one repository's record, as
+        # JSON. Its documents are the team's, in its scrum repository, or with own
+        # those of the repository itself, as a team may plan in several (GH-511).
         record_one() {
           : > "$work/notes"
           note() { printf '%s\n' "$1" >> "$work/notes"; }
@@ -159,6 +184,7 @@ tools:
             if jq -e --arg own "$own" 'any(.[]; .scrum_project == $own or (.repositories | index($own)))' "$work/subs" >/dev/null; then
               scrum=$(jq -r --arg own "$own" 'map(select(.scrum_project == $own or (.repositories | index($own))))[0].scrum_project' "$work/subs")
               projects=$(jq -r --arg own "$own" 'map(select(.scrum_project == $own or (.repositories | index($own))))[0].repositories | (if index($own) then . else [$own] + . end) | .[]' "$work/subs")
+              if [ "$5" = yes ]; then scrum=$own; fi
               if [ "$scrum" != "$own" ]; then
                 root=$(locate "$system" "$scrum") || { fail "the stories live in $scrum, which has no checkout beside $root; the checkouts skill lays it down"; return 0; }
               fi
@@ -193,12 +219,18 @@ tools:
           fi
           echo '{}' > "$work/swept"
           : > "$work/issues.ndjson"
-          for p in $projects; do
-            if out=$(gh issue list -R "$p" --state all --limit 1000 --json number,title,url,state,assignees,author,createdAt,closedAt,body 2> "$work/err"); then
-              printf '%s' "$out" | jq -c --arg p "$p" '.[] | . + {project: $p}' >> "$work/issues.ndjson"
+          # An issue of another program control/program.yaml lists may implement a
+          # document here, by its URL (srd007 R6.5). Work there carries plane::data,
+          # and such a repository may have thousands of issues that do not.
+          others=$(jq -r --arg swept "$projects" '(.other_programs // [])[] | select(. as $p | $swept | split("\n") | index([$p]) | not)' "$work/control.json")
+          for p in $projects $others; do
+            label=
+            case " $(echo $others) " in *" $p "*) label=plane::data ;; esac
+            if read_issues "$p" "$label"; then
+              cat "$at" >> "$work/issues.ndjson"
               jq --arg p "$p" '.[$p] = true' "$work/swept" > "$work/next" && mv "$work/next" "$work/swept"
             else
-              note "$p is not read, so its issues stay as the documents record them: $(tr '\n' ' ' < "$work/err")"
+              note "$p is not read, so its issues stay as the documents record them: $(cat "$at.failed")"
             fi
           done
           jq -n --slurpfile issues "$work/issues.ndjson" --arg scrum "$scrum" -f /dev/stdin > "$work/read" <<'JQ'
@@ -336,7 +368,18 @@ tools:
         }
 
         if [ "$program" = no ]; then
-          r=$(record_one "$dir" "$story" "$commit" "$push")
+          r=$(record_one "$dir" "$story" "$commit" "$push" no)
+          # A repository with stories of its own whose team's scrum repository is
+          # another one is recorded too, and with a story of its own, alone.
+          top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null || true)
+          if [ -n "$top" ] && holds "$top" && [ "$(printf '%s' "$r" | jq -r '.scrum // ""')" != "$(project "$(git -C "$top" config --get remote.origin.url 2> /dev/null || true)")" ]; then
+            own=$(record_one "$dir" "$story" "$commit" "$push" yes)
+            r=$(printf '%s\n%s\n' "$r" "$own" | jq -sc --arg story "$story" '
+              map(select(has("error") | not)) as $read
+              | if ($read | length) == 0 then .[0]
+                elif ($read | length) == 1 then $read[0] + (if $story == "" then {notes: (($read[0].notes // []) + [.[] | .error // empty])} else {} end)
+                else {results: $read, notes: [$read[].notes // [] | .[]]} | if .notes == [] then del(.notes) else . end end')
+          fi
           if printf '%s' "$r" | jq -e 'has("error")' >/dev/null; then
             echo "backlog record: $(printf '%s' "$r" | jq -r .error)"
             exit 2
@@ -362,9 +405,15 @@ tools:
             printf '%s\n' "$scrum: no checkout, so its record is not refreshed" >> "$work/program-notes"
           fi
         done
+        # A repository of a team that has stories of its own, beside those.
+        for p in $(subsystems | jq -r '[.[].repositories[]] | unique | .[]'); do
+          if found=$(locate "$system" "$p") && holds "$found"; then
+            case " $dirs " in *" $found "*) ;; *) dirs="$dirs $found" ;; esac
+          fi
+        done
         : > "$work/results.ndjson"
         for d in $dirs; do
-          r=$(record_one "$d" "" yes yes)
+          r=$(record_one "$d" "" yes yes yes)
           if printf '%s' "$r" | jq -e 'has("error")' >/dev/null; then
             printf '%s\n' "$d: $(printf '%s' "$r" | jq -r .error)" >> "$work/program-notes"
             continue

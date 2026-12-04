@@ -83,7 +83,7 @@ tools:
         root=$(d root) rec=$(d record) ref=$(d record_ref) id=$(d document) own=$(d repository)
         cd "$root"
         echo '{}' > "$work/record.json"
-        if git cat-file -e "$ref:$rec" 2> /dev/null; then git cat-file --textconv "$ref:$rec" | yq -o=json -I=0 '.' > "$work/record.json" || refuse "$rec does not read as YAML"; fi
+        if git cat-file -e "$ref:$rec" 2> /dev/null; then git cat-file --filters "$ref:$rec" | yq -o=json -I=0 '.' > "$work/record.json" || refuse "$rec does not read as YAML"; fi
         jq -e 'type == "object"' "$work/record.json" > /dev/null || refuse "$rec holds no record"
         if [ "$(jq -r '.state' "$work/request.json")" = done ]; then
           # What is open under the document, as the plate places it.

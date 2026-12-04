@@ -18,6 +18,8 @@ a:hover { text-decoration: underline; }
 .col.future h2 { color: #4b5563; }
 .col.active h2 { color: #1d4ed8; }
 .col.done h2 { color: #15803d; }
+.col.on_hold h2 { color: #b45309; }
+.col.retired h2 { color: #9ca3af; }
 .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; font-size: 13px; }
 .card .t { font-weight: 600; }
 .card .say { color: #374151; font-size: 12px; margin-top: 4px; }
@@ -51,6 +53,8 @@ a:hover { text-decoration: underline; }
   <div class="col future" data-col="future"><h2>Future <span class="n"></span></h2><div class="cards"></div></div>
   <div class="col active" data-col="active"><h2>Active <span class="n"></span></h2><div class="cards"></div></div>
   <div class="col done" data-col="done"><h2>Done <span class="n"></span></h2><div class="cards"></div></div>
+  <div class="col on_hold" data-col="on_hold"><h2>On hold <span class="n"></span></h2><div class="cards"></div></div>
+  <div class="col retired" data-col="retired"><h2>Retired <span class="n"></span></h2><div class="cards"></div></div>
 </div>
 <script type="application/json" id="list-data">{{.Data}}</script>
 <script>
@@ -58,7 +62,8 @@ a:hover { text-decoration: underline; }
   // The plan's epics or stories as a board (srd048 R8.12): the cards are
   // inlined, the page makes no request, and a document opens its page in the
   // site, in the top window, so the embedded board navigates the app. A
-  // card's column is the document's state; open is anything not done.
+  // card's column is the document's state; open is anything not done or
+  // retired. On hold and retired are columns only where a document is in them.
   var D = JSON.parse(document.getElementById("list-data").textContent);
   var query = new URLSearchParams(location.search);
   var ids = ["repo", "state", "release", "owner", "who", "epic"];
@@ -88,11 +93,14 @@ a:hover { text-decoration: underline; }
   document.getElementById("state").value = state.state;
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function page(id) { return esc(new URL("../#/hierarchy/" + id, location.href).href); }
-  function column(r) { return r.state === "done" || r.state === "active" ? r.state : "future"; }
+  function closed(state) { return state === "done" || state === "retired"; }
+  var held = {};
+  D.rows.forEach(function (r) { held[r.state] = true; });
   function card(r) {
     var div = document.createElement("div");
     div.className = "card";
     var h = '<div class="t"><a href="' + page(r.id) + '" target="_top">' + esc(r.title) + "</a></div>";
+    if (r.mark) h += '<div class="say">' + esc(r.mark) + "</div>";
     if (r.statement) h += '<div class="say">' + esc(r.statement) + "</div>";
     if ((r.who || []).length) h += '<div class="who">' + esc(r.who.join(", ")) + "</div>";
     var meta = [esc(r.repository)];
@@ -115,8 +123,7 @@ a:hover { text-decoration: underline; }
   function draw() {
     var kept = D.rows.filter(function (r) {
       if (state.repo && r.repository !== state.repo) return false;
-      if (state.state === "open" && r.state === "done") return false;
-      if (state.state === "closed" && r.state !== "done") return false;
+      if (state.state && (state.state === "closed") !== closed(r.state)) return false;
       if (state.release && r.release !== state.release) return false;
       if (state.owner && r.owner !== state.owner) return false;
       if (state.who && (r.who || []).indexOf(state.who) < 0) return false;
@@ -127,7 +134,7 @@ a:hover { text-decoration: underline; }
       var name = col.getAttribute("data-col");
       var cards = col.querySelector(".cards");
       cards.innerHTML = "";
-      var mine = kept.filter(function (r) { return column(r) === name; });
+      var mine = kept.filter(function (r) { return r.state === name; });
       mine.forEach(function (r) { cards.appendChild(card(r)); });
       col.querySelector(".n").textContent = String(mine.length);
       if (mine.length === 0) {
@@ -136,10 +143,10 @@ a:hover { text-decoration: underline; }
         p.textContent = "none";
         cards.appendChild(p);
       }
-      // A state filter narrows the board to its columns: open hides done,
-      // closed keeps only it.
-      col.style.display =
-        (state.state === "closed" && name !== "done") || (state.state === "open" && name === "done") ? "none" : "";
+      // A state filter narrows the board to its columns: closed keeps done and
+      // retired, open the rest.
+      col.style.display = (state.state && (state.state === "closed") !== closed(name))
+        || ((name === "on_hold" || name === "retired") && !held[name]) ? "none" : "";
     });
     document.getElementById("count").textContent = kept.length + " of " + D.rows.length + " {{.Noun}}";
     // Embedded, the board tells the page holding it how tall it is, so the

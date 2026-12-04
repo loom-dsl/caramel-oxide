@@ -21,7 +21,7 @@ tools:
     init: self_invoke
     visibility: external
     category: boundary
-    description: Gather the period's facts — the weeks' reports where they were written, the Sprint Goals with their ledgers and stories, and the recommended release (srd038 R1) — by running the sprint-end-facts profile as a child on the same agent-kernel (st016, sdlc-manager#42).
+    description: Gather the period's facts — the weeks' reports where they were written, the Sprint Goals with their ledgers and stories, what the plate could not place and which records are old (srd049 R12), and the recommended release (srd038 R1) — by running the sprint-end-facts profile as a child on the same agent-kernel (st016, sdlc-manager#42).
     signature:
       input: builtin.Message<sdlc-manager-sprint-end-declarations-types.SprintEndFactsInput>
       emits:

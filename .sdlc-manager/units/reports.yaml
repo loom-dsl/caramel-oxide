@@ -160,7 +160,7 @@ tools:
           if [ -n "$ref" ]; then git -C "$control" cat-file -e "$ref:$1" 2> /dev/null; else [ -f "$control/$1" ]; fi
         }
         show() {
-          if [ -n "$ref" ]; then git -C "$control" show "$ref:$1"; else cat "$control/$1"; fi
+          if [ -n "$ref" ]; then git -C "$control" cat-file --filters "$ref:$1"; else cat "$control/$1"; fi
         }
         roster=null
         if have control/reports.yaml; then

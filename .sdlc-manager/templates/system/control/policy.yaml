@@ -25,6 +25,10 @@ admission:
     - data-milestone
     - work-sections
     - management-filers
+    # With names-document, an issue a person or the specify skill files names
+    # the story, the epic, or the initiative it belongs to, or says why it
+    # belongs to none; without it, it need not (srd013 R1.1):
+    # - names-document
 escalation:
   blocker_age_days: 14
   waiting_chain_length: 3

@@ -352,7 +352,7 @@ status view (GH-57), and the design mode (GH-58).
   covers. Drift means a stale ARCHITECTURE or an agent building off the
   map; either way the intended state stopped being the source of truth.
   The last release is the road map's latest released release, by its
-  tag, read through the repository's textconv filter: a corpus tag that
+  tag, read through the repository's filter: a corpus tag that
   only publishes a plan is no release. A change is covered by an agreed
   document added or changed since that release, and a component whose
   status field begins Deferred is intent kept on purpose, never warned

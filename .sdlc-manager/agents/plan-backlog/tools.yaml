@@ -14,3 +14,4 @@ tools:
   - github_update_issue_body
   - github_create_comment
   - backlog_report
+  - writes_refused

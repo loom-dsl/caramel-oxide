@@ -72,10 +72,10 @@ signals:
 - {name: WeekRefused, trigger: 'The request names no project, or the caller is unknown.'}
 - {name: ToolFailed, trigger: 'GitHub could not list the issues.'}
 transitions:
-- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
-- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields, summary: true}
+- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request, summary: true}
 - {state: Weeks, signal: WeeksRead, next: Week, action: reports_week, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}

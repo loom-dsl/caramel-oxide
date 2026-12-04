@@ -55,10 +55,10 @@ properties:
           minItems: 1
           items: {$ref: '#/$defs/merge_check'}
       rules:
-        description: The admission rules that apply; absent, every rule applies.
+        description: The admission rules that apply; absent, every rule but names-document, which applies only where it is named.
         type: array
         items:
-          enum: [one-plane, one-type, one-component, one-op, kind-on-data, data-milestone, work-sections, management-filers]
+          enum: [one-plane, one-type, one-component, one-op, kind-on-data, data-milestone, work-sections, management-filers, names-document]
       control_reviewers:
         description: How many lead approvals a plane::control merge needs.
         $ref: common.schema.yaml#/$defs/count

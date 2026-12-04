@@ -33,6 +33,7 @@ html.embed #tree { flex-basis: 200px; width: 200px; }
 #tree .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 #tree .name:hover { color: #2563eb; text-decoration: underline; }
 #tree .kind { flex: none; margin-left: 6px; font-size: 11px; color: #9ca3af; }
+#tree .off .name { color: #9ca3af; }
 #tip { position: fixed; z-index: 10; pointer-events: none; background: #111827; color: #f9fafb; font-size: 12px; line-height: 1.4;
   padding: 6px 8px; border-radius: 6px; max-width: 320px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 #tip b { color: #fff; }
@@ -181,11 +182,11 @@ svg text { font-family: system-ui, sans-serif; }
   function within(it, chosen) {
     return !chosen || !byId[chosen] || chain(it).indexOf(chosen) >= 0 || chain(byId[chosen]).indexOf(it.id) >= 0;
   }
-  // Open is anything not done, closed is done; a document stays while
-  // anything under it does, so a kept row is never orphaned.
+  // Open is anything not done or retired, closed is the rest; a document stays
+  // while anything under it does, so a kept row is never orphaned.
   function shown(it) {
     if (!within(it, state.theme) || !within(it, state.initiative)) return false;
-    var match = state.status === "" || (state.status === "closed") === (it.status === "done");
+    var match = state.status === "" || (state.status === "closed") === (it.status === "done" || it.status === "retired");
     return match || (kids[it.id] || []).some(shown);
   }
   function rows() {
@@ -304,8 +305,12 @@ svg text { font-family: system-ui, sans-serif; }
     if (PLAN.indexOf(it.kind) >= 0) window.top.location.href = new URL("../../#/hierarchy/" + it.id, location.href).href;
     else if (it.url && /^https?:/.test(it.url)) window.open(it.url, "_blank");
   }
+  // A document on hold or retired has no planned days, so no bar: its row says
+  // what it is. One that is marked says since when and why.
+  function off(it) { return it.status === "on_hold" || it.status === "retired"; }
+  function stateOf(it) { return it.status.replace("_", " ") + (it.mark ? " " + it.mark : ""); }
   function about(it) {
-    var a = actual(it), h = "<b>" + esc(it.title) + "</b><br>" + esc(it.kind) + " " + esc(it.id) + ", " + esc(it.status);
+    var a = actual(it), h = "<b>" + esc(it.title) + "</b><br>" + esc(it.kind) + " " + esc(it.id) + ", " + esc(stateOf(it));
     if (it.points) h += ", " + it.points_done + " of " + it.points + " points";
     h += "<br>planned " + span(it.planned) + (a ? "<br>actual " + span(a) : "");
     if (ghostPlan()) h += "<br>at " + esc(ghostPlan().label) + ": " + span(ghostPlan().planned[it.id]);
@@ -482,7 +487,7 @@ svg text { font-family: system-ui, sans-serif; }
     tree.appendChild(head);
     list.forEach(function (r) {
       var it = r.it, row = document.createElement("div");
-      row.className = "row";
+      row.className = off(it) ? "row off" : "row";
       row.style.height = ROW + "px";
       row.style.paddingLeft = (4 + 14 * r.depth) + "px";
       var tw = document.createElement("span");
@@ -498,11 +503,11 @@ svg text { font-family: system-ui, sans-serif; }
       var name = document.createElement("span");
       name.className = "name";
       name.textContent = it.title;
-      name.title = it.id + " " + it.title;
+      name.title = it.id + " " + it.title + (off(it) || it.mark ? ", " + stateOf(it) : "");
       name.addEventListener("click", function () { go(it); });
       var kind = document.createElement("span");
       kind.className = "kind";
-      kind.textContent = it.kind;
+      kind.textContent = off(it) ? it.kind + ", " + it.status.replace("_", " ") : it.kind;
       row.appendChild(tw); row.appendChild(chip); row.appendChild(name); row.appendChild(kind);
       tree.appendChild(row);
     });

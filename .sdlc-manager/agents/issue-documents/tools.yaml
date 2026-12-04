@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Tool selection for the issue-documents machine: no model anywhere.
+kind: tool-selection
+schema_version: 1
+tools:
+  - documents_request
+  - read_control
+  - documents_read
+  - documents_offer

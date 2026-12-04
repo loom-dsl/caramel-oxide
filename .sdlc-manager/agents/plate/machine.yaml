@@ -9,20 +9,45 @@ purpose: |-
   sprint.
 
   Run it in the system repository's checkout (srd049, ARCHITECTURE decision
-  18). It reads the planning documents of each registered repository, and of
+  18). When the person asks what is open or what is next, set view to short. It
+  lists the decisions, whole, and each thread of the running sprint with its next
+  step, and counts the rest in one line for each program. Leave view out for the
+  whole list, which is several times as long, when they ask for what is not in the
+  sprint, or for what one of the counts is.
+
+  It reads the planning documents of each registered repository, and of
   the other programs control/program.yaml names, at the default branch as
   origin holds it, with their issues and road maps, and it writes nothing but
   what a git fetch does. A thread's phase, slice, next step, and waiting
   decisions are its record's, status/threads/<id>.yaml, which the thread skill
-  writes and a merge brings to that branch. A thread with no record is marked
-  so, and its slice and next step are worked out from the stories' ranks and the
-  open issues. A thread marked done or on hold is listed by its mark alone.
+  and each merge write on that branch. A thread with no record is marked so, and
+  its slice and next step are worked out from the stories' ranks and the open
+  issues. So is a step that a merge finished and took out, and the plate says that
+  it is worked out, and not saved. A thread marked done or on hold is listed by its
+  mark alone. A goal of the running sprint that is marked met is shown as that, with
+  its day. A theme or an initiative whose next step is that of a thread listed below
+  it names that thread.
+
+  Are they done? lists each document whose every slice is done and that has no
+  mark. An epic that was only planned is not there, and neither is an initiative
+  with a requirement that is due later and not met. Ask the owner about each by its
+  title, and mark one with thread-mark only when they say that it is done.
+
+  A finished issue of any plane is placed under the document it is for. The plate
+  counts the ones finished in the running sprint that are under no document, by
+  repository, and names each record that is older than the last work under its
+  document. Say both when they are there, since they tell how far the list can be
+  trusted.
 
   With view set to sprints, it lists each theme and its initiatives by sprint
   instead: what the past ones did, what the running one holds, and what the next
   four have by a plan or by a due day. The request may also set format to json
   for the facts behind the text, others to "false" to leave the other programs
-  out, and today to the day the plate is made for.
+  out, and today to the day the plate is made for. With format json, issues, a
+  list such as "owner/name#12,owner/name#13", asks where each issue is placed:
+  the documents it is under, up to the theme, each with its repository, its
+  checkout, its open issues, whether it is finished, its mark, and what the slice
+  and the next step saved in its record name.
 configuration:
   machine: plugin/agents/plate/machine.yaml
   tools: plugin/agents/plate/tools.yaml

@@ -71,10 +71,10 @@ signals:
 - {name: PathRefused, trigger: 'The request names neither a user nor a level.'}
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 transitions:
-- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
-- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
+- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields, summary: true}
+- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request, summary: true}
 - {state: Weeks, signal: WeeksRead, next: Path, action: reports_path, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}

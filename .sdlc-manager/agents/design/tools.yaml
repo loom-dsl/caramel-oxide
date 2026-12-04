@@ -8,6 +8,7 @@ schema_version: 1
 tools:
   # words -- model-invoked
   - backlog_components
+  - issue_documents
   - issue_file
   - issue_lint
 

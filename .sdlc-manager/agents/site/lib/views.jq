@@ -58,18 +58,30 @@ def gantt_open:
   embed("timeline"; "The program's interactive timeline")
   + "\nThe [interactive timeline](program.html) above draws every item, with the plan as it stood at each corpus tag to compare; the charts below are the forge's view of the same plan.\n\n";
 
+# said: what a chart's item is, where a bar does not say it: retired, or marked
+# done or on hold.
+def said: if .status == "retired" or .mark != null then ", \(.status | state_text)" + (mark_text | if . == "" then "" else " " + . end) else "" end;
+
+# undrawn: the items that have no planned days since they are on hold or
+# retired, which the charts leave out, each linking its page.
+def undrawn:
+  [.[] | select(.status == "on_hold" or .status == "retired")]
+  | if length == 0 then "" else "\n## Not drawn\n\nOn hold or retired, so nothing of them is planned.\n\n" + ([.[] | "- [\(.id)](../../hierarchy/\(.id).md): \(.title)\(said)\n"] | join("")) end;
+
 def gantt_pages($f):
   generated("gantt"; "the timeline facts") as $gen
   | ([$f.items[] | select(.kind == "initiative")]) as $initiatives
   | (reduce $f.items[] as $it ({}; if ($it.parent // "") != "" then .[$it.parent] += [$it] else . end)) as $children
-  | {"site/timeline/gantt/program.md": ($gen + "# Program timeline\n\nEach initiative's planned days on the sprint axis, with each release at the end of its sprint. Done, active, and future items are drawn as such; each initiative's own page draws its epics, features, and stories.\n\n"
+  | {"site/timeline/gantt/program.md": ($gen + "# Program timeline\n\nEach initiative's planned days on the sprint axis, with each release at the end of its sprint. Done, active, and future items are drawn as such, and one on hold or retired is only listed; each initiative's own page draws its epics, features, and stories.\n\n"
       + gantt_open + charts("Initiatives"; $f.releases; [{title: "Initiatives", items: $initiatives}]; $f | program_sprint)
       + (if ($initiatives | length) > 0 then "\n## Initiatives\n\n" else "" end)
-      + ([$initiatives[] | "- [\(.id)](\(.id).md): \(.title)\n"] | join("")))}
+      + ([$initiatives[] | "- [\(.id)](\(.id).md): \(.title)\(said)\n"] | join("")))}
   + ([$initiatives[] as $in
       | def walk($id): ($children[$id] // [])[] | ., walk(.id);
         {key: "site/timeline/gantt/\($in.id).md", value: ($gen + "# \($in.title)\n\nThe planned days of \($in.id)'s epics, features, and stories on the sprint axis, each epic a section, with each release at the end of its sprint. [The program's timeline](program.md).\n\n"
-          + gantt_open + charts($in.id; $f.releases; [($children[$in.id] // [])[] as $top | {title: $top.id, items: ([$top] + [walk($top.id)])}]; $f | program_sprint))}]
+          + ($in | said | if . == "" then "" else "\($in.id) is \(.[2:]).\n\n" end)
+          + gantt_open + charts($in.id; $f.releases; [($children[$in.id] // [])[] as $top | {title: $top.id, items: ([$top] + [walk($top.id)])}]; $f | program_sprint)
+          + ([walk($in.id)] | undrawn))}]
      | from_entries);
 
 # sprint_script(sprint): the template with the sprint grid's numbers and
@@ -102,7 +114,7 @@ def timeline_html($f; $plans; $tmpl):
   | {today: $f.today, origin: $origin, releases: $f.releases,
      items: [$f.items[] | {id, kind, title} + opt("parent"; .parent // "") + {status} + opt("release"; .release // "") + opt("planned"; .planned) + opt("actual"; .actual)
        + (if (.points // 0) != 0 then {points} else {} end) + (if (.points_done // 0) != 0 then {points_done} else {} end) + opt("rank"; .rank // "") + opt("url"; .url // "")
-       + opt("selects"; .selects // []) + opt("depends_on"; .depends_on // []) + opt("due"; .due // [])],
+       + opt("selects"; .selects // []) + opt("depends_on"; .depends_on // []) + opt("due"; .due // []) + opt("mark"; mark_text)],
      plans: $plans} as $data
   | fill($tmpl | sprint_script($sprint); {Title: "Program timeline", Data: ($data | go_json)}; false);
 
@@ -133,7 +145,7 @@ def owner_line($page):
 
 def cites_component($c): (.kind as $k | hierarchy_kinds | index([$k])) and any((.architecture // [])[]; (contains("://") | not) and (component_key == ($c | component_key)));
 
-def doc_line($page): "\(badge(.kind)) [\(.title)](\(rel_link($page; "hierarchy/" + .id + ".md"))): \(.status)" + (if .points > 0 then ", \(.points_done) of \(.points) points" else "" end);
+def doc_line($page): "\(badge(.kind)) [\(.title)](\(rel_link($page; "hierarchy/" + .id + ".md"))): \(.status | state_text)" + (if .points > 0 then ", \(.points_done) of \(.points) points" else "" end);
 
 # cited_by(page; component; facts): the planning documents whose
 # architecture citations name the component (citedBy).
@@ -241,9 +253,9 @@ def backlog_pages($f; $tmpl):
 def tile($nodes):
   ([.children[] | select($nodes[.].kind == "epic")] | length) as $epics
   | (if .points > 0 then (.points_done * 100 / .points | floor) else 0 end) as $pct
-  | "<a class=\"tile state-\(.status | esc)\" href=\"\(.page)\">\n<span class=\"tile-kind\">\(badge("initiative"))</span>\n<span class=\"tile-title\">\(.title | esc)</span>\n<span class=\"tile-state\">\(.status | shown)</span>\n"
+  | "<a class=\"tile \(.status | state_class)\" href=\"\(.page)\">\n<span class=\"tile-kind\">\(badge("initiative"))</span>\n<span class=\"tile-title\">\(.title | esc)</span>\n<span class=\"tile-state\">\(.status | shown)</span>\n"
     + "<span class=\"tile-bar\"><span style=\"width:\($pct)%\"></span></span>\n<span class=\"tile-points\">\(.points_done) of \(.points) points</span>\n"
-    + "<span class=\"tile-facts\">\([(.horizon // ""), release_text, "\($epics) epics"] | map(select(. != "") | esc) | join(" · "))</span>\n</a>\n";
+    + "<span class=\"tile-facts\">\([(.horizon // ""), release_text, "\($epics) epics", mark_text] | map(select(. != "") | esc) | join(" · "))</span>\n</a>\n";
 
 def overview_page($f; $name; $vision):
   nodes($f) as $nodes

@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: issue-documents
+purpose: |-
+  List the stories, the epics, and the initiatives under way that an issue may
+  belong to, the ones that fit it first (srd007 R6.8). Use before an issue is
+  filed, or when a person asks what it belongs to. title and body_file, or text,
+  are the issue's.
+
+  Run it in any checkout of the program. It reads the documents of every
+  registered repository that is checked out beside it, as origin's default branch
+  holds them, and writes nothing but what a git fetch does. What is retired,
+  marked done or on hold, or is a story whose issues are all closed is not
+  listed. The person picks one, and issue-file or issue-link takes its id as
+  document, or their reason for none as unplanned.
+configuration:
+  machine: plugin/agents/issue-documents/machine.yaml
+  tools: plugin/agents/issue-documents/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- Nothing is written to the tracker or to a document
+- A repository that cannot be read is named with the reason, and the others are listed
+lifecycle: |-
+  1. Idle → Request (Seed): documents_request reads the issue's title and text
+  2. Request → Control (RequestRead): read_control reads the program's repositories
+  3. Control → Documents (ControlRead): documents_read reads their documents
+  4. Documents → Offer (DocumentsRead): documents_offer lists the ones under way, best fit first
+  5. Offer → Done (DocumentsOffered)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 12m
+  max_iterations: 10
+states:
+- {name: Idle, meaning: Initial state before the first word.}
+- {name: Request, meaning: "documents_request reads the issue's repository, title, and text."}
+- {name: Control, meaning: read_control reads the program's control files and subsystem SRDs.}
+- {name: Documents, meaning: "documents_read reads the program's stories, epics, and initiatives."}
+- {name: Offer, meaning: 'documents_offer lists the ones under way, best fit first.'}
+- name: Done
+  run_status: succeeded
+  meaning: Terminal. The list is the run's output.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. The request or the program's control files did not read, and the
+    signal that ended the run names why.
+- {name: Failed, run_status: failed, meaning: Terminal. A tool could not run.}
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- {name: Seed, trigger: Loop initialization.}
+- {name: RequestRead, trigger: The request is read.}
+- {name: RequestRefused, trigger: 'The body file cannot be read, or the run is in no repository and names none.'}
+- {name: ControlRead, trigger: The control files and subsystem SRDs are read.}
+- {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
+- {name: DocumentsRead, trigger: The documents are read.}
+- {name: DocumentsOffered, trigger: The list is written.}
+- {name: CommandError, trigger: Infrastructure-level error (not a refusal).}
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: documents_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Control, signal: ControlRead, next: Documents, action: documents_read, label: documents, summary: true}
+- {state: Control, signal: ControlRefused, next: Refused}
+- {state: Control, signal: CommandError, next: Failed}
+- {state: Documents, signal: DocumentsRead, next: Offer, action: documents_offer, summary: true}
+- {state: Documents, signal: CommandError, next: Failed}
+- {state: Offer, signal: DocumentsOffered, next: Done}
+- {state: Offer, signal: CommandError, next: Failed}

@@ -41,7 +41,7 @@ tools:
           [ -n "$ref" ] || ref=$(git -C "$control" symbolic-ref -q refs/remotes/origin/HEAD 2> /dev/null || true)
           if [ -n "$ref" ]; then
             if git -C "$control" cat-file -e "$ref:control/code.yaml" 2> /dev/null; then
-              code=$(git -C "$control" show "$ref:control/code.yaml" | yq -o=json -I=0 '.') || refuse "control/code.yaml in $control at $ref does not parse as YAML"
+              code=$(git -C "$control" cat-file --filters "$ref:control/code.yaml" | yq -o=json -I=0 '.') || refuse "control/code.yaml in $control at $ref does not parse as YAML"
             fi
           elif [ -f "$control/control/code.yaml" ]; then
             code=$(yq -o=json -I=0 '.' "$control/control/code.yaml") || refuse "control/code.yaml in $control does not parse as YAML"

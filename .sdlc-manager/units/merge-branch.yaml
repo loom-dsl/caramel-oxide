@@ -166,7 +166,7 @@ tools:
       - {kind: filesystem_write, target: the main checkout, description: Makes the merge commit on the default branch.}
       - {kind: external_api, target: origin, description: "Pushes the issue's branch, fast-forward only."}
     reversibility: {classification: irreversible, requires_confirmation: false}
-    undo: {strategy: noop, description: 'Before the push a person resets the default branch to origin''s; a re-run finds the merge and pushes it.'}
+    undo: {strategy: noop, description: 'deliver_push takes the merge back where origin does not take it.'}
     errors:
       - {signal: MergeRefused, condition: the merge conflicts or git refuses it, message_shape: 'the merge of <ref> into <base> does not apply, so nothing merged: <git''s output>', state_after_failure: the merge is aborted and the default branch is as it was}
       - {signal: MergeRefused, condition: 'origin refuses the push of the branch, its head not a fast-forward of origin''s', message_shape: 'origin refused the push of <branch>, so nothing merged: the branch''s head <commit> is not a fast-forward of origin''s <commit> ...', state_after_failure: nothing was pushed or merged}
@@ -178,19 +178,72 @@ tools:
     args:
       - -c
       - |-
-        if out=$(git -C "$1" push -q origin "$2" 2>&1); then
-          git -C "$1" rev-parse HEAD
-          exit 0
-        fi
-        echo "merged locally but could not push $2: $out"
-        exit 1
+        # The merge on the main checkout goes to origin. Records are saved
+        # straight to the default branch (GH-466), so origin may have moved
+        # while the checks ran. Where what came in changed only status/, the
+        # same merge is made again on it and pushed, with no check run again.
+        # Where it cannot be, the main checkout goes back to where it was
+        # before the merge, so a merge is on origin or nowhere (GH-474).
+        main=$1 base=$2
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        export LC_ALL=C
+        g() { git -C "$main" "$@"; }
+        merge=$(g rev-parse HEAD)
+        before=$(g rev-parse -q --verify "$merge^1")
+        branch=$(g rev-parse -q --verify "$merge^2")
+        # back WHY: undo the merge here and say why it is not on origin. --keep
+        # leaves an edit of the person's as it is.
+        back() {
+          if [ -z "$branch" ]; then echo "could not push $base: $1"
+          elif g reset -q --keep "$before" > "$work/reset" 2>&1; then echo "nothing merged, since $1; $main is on $base as it was before the merge. Run the merge again"
+          else echo "the merge is on $base in $main alone, since $1, and it could not be taken back there: $(cat "$work/reset"). Set that branch back to $before and run the merge again"
+          fi
+          exit 1
+        }
+        now=$merge tries=0
+        while :; do
+          if g push -q origin "$now:refs/heads/$base" > "$work/push" 2>&1; then break; fi
+          said=$(grep -Ev '^(hint:|To |$)' "$work/push" | head -n 6 | paste -sd ' ' - | head -c 600)
+          [ -n "$branch" ] || back "$said"
+          g fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" > "$work/fetch" 2>&1 || { sleep 1; g fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" > "$work/fetch" 2>&1; } || back "origin did not take $base and could not be read: $said"
+          there=$(g rev-parse "refs/remotes/origin/$base")
+          # An answer that was lost: origin holds the merge.
+          if g merge-base --is-ancestor "$now" "$there"; then break; fi
+          g merge-base --is-ancestor "$before" "$there" || back "$base has commits in $main that origin does not hold: $said"
+          if [ "$(g rev-parse "$now^1")" = "$there" ]; then
+            # Nothing moved: only another push at the same moment is worth a try.
+            tries=$((tries + 1))
+            if [ "$tries" -gt 5 ] || ! grep -Eiq 'cannot lock ref|failed to update ref|incorrect old value|fetch first|non-fast-forward' "$work/push"; then back "origin did not take $base: $said"; fi
+            sleep 1
+            continue
+          fi
+          others=$(g diff --name-only "$before" "$there" | grep -v '^status/' | head -n 3 | paste -sd ' ' -)
+          [ -z "$others" ] || back "origin's $base moved while the merge ran, by a change of $others, which the checks have not seen"
+          tries=$((tries + 1))
+          [ "$tries" -le 20 ] || back "other pushes reached $base first $tries times"
+          # The merge's own change on what origin holds, in an index of its own.
+          rm -f "$work/index"
+          GIT_INDEX_FILE=$work/index git -C "$main" read-tree -i -m --aggressive "$before" "$merge" "$there" > "$work/tree" 2>&1 || back "the merge does not apply on what origin's $base holds now: $(cat "$work/tree")"
+          GIT_INDEX_FILE=$work/index git -C "$main" ls-files -u | cut -f2 | sort -u | head -n 3 | paste -sd ' ' - > "$work/both"
+          [ ! -s "$work/both" ] || back "the branch and origin's $base both changed $(cat "$work/both")"
+          sign=
+          if [ "$(g config --type=bool commit.gpgSign)" = true ]; then sign=-S; fi
+          g log -1 --format=%B "$merge" > "$work/message"
+          tree=$(GIT_INDEX_FILE=$work/index git -C "$main" write-tree 2> "$work/tree") || back "the merge was not made again: $(cat "$work/tree")"
+          now=$(g commit-tree $sign -p "$there" -p "$branch" -F "$work/message" "$tree" 2> "$work/tree") || back "the merge was not made again: $(cat "$work/tree")"
+        done
+        # The main checkout follows to the merge origin holds. An edit of the
+        # person's that is in the way stays, and git pull brings the merge.
+        [ "$now" = "$merge" ] || g reset -q --keep "$now" > /dev/null 2>&1 || g reset -q --keep "$before" > /dev/null 2>&1 || true
+        echo "$now"
       - deliver_push
     argv:
       - {field: main, positional: true, position: 1, source: $from(gate).main}
       - {field: base, positional: true, position: 2, source: $from(gate).base}
     visibility: internal
     category: boundary
-    description: Push the default branch, the merge on it, to origin.
+    description: Push the default branch, the merge on it, to origin. Where origin's moved by commits that change only status/, as a thread's record does, the same merge is made again on them and pushed (GH-474). Where it cannot be, the main checkout goes back to where it was before the merge.
     signature:
       input: builtin.Message<sdlc-manager-merge-branch-types.PushInput>
       emits:
@@ -208,7 +261,7 @@ tools:
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: A pushed merge stays; a re-run finds the branch merged and makes no second commit.}
     errors:
-      - {signal: PushRefused, condition: 'origin refuses the push: it moved on, or protects the branch', message_shape: 'merged locally but could not push <base>: <git''s output>', state_after_failure: the merge is on the main checkout's default branch only; a re-run pushes it}
+      - {signal: PushRefused, condition: 'origin''s default branch moved by another change than a record''s, or origin does not take the push', message_shape: 'nothing merged, since <the reason>; <main> is on <base> as it was before the merge. Run the merge again', state_after_failure: 'the main checkout is at the commit it was at before the merge, and origin holds no merge'}
       - {signal: CommandError, condition: sh cannot start, message_shape: 'deliver_push: <error>', state_after_failure: the merge is on the main checkout's default branch only}
 
   - name: deliver_found

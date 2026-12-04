@@ -87,8 +87,11 @@ and site skills keep current and push, and the site skill brings the program's
 checkouts level first. From a clone of any one repository, the `checkouts`
 profile finds the program and lays the rest down.
 An issue usually names a story in its `Implements` line; work with no story
-yet can name its epic instead, with the `issue-link` profile's `epic`, which
-the `issue` skill runs.
+yet can name its epic or its initiative instead. `issue-file` takes it as
+`document`, by its number, its id, or its URL, or as `unplanned` the reason it
+belongs to none, and `issue-link` takes the same for an issue that is filed.
+The `issue-documents` profile lists the documents under way that fit an issue.
+The `issue` skill runs all three.
 An open epic has an issue in the tracker, so people there can follow it:
 the `epic-issues` profile files it, keeps its body and assignees on the
 people named on the epic, and closes it when the epic is done or retired. The

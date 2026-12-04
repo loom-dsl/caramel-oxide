@@ -50,7 +50,7 @@ tools:
           while IFS= read -r t; do
             git rev-parse --verify -q "$t^{commit}" > /dev/null 2>&1 || continue
             if git cat-file -e "$t:docs/road-map.yaml" 2> /dev/null; then
-              git show "$t:docs/road-map.yaml" | yq -o=json -I=0 '.' > "$work/then" 2> /dev/null || echo '{}' > "$work/then"
+              git cat-file --filters "$t:docs/road-map.yaml" | yq -o=json -I=0 '.' > "$work/then" 2> /dev/null || echo '{}' > "$work/then"
               # The release is found there by its tag, since it may have been
               # renamed since then (GH-399).
               if jq -e --arg t "$t" 'first(.releases[]? | select((.release.publication.tag // "" | tostring) == $t)) // null
@@ -109,10 +109,10 @@ tools:
           if [ -f "$work/baseline/docs/ARCHITECTURE.yaml" ]; then
             jq -c '[.components[]? | select(.name | type == "string")] | map({key: .name, value: .}) | from_entries' "$work/baseline/docs/ARCHITECTURE.yaml" > "$work/shipped" || echo '{}' > "$work/shipped"
           elif git cat-file -e "$tag:docs/ARCHITECTURE.yaml" 2> /dev/null; then
-            git show "$tag:docs/ARCHITECTURE.yaml" | yq -o=json -I=0 '[.components[]? | select(.name | tag == "!!str")]' 2> /dev/null \
+            git cat-file --filters "$tag:docs/ARCHITECTURE.yaml" | yq -o=json -I=0 '[.components[]? | select(.name | tag == "!!str")]' 2> /dev/null \
               | jq -c 'map({key: .name, value: .}) | from_entries' > "$work/shipped" || echo '{}' > "$work/shipped"
           elif git cat-file -e "$tag:docs/ARCHITECTURE.md" 2> /dev/null; then
-            git show "$tag:docs/ARCHITECTURE.md" | sed -n 's/^<!-- component: \([a-z0-9_-]*\) -->$/\1/p' \
+            git cat-file --filters "$tag:docs/ARCHITECTURE.md" | sed -n 's/^<!-- component: \([a-z0-9_-]*\) -->$/\1/p' \
               | jq -Rsc 'split("\n") | map(select(. != "") | {key: ., value: "unchanged"}) | from_entries' > "$work/shipped"
           fi
         fi

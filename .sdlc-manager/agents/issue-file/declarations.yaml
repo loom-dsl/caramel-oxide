@@ -5,7 +5,8 @@
 # repository's milestones and the caller (sprint.yaml), the labels and milestone the Go
 # words' program.Derive and SprintMilestone gave, admission's check
 # (admission.yaml), and the GitHub rest unit's create_issue and
-# create_comment. No word is an sdlc-manager binary: the decisions are jq over
+# create_comment, and what the issue belongs to (issue-documents.yaml, st024).
+# No word is an sdlc-manager binary: the decisions are jq over
 # yq's reading of the YAML control files and the subsystem SRDs, a Markdown
 # one read through the corpus unit's view (st004, st006), and gh reads GitHub.
 # A path names a planning document in Markdown or in YAML alike.
@@ -16,8 +17,10 @@ imports:
   - declarations-types.yaml
   - ../../units/control.yaml
   - ../../units/admission.yaml
+  - ../../units/issue-documents.yaml
   - ../../units/sprint.yaml
   - ../../units/github-words.yaml
+  - ../../units/predicate-types.yaml
   - ../../units/take.yaml
 tools:
   - name: file_request
@@ -41,8 +44,8 @@ tools:
           def str($k): (.[$k] // "") | tostring;
           # The link-line targets the request settles exactly (GH-247): a bare
           # #N is the request project'"'"'s issue N, and a github.com issue or pull
-          # request URL is owner/repo#N. Implements names a story or an epic, so
-          # its lines are left as they are, and nothing else is guessed: any
+          # request URL is owner/repo#N. Implements names a document, so its
+          # lines are left as they are, and nothing else is guessed: any
           # other target stays for admission to refuse, with its reasons.
           def settle($project):
             . as $text
@@ -94,6 +97,8 @@ tools:
                 control: ($q | str("control")),
                 ref: ($q | str("ref")),
                 system: ($q | str("system")),
+                document: ($q | str("document")),
+                unplanned: ($q | str("unplanned")),
                 take: ($q | str("take"))
               }
             end' "$work/request" 2>&1
@@ -196,6 +201,9 @@ tools:
             elif ($s.covering | length) == 0 then {title: "", reason: "no active milestone with a start and due date covers \($day)"}
             else {title: "", reason: "several active milestones cover \($day): \($s.covering | join(", ")); name one as the issue's milestone"} end;
         $ARGS.positional[0] as $r | $ARGS.positional[1] as $c | $ARGS.positional[2] as $f
+        # The line document_pick worked out, where the request says what the
+        # issue belongs to. It takes the place of the line of the body.
+        | ($ARGS.positional[3] // {} | if .key then "\(.key): \(.target)" else "" end) as $line
         | ($c.system != "" and ($r.project | project_path) == ($c.system | project_path)) as $in_system
         # program.Classify, when the request names no plane and some paths.
         | (if $r.plane == "" and ($r.paths | length) > 0 then
@@ -236,7 +244,9 @@ tools:
              and ($labels | holds("plane::management")) and ($c.management_filers | holds($f.caller) | not) then
             refuse("\($f.caller) may not file a plane::management issue; control/policy.yaml lists \($c.management_filers | join(", "))")
           else . end
-        | ($r.text | gsub("(?m)^Due: [0-9]{4}-[0-9]{2}-[0-9]{2}\\n?"; "")) as $stripped
+        | (if $line == "" then $r.text
+           else ([$r.text | split("\n")[] | select(test("^\\s*(Implements|Unplanned):") | not)] | join("\n") | sub("\\s+$"; "")) + "\n\n" + $line + "\n" end
+           | gsub("(?m)^Due: [0-9]{4}-[0-9]{2}-[0-9]{2}\\n?"; "")) as $stripped
         | {
             title: $r.title,
             text: (if $r.due == "" then $stripped else ($stripped | sub("\\n+$"; "")) + "\n\nDue: " + $r.due + "\n" end),
@@ -247,16 +257,18 @@ tools:
             plane: $plane,
             kind: $d.kind,
             component: $component,
-            milestone_reason: $m.reason
+            milestone_reason: $m.reason,
+            belongs: $line
           } + (if $d.derived != null then {derived: $d.derived} else {} end)
       - --jsonargs
     argv:
       - {field: request, positional: true, position: 1, source: $from(request).$}
       - {field: control, positional: true, position: 2, source: $from(control).$}
       - {field: facts, positional: true, position: 3, source: $from(facts).$}
+      - {field: document, positional: true, position: 4, source: $from(document).$, optional: true, default: "{}"}
     visibility: internal
     category: word
-    description: The issue to file — its plane and kind from its paths, its component from the subsystem SRDs, its milestone the active sprint's for a data issue, its labels — refusing project work with no kind, a milestone the repository lacks, and a management issue from a caller the policy does not list (srd035 R2.2, srd013 R3.3, srd001 R1.2).
+    description: The issue to file — its plane and kind from its paths, its component from the subsystem SRDs, its milestone the active sprint's for a data issue, its labels, and the line that says what it belongs to where the request does — refusing project work with no kind, a milestone the repository lacks, and a management issue from a caller the policy does not list (srd035 R2.2, srd013 R3.3, srd001 R1.2).
     signature:
       input: builtin.Message<sdlc-manager-issue-file-declarations-types.DeriveInput>
       emits:
@@ -277,6 +289,62 @@ tools:
       - {signal: DeriveRefused, condition: "project work names no kind, the milestone is not the repository's, or the caller may not file a management issue", message_shape: <the reason and its fix>, state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'file_derive: <error>', state_after_failure: nothing was written}
 
+  - name: document_missing
+    type: builtin
+    init: value_predicate
+    visibility: internal
+    category: word
+    description: Whether admission wants a document and the issue names none (st024), as it does only where the policy has the rule names-document.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: DocumentMissing, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
+        - {signal: DocumentNamed, message: builtin.Message<sdlc-manager-predicate-types.Comparison>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      left: $from(lint).document
+      op: eq
+      right: missing
+      operand_type: string
+      satisfied: DocumentMissing
+      unsatisfied: DocumentNamed
+
+  - name: file_unnamed
+    type: exec
+    binary: jq
+    args:
+      - --raw-output
+      - --null-input
+      - |-
+        $ARGS.positional as [$offer, $lint]
+        | "Not filed: the issue names no document, and the policy has the rule names-document. Give document, the story, the epic, or the initiative it belongs to, by its id or its number, or unplanned, why it belongs to none.",
+          ([$lint | fromjson | .reasons[] | select(startswith("names no document") | not)] | if length > 0 then "Admission also says: \(join("; "))" else empty end),
+          $offer
+      - --args
+      - --
+    argv:
+      - {field: offer, positional: true, position: 1, source: $from(offer).$}
+      - {field: lint, positional: true, position: 2, source: $from(lint).$}
+    visibility: internal
+    category: word
+    description: Why the issue is not filed, with the documents under way that fit it and what else admission says of it, so it is filed whole the next time.
+    signature:
+      input: builtin.Message<sdlc-manager-issue-file-declarations-types.UnnamedInput>
+      emits:
+        - {signal: DocumentRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentRefused}
+      - {default: CommandError}
+    output:
+      description: The reason and the list, as text.
+    side_effects:
+      - {kind: none, target: command_state, description: "Reads the run's steps; nothing is written."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A print changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'file_unnamed: <error>', state_after_failure: nothing was filed}
+
   - name: file_report
     type: exec
     binary: jq
@@ -291,7 +359,7 @@ tools:
          lint: ({project: $r.project, iid: $iid, admitted: $l.admitted} + some("reasons"; $l.reasons) + {changed: ($l.admitted | not)}
                 + some("milestone"; $l.milestone) + some("notes"; $l.notes)),
          plane: $s.plane}
-        + some("kind"; $s.kind) + some("component"; $s.component) + some("derived"; $s.derived)
+        + some("kind"; $s.kind) + some("component"; $s.component) + some("derived"; $s.derived) + some("belongs"; $s.belongs)
         + some("milestone"; $s.milestone) + some("milestone_reason"; $s.milestone_reason) + some("fixes"; $r.fixes) + {dry_run: false}
       - --jsonargs
     argv:
@@ -301,7 +369,7 @@ tools:
       - {field: created, positional: true, position: 4, source: $from(created).$}
     visibility: internal
     category: word
-    description: What issue file reports, the shape the Go word's --json gave — the issue, its admission, and its plane, kind, component, and milestone with why — and each fix the run made to the body before its lint (GH-247).
+    description: What issue file reports, the shape the Go word's --json gave — the issue, its admission, and its plane, kind, component, and milestone with why, and the line that says what it belongs to where the request does — and each fix the run made to the body before its lint (GH-247).
     signature:
       input: builtin.Message<sdlc-manager-issue-file-declarations-types.ReportInput>
       emits:

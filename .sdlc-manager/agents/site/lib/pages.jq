@@ -69,7 +69,10 @@ def tracked($f): [$f.items[] | select(.kind == "sprint_goal" or .kind == "issue"
 def badge($kind): if levels[$kind] then "<span class=\"kind kind-\($kind)\">\(levels[$kind].label)</span>" else ($kind | esc) end;
 def nav_badge($kind): if levels[$kind] then "<span class=\"kb kb-\($kind)\" title=\"\(levels[$kind].label)\">\(levels[$kind].letter)</span> " else "" end;
 def state_class: "state-" + (ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; ""));
-def shown: gsub("_"; " ") | esc;
+def shown: state_text | esc;
+# mark_text: since when a marked document is done or on hold, why, and what one
+# on hold waits for.
+def mark_text: if .mark == null then "" else "since \(.mark.date): \(.mark.reason | sub("[.]$"; ""))" + (if (.mark.waits_for // "") != "" then "; waits for: \(.mark.waits_for | sub("[.]$"; ""))" else "" end) end;
 def bar: if .points == 0 then "" else "<span class=\"bar\"><span style=\"width:\(.points_done * 100 / .points | floor)%\"></span></span>" end;
 def points_text: if .points == 0 then "" else "\(.points_done) of \(.points) points" end;
 def points_short: if .points == 0 then "" else "\(.points_done)/\(.points)" end;
@@ -93,13 +96,15 @@ def below($nodes):
 def plan_href: .page | ltrimstr("hierarchy/") | esc;
 
 def subcard($nodes; href):
-  "<a class=\"subcard subcard-\(.kind) \(.status | state_class)\" href=\"\(href)\"><span class=\"card-head\">\(badge(.kind))<span class=\"card-state\">\(.status | shown)</span></span><span class=\"subcard-title\">\(.title | esc)</span><span class=\"card-meta\">\(meta([.horizon // "", .owner // ""]))</span><span class=\"card-meta\">\(meta([below($nodes), points_text]))</span>\(bar)</a>\n";
+  "<a class=\"subcard subcard-\(.kind) \(.status | state_class)\" href=\"\(href)\"><span class=\"card-head\">\(badge(.kind))<span class=\"card-state\">\(.status | shown)</span></span><span class=\"subcard-title\">\(.title | esc)</span><span class=\"card-meta\">\(meta([.horizon // "", .owner // ""]))</span><span class=\"card-meta\">\(meta([below($nodes), points_text]))</span>\(if .mark == null then "" else "<span class=\"card-meta\">\(mark_text | esc)</span>" end)\(bar)</a>\n";
 
+# A board's columns, and the two it has only where a document is in them.
 def columns: [{state: "future", label: "Future"}, {state: "active", label: "Active"}, {state: "done", label: "Done"}];
+def other_columns: [{state: "on_hold", label: "On hold"}, {state: "retired", label: "Retired"}];
 
 def board_from($ids; $nodes; href):
   if ($ids | length) == 0 then "<p class=\"board-empty\">Nothing under it yet.</p>\n"
-  else (reduce $ids[] as $id (columns; ($nodes[$id].status) as $st | if any(.[]; .state == $st) then . else . + [{state: $st, label: ($st | shown)}] end)) as $cols
+  else (columns + [other_columns[] | select(.state as $st | any($ids[]; $nodes[.].status == $st))]) as $cols
     | "<div class=\"board\">\n"
       + ([$cols[] as $c | [$ids[] | select($nodes[.].status == $c.state)] as $in
           | "<div class=\"column column-\($c.state | state_class | ltrimstr("state-"))\"><div class=\"column-head\">\($c.label) <span class=\"column-count\">\($in | length)</span></div>\n"
@@ -110,7 +115,7 @@ def board($ids; $nodes): board_from($ids; $nodes; plan_href);
 
 def panel($nodes):
   "<section class=\"tab-panel \(.status | state_class)\" data-tab=\"\(.title | esc)\" data-state=\"\(.status | shown)\" data-points=\"\(points_short | esc)\">\n"
-  + "<div class=\"panel-head\">\(badge(.kind))<a class=\"card-title\" href=\"\(plan_href)\">\(.title | esc)</a><span class=\"card-state\">\(.status | shown)</span><span class=\"band-meta\">\(meta([.horizon // "", release_text, .owner // "", below($nodes), points_text]))</span>\(bar)</div>\n"
+  + "<div class=\"panel-head\">\(badge(.kind))<a class=\"card-title\" href=\"\(plan_href)\">\(.title | esc)</a><span class=\"card-state\">\(.status | shown)</span><span class=\"band-meta\">\(meta([mark_text, .horizon // "", release_text, .owner // "", below($nodes), points_text]))</span>\(bar)</div>\n"
   + board(.children; $nodes) + "</section>\n";
 
 def band($theme; $children; $nodes):
@@ -118,7 +123,7 @@ def band($theme; $children; $nodes):
     "<section class=\"band band-none\">\n<div class=\"band-head\"><span class=\"band-title\">Not under a theme</span></div>\n" + board($children; $nodes) + "</section>\n"
   else
     "<section class=\"band band-theme \($theme.status | state_class)\">\n"
-    + "<div class=\"band-head\">\(badge($theme.kind))<a class=\"band-title\" href=\"\($theme | plan_href)\">\($theme.title | esc)</a><span class=\"card-state\">\($theme.status | shown)</span><span class=\"band-meta\">\(meta([$theme.horizon // "", ($theme | below($nodes)), ($theme | points_text)]))</span>\($theme | bar)</div>\n"
+    + "<div class=\"band-head\">\(badge($theme.kind))<a class=\"band-title\" href=\"\($theme | plan_href)\">\($theme.title | esc)</a><span class=\"card-state\">\($theme.status | shown)</span><span class=\"band-meta\">\(meta([($theme | mark_text), $theme.horizon // "", ($theme | below($nodes)), ($theme | points_text)]))</span>\($theme | bar)</div>\n"
     + (if ($children | length) == 0 then "<p class=\"board-empty\">Nothing under it yet.</p>\n"
        else "<div class=\"tabbed\" data-tabs=\"\($theme.id | esc)\">\n" + ([$children[] | $nodes[.] | panel($nodes)] | join("")) + "</div>\n" end)
     + "</section>\n" end;

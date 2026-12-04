@@ -19,6 +19,11 @@ purpose: |-
   title, and body_file, and optionally the paths, plane, kind, type,
   component, milestone, due date, and the control checkout; a word that
   computes the issue names its body as body and its labels as labels.
+  document is the story, the epic, or the initiative the issue belongs to, by
+  its id, its number, such as ep005, or its URL, and the run writes the body's
+  Implements line from it; unplanned is why it belongs to none (srd007 R6.7).
+  Where the policy has the rule names-document and the issue says neither, it
+  is not filed, and the run lists the documents under way that fit it.
   With take "true", pop runs as the run's child on the filed issue, and the
   report gains the worktree it opened, or why it refused (GH-237).
 configuration:
@@ -31,11 +36,18 @@ invariants:
 lifecycle: |-
   1. Idle → Request (Seed): file_request reads the request and the body
   2. Request → Control (RequestRead): read_control reads the label axes, policy, and subsystem SRDs
-  3. Control → Facts (ControlRead): sprint_facts reads the caller and the milestones from GitHub
+  3. Control → Asked (ControlRead): document_asked reads whether the request says what the issue belongs to (st024)
+  3a. Asked → Documents (DocumentGiven): documents_read reads the program's stories, epics, and initiatives
+  3b. Documents → Picked (DocumentsRead): document_pick finds the one the request names, as the body's line
+  3c. Asked or Picked → Facts (NoDocument, DocumentPicked): sprint_facts reads the caller and the milestones from GitHub
   4. Facts → Subject (FactsRead): file_derive decides the labels and the milestone
   5. Subject → Held (Derived): implements_held reads whether the document the Implements line names is there (GH-278)
   5a. Held → Lint (HeldRead): admission_lint checks the issue as it will be filed
-  6. Lint → File (Linted): github_create_issue files it with its labels, needs-triage among them on a refusal
+  6. Lint → Named (Linted): document_missing asks whether admission wants a document and the issue names none
+  6a. Named → File (DocumentNamed): github_create_issue files it with its labels, needs-triage among them on a refusal
+  6b. Named → Fitting (DocumentMissing): documents_read reads the program's documents
+  6c. Fitting → Offer (DocumentsRead): documents_offer lists the ones under way, best fit first
+  6d. Offer → Unnamed (DocumentsOffered): file_unnamed says why the issue is not filed, with the list; Unnamed → Refused (DocumentRefused)
   7. File → Triage (GitHubCreated): admission_refused asks whether admission left a comment
   8. Triage → Note (NoteNeeded): github_create_comment posts the reasons
   9. Triage or Note → Report (NoteNotNeeded, GitHubCreated): file_report reports the issue
@@ -44,22 +56,29 @@ lifecycle: |-
   12. Take → Pop (TakeWanted): take_pop runs pop on the issue as a child
   13. Pop → Result (ToolDone): take_result adds pop's worktree to the report; Result → Done (Reported)
   14. Pop → Untaken (ToolFailed): take_refused adds pop's reason to the report; Untaken → NotTaken (Reported)
-  15. Request, Control, Facts, or Subject → Refused: a request, control checkout, or derivation the word refuses
+  15. Request, Control, Asked, Picked, Facts, or Subject → Refused: a request, control checkout, document, or derivation the word refuses
   16. File or Note → Refused (GitHubMissing, GitHubUnauthorized, GitHubForbidden, GitHubRejected): GitHub refuses the write
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 12m
-  max_iterations: 22
+  max_iterations: 30
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Request, meaning: file_request reads the run's request and the body file.}
 - {name: Control, meaning: read_control reads the program's control files and subsystem SRDs.}
+- {name: Asked, meaning: document_asked reads whether the request says what the issue belongs to.}
+- {name: Documents, meaning: "documents_read reads the program's stories, epics, and initiatives."}
+- {name: Picked, meaning: "document_pick finds the document the request names, as the body's line."}
 - {name: Facts, meaning: sprint_facts reads the caller and the repository's milestones.}
 - {name: Subject, meaning: file_derive decides the issue's labels and milestone.}
 - {name: Held, meaning: 'implements_held reads whether the document the Implements line names is there (GH-278).'}
 - {name: Lint, meaning: admission_lint checks the issue as it will be filed.}
+- {name: Named, meaning: document_missing asks whether admission wants a document and the issue names none.}
+- {name: Fitting, meaning: "documents_read reads the program's documents, for an issue that names none."}
+- {name: Offer, meaning: 'documents_offer lists the ones under way, best fit first.'}
+- {name: Unnamed, meaning: 'file_unnamed says why the issue is not filed, with the list.'}
 - {name: File, meaning: github_create_issue files the issue unassigned.}
 - {name: Triage, meaning: admission_refused compares admission's comment with nothing.}
 - {name: Note, meaning: github_create_comment posts admission's reasons on the issue.}
@@ -99,6 +118,14 @@ signals:
 - {name: RequestRefused, trigger: The request is not one issue file can file.}
 - {name: ControlRead, trigger: The control files and subsystem SRDs are read.}
 - {name: ControlRefused, trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'}
+- {name: DocumentGiven, trigger: 'The request names a document, or says why there is none.'}
+- {name: NoDocument, trigger: 'The request says nothing of a document, so the body is left as it is.'}
+- {name: DocumentsRead, trigger: "The program's documents are read."}
+- {name: DocumentPicked, trigger: "The body's line is worked out."}
+- {name: DocumentRefused, trigger: 'The request names no document of the program, or several, or admission wants one and the issue names none.'}
+- {name: DocumentMissing, trigger: Admission wants a document and the issue names none.}
+- {name: DocumentNamed, trigger: 'The issue says what it belongs to, or admission does not ask.'}
+- {name: DocumentsOffered, trigger: The documents under way that fit the issue are listed.}
 - {name: FactsRead, trigger: GitHub's caller and milestones are read.}
 - {name: FactsRefused, trigger: 'gh could not read the caller, the milestones, or the release issues.'}
 - {name: Derived, trigger: The issue's labels and milestone are decided.}
@@ -120,25 +147,43 @@ signals:
 - {name: GitHubRefused, trigger: 'The request''s target is outside the client''s allowlist.'}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: file_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Idle, signal: Seed, next: Request, action: file_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Facts, action: sprint_facts, label: facts}
+- {state: Control, signal: ControlRead, next: Asked, action: document_asked, label: asked, summary: true}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
-- {state: Facts, signal: FactsRead, next: Subject, action: file_derive, label: subject}
+- {state: Asked, signal: NoDocument, next: Facts, action: sprint_facts, label: facts, summary: true}
+- {state: Asked, signal: DocumentGiven, next: Documents, action: documents_read, label: documents, summary: true}
+- {state: Asked, signal: DocumentRefused, next: Refused}
+- {state: Asked, signal: CommandError, next: Failed}
+- {state: Documents, signal: DocumentsRead, next: Picked, action: document_pick, label: document, summary: true}
+- {state: Documents, signal: CommandError, next: Failed}
+- {state: Picked, signal: DocumentPicked, next: Facts, action: sprint_facts, label: facts, summary: true}
+- {state: Picked, signal: DocumentRefused, next: Refused}
+- {state: Picked, signal: CommandError, next: Failed}
+- {state: Facts, signal: FactsRead, next: Subject, action: file_derive, label: subject, summary: true}
 - {state: Facts, signal: FactsRefused, next: Refused}
 - {state: Facts, signal: CommandError, next: Failed}
 - {state: Subject, signal: Derived, next: Held, action: implements_held, label: held, summary: true}
-- {state: Held, signal: HeldRead, next: Lint, action: admission_lint, label: lint}
+- {state: Held, signal: HeldRead, next: Lint, action: admission_lint, label: lint, summary: true}
 - {state: Held, signal: HeldUnread, next: Refused}
 - {state: Held, signal: CommandError, next: Failed}
 - {state: Subject, signal: DeriveRefused, next: Refused}
 - {state: Subject, signal: CommandError, next: Failed}
-- {state: Lint, signal: Linted, next: File, action: github_create_issue, label: created}
+- {state: Lint, signal: Linted, next: Named, action: document_missing, summary: true}
 - {state: Lint, signal: CommandError, next: Failed}
-- {state: File, signal: GitHubCreated, next: Triage, action: admission_refused}
+- {state: Named, signal: DocumentNamed, next: File, action: github_create_issue, label: created, summary: true}
+- {state: Named, signal: DocumentMissing, next: Fitting, action: documents_read, label: documents, summary: true}
+- {state: Named, signal: CommandError, next: Failed}
+- {state: Fitting, signal: DocumentsRead, next: Offer, action: documents_offer, label: offer, summary: true}
+- {state: Fitting, signal: CommandError, next: Failed}
+- {state: Offer, signal: DocumentsOffered, next: Unnamed, action: file_unnamed, summary: true}
+- {state: Offer, signal: CommandError, next: Failed}
+- {state: Unnamed, signal: DocumentRefused, next: Refused}
+- {state: Unnamed, signal: CommandError, next: Failed}
+- {state: File, signal: GitHubCreated, next: Triage, action: admission_refused, summary: true}
 - {state: File, signal: GitHubMissing, next: Refused}
 - {state: File, signal: GitHubUnauthorized, next: Refused}
 - {state: File, signal: GitHubForbidden, next: Refused}
@@ -146,7 +191,7 @@ transitions:
 - {state: File, signal: GitHubUnavailable, next: Failed}
 - {state: File, signal: GitHubRefused, next: Failed}
 - {state: File, signal: CommandError, next: Failed}
-- {state: Triage, signal: NoteNeeded, next: Note, action: github_create_comment, label: note}
+- {state: Triage, signal: NoteNeeded, next: Note, action: github_create_comment, label: note, summary: true}
 - {state: Triage, signal: NoteNotNeeded, next: Report, action: file_report, label: report, summary: true}
 - {state: Triage, signal: CommandError, next: Failed}
 - {state: Note, signal: GitHubCreated, next: Report, action: file_report, label: report, summary: true}

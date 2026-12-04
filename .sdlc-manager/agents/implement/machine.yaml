@@ -30,9 +30,15 @@ purpose: |-
 
   It gates (under require_approval, only a tip another person approved),
   merges, pushes, closes each issue, records the close into the story's
-  issues record (srd045 R4.4), and removes the worktree; its refusal is
+  issues record (srd045 R4.4), saves the record of each epic, initiative, and
+  theme above them (srd049 R14), and removes the worktree; its refusal is
   its report. Run at top level it has its own command budget and no child's
   time limit, so merge checks that run past ten minutes still merge.
+
+  Read the report's threads and ask when the merge ends. A record under
+  not_saved takes the run it names, once the cause it gives is put right. Put
+  each question under ask to the person by the document's title, and run what it
+  names only when they say that the document is done.
 
   At the pop and at the merge, the context-size hook reports a session
   over 300k tokens, past which a fresh session costs less than its history
@@ -258,6 +264,9 @@ transitions:
   signal: ToolFailed
   next: Failed
 - state: Work
+  signal: BudgetExhausted
+  next: BudgetExceeded
+- state: Parse
   signal: BudgetExhausted
   next: BudgetExceeded
 - state: Pop

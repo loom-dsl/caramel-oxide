@@ -64,9 +64,16 @@ tools:
         - List the paths the request changes, as the request names them, and
           pass each as a path parameter of issue_file
         - Ask the person only for what is missing: the kind of project work
-          when no path is under docs/ or control/, and the test of a criterion
-          that names none; ask nothing else and no confirmation
-        - File with issue_file; the word sets the plane, kind, and component
+          when no path is under docs/ or control/, the test of a criterion
+          that names none, and the document the issue belongs to; ask nothing
+          else and no confirmation
+        - For the document, run issue_documents, which lists the stories, the
+          epics, and the initiatives under way, best fit first; offer the
+          person the ones that fit, and that it belongs to none, and do not
+          ask when the request names it
+        - File with issue_file, with document, the one they pick, or
+          unplanned, their reason for none; the word sets the plane, kind, and
+          component, and writes the line that names the document
         - When admission did not admit it, fix issue.md from the reasons and
           run issue_lint with body_file issue.md: it puts the fixed body on the
           issue, then lints it

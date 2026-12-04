@@ -13,7 +13,7 @@ types:
         repository whose checkout holds the branch, and each other field the
         merge reads, every one a string but closes.
       type: object
-      required: [project, owner, name, issue, cite, branch_project, issue_project, branch, closes, closes_text, schemas, control, ref, system, dry_run, clean_up]
+      required: [project, owner, name, issue, cite, branch_project, issue_project, branch, closes, closes_text, issues, schemas, control, ref, system, dry_run, clean_up]
       properties:
         project:
           description: The issue's repository, owner/name.
@@ -45,6 +45,9 @@ types:
           items: {type: string}
         closes_text:
           description: The closes comma-separated, as a child merge's request takes them.
+          type: string
+        issues:
+          description: The issue and each closes, owner/name#12 each, with commas between.
           type: string
         schemas:
           description: The planning schemas' directory the backlog check reads; empty finds them in the checkout.
@@ -130,7 +133,7 @@ types:
           description: Whether the branch changes a corpus, the top-level docs/ or one below the root, beyond the format pin, true or false.
           type: string
         code:
-          description: Whether the branch changes anything outside every corpus, which the policy's merge checks test, true or false; a docs/ below testdata, templates, or a vendored tree is no corpus.
+          description: Whether the branch changes anything outside every corpus, which the policy's merge checks test, true or false; a docs/ below testdata, templates, or a vendored tree is no corpus, and neither is one below the root that holds no corpus document, once something other than Markdown changes in it.
           type: string
         corpora:
           description: The corpora the branch changes, each its docs/ directory from the root with a closing slash, comma-separated, which the corpus audit reads (sdlc-manager#335); empty when it changes none.

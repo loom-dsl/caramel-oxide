@@ -72,8 +72,8 @@ signals:
 - {name: ToolFailed, trigger: 'The check could not run, with its reason.'}
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 transitions:
-- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
-- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
+- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields, summary: true}
+- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request, summary: true}
 - {state: Request, signal: RequestRead, next: Validate, action: reports_validate, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}

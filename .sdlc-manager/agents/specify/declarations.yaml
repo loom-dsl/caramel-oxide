@@ -1,12 +1,12 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
 # The specify machine's words (st012, sdlc-manager#29). The guide and the
-# request open the conversation; the model calls issue_file, issue_lint, and
-# backlog_components. None is an sdlc-manager binary: issue_file and
-# issue_lint write the call's fields as a request, which the issue-file and
+# request open the conversation; the model calls issue_documents, issue_file,
+# issue_lint, and backlog_components. None is an sdlc-manager binary: issue_file
+# and issue_lint write the call's fields as a request, which the issue-file and
 # issue-lint profiles then run over as children on the same agent-kernel, and
-# backlog_components asks for st010's backlog-components profile the same
-# way. Each child's report is what the model reads next, as the Go words'
+# issue_documents and backlog_components ask for st024's issue-documents and
+# st010's backlog-components profiles the same way. Each child's report is what the model reads next, as the Go words'
 # --json was.
 kind: tool-declaration
 schema_version: 1
@@ -103,12 +103,14 @@ tools:
       - {signal: CommandError, condition: sh or jq cannot run, message_shape: 'issue_file: <error>', state_after_failure: nothing was filed}
     argv:
       - {field: body_file, flag: --body-file}
+      - {field: document, flag: --document}
       - {field: kind, flag: --kind}
       - {field: milestone, flag: --milestone}
       - {field: path, flag: --path}
       - {field: project, flag: --project}
       - {field: system, flag: --system}
       - {field: title, flag: --title}
+      - {field: unplanned, flag: --unplanned}
 
   - name: issue_lint
     type: exec
@@ -274,4 +276,75 @@ tools:
       - {signal: CommandError, condition: the child cannot start, message_shape: '<tool>: <error>', state_after_failure: nothing ran}
     config:
       profile: ../backlog-components/profile.yaml
+      request_from: $from(ask).request
+
+  - name: issue_documents
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The model's call as a request file the child word reads: each --flag
+        # value pair a field, each --path one more path.
+        f=$(mktemp)
+        fields='{}'
+        paths='[]'
+        while [ $# -gt 1 ]; do
+          case "$1" in
+            --path) paths=$(printf '%s' "$paths" | jq -c --arg v "$2" '. + [$v]') ;;
+            --*) fields=$(printf '%s' "$fields" | jq -c --arg k "$(echo "$1" | sed -e 's/^--//' -e 's/-/_/g')" --arg v "$2" '. + {($k): $v}') ;;
+          esac
+          shift 2
+        done
+        printf '%s' "$fields" | jq -c --argjson paths "$paths" 'if ($paths | length) > 0 then . + {path: $paths} else . end' > "$f"
+        jq -n -c --arg request "$f" '{request: $request}'
+      - issue-documents
+    visibility: external
+    category: word
+    description: List the stories, the epics, and the initiatives under way that fit the issue, best first, so the person picks the one it belongs to (srd007 R6.8). Write the body to a file first and name it as body_file.
+    signature:
+      input: builtin.Message<sdlc-manager-specify-declarations-types.DocumentsInput>
+      emits:
+        - {signal: DocumentsAsked, message: builtin.Message<sdlc-manager-specify-declarations-types.Asked>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentsAsked, parse: json}
+      - {default: CommandError}
+    output:
+      description: The request file the issue-documents word runs over next.
+    side_effects:
+      - {kind: filesystem_write, target: a temporary request file, description: "Writes the call's fields as the issue-documents word's request."}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The request file is temporary; the system's temporary directory holds it.}
+    errors:
+      - {signal: CommandError, condition: sh or jq cannot run, message_shape: 'issue_documents: <error>', state_after_failure: nothing was read}
+    argv:
+      - {field: body_file, flag: --body-file}
+      - {field: project, flag: --project}
+      - {field: title, flag: --title}
+
+  - name: documents_child
+    type: builtin
+    init: self_invoke
+    visibility: internal
+    category: boundary
+    description: Run the issue-documents word over the request issue_documents wrote.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: The word's report, which the model reads next.
+    side_effects:
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the issue-documents machine, which reads the planning documents and writes nothing.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The child reads the planning documents and writes nothing to undo.}
+    errors:
+      - {signal: ToolFailed, condition: the word refuses or fails, message_shape: '<tool> failed: <status/output>', state_after_failure: the tracker is as the refusal left it}
+      - {signal: CommandError, condition: the child cannot start, message_shape: '<tool>: <error>', state_after_failure: nothing ran}
+    config:
+      profile: ../issue-documents/profile.yaml
       request_from: $from(ask).request

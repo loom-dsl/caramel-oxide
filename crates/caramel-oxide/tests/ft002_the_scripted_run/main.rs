@@ -7,6 +7,7 @@
 
 mod children;
 mod composed;
+mod conversation;
 mod fan_out;
 mod helpers;
 mod run;

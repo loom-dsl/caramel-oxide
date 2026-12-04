@@ -13,8 +13,8 @@
 use std::collections::BTreeMap;
 
 use crate::model::{
-    Body, DocumentSet, Located, Machine, Profile, RestDefinition, Target, Tool, ToolKind, TypeDecl,
-    normalize,
+    Body, Dialect, DocumentSet, Located, Machine, Profile, RestDefinition, Target, Tool, ToolKind,
+    TypeDecl, normalize,
 };
 
 use super::closure::{Closure, closures};
@@ -43,6 +43,9 @@ pub struct Agent {
     /// the tool's name. A child has a closure of its own, so its profile is no
     /// document of this set (srd024-the-tool-kinds R4.2).
     pub children: BTreeMap<String, Target>,
+    /// The model dialect that each of them asks with which asks a model, by the
+    /// tool's name (R-MODEL-007).
+    pub dialects: BTreeMap<String, Dialect>,
     /// Each type its declaration units declare, by qualified name,
     /// `<unit>.<Name>`.
     pub types: BTreeMap<String, Located<TypeDecl>>,
@@ -93,11 +96,15 @@ fn agent(set: &DocumentSet, closure: &Closure<'_>) -> Option<Agent> {
     }
     let mut tools = BTreeMap::new();
     let mut children = BTreeMap::new();
+    let mut dialects = BTreeMap::new();
     for name in &closure.selected {
         let tool = *closure.tools.get(name)?;
         tools.insert((*name).to_owned(), tool.clone());
         if let Some(child) = child(set, &tool.value) {
             children.insert((*name).to_owned(), child);
+        }
+        if let Some(dialect) = dialect(set, &tool.value) {
+            dialects.insert((*name).to_owned(), dialect.clone());
         }
     }
     let mut types = BTreeMap::new();
@@ -130,6 +137,7 @@ fn agent(set: &DocumentSet, closure: &Closure<'_>) -> Option<Agent> {
         machine: machine.clone(),
         tools,
         children,
+        dialects,
         types,
         rest,
     })
@@ -143,6 +151,18 @@ fn child(set: &DocumentSet, tool: &Tool) -> Option<Target> {
     };
     let profile = builtin.child()?;
     Some(set.resolve(&profile.file, profile.value.text()?))
+}
+
+/// Returns the model dialect that `tool` asks with, if it asks a model and names
+/// one that the set holds.
+fn dialect<'s>(set: &'s DocumentSet, tool: &Tool) -> Option<&'s Dialect> {
+    let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
+        return None;
+    };
+    match &set.target(builtin.dialect()?)?.body {
+        Body::Dialect(dialect) => Some(dialect),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

@@ -3,11 +3,11 @@
 
 //! The refusal of a word with a model (srd023-the-run R2.5, st030).
 //!
-//! caramel-oxide has no tool that asks a model. A word has one when a tool that
-//! its profile selects is the builtin `invoke_llm`, and a word that would start
-//! such a word is refused for it too. This is found before the engine is built,
-//! so that the person reads this message, and not the first builtin that the
-//! engine lacks.
+//! The engine takes such a word through its conversation, and until every word
+//! has been compared the program lets one through with `--allow-model` alone
+//! (st034, st036). A word has a model when a tool that its profile selects is the
+//! builtin `invoke_llm`, and a word that would start such a word is refused for
+//! it too.
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -75,7 +75,7 @@ fn message(word: &str, with_model: &str) -> String {
         format!("{word} starts {with_model}, which has a model")
     };
     format!(
-        "{subject}, and caramel-oxide has no tool that asks a model. While the canary is on, \
+        "{subject}, and caramel-oxide runs no word with a model yet. While the canary is on, \
          start the command with {ENGINE_VARIABLE}=agent-kernel before it to run {word} on the \
          Go engine"
     )
@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn the_message_names_the_word_and_the_way_back() {
         let said = message("plan", "plan");
-        assert!(said.starts_with("plan has a model, and caramel-oxide has no tool that asks"));
+        assert!(said.starts_with("plan has a model, and caramel-oxide runs no word with a model"));
         assert!(said.contains("AGENT_KERNEL_ENGINE=agent-kernel"), "{said}");
     }
 

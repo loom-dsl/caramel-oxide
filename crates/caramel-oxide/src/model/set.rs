@@ -30,6 +30,7 @@ use super::expand::{REST_UNIT, UNIT};
 use super::located::Located;
 use super::path::{Written, join, normalize, parent};
 use super::profile::{Profile, STANDARD_LIBRARY};
+use super::tool::ToolKind;
 
 /// The standard library's package, and its directory below the core root.
 const CORE_PACKAGE: &str = "agent-core-tools";
@@ -45,6 +46,7 @@ const YAML_EXTENSIONS: [&str; 2] = [".yaml", ".yml"];
 const AGENT_PROFILE: &[Kind] = &[Kind::AgentProfile];
 const SELECTION: &[Kind] = &[Kind::ToolSelection];
 const CHANNEL_SCHEMA: &[Kind] = &[Kind::ChannelSchema];
+const DIALECT: &[Kind] = &[Kind::LlmConfiguration];
 
 /// What the exchange needs from its caller next.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -620,6 +622,14 @@ fn references(document: &Document) -> Vec<Waiting> {
             }
             let fragments = unit.expand.iter().map(|entry| &entry.value.fragment);
             found.paths(fragments, UNIT, false);
+            for tool in &unit.tools {
+                if let Some(ToolKind::Builtin(builtin)) = &tool.value.kind
+                    && let Some(dialect) = builtin.dialect()
+                    && let Some(path) = dialect.value.text()
+                {
+                    found.push(dialect, Written::read(path), DIALECT, false);
+                }
+            }
         }
         Body::Rest(rest) => {
             for import in &rest.imports {

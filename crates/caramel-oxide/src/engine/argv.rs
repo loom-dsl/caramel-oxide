@@ -272,7 +272,7 @@ impl Entry {
         } else {
             let text = match value {
                 Some(Value::String(text)) => text.clone(),
-                Some(Value::Number(number)) => match whole(json::float(number)) {
+                Some(Value::Number(number)) => match json::whole(json::float(number)) {
                     0 => String::new(),
                     number => number.to_string(),
                 },
@@ -349,7 +349,7 @@ pub(super) fn text(read: Read) -> Result<Vec<u8>, Fault> {
     match read {
         Read::Output(bytes) => Ok(bytes),
         Read::Value(Value::String(text)) => Ok(text.into_bytes()),
-        Read::Value(value) => Err(Fault::NoText(kind(&value))),
+        Read::Value(value) => Err(Fault::NoText(json::kind(&value))),
     }
 }
 
@@ -364,7 +364,7 @@ fn texts(read: Read) -> Result<Vec<Vec<u8>>, Fault> {
         .iter()
         .find(|item| matches!(item, Value::Bool(_) | Value::Array(_) | Value::Object(_)))
     {
-        return Err(Fault::NoTexts(kind(item)));
+        return Err(Fault::NoTexts(json::kind(item)));
     }
     Ok(items.iter().filter_map(element).collect())
 }
@@ -381,26 +381,6 @@ fn element(value: &Value) -> Option<Vec<u8>> {
 fn without_empty(mut values: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
     values.retain(|value| !value.is_empty());
     values
-}
-
-/// Returns a number without its fraction, as agent-kernel passes one on.
-// The cut is what is asked for, and a number past the ends becomes the end.
-#[allow(clippy::cast_possible_truncation)]
-fn whole(number: f64) -> i64 {
-    number as i64
-}
-
-/// Returns the kind of a value that is no text, by agent-kernel's name for it
-/// (srd024-the-tool-kinds R1.3, R6.2).
-fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "<nil>",
-        Value::Bool(_) => "bool",
-        Value::Number(_) => "float64",
-        Value::String(_) => "string",
-        Value::Array(_) => "[]interface {}",
-        Value::Object(_) => "map[string]interface {}",
-    }
 }
 
 fn refused(field: &str, why: &'static str) -> ExecConfigError {

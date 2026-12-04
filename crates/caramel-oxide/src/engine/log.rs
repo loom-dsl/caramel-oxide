@@ -89,6 +89,7 @@ pub struct LogStep {
 pub struct StepLog {
     steps: Vec<LogStep>,
     element: Option<LogStep>,
+    given: Option<LogStep>,
 }
 
 impl StepLog {
@@ -120,6 +121,13 @@ impl StepLog {
         self.element = element;
     }
 
+    /// Gives the next tool a message of its own in place of the last step's
+    /// output, or takes it back: the arguments of the call that a model makes
+    /// (srd023-the-run R9.2). No label addresses it.
+    pub(super) fn give(&mut self, message: Option<LogStep>) {
+        self.given = message;
+    }
+
     /// Returns the newest step `label` addresses, by its label or its tool's
     /// name, and, with `signal`, only one that ended with it.
     #[must_use]
@@ -132,10 +140,10 @@ impl StepLog {
     }
 
     /// Returns the step that ended last, whose output is the message the next
-    /// tool gets.
+    /// tool gets, or the one that stands in its place.
     #[must_use]
     pub fn last(&self) -> Option<&LogStep> {
-        self.steps.last()
+        self.given.as_ref().or(self.steps.last())
     }
 
     /// Returns every step, oldest first.

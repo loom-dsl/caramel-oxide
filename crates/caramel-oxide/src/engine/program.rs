@@ -20,6 +20,7 @@ use crate::model::{
     Transition, TypeDecl,
 };
 
+use super::chat::{self, ChatConfigError, ChatTool, Choices};
 use super::child::{ChildConfigError, ChildTool};
 use super::compose::{Compose, ComposeConfigError};
 use super::duration;
@@ -82,6 +83,45 @@ pub enum EngineError {
         /// What is wrong with its `config` or with the operation.
         error: RestConfigError,
     },
+    /// A tool of a conversation with a model has a `config` or a model dialect
+    /// that it cannot be run with.
+    #[error("tool {tool}: {error}")]
+    Chat {
+        /// The tool.
+        tool: String,
+        /// What is wrong with its `config` or with the dialect.
+        error: ChatConfigError,
+    },
+    /// A model could choose the tool in no state (R-TOOL-010).
+    #[error("a model can choose tool {0} in no state that a $tool transition leads to")]
+    NoPhase(String),
+    /// A model could choose the tool, and not be shown its input.
+    #[error("the input of tool {0} has no schema that a model can be shown")]
+    Unshown(String),
+    /// A tool offers or takes the tools of a state that the machine lacks.
+    #[error("tool {tool} has the manifest_state {state}, which the machine lacks")]
+    NoState {
+        /// The tool.
+        tool: String,
+        /// The state it names.
+        state: String,
+    },
+    /// A tool on the way to a `$tool` transition offers or takes the tools of
+    /// another state than the transition leads to (srd023-the-run R9.3).
+    #[error(
+        "tool {tool} has the manifest_state {state}, and the $tool transition leads to {target}"
+    )]
+    ManifestState {
+        /// The tool.
+        tool: String,
+        /// The state it names.
+        state: String,
+        /// The state the transition leads to.
+        target: String,
+    },
+    /// The `output_cap` of a tool is no whole number.
+    #[error("tool {0} has an output_cap that is no whole number")]
+    OutputCap(String),
     /// A tool that a transition runs has a limit of its own that does not end it
     /// before the machine's does (srd024-the-tool-kinds R4.6, R5.11).
     #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
@@ -136,6 +176,8 @@ pub(super) enum Runner {
     Child(ChildTool),
     /// A host sends a request.
     Rest(Box<RestTool>),
+    /// It is about a conversation with a model, which a host may have to ask.
+    Chat(ChatTool),
 }
 
 impl Runner {
@@ -145,6 +187,7 @@ impl Runner {
         match self {
             Self::Child(_) => Some(ChildTool::limit()),
             Self::Rest(rest) => Some(rest.longest()),
+            Self::Chat(chat) => chat.limit(),
             Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) => None,
         }
     }
@@ -156,6 +199,8 @@ impl Runner {
 pub(super) struct Runnable {
     pub(super) declared: Tool,
     pub(super) runner: Runner,
+    /// The most lines of its output that a model is told.
+    cap: Option<usize>,
 }
 
 /// The number of a tool in a [`Program`].
@@ -185,6 +230,8 @@ pub(super) enum Runs {
     Nothing,
     Tool(ToolId),
     Each(Box<Each>),
+    /// The tool that a model chooses, which is one of these (R-MACH-010).
+    Chosen(BTreeMap<String, ToolId>),
 }
 
 /// A `for_each` (R-MACH-016).
@@ -236,6 +283,8 @@ pub(super) struct Program {
     types: BTreeMap<String, Located<TypeDecl>>,
     pub(super) max_iterations: u64,
     pub(super) command_timeout: Duration,
+    /// The most tokens of a run with a model, when it has a limit.
+    pub(super) max_tokens: Option<i64>,
     pub(super) summary_signal: Option<String>,
 }
 
@@ -244,22 +293,28 @@ impl Program {
     pub(super) fn new(agent: Agent) -> Result<Self, EngineError> {
         let machine = &agent.machine;
         unsupported(&agent)?;
+        let choices = Choices::new(&agent)?;
         let mut tools = Vec::new();
         let mut named = BTreeMap::new();
         for (name, tool) in &agent.tools {
             named.insert(name.as_str(), ToolId(tools.len()));
             tools.push(Runnable {
-                runner: runner(&tool.value, &agent)?,
+                runner: runner(&tool.value, &agent, &choices)?,
                 declared: tool.value.clone(),
+                cap: cap(&tool.value)?,
             });
         }
+        chat::agree(&agent, |name| match &tools[named.get(name)?.0].runner {
+            Runner::Chat(chat) => chat.manifest_state(),
+            _ => None,
+        })?;
         let mut routes = Vec::new();
         let mut by_state: BTreeMap<String, BTreeMap<String, RouteId>> = BTreeMap::new();
         for transition in &machine.transitions {
             let transition = &transition.value;
             let leaving = by_state.entry(transition.state.value.clone()).or_default();
             leaving.insert(transition.signal.value.clone(), RouteId(routes.len()));
-            routes.push(route(transition, &named)?);
+            routes.push(route(transition, &named, &choices)?);
         }
         let budget = machine.budget.as_ref().map(|budget| &budget.value);
         let (max_iterations, command_timeout) = limits(budget)?;
@@ -271,6 +326,10 @@ impl Program {
             tools,
             max_iterations,
             command_timeout,
+            max_tokens: budget
+                .and_then(|budget| budget.max_tokens.as_ref())
+                .filter(|most| most.value > 0)
+                .map(|most| i64::try_from(most.value).unwrap_or(i64::MAX)),
             summary_signal: text(machine.summary_signal.as_ref()),
             types: agent.types,
         };
@@ -301,6 +360,7 @@ impl Program {
             Runs::Nothing => Vec::new(),
             Runs::Tool(tool) => vec![*tool],
             Runs::Each(each) => each.action.tools(),
+            Runs::Chosen(tools) => tools.values().copied().collect(),
         });
         tools.map(|tool| self.tool(tool))
     }
@@ -321,6 +381,40 @@ impl Program {
 
     pub(super) fn tool(&self, ToolId(number): ToolId) -> &Runnable {
         &self.tools[number]
+    }
+
+    /// Returns the name of a tool.
+    pub(super) fn name(&self, tool: ToolId) -> &str {
+        &self.tool(tool).declared.name.value
+    }
+
+    /// Returns the tool of `tools` that a model chose, or why it is none.
+    pub(super) fn choice(
+        &self,
+        tools: &BTreeMap<String, ToolId>,
+        name: &str,
+    ) -> Result<ToolId, String> {
+        tools.get(name).copied().ok_or_else(|| {
+            let quoted = chat::quoted(name);
+            if self.named(name).is_some() {
+                format!("tool {quoted} is not available for dynamic dispatch")
+            } else {
+                format!("no builder for tool {quoted}")
+            }
+        })
+    }
+
+    /// Returns the most lines a model is told of what the tool `name` gave. A
+    /// step may have the name of none.
+    pub(super) fn cap(&self, name: &str) -> Option<usize> {
+        self.named(name)?.cap
+    }
+
+    /// Returns the tool with a name. They are sorted by it.
+    fn named(&self, name: &str) -> Option<&Runnable> {
+        let by_name = |tool: &Runnable| tool.declared.name.value.as_str().cmp(name);
+        let number = self.tools.binary_search_by(by_name).ok()?;
+        self.tools.get(number)
     }
 
     pub(super) fn types(&self) -> Types<'_> {
@@ -359,9 +453,9 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
     }
 }
 
-fn runner(tool: &Tool, agent: &Agent) -> Result<Runner, EngineError> {
+fn runner(tool: &Tool, agent: &Agent, choices: &Choices) -> Result<Runner, EngineError> {
     let name = || tool.name.value.clone();
-    let Builtin { init, config } = match &tool.kind {
+    let Builtin { init, config, .. } = match &tool.kind {
         Some(ToolKind::Exec(exec)) => {
             let built = ExecTool::new(tool, exec, &agent.types);
             let refused = |error| EngineError::Exec {
@@ -405,27 +499,67 @@ fn runner(tool: &Tool, agent: &Agent) -> Result<Runner, EngineError> {
                 tool: name(),
                 error,
             }),
-        init => Err(EngineError::Builtin {
-            tool: name(),
-            init: init.to_owned(),
-        }),
+        init => {
+            let budget = agent.machine.budget.as_ref();
+            let limit = budget.and_then(|at| at.value.max_consecutive_parse_errors.as_ref());
+            let limit = limit.map_or(0, |most| most.value);
+            let dialect = agent.dialects.get(&tool.name.value);
+            match ChatTool::new(init, tool, &config(), dialect, choices, limit) {
+                Some(chat) => chat.map(Runner::Chat).map_err(|error| EngineError::Chat {
+                    tool: name(),
+                    error,
+                }),
+                None => Err(EngineError::Builtin {
+                    tool: name(),
+                    init: init.to_owned(),
+                }),
+            }
+        }
     }
 }
 
-fn route(transition: &Transition, tools: &BTreeMap<&str, ToolId>) -> Result<Route, EngineError> {
+/// Returns the most lines of a tool's output that a model is told, when it has
+/// such a limit (srd024-the-tool-kinds R7.3).
+fn cap(tool: &Tool) -> Result<Option<usize>, EngineError> {
+    let Some(cap) = tool.output_cap() else {
+        return Ok(None);
+    };
+    match json::declared(&cap.value) {
+        json::Value::Null => Ok(None),
+        json::Value::Number(number) if !number.is_f64() => {
+            let cap = number.as_u64().filter(|cap| *cap > 0);
+            Ok(cap.map(|cap| usize::try_from(cap).unwrap_or(usize::MAX)))
+        }
+        _ => Err(EngineError::OutputCap(tool.name.value.clone())),
+    }
+}
+
+fn route(
+    transition: &Transition,
+    tools: &BTreeMap<&str, ToolId>,
+    choices: &Choices,
+) -> Result<Route, EngineError> {
     if transition.expect.is_some() {
         return Err(Unsupported("a transition with expect"));
     }
-    let action = match &transition.action {
-        None => None,
-        Some(action) => match &action.value {
-            Action::Tool(name) => Some(tool(name, tools)?),
-            Action::Chosen => return Err(Unsupported("$tool, the tool a model chooses")),
-        },
+    let action = transition.action.as_ref().map(|action| &action.value);
+    let named = match action {
+        Some(Action::Tool(name)) => Some(tool(name, tools)?),
+        Some(Action::Chosen) | None => None,
     };
-    let runs = match (&transition.for_each, action) {
-        (Some(each), action) => Runs::Each(Box::new(self::each(&each.value, action, tools)?)),
+    let runs = match (&transition.for_each, named) {
+        (Some(_), None) if action == Some(&Action::Chosen) => {
+            return Err(Unsupported(
+                "a for_each over $tool, the tool a model chooses",
+            ));
+        }
+        (Some(each), named) => Runs::Each(Box::new(self::each(&each.value, named, tools)?)),
         (None, Some(tool)) => Runs::Tool(tool),
+        (None, None) if action == Some(&Action::Chosen) => {
+            let chosen = choices.at(&transition.next.value);
+            let chosen = chosen.map(|name| Ok((name.to_owned(), tool(name, tools)?)));
+            Runs::Chosen(chosen.collect::<Result<_, _>>()?)
+        }
         (None, None) => Runs::Nothing,
     };
     let report = match &transition.report_output {

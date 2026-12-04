@@ -4,7 +4,7 @@
 //! The loop: from a signal to its transition, the step it runs, and the next
 //! signal (srd023-the-run R4 to R6).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use thiserror::Error;
 
 use crate::check::{Agent, Checked};
 
+use super::chat::{self, Chosen, Conversation};
 use super::effect::{Effect, EffectId, Outcome, Request};
 use super::fan_out::FanOut;
 use super::finished::{Finished, LastStep, Note, Status};
@@ -30,6 +31,9 @@ const BUDGET_EXHAUSTED: &str = "BudgetExhausted";
 const JOIN: &str = "for_each.join";
 const ITEMS: &str = "for_each";
 const DISPATCH: &str = "for_each.dispatch";
+/// The action of a transition that runs the tool a model chooses, and the name
+/// of a step that found none to run.
+const CHOSEN: &str = "$tool";
 
 /// The run of a checked agent's machine, as an exchange with a host.
 ///
@@ -172,6 +176,8 @@ struct Run {
     /// The `for_each` that runs.
     fan_out: Option<FanOut>,
     last: Option<Last>,
+    /// The run's conversation with a model, empty in a run without one.
+    conversation: Conversation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -228,6 +234,7 @@ impl Run {
             marks: false,
             fan_out: None,
             last: None,
+            conversation: Conversation::default(),
         }
     }
 
@@ -249,11 +256,15 @@ impl Run {
     fn take(&mut self, program: &Program, id: RouteId) {
         let route = program.route(id);
         match &route.runs {
-            Runs::Nothing => self.enter(program, route, None, &route.next),
+            Runs::Nothing => self.enter(route, None, &route.next),
             Runs::Tool(tool) => {
-                self.enter(program, route, Some(*tool), &route.next);
+                self.enter(route, Some(program.name(*tool)), &route.next);
                 let (route, tool, index) = (id, *tool, None);
                 self.start(program, At { route, tool, index });
+            }
+            Runs::Chosen(tools) => {
+                self.enter(route, Some(CHOSEN), &route.next);
+                self.choose(program, id, tools);
             }
             Runs::Each(each) => {
                 let items = self.items(each);
@@ -263,7 +274,8 @@ impl Run {
                     Ok(items) if items.is_empty() => &each.join.next,
                     Ok(_) | Err(_) => &route.next,
                 };
-                self.enter(program, route, each.action.only(), next);
+                let tool = each.action.only().map(|tool| program.name(tool));
+                self.enter(route, tool, next);
                 match items {
                     Ok(items) => self.fan_out = Some(FanOut::new(id, &items)),
                     Err(reason) => {
@@ -277,16 +289,53 @@ impl Run {
 
     /// Moves to the state a transition leads to, and records that it was taken
     /// to run `tool`.
-    fn enter(&mut self, program: &Program, route: &Route, tool: Option<ToolId>, next: &str) {
+    fn enter(&mut self, route: &Route, tool: Option<&str>, next: &str) {
         self.from = mem::replace(&mut self.state, next.to_owned());
         self.marks = true;
         self.record.push(Entry::Transition {
             state: self.from.clone(),
             signal: self.signal.clone(),
-            tool: tool.map(|tool| program.tool(tool).declared.name.value.clone()),
+            tool: tool.map(str::to_owned),
             label: route.label.clone(),
             next: next.to_owned(),
         });
+    }
+
+    /// Runs the tool that the message names, with the arguments that it gives
+    /// (srd023-the-run R9.2, R9.4).
+    fn choose(&mut self, program: &Program, id: RouteId, tools: &BTreeMap<String, ToolId>) {
+        let message = self.log.last().map_or(&[][..], |step| &step.output);
+        let chosen = Chosen::read(message).and_then(|Chosen { tool, arguments }| {
+            let tool = program.choice(tools, &tool)?;
+            Ok((tool, arguments))
+        });
+        let (tool, arguments) = match chosen {
+            Ok(chosen) => chosen,
+            Err(reason) => {
+                let route = program.route(id);
+                let signal = self.step(program, route, Ended::reason(CHOSEN, route, reason));
+                self.signal = self.arriving(program, signal);
+                return;
+            }
+        };
+        let (route, index) = (id, None);
+        let at = At { route, tool, index };
+        let declared = &program.tool(tool).declared;
+        if let Some(fault) = message::given(declared, &arguments, &program.types()) {
+            let decided = chat::rejected(&declared.name.value, &fault);
+            return self.finish(program, at, decided, Duration::ZERO);
+        }
+        let arguments = match arguments.as_str() {
+            Chosen::NULL => Chosen::NONE.to_owned(),
+            _ => arguments,
+        };
+        self.log.give(Some(LogStep {
+            tool: CHOSEN.to_owned(),
+            label: None,
+            signal: self.signal.clone(),
+            output: arguments.into_bytes(),
+        }));
+        self.start(program, at);
     }
 
     /// Reads the array a `for_each` runs over (srd023-the-run R6.1).
@@ -374,6 +423,15 @@ impl Run {
                 Ok(request) => return self.ask(program, at, Request::Rest(request)),
                 Err(decided) => decided,
             },
+            (Runner::Chat(chat), None) => {
+                let arrived = self.log.last();
+                let cap = arrived.and_then(|step| program.cap(&step.tool));
+                let name = program.name(at.tool);
+                match chat.request(name, &mut self.conversation, arrived, cap) {
+                    Ok(request) => return self.ask(program, at, Request::Chat(request)),
+                    Err(decided) => decided,
+                }
+            }
         };
         self.finish(program, at, decided, Duration::ZERO);
     }
@@ -383,7 +441,7 @@ impl Run {
         self.phase = Phase::Waiting(Waiting {
             effect: Effect {
                 id: EffectId(self.effects),
-                tool: program.tool(at.tool).declared.name.value.clone(),
+                tool: program.name(at.tool).to_owned(),
                 limit: program.command_timeout,
                 request,
             },
@@ -406,14 +464,20 @@ impl Run {
             (Outcome::Exec(end), Runner::Exec(exec)) => exec.decide(end, program.command_timeout),
             (Outcome::Child(end), Runner::Child(child)) => child.decide(end),
             (Outcome::Rest(end), Runner::Rest(rest)) => rest.decide(&self.log, end),
-            (Outcome::Exec(_) | Outcome::Child(_) | Outcome::Rest(_), _) => {
+            (Outcome::Chat(end), Runner::Chat(chat)) => chat.decide(&mut self.conversation, end),
+            (Outcome::Exec(_) | Outcome::Child(_) | Outcome::Rest(_) | Outcome::Chat(_), _) => {
                 return Err(ResumeError::Kind(id));
             }
             (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {
                 let error = json::text(&output).into_owned();
                 Decided::broken(output, error)
             }
-            (Outcome::Raised { signal, output }, _) => Decided::raised(&signal, output),
+            (Outcome::Raised { signal, output }, runner) => {
+                if let Runner::Chat(chat) = runner {
+                    chat.raised(&mut self.conversation, &signal, &output);
+                }
+                Decided::raised(&signal, output)
+            }
         };
         self.phase = Phase::Going;
         self.finish(program, at, decided, took);
@@ -423,6 +487,7 @@ impl Run {
     /// Ends the step of a tool, whose message has to be of the type the tool
     /// declares for its signal (srd023-the-run R4.3).
     fn finish(&mut self, program: &Program, at: At, mut decided: Decided, took: Duration) {
+        self.log.give(None);
         let declared = &program.tool(at.tool).declared;
         if let Some(signal) = &decided.signal
             && let Some(reason) = message::sent(declared, signal, &decided.output, &program.types())
@@ -523,7 +588,8 @@ impl Run {
     }
 
     /// Returns the signal that arrives after a step: its own, or
-    /// `BudgetExhausted` once the iterations are used up (srd023-the-run R4.4).
+    /// `BudgetExhausted` once the iterations or the tokens are used up
+    /// (srd023-the-run R4.4, R9.6).
     fn arriving(&self, program: &Program, signal: String) -> String {
         if self.is_spent(program) {
             BUDGET_EXHAUSTED.to_owned()
@@ -533,7 +599,9 @@ impl Run {
     }
 
     fn is_spent(&self, program: &Program) -> bool {
+        let tokens = self.conversation.tokens.sum();
         self.iterations >= program.max_iterations
+            || program.max_tokens.is_some_and(|most| tokens >= most)
     }
 
     fn cancel(&mut self, program: &Program) -> Finished {
@@ -543,8 +611,7 @@ impl Run {
             Phase::Going => None,
         };
         if let Some(at) = at {
-            let name = &program.tool(at.tool).declared.name.value;
-            let decided = Decided::failed(format!("cancelled: {name}"));
+            let decided = Decided::failed(format!("cancelled: {}", program.name(at.tool)));
             self.finish(program, at, decided, Duration::ZERO);
         }
         self.end(Status::Cancelled)
@@ -563,6 +630,7 @@ impl Run {
             status,
             state: self.state.clone(),
             iterations: self.iterations,
+            tokens: self.conversation.tokens,
             summary: summary.map_or(Vec::new(), |step| step.output.clone()),
             notes: self.notes.clone(),
             last: last.map(|(last, step)| LastStep {

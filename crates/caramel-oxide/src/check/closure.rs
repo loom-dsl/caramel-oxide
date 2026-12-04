@@ -17,8 +17,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{
-    Action, Body, Declarations, Document, DocumentSet, Located, Machine, Schema, Shape, Tool,
-    TypeDecl, TypeRef, Value,
+    Action, Body, Declarations, Document, DocumentSet, Located, Machine, NamedSchema, Schema,
+    Shape, Tool, TypeDecl, TypeRef, Union, Value,
 };
 
 /// The one message type, whose `body` carries its type argument.
@@ -62,6 +62,8 @@ pub(super) struct Closure<'s> {
 /// The types declaration units declare, by qualified name.
 pub(crate) struct Types<'s> {
     declared: BTreeMap<String, &'s Schema>,
+    /// The types with parameters, which are decided where they have arguments.
+    generic: BTreeMap<String, &'s TypeDecl>,
 }
 
 /// What a field path finds in a decided type.
@@ -211,7 +213,10 @@ impl<'s> Types<'s> {
                 declare(&mut declared, unit);
             }
         }
-        Self { declared }
+        Self {
+            declared,
+            generic: BTreeMap::new(),
+        }
     }
 
     /// Collects the types an agent holds by qualified name.
@@ -222,9 +227,29 @@ impl<'s> Types<'s> {
             let decided = declared.params.is_empty();
             decided.then(|| (name.clone(), &schema.value))
         });
+        let generic = types.iter().map(|(name, declared)| (name, &declared.value));
+        let generic = generic.filter(|(_, declared)| !declared.params.is_empty());
         Self {
             declared: decided.collect(),
+            generic: generic
+                .map(|(name, declared)| (name.clone(), declared))
+                .collect(),
         }
+    }
+
+    /// Returns the schema of the type an agent declares that `reference` names,
+    /// with the arguments it gives in place of the type's parameters.
+    pub(crate) fn instance(&self, reference: &TypeRef) -> Option<Schema> {
+        let TypeRef::Named { name, args } = reference else {
+            return None;
+        };
+        if let Some(declared) = self.declared.get(name) {
+            return Some((*declared).clone());
+        }
+        let declared = self.generic.get(name)?;
+        let names = declared.params.iter().map(|name| name.value.as_str());
+        let bound: BTreeMap<&str, &TypeRef> = names.zip(args).collect();
+        Some(bind(&declared.schema.as_ref()?.value, &bound))
     }
 
     /// Returns the schema a declared type without parameters has.
@@ -296,6 +321,42 @@ pub(crate) fn body(message: &TypeRef) -> Option<&TypeRef> {
     match message {
         TypeRef::Named { name, args } if name == MESSAGE => args.first(),
         _ => None,
+    }
+}
+
+/// Returns `schema` with the types `bound` gives the parameters in their places.
+fn bind(schema: &Schema, bound: &BTreeMap<&str, &TypeRef>) -> Schema {
+    let part = |schema: &Located<Schema>| schema.with(bind(&schema.value, bound));
+    match schema {
+        Schema::Reference(reference) => Schema::Reference(bind_type(reference, bound)),
+        Schema::Union(union) => Schema::Union(Union {
+            variants: union.variants.iter().map(part).collect(),
+            discriminator: union.discriminator.clone(),
+        }),
+        Schema::Shape(shape) => {
+            let properties = shape.properties.iter().map(|property| NamedSchema {
+                name: property.name.clone(),
+                schema: part(&property.schema),
+            });
+            Schema::Shape(Shape {
+                properties: properties.collect(),
+                items: shape.items.as_deref().map(|items| Box::new(part(items))),
+                ..shape.clone()
+            })
+        }
+    }
+}
+
+fn bind_type(reference: &TypeRef, bound: &BTreeMap<&str, &TypeRef>) -> TypeRef {
+    match reference {
+        TypeRef::Parameter(name) => match bound.get(name.as_str()) {
+            Some(argument) => (*argument).clone(),
+            None => reference.clone(),
+        },
+        TypeRef::Named { name, args } => TypeRef::Named {
+            name: name.clone(),
+            args: args.iter().map(|arg| bind_type(arg, bound)).collect(),
+        },
     }
 }
 

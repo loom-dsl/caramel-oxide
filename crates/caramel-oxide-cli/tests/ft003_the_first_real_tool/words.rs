@@ -137,7 +137,7 @@ fn each_word_with_a_model_is_refused_with_the_way_back() {
             .args(["--core-root", ".sdlc-manager/agent-core"])
             .args(["--directory", ".", "--validate-config"]));
         done.is_refused(&format!(
-            "{name} has a model, and caramel-oxide has no tool that asks"
+            "{name} has a model, and caramel-oxide runs no word with a model"
         ));
         assert!(
             done.stderr.contains("AGENT_KERNEL_ENGINE=agent-kernel"),

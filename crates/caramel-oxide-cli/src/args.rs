@@ -92,7 +92,9 @@ pub(crate) struct Run {
 /// The exit status is 0 for a run that succeeded, 2 for one that ended with any
 /// other status, and 1 when none started. An argument that is no flag is
 /// ignored, an empty value is none, and the last of two values counts.
-// clap's own help and version flags would hide a wrong flag after them.
+// clap's own help and version flags would hide a wrong flag after them. Each
+// truth here is a flag of its own, and no two make one state.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Parser)]
 #[command(
     name = "caramel-oxide",
@@ -132,6 +134,13 @@ pub(crate) struct Word {
     #[arg(num_args = 0..=1, require_equals = true, default_missing_value = "true")]
     #[arg(default_value = "false", hide_default_value = true)]
     pub(crate) validate_config: bool,
+
+    /// Run a word with a model, which is refused otherwise. The tests and the
+    /// comparison of the engines alone use it, and it goes away when every word
+    /// does the same on both (st036-every-word-the-same). A child is not given
+    /// it.
+    #[arg(long, hide = true)]
+    pub(crate) allow_model: bool,
 
     /// Print the program's name and version, and run nothing.
     #[arg(long, short = 'v', value_name = "TRUTH", value_parser = truth, action = ArgAction::Set)]

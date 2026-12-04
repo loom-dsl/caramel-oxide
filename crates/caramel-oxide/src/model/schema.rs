@@ -57,6 +57,9 @@ pub struct TypeDecl {
     pub params: Vec<Located<String>>,
     /// The type's schema.
     pub schema: Option<Located<Schema>>,
+    /// The same as written, which is what a model is shown of it
+    /// (R-MACH-010).
+    pub written: Option<Located<Value>>,
     /// Prose about the type.
     pub description: Option<Located<String>>,
 }
@@ -177,6 +180,7 @@ pub(super) fn types(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Typ
             .and_then(|field| schema(reader, field.value, &field.path, context, true));
         let declared = TypeDecl {
             params: reader.texts_at(&entry, "params", STATEMENT),
+            written: entry.written_at("schema"),
             description: prose_at(&entry, "description"),
             schema,
             name: match name {

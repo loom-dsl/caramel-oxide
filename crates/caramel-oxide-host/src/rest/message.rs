@@ -9,9 +9,9 @@ use std::fmt::Write as _;
 
 use caramel_oxide::engine::rest::{Redirects, RestEnd, RestRequest};
 use reqwest::header::{
-    ACCEPT_ENCODING, AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION,
+    ACCEPT_ENCODING, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, LOCATION,
 };
-use reqwest::{Method, Request, Response, StatusCode, Url};
+use reqwest::{Client, Method, Request, Response, StatusCode, Url};
 
 use super::answer::GZIP;
 use super::credential::Credential;
@@ -19,6 +19,7 @@ use super::{no_answer, reason};
 
 /// What the names of the headers begin with that describe a body.
 const OF_THE_BODY: &str = "content-";
+const JSON: &str = "application/json";
 
 /// One request of an exchange.
 pub(super) struct Message<'a> {
@@ -28,7 +29,36 @@ pub(super) struct Message<'a> {
     body: Option<&'a [u8]>,
 }
 
+/// Where an answer leads.
+pub(super) struct Redirect {
+    /// The place as the server wrote it.
+    pub written: String,
+    pub url: Url,
+    /// Whether the method and the body stay.
+    pub stays: bool,
+}
+
 impl<'a> Message<'a> {
+    /// Creates the POST of JSON to a URL, whose name and password become a
+    /// credential (srd024-the-tool-kinds R7.2).
+    ///
+    /// # Errors
+    ///
+    /// Returns why the URL is none, or none that a request can be sent to.
+    pub fn post(client: &Client, url: &str, body: &'a [u8]) -> Result<Self, reqwest::Error> {
+        let request = client
+            .post(url)
+            .header(CONTENT_TYPE, JSON)
+            .header(ACCEPT_ENCODING, GZIP)
+            .build()?;
+        Ok(Self {
+            method: request.method().clone(),
+            url: request.url().clone(),
+            headers: request.headers().clone(),
+            body: Some(body),
+        })
+    }
+
     /// Creates the first one, which is the request as the core built it.
     ///
     /// # Errors
@@ -82,6 +112,33 @@ impl<'a> Message<'a> {
         let Redirects::SameHost { requests } = request.redirects else {
             return Ok(None);
         };
+        let redirect = self.redirect(answer).map_err(no_answer)?;
+        let Some(Redirect {
+            written,
+            url,
+            stays,
+        }) = redirect
+        else {
+            return Ok(None);
+        };
+        let (host, port) = place(&url);
+        let permitted = request.network.permits(url.scheme(), &host, port);
+        permitted.map_err(|denied| RestEnd::Denied {
+            url: written,
+            denied,
+        })?;
+        if sent >= requests || (host, port) != place(&self.url) {
+            return Ok(None);
+        }
+        Ok(Some(self.to(url, stays)))
+    }
+
+    /// Returns where `answer` leads, or `None` when it is no redirect.
+    ///
+    /// # Errors
+    ///
+    /// Returns why that is no URL, in words.
+    pub fn redirect(&self, answer: &Response) -> Result<Option<Redirect>, String> {
         let stays = match answer.status() {
             StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND | StatusCode::SEE_OTHER => false,
             StatusCode::TEMPORARY_REDIRECT | StatusCode::PERMANENT_REDIRECT => true,
@@ -94,18 +151,28 @@ impl<'a> Message<'a> {
         let written = String::from_utf8_lossy(location).into_owned();
         let url = self.url.join(&ascii(location)).map_err(|error| {
             let error = reason(&error);
-            no_answer(format!("a redirect to {written:?}: {error}"))
+            format!("a redirect to {written:?}: {error}")
         })?;
-        let (host, port) = place(&url);
-        let permitted = request.network.permits(url.scheme(), &host, port);
-        permitted.map_err(|denied| RestEnd::Denied {
-            url: written,
-            denied,
-        })?;
-        if sent >= requests || (host, port) != place(&self.url) {
-            return Ok(None);
+        Ok(Some(Redirect {
+            written,
+            url,
+            stays,
+        }))
+    }
+
+    /// Returns the request that follows a redirect to any host. A credential
+    /// goes to no other one.
+    pub fn follows(&self, Redirect { url, stays, .. }: Redirect) -> Self {
+        let elsewhere = place(&url) != place(&self.url);
+        let mut next = self.to(url, stays);
+        if elsewhere {
+            next.headers.remove(AUTHORIZATION);
         }
-        Ok(Some(self.to(url, stays)))
+        next
+    }
+
+    pub fn url(&self) -> &Url {
+        &self.url
     }
 
     /// Returns the request to `url`. Unless the method and the body stay, it has no

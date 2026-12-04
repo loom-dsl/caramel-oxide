@@ -48,6 +48,7 @@ use crate::model::DocumentSet;
 pub use agent::Agent;
 pub(crate) use closure::{Types, body, message};
 pub use gate::{Checked, Refusal, check, check_texts};
+pub(crate) use reach::admits;
 pub use record::{json_line, json_lines};
 
 /// A check: a pure function from a loaded set to the findings citing its

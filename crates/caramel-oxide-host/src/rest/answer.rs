@@ -5,8 +5,9 @@
 //! decompressed (srd024-the-tool-kinds R5.11).
 
 use std::io::{self, Write};
+use std::time::Duration;
 
-use caramel_oxide::engine::rest::{RestAnswer, RestEnd, RestRequest};
+use caramel_oxide::engine::rest::{RestAnswer, RestEnd};
 use flate2::write::MultiGzDecoder;
 use reqwest::Response;
 use reqwest::header::{
@@ -21,19 +22,21 @@ use super::{Unanswered, reason};
 /// The one compression that is asked for, and undone.
 pub(super) const GZIP: &str = "gzip";
 
-/// Reads the rest of an answer whose headers have come.
+/// Reads the rest of an answer whose headers have come: at most `limit` bytes of
+/// a body, which `bounds` gives the rest of `timeout`.
 pub(super) async fn read(
     mut answer: Response,
-    request: &RestRequest,
+    limit: usize,
+    timeout: Duration,
     bounds: &Bounds<'_>,
 ) -> Result<RestAnswer, Unanswered> {
-    let mut chunk = next(&mut answer, request, bounds).await?;
+    let mut chunk = next(&mut answer, timeout, bounds).await?;
     // An answer without a body says what it would have been, and stays so.
     let compressed = chunk.is_some() && is_compressed(answer.headers());
-    let mut body = Body::new(compressed, request.max_response_bytes);
+    let mut body = Body::new(compressed, limit);
     while let Some(bytes) = chunk {
         body.take(&bytes).map_err(|error| ended(&error))?;
-        chunk = next(&mut answer, request, bounds).await?;
+        chunk = next(&mut answer, timeout, bounds).await?;
     }
     let mut left_out = of_the_connection(answer.headers());
     if compressed {
@@ -53,13 +56,13 @@ pub(super) async fn read(
 /// Waits for the next bytes of a body, or returns `None` at its end.
 async fn next(
     answer: &mut Response,
-    request: &RestRequest,
+    timeout: Duration,
     bounds: &Bounds<'_>,
 ) -> Result<Option<impl AsRef<[u8]> + use<>>, Unanswered> {
     let reason = match bounds.within(answer.chunk()).await {
         Ok(Ok(chunk)) => return Ok(chunk),
         Ok(Err(error)) => reason(&error),
-        Err(Stopped::AtLimit) => format!("no end of the answer within {:?}", request.timeout),
+        Err(Stopped::AtLimit) => format!("no end of the answer within {timeout:?}"),
         Err(Stopped::Interrupted) => return Err(Unanswered::Interrupted),
     };
     Err(RestEnd::BrokenAnswer { reason }.into())

@@ -24,7 +24,7 @@ const TOOK: Duration = Duration::from_micros(1500);
 #[derive(Debug, Clone)]
 pub struct Scripted {
     tool: String,
-    outcome: Outcome,
+    pub outcome: Outcome,
 }
 
 impl Scripted {

@@ -13,6 +13,12 @@ use super::json::{self, Value};
 
 /// The builtin type of a text.
 const TEXT: &str = "builtin.Text";
+/// The builtin type of a message that carries nothing.
+const EMPTY: &str = "builtin.Empty";
+
+/// How many references a value is held through, so that a type that names itself
+/// comes to an end.
+const MAX_REFERENCES: usize = 8;
 
 /// Why a message does not fit its type. A path names a field or an element by
 /// its name or number, separated by dots.
@@ -94,6 +100,29 @@ pub(super) fn received(
     ))
 }
 
+/// Returns why the `arguments` a model gave `tool` do not fit its input, or
+/// `None` when they do (srd023-the-run R9.4). A text takes any, since every
+/// output is one, and an input that carries nothing takes any object.
+pub(super) fn given(tool: &Tool, arguments: &str, types: &Types<'_>) -> Option<String> {
+    let input = &tool.signature.as_ref()?.value.input.as_ref()?.value;
+    let value = json::parse(arguments);
+    let shape = match body(input).filter(|body| !is_builtin(body, EMPTY)) {
+        Some(body) => Some(types.named(body)?),
+        None => None,
+    };
+    let fits = match (value, shape) {
+        (None, _) => Err(Misfit::NotJson),
+        (Some(_), Some(shape)) if is(shape, JsonType::String) => Ok(()),
+        (Some(value), Some(shape)) => Check { types }.shape(shape, &value, &mut Vec::new(), &[]),
+        (Some(value), None) => typed(&value, JsonType::Object, &[]),
+    };
+    Some(fits.err()?.to_string())
+}
+
+fn is_builtin(reference: &TypeRef, builtin: &str) -> bool {
+    matches!(reference, TypeRef::Named { name, .. } if name == builtin)
+}
+
 /// Returns the fields an exec tool reads from a step by their `source`.
 fn sourced(tool: &Tool) -> Vec<&str> {
     let Some(ToolKind::Exec(exec)) = &tool.kind else {
@@ -121,14 +150,34 @@ impl Check<'_, '_> {
     fn schema(&self, schema: &Schema, value: &Value, path: &mut Vec<String>) -> Result<(), Misfit> {
         match schema {
             Schema::Union(union) => self.union(union, value, path),
-            Schema::Reference(TypeRef::Named { name, .. }) if name == TEXT => {
-                typed(value, JsonType::String, path)
-            }
-            schema => match self.types.shape(schema) {
-                Some(shape) => self.shape(shape, value, path, &[]),
-                None => Ok(()),
-            },
+            Schema::Reference(reference) => self.named(reference, value, path),
+            Schema::Shape(shape) => self.shape(shape, value, path, &[]),
         }
+    }
+
+    /// Holds `value` to the type a reference names. One that names no declared
+    /// type, or after several steps still only another, leaves the shape open.
+    fn named(
+        &self,
+        reference: &TypeRef,
+        value: &Value,
+        path: &mut Vec<String>,
+    ) -> Result<(), Misfit> {
+        let mut reference = reference.clone();
+        for _ in 0..MAX_REFERENCES {
+            if is_builtin(&reference, TEXT) {
+                return typed(value, JsonType::String, path);
+            }
+            if is_builtin(&reference, EMPTY) {
+                return typed(value, JsonType::Object, path);
+            }
+            match self.types.instance(&reference) {
+                Some(Schema::Reference(next)) => reference = next,
+                Some(schema) => return self.schema(&schema, value, path),
+                None => break,
+            }
+        }
+        Ok(())
     }
 
     /// Holds `value` to `shape`, whose fields in `absent` need not be there.

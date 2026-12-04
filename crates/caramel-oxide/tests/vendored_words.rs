@@ -18,13 +18,13 @@ use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check::{self, Agent, Checked};
-use caramel_oxide::engine::Engine;
 use caramel_oxide::engine::child::{ChildTool, check_children};
 use caramel_oxide::engine::compose::Compose;
 use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
 use caramel_oxide::engine::rest::RestTool;
+use caramel_oxide::engine::{Engine, EngineError};
 use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
 
 /// The repository's root, which every path here is relative to.
@@ -41,6 +41,9 @@ const COUNT: usize = 92;
 
 /// The builtin that calls a model, which a word with a model has a tool of.
 const MODEL: &str = "invoke_llm";
+
+/// What begins the name of each builtin that reads or changes a file.
+const FILE: &str = "file_";
 
 /// The one tool of a word that starts no child: its `seed` has no parameters.
 /// agent-kernel v0.20261203.0 refuses a run with such a tool as well.
@@ -139,6 +142,30 @@ fn the_engine_takes_every_word_without_a_model_and_its_children() {
         }
     }
     assert!(children > 0, "some word starts a child");
+}
+
+#[test]
+fn the_engine_takes_a_word_with_a_model_but_for_its_file_tools() {
+    let mut words = 0;
+    for profile in profiles() {
+        let agent = checked(&profile);
+        if !has_model(agent.get()) {
+            continue;
+        }
+        words += 1;
+        match Engine::new(agent, None).err() {
+            // The engine has none of them, and the next issue adds them
+            // (srd024-the-tool-kinds R10).
+            Some(EngineError::Builtin { init, .. }) if init.starts_with(FILE) => {}
+            Some(error) if profile == NO_PARAMETERS.0 => {
+                let (_, tool, fault) = NO_PARAMETERS;
+                assert_eq!(error.to_string(), format!("tool {tool}: {fault}"));
+            }
+            None => {}
+            Some(error) => panic!("{profile}: {error}"),
+        }
+    }
+    assert_eq!(words, 9);
 }
 
 /// Returns the agent of a word, which the checker passes.

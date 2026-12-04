@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Ollama's, whose files the words with a model use.
+kind: llm-configuration
+schema_version: 1
+unit: dialect
+provider_name: ollama
+path: /api/chat
+auth: {type: none}
+body:
+  model: "{{ params.model }}"
+  messages: "{{ params.messages }}"
+  stream: false
+  options:
+    temperature: "{{ params.temperature }}"
+    seed: "{{ params.seed }}"
+    num_ctx: "{{ params.num_ctx }}"
+response:
+  text: $.message.content
+  input_tokens: $.prompt_eval_count
+  output_tokens: $.eval_count
+failures:
+  - {status: [401, 403], signal: ProviderUnauthorized}
+  - {status: [429], signal: ProviderThrottled}
+  - {status: [500, 502, 503, 504], signal: ProviderUnavailable}

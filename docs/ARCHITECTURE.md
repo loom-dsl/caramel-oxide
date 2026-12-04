@@ -415,6 +415,23 @@ A workflow reaches an agent with `call: agent`, a function the runner registers 
 - `emit` to the agent and `listen` for its answer: ows-rs loses a wait on an event in a restart, and the two tasks would have to be matched by hand
 - An agent that sends its output to the next agent: the order of the work would live in the agents, and no one place could undo a step
 
+<!-- decision: 16 -->
+### 16 - The name agent-kernel is for the words, and an application names the Go engine
+
+On a machine of the program `agent-kernel` starts a word of sdlc-manager, on caramel-oxide in each repository that has moved and on the Go engine in the others. A small program has the name and chooses by the repository (eng05-two-engines-in-one-repository). The Go engine has a name of its own there, `air-apparent`. An application that needs it and takes the one on the `PATH` starts it by that name, and one that builds its own engine changes nothing. The owner chose this on 2026-12-04 (mesh-intelligence/caramel-oxide#284).
+
+<!-- field: benefits -->
+#### Benefits
+
+- A command says which engine it means, and the same command means the same engine in every folder
+- A repository's words move to caramel-oxide and back with no change in its applications
+
+<!-- field: alternatives_rejected -->
+#### Alternatives rejected
+
+- The choosing program starts the applications too: it would have to tell a word from an application by the path of its profile
+- The repositories with applications stay on the Go engine whole: the words would run on two engines without end, and each release of sdlc-manager would have to work on both
+
 <!-- field: technology_choices -->
 ## Technology choices
 
@@ -449,7 +466,7 @@ Everything is in this repository, mesh-intelligence/caramel-oxide. It is a cargo
 
 The core crate's modules follow the components: src/syntax/, src/model/, src/check/, and src/engine/, with src/lib.rs holding module declarations, crate-level lints, and re-exports and no logic. The host crate holds one module per adapter, exec, child, file, and rest, which asks a model too, and the module `run`, which takes a run from its first effect to its end. The cli crate is a library with one function for each of its two binaries. The scripted host is the module `script` of the cli crate, and the core's tests have one of their own. Integration tests go under each crate's tests/, named for the feature they prove.
 
-xtask/ is the build automation, the test-release, ci, advisories, vendor-spec, spec-pin, compare, and canary tasks, a workspace binary outside the engine's component graph. canary/ is outside it too: the program that takes the name `agent-kernel` on the owner's machine and starts caramel-oxide for a word of tpm and the Go engine for any other, until every repository's words run on caramel-oxide (st030-tpm-starts-the-rust-engine). `cargo xtask canary` puts it in place and takes it away (README, The canary). docs/ holds the corpus: these Markdown foundation documents, the epics, the features recording the tracer use cases, and beside them the spindle-era corpus, its SRDs, use cases and test suites in Markdown since GH-141 and its interface declarations in YAML, which sdlc-manager's check gates, the interface declarations aside, until the features replace it slice by slice. .sdlc-manager/ vendors the program's sdlc-manager release, which agent-kernel runs.
+xtask/ is the build automation, the test-release, ci, advisories, vendor-spec, spec-pin, compare, and canary tasks, a workspace binary outside the engine's component graph. canary/ is outside it too: the program that takes the name `agent-kernel` on the owner's machine and starts caramel-oxide for a word of a repository that has moved and the Go engine for any other (st030-tpm-starts-the-rust-engine, st042-the-repositories-move). `cargo xtask canary` puts it in place and takes it away (README, The canary). docs/ holds the corpus: these Markdown foundation documents, the epics, the features recording the tracer use cases, and beside them the spindle-era corpus, its SRDs, use cases and test suites in Markdown since GH-141 and its interface declarations in YAML, which sdlc-manager's check gates, the interface declarations aside, until the features replace it slice by slice. .sdlc-manager/ vendors the program's sdlc-manager release, which agent-kernel runs.
 
 <!-- field: implementation_status -->
 ## Implementation status

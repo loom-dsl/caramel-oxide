@@ -484,6 +484,7 @@ The trial settled most of what this document assumed of the workflow runner. doc
 - docs/engineering/eng02-the-sans-io-engine.md
 - docs/engineering/eng03-the-ows-rs-trial.md
 - docs/engineering/eng04-two-engines-over-a-release.md
+- docs/engineering/eng05-two-engines-in-one-repository.md
 - docs/constitutions/design.md
 - docs/constitutions/rust-style.yaml
 - docs/ARCHITECTURE.md

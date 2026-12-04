@@ -46,6 +46,11 @@ sdlc-manager's release gate runs the comparison of the candidate on the two rele
 
 The targets that need the real GitHub run on caramel-oxide against the rig repository in the same gate, over the candidate. `pass-end`, `thread-record`, and `thread-mark` have one.
 
+<!-- req: R1.3 -->
+### R1.3
+
+Until the gate does this, a person makes the comparison before each tag, as sdlc-manager's docs/engineering/eng03-releasing-sdlc-manager.md tells them (mesh-intelligence/sdlc-manager#506). That step leaves eng03 with this story.
+
 <!-- req: R2 -->
 ## R2 - The end of it
 
@@ -72,12 +77,14 @@ The gate passes over a release that is the same on both, and it refuses a checko
 #### Traces
 
 - [R1.1](#r11)
+- [R1.3](#r13)
 - [R2.1](#r21)
 
 <!-- field: tests -->
 #### Tests
 
-- sdlc-manager's release gate over both
+- sdlc-manager's release gate over both (R1.1, R2.1)
+- a read of eng03 (R1.3)
 
 <!-- field: applicability -->
 #### Applicability

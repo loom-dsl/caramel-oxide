@@ -74,6 +74,11 @@ sdlc-manager's install.sh names caramel-oxide's installer for the engine and air
 
 `cargo xtask canary` goes once tpm's entry of the trial is in the list. The choosing program is part of the release from then on.
 
+<!-- req: R3.3 -->
+### R3.3
+
+air-apparent's install.sh gives the Go engine a name of its own and leaves the choosing program in place, by an issue of that repository. Today it writes the Go engine over it, and every repository is back on the Go engine with no message.
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -110,18 +115,20 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-sdlc-manager's installer, with no engine on the PATH, names both installers.
+sdlc-manager's installer, with no engine on the PATH, names both installers. After an install of an air-apparent release each repository still has the engine it had.
 
 <!-- field: traces -->
 #### Traces
 
 - [R3.1](#r31)
 - [R3.2](#r32)
+- [R3.3](#r33)
 
 <!-- field: tests -->
 #### Tests
 
-- sdlc-manager's install tests
+- sdlc-manager's install tests (R3.1)
+- a test of air-apparent's installer in a temporary home with the choosing program there (R3.2, R3.3)
 
 <!-- field: applicability -->
 #### Applicability

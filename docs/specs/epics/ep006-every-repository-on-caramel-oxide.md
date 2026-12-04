@@ -1,7 +1,7 @@
 ---
 id: ep006-every-repository-on-caramel-oxide
 title: "Every repository of the program runs sdlc-manager's words on caramel-oxide"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- horizon: 2026-12-15..2027-01-05
+- horizon: 2026-12-08..2026-12-22
 - parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.1/docs/specs/initiatives/in004-loom-2-rust.md
 - depends_on:
   1. ep004-tpm-runs-on-caramel-oxide
@@ -20,16 +20,16 @@ authors: petar-djukic
   1. host
   1. cli
 - plan:
+  1. "2026-12-08: st042-the-repositories-move"
+  1. "2026-12-08: st041-two-engines-side-by-side"
   1. "2026-12-15: st037-native-tool-calls"
   1. "2026-12-15: st038-a-published-release"
   1. "2026-12-22: st040-the-comparison-is-a-release-step"
-  1. "2026-12-22: st041-two-engines-side-by-side"
-  1. "2026-12-29: st042-the-repositories-move"
 
 <!-- field: problem -->
 ## Problem
 
-tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08 with its record (mesh-intelligence/caramel-oxide#244). All 93 words of sdlc-manager/v0.20261204.1 do the same on both engines. The other repositories still run the Go engine, and in004-loom-2-rust R3.4 asks that they move. These things stand before it.
+tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08 with its record (mesh-intelligence/caramel-oxide#244). All 93 words of sdlc-manager/v0.20261204.1 do the same on both engines. The other repositories still run the Go engine, and in004-loom-2-rust R3.4 asks that they move. The owner said on 2026-12-04 that they all move that day. These things are to be done, and the last two of them before the move.
 
 **Nobody can install caramel-oxide.** The trial runs a build of a named commit, put in place by a command of this repository and chosen by a program made for the trial. sdlc-manager's installer wants `agent-kernel` and `spec-corpus` on the `PATH`, and it names air-apparent's installer for both.
 
@@ -80,12 +80,12 @@ The comparison of the words, with the targets that need the real GitHub, is a st
 <!-- req: R3.1 -->
 ### R3.1
 
-In a repository whose application needs air-apparent's engine, both engines are there, and each command says which one it means, in the way the owner chooses from eng05-two-engines-in-one-repository (st041-two-engines-side-by-side).
+In a repository whose application needs air-apparent's engine, both engines are there, and each command says which one it means, in the way that the owner chose from eng05-two-engines-in-one-repository: `agent-kernel` is for the words, and the Go engine is `air-apparent` (st041-two-engines-side-by-side).
 
 <!-- req: R3.2 -->
 ### R3.2
 
-The members move one after the other in the order that the owner chooses from eng05. Each works for a day before the next group moves, and each has the way back (st042-the-repositories-move).
+The members move on 2026-12-04, one group after the other in the order of eng05. Before a member moves, each of its words has loaded on caramel-oxide, and each has the way back (st042-the-repositories-move).
 
 <!-- req: R3.3 -->
 ### R3.3
@@ -98,7 +98,7 @@ A member whose words name a model provider other than Ollama stays until caramel
 <!-- req: R4.1 -->
 ### R4.1
 
-The work is 21 points. Nothing starts before the trial's record is written, but st037, which sdlc-manager's own coding agent waits for too. The last story ends after 2026-12-15, the day that in004 R3 names, so that day moves when the owner agrees to this epic.
+The work is 21 points. The move comes first, with the names and the list of the choosing program, since all members run a release whose words were compared on both engines. The trial's record goes on over all of them. st037 comes before sdlc-manager takes an engine release with native tool calls, and st038 and st040 make the engine's installation and the comparison a matter of a release.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -200,7 +200,7 @@ local
 <!-- ac: AC5 -->
 ### AC5
 
-in004-loom-2-rust R3 names the day that this plan gives.
+Every member has moved by 2026-12-15, the day that in004-loom-2-rust R3 names.
 
 <!-- field: traces -->
 #### Traces
@@ -210,7 +210,7 @@ in004-loom-2-rust R3 names the day that this plan gives.
 <!-- field: tests -->
 #### Tests
 
-- the repository check in mesh-intelligence/tpm (R4.1)
+- the record of st042 against that day (R4.1)
 
 <!-- field: applicability -->
 #### Applicability

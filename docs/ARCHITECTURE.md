@@ -415,6 +415,23 @@ A workflow reaches an agent with `call: agent`, a function the runner registers 
 - `emit` to the agent and `listen` for its answer: ows-rs loses a wait on an event in a restart, and the two tasks would have to be matched by hand
 - An agent that sends its output to the next agent: the order of the work would live in the agents, and no one place could undo a step
 
+<!-- decision: 16 -->
+### 16 - The name agent-kernel is for the words, and an application names the Go engine
+
+On a machine of the program `agent-kernel` starts a word of sdlc-manager, on caramel-oxide in each repository that has moved and on the Go engine in the others. A small program has the name and chooses by the repository (eng05-two-engines-in-one-repository). The Go engine has a name of its own there, `air-apparent`. An application that needs it and takes the one on the `PATH` starts it by that name, and one that builds its own engine changes nothing. The owner chose this on 2026-12-04 (mesh-intelligence/caramel-oxide#284).
+
+<!-- field: benefits -->
+#### Benefits
+
+- A command says which engine it means, and the same command means the same engine in every folder
+- A repository's words move to caramel-oxide and back with no change in its applications
+
+<!-- field: alternatives_rejected -->
+#### Alternatives rejected
+
+- The choosing program starts the applications too: it would have to tell a word from an application by the path of its profile
+- The repositories with applications stay on the Go engine whole: the words would run on two engines without end, and each release of sdlc-manager would have to work on both
+
 <!-- field: technology_choices -->
 ## Technology choices
 

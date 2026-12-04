@@ -24,3 +24,10 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-04"
     state: closed
+  mesh-intelligence/caramel-oxide#284:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/284
+    title: The roll is agreed, and every repository moves today
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

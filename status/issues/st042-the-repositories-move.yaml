@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st042-the-repositories-move
+issues:
+  mesh-intelligence/caramel-oxide#282:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/282
+    title: The choosing program reads which repositories run on caramel-oxide, and one command moves them
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    state: open

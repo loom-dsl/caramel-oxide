@@ -8,4 +8,5 @@ issues:
     title: The four file tools work in the run's directory
     who: mesh-intelligence-owner
     opened: "2026-12-04"
-    state: open
+    closed: "2026-12-04"
+    state: closed

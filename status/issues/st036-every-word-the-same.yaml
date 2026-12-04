@@ -15,4 +15,5 @@ issues:
     title: Every word of a release does the same, and the refusal of a word with a model goes
     who: mesh-intelligence-owner
     opened: "2026-12-04"
-    state: open
+    closed: "2026-12-04"
+    state: closed

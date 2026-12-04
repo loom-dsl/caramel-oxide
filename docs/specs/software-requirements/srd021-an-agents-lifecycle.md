@@ -185,7 +185,7 @@ The right to create an Agent is the right to run any image in the namespace, und
 <!-- req: R6.3 -->
 ### R6.3
 
-An Agent that a workflow creates is defined in the workflow's document, which is committed and released as a chart is. The body of the create call and its `spec` are written out there. The `runtime`, the `packages`, the `closure`, and the `serviceAccount` in the `spec` are constants, with no expression in them at any depth. Any other field may have one. The `closure` is an image that the operator mounts in place of the packages. The owner decided this on 2026-12-04, and Loom 3.0 states it as R-FLOW-010 (loom-specification's docs/engineering/eng02-loom-3-0-language.md). The trial is older, and its document takes the images from the input (trials/ows-rs/documents/agent-lifecycle.yaml), so a runner that holds the rule refuses it.
+An Agent that a workflow creates is defined in the workflow's document, which is committed and released as a chart is. The body of the create call and its `spec` are written out there. The `runtime`, the `packages`, the `closure`, the `serviceAccount`, and the `volumes` in the `spec` are constants, with no expression in them at any depth. Any other field may have one. The `closure` is an image that the operator mounts in place of the packages, and a volume can name a Secret, which no caller may choose. The owner decided this on 2026-12-04, and Loom 3.0 states it as R-FLOW-010 (loom-specification's docs/engineering/eng02-loom-3-0-language.md). The trial is older, and its document takes the images from the input (trials/ows-rs/documents/agent-lifecycle.yaml), so a runner that holds the rule refuses it.
 
 A load refuses a document whose create call breaks the rule, also by an expression in the place of the body or of the `spec`. Where the method or the host of a call is an expression, only the run shows that the call creates an Agent. So the function `http` holds each create to the same rule, by the call as the document writes it and before it evaluates anything. It sends nothing then, and the call ends in an error of status 403.
 
@@ -388,7 +388,7 @@ local
 <!-- ac: AC7 -->
 ### AC7
 
-The runner's service account has the rights of R6.1 and no other, and no input changes the image, the packages, the closure, or the service account of an Agent.
+The runner's service account has the rights of R6.1 and no other, and no input changes the image, the packages, the closure, the service account, or the volumes of an Agent.
 
 <!-- field: traces -->
 #### Traces
@@ -401,7 +401,7 @@ The runner's service account has the rights of R6.1 and no other, and no input c
 #### Tests
 
 - a test on kind with exactly those rights (R6.1)
-- negative tests of the load over an expression in the `runtime`, in a package's image, in the `closure`, in the `serviceAccount`, in the place of the `spec`, and in the place of the body (R6.3)
+- negative tests of the load over an expression in the `runtime`, in a package's image, in the `closure`, in the `serviceAccount`, in the name of a volume's Secret, in the place of the `spec`, and in the place of the body (R6.3)
 - a test whose create has its method and its host from expressions and breaks the rule, asserting the 403 and that nothing was sent, and one that keeps the rule and has an expression in its `env`, asserting the Agent is created (R6.3)
 - owner review (R6.2)
 

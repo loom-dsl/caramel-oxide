@@ -25,7 +25,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-writing-manager, cohere-demo-private, and examples run applications on air-apparent's engine, and both engines' program would be named `agent-kernel`. eng05-two-engines-in-one-repository finds that most of these applications build or pin their engine already, and that only commands typed by a person and a few declared checks take the one on the `PATH`. It recommends that the `PATH` is for the words and that an application names its engine, `air-apparent`. The story is written for that choice, and the owner has not made it yet.
+writing-manager, cohere-demo-private, and examples run applications on air-apparent's engine, and both engines' program would be named `agent-kernel`. eng05-two-engines-in-one-repository finds that most of these applications build or pin their engine already, and that only commands typed by a person and a few declared checks take the one on the `PATH`. It recommends that the `PATH` is for the words and that an application names its engine, `air-apparent`. The owner made that choice on 2026-12-04.
 
 <!-- field: goals -->
 ## Goals
@@ -43,7 +43,7 @@ In the three repositories each command, check, slide, and README line that start
 <!-- req: R1.2 -->
 ### R1.2
 
-issue-orchestrator is started as `air-apparent`, and it starts the words of its target as `agent-kernel`, so each target's words run on the engine of that target. A target such as petar-djukic/go-unix-utils stays on the Go engine.
+issue-orchestrator is started as `air-apparent`, it starts its own child, work-issue, by that name too, and it starts the words of its target as `agent-kernel`, so each target's words run on the engine of that target. A target such as petar-djukic/go-unix-utils stays on the Go engine.
 
 <!-- req: R2 -->
 ## R2 - The record

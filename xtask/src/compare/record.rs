@@ -5,7 +5,9 @@
 //!
 //! The wrapper writes a file as soon as it knows what is in it, so a run that is
 //! killed leaves what it did until then. A run that has no `ended.json` was
-//! killed together with its wrapper.
+//! killed together with its wrapper. One that sent something to its model has a
+//! directory `sent` with a file for each request, and one whose requests could not
+//! be kept has a file `not-kept` with the reason.
 
 use std::fs;
 use std::io;
@@ -20,6 +22,8 @@ const STARTED: &str = "started.json";
 const TRANSITIONS: &str = "transitions";
 const REPORT: &str = "stdout";
 const DIAGNOSTICS: &str = "stderr";
+const SENT: &str = "sent";
+const NOT_KEPT: &str = "not-kept";
 const ENDED: &str = "ended.json";
 
 /// How many digits a run's number has in its directory's name.
@@ -27,6 +31,9 @@ const DIGITS: usize = 6;
 
 /// The flag that names what an engine runs (srd023-the-run R1.1).
 const PROFILE: &str = "--profile";
+
+/// The flag for a check of the profile alone (srd023-the-run R1.7).
+const CHECK_ONLY: &str = "--validate-config";
 
 /// The directory of a release that holds its words.
 pub const AGENTS: &str = "agents";
@@ -88,6 +95,22 @@ impl Recording {
         self.dir.join(DIAGNOSTICS)
     }
 
+    /// The directory of the requests that the run sends to its model
+    /// ([`Request`]).
+    pub fn sent(&self) -> PathBuf {
+        self.dir.join(SENT)
+    }
+
+    /// Writes why the run's requests to its model are not kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file cannot be written.
+    pub fn not_kept(&self, why: &str) -> Result<()> {
+        fs::write(self.dir.join(NOT_KEPT), why)?;
+        Ok(())
+    }
+
     /// Writes how the engine ended.
     ///
     /// # Errors
@@ -104,8 +127,7 @@ impl Recording {
 struct Begun {
     #[serde(flatten)]
     started: Started,
-    /// The engine the run is on. The runs of one test can be of both, and each
-    /// engine writes its transitions in its own way.
+    /// The engine the run is on, which writes its transitions in its own way.
     engine: Engine,
 }
 
@@ -138,6 +160,11 @@ impl Started {
         words.iter().find(|word| name == word.as_str())
     }
 
+    /// Whether the engine only checks the profile and runs nothing.
+    pub fn only_checks(&self) -> bool {
+        self.has(CHECK_ONLY)
+    }
+
     /// Whether a flag without a value is there.
     pub fn has(&self, flag: &str) -> bool {
         self.arguments.iter().any(|argument| argument == flag)
@@ -159,6 +186,50 @@ impl Started {
             }
         }
         value
+    }
+}
+
+/// A request that a run sent to its model. In its file the first line is the
+/// target, and the rest is the body as it was sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Request {
+    /// The method and the path.
+    pub target: String,
+    pub body: String,
+}
+
+impl Request {
+    /// Writes the request to its file in the directory. `number` is how many were
+    /// sent before it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file cannot be written.
+    pub fn write(&self, directory: &Path, number: usize) -> io::Result<()> {
+        let path = directory.join(format!("{number:0DIGITS$}"));
+        fs::write(path, format!("{}\n{}", self.target, self.body))
+    }
+
+    /// Reads the requests in a directory, in the order they were sent. Where there
+    /// is no such directory, none was.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a file cannot be read.
+    pub fn read_all(directory: &Path) -> Result<Vec<Self>> {
+        if !directory.exists() {
+            return Ok(Vec::new());
+        }
+        let mut requests = Vec::new();
+        for path in in_order(directory)? {
+            let written = read_lossy(&path)?.unwrap_or_default();
+            let (target, body) = written.split_once('\n').unwrap_or((&written, ""));
+            requests.push(Self {
+                target: target.to_owned(),
+                body: body.to_owned(),
+            });
+        }
+        Ok(requests)
     }
 }
 
@@ -184,6 +255,9 @@ pub struct Run {
     pub ending: Vec<String>,
     /// None for a run that was killed with its wrapper.
     pub exit: Option<Exit>,
+    /// What the run sent to its model, or why that is not kept. A run without a
+    /// model sent nothing.
+    pub sent: Result<Vec<Request>, String>,
 }
 
 impl Run {
@@ -215,6 +289,10 @@ impl Run {
             exit: read_lossy(&dir.join(ENDED))?
                 .map(|written| serde_json::from_str(&written).context("ended.json"))
                 .transpose()?,
+            sent: match read_lossy(&dir.join(NOT_KEPT))? {
+                Some(why) => Err(why),
+                None => Ok(Request::read_all(&dir.join(SENT))?),
+            },
         })
     }
 
@@ -224,15 +302,21 @@ impl Run {
     ///
     /// Returns an error naming the run that cannot be read.
     pub fn read_all(runs: &Path) -> Result<Vec<Self>> {
-        let mut dirs = fs::read_dir(runs)
-            .with_context(|| format!("listing {}", runs.display()))?
-            .map(|entry| Ok(entry?.path()))
-            .collect::<io::Result<Vec<_>>>()?;
-        dirs.sort();
-        dirs.iter()
+        in_order(runs)?
+            .iter()
             .map(|dir| Self::read(dir).with_context(|| format!("the run {}", dir.display())))
             .collect()
     }
+}
+
+/// What lies in a directory whose names are numbers of [`DIGITS`], in their order.
+fn in_order(directory: &Path) -> Result<Vec<PathBuf>> {
+    let mut paths = fs::read_dir(directory)
+        .with_context(|| format!("listing {}", directory.display()))?
+        .map(|entry| Ok(entry?.path()))
+        .collect::<io::Result<Vec<_>>>()?;
+    paths.sort();
+    Ok(paths)
 }
 
 /// Reads a file that may not be there. A report can hold any bytes, and the

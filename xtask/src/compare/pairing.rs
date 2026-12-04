@@ -14,13 +14,12 @@
 
 use std::fmt;
 
+use super::body::{self, Cleaner};
 use super::engine::Transition;
-use super::record::{Exit, Run};
+use super::record::{Exit, Request, Run};
 use super::taken_out::Circumstances;
-use super::words::Words;
 
 const DIRECTORY: &str = "--directory";
-const CHECK_ONLY: &str = "--validate-config";
 
 /// What the last line of standard error begins with when a run came to its end.
 const ENDED: &str = "final machine state: ";
@@ -68,17 +67,16 @@ struct Did {
     report: String,
     ending: Vec<String>,
     exit: Option<Exit>,
+    sent: Result<Vec<Request>, String>,
 }
 
 impl Comparable {
     /// Prepares a run for the comparison. Returns none for a start that is not
     /// compared: one that names no profile, as `--version`, which each engine
-    /// answers with its own name, and one of a word with a model, which the first
-    /// engine runs on both sides.
-    pub fn new(run: Run, words: &Words, here: &Circumstances) -> Option<Self> {
+    /// answers with its own name.
+    pub fn new(run: Run, words: &[String], here: &Circumstances) -> Option<Self> {
         let profile = run.started.profile()?;
-        let subject = match run.started.word(&words.all) {
-            Some(word) if words.with_model.contains(word) => return None,
+        let subject = match run.started.word(words) {
             Some(word) => Subject::Word(word.clone()),
             None => Subject::Profile(here.take_out(profile)),
         };
@@ -88,7 +86,7 @@ impl Comparable {
             .unwrap_or(&run.started.directory);
         Some(Self {
             subject,
-            only_checked: run.started.has(CHECK_ONLY),
+            only_checked: run.started.only_checks(),
             directory: here.take_out(directory),
             request: run
                 .started
@@ -100,6 +98,10 @@ impl Comparable {
                 report: here.take_out(&run.report),
                 ending: run.ending,
                 exit: run.exit,
+                sent: match run.sent {
+                    Ok(requests) => Ok(cleaned(requests, here)),
+                    Err(why) => Err(here.take_out(&why)),
+                },
             },
         })
     }
@@ -112,15 +114,33 @@ impl Comparable {
         self.subject == other.subject && self.only_checked == other.only_checked
     }
 
+    /// How many requests the run sent to its model, of those that are kept.
+    fn requests(&self) -> usize {
+        self.did.sent.as_ref().map_or(0, Vec::len)
+    }
+
     /// How much of a run is the same in another, the more telling parts first.
-    fn likeness(&self, other: &Self) -> [bool; 4] {
+    fn likeness(&self, other: &Self) -> [bool; 5] {
         [
             self.asked_the_same(other),
             self.did.transitions == other.did.transitions,
             self.did.report == other.did.report,
             self.did.exit == other.did.exit,
+            self.did.sent == other.did.sent,
         ]
     }
+}
+
+/// The requests of one run without what differs between two runs of one engine.
+fn cleaned(requests: Vec<Request>, here: &Circumstances) -> Vec<Request> {
+    let mut cleaner = Cleaner::new(here);
+    requests
+        .into_iter()
+        .map(|request| Request {
+            target: here.take_out(&request.target),
+            body: cleaner.clean(&request.body),
+        })
+        .collect()
 }
 
 /// One word, or one profile, of a test on both engines.
@@ -130,6 +150,9 @@ pub struct Compared {
     pub only_checked: bool,
     /// Whether one of the engines was not started for it.
     pub alone: bool,
+    /// How many requests to a model it sent on the engine that has it, the first
+    /// where both have.
+    pub requests: usize,
     /// The first difference, or none when the runs are the same.
     pub difference: Option<String>,
 }
@@ -150,6 +173,7 @@ pub fn compare(first: &[Comparable], second: &[Comparable], names: &[String; 2])
                 subject: one.subject.clone(),
                 only_checked: one.only_checked,
                 alone,
+                requests: one.requests(),
                 difference,
             })
         })
@@ -192,26 +216,32 @@ fn only_on(here: &str, not_here: &str, run: &Comparable) -> String {
     )
 }
 
+/// Says what differs, with the part of each text around the first character that
+/// does.
+fn say(what: &str, one: &str, other: &str, names: &[String; 2]) -> String {
+    let at = one
+        .chars()
+        .zip(other.chars())
+        .take_while(|(a, b)| a == b)
+        .count();
+    format!(
+        "{what}: {} on {}, {} on {}",
+        quoted(&excerpt(one, at)),
+        names[0],
+        quoted(&excerpt(other, at)),
+        names[1]
+    )
+}
+
 /// The first difference between two runs: what they were asked, then the
-/// transitions, the report, the last two lines of standard error, and the exit.
+/// transitions, the report, the last two lines of standard error, the exit, and
+/// what they sent to their model.
 ///
 /// A run that came to its end made a transition. Where neither engine's is kept,
-/// nothing was compared, and that is no proof that they are the same.
+/// nothing was compared, and that is no proof that they are the same. So it is with
+/// the requests to a model.
 fn difference(one: &Comparable, other: &Comparable, names: &[String; 2]) -> Option<String> {
-    let say = |what: &str, one: &str, other: &str| {
-        let at = one
-            .chars()
-            .zip(other.chars())
-            .take_while(|(a, b)| a == b)
-            .count();
-        Some(format!(
-            "{what}: {} on {}, {} on {}",
-            quoted(&excerpt(one, at)),
-            names[0],
-            quoted(&excerpt(other, at)),
-            names[1]
-        ))
-    };
+    let say = |what: &str, one: &str, other: &str| Some(say(what, one, other, names));
     if one.directory != other.directory {
         return say("the directory", &one.directory, &other.directory);
     }
@@ -273,8 +303,62 @@ fn difference(one: &Comparable, other: &Comparable, names: &[String; 2]) -> Opti
         return say("the exit", &shown(one.exit), &shown(other.exit));
     }
     let ended = one.ending.iter().any(|line| line.starts_with(ENDED));
-    (ended && one.transitions.is_none())
-        .then(|| "the transitions: none kept on either engine, of a run that ended".to_owned())
+    if ended && one.transitions.is_none() {
+        return Some("the transitions: none kept on either engine, of a run that ended".to_owned());
+    }
+    difference_in_sent(&one.sent, &other.sent, names)
+}
+
+/// The first request to a model that differs, and where in it, or else how many
+/// there are.
+fn difference_in_sent(
+    one: &Result<Vec<Request>, String>,
+    other: &Result<Vec<Request>, String>,
+    names: &[String; 2],
+) -> Option<String> {
+    let (requests, others) = match (one, other) {
+        (Ok(requests), Ok(others)) => (requests, others),
+        (Err(why), Err(_)) => {
+            return Some(format!(
+                "the requests to the model: kept on neither engine, as {why}"
+            ));
+        }
+        (one, other) => {
+            let kept = |sent: &Result<_, String>| match sent {
+                Ok(_) => "kept".to_owned(),
+                Err(why) => format!("not kept, as {why}"),
+            };
+            return Some(say(
+                "the requests to the model",
+                &kept(one),
+                &kept(other),
+                names,
+            ));
+        }
+    };
+    for (at, (request, other)) in requests.iter().zip(others).enumerate() {
+        let what = format!("request {}", at + 1);
+        if request.target != other.target {
+            return Some(say(&what, &request.target, &other.target, names));
+        }
+        if request.body != other.body {
+            let parting = body::part(&request.body, &other.body);
+            let what = match parting.place.as_str() {
+                "" => what,
+                place => format!("{what}: {place}"),
+            };
+            return Some(say(&what, &parting.one, &parting.other, names));
+        }
+    }
+    let count = |requests: &[Request]| format!("{} of them", requests.len());
+    (requests.len() != others.len()).then(|| {
+        say(
+            "the requests to the model",
+            &count(requests),
+            &count(others),
+            names,
+        )
+    })
 }
 
 fn shown(exit: Option<Exit>) -> String {

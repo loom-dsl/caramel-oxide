@@ -8,5 +8,7 @@ mod children;
 mod desk;
 mod ends;
 mod flags;
+#[path = "../../../caramel-oxide/tests/go_engine/mod.rs"]
+mod go_engine;
 mod selectors;
 mod words;

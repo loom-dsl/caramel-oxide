@@ -18,7 +18,8 @@ use tempfile::TempDir;
 
 use super::cases::{self, CREDENTIAL, Case, PATH_VALUES, cases, recorded};
 use super::documents::{ROOT, documents, operations};
-use super::operations::{AGENT_KERNEL, CARAMEL_OXIDE, is_there};
+use super::go_engine::go_engine;
+use super::operations::CARAMEL_OXIDE;
 use super::program::{self, serve};
 
 /// A profile with one REST step, whose server is this host.
@@ -271,8 +272,7 @@ fn a_child_sends_the_request_and_its_parent_has_the_answer() {
     let case = usual("create_issue");
     let request = json::parse(&case.request).expect("a request");
     let recorded = json::json(&recorded()[&case.name]);
-    let programs = [CARAMEL_OXIDE, AGENT_KERNEL];
-    for program in &programs[..if is_there() { 2 } else { 1 }] {
+    for program in iter::once(CARAMEL_OXIDE).chain(go_engine()) {
         let listener = listener();
         let port = listener.local_addr().expect("an address").port();
         let word = Word::new(&case, None, &listener);
@@ -285,6 +285,7 @@ fn a_child_sends_the_request_and_its_parent_has_the_answer() {
         let done = Command::new(program)
             .current_dir(word.directory.path())
             .args(["--profile", "parent/profile.yaml", "--request", "request"])
+            .args(["--child-agent-binary", program])
             .arg("--core-root")
             .arg(format!("{ROOT}/.sdlc-manager/agent-core"))
             .env("GH_TOKEN", CREDENTIAL)

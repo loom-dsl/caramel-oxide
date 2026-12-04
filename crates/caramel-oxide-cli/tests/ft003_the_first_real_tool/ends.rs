@@ -6,13 +6,14 @@
 
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
+use std::iter;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
 use super::desk::{Desk, Run, ending, run, text};
-use super::words::{AGENT_KERNEL, is_there};
+use super::go_engine::go_engine;
 
 /// Bounds every wait that no test is about.
 pub const HANG_GUARD: Duration = Duration::from_secs(300);
@@ -57,8 +58,7 @@ fn a_default_row_that_parses_ends_a_step_the_same_on_both_programs() {
     let parsed = declared.replace("{default: Broke}", "{default: Broke, parse: json}");
     assert_ne!(parsed, declared);
     desk.write(DECLARATIONS, &parsed);
-    let programs = [env!("CARGO_BIN_EXE_caramel-oxide"), AGENT_KERNEL];
-    for program in &programs[..if is_there() { 2 } else { 1 }] {
+    for program in iter::once(env!("CARGO_BIN_EXE_caramel-oxide")).chain(go_engine()) {
         for (first, report) in [
             ("echo '{\"first\": \"a\"}'; exit 3", "{\"first\": \"a\"}\n"),
             ("echo '{}'; kill -9 $$", "{}\n"),

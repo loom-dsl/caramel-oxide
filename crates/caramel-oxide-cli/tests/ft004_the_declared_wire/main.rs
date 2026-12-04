@@ -12,6 +12,8 @@
 mod cases;
 #[path = "../../../caramel-oxide/tests/rest_client/documents.rs"]
 mod documents;
+#[path = "../../../caramel-oxide/tests/go_engine/mod.rs"]
+mod go_engine;
 mod operations;
 #[path = "../../../caramel-oxide/tests/rest_client/program.rs"]
 mod program;

@@ -5,12 +5,12 @@
 //! program before a step runs (R-MACH-009, srd023-the-run R2.5).
 //!
 //! Each of the statement's four faults is put into the word of these tests, and
-//! `agent-kernel` refuses the same word when there is one on the PATH.
+//! the Go engine refuses the same word when there is one on the PATH.
 
 use std::process::Command;
 
 use super::desk::{Desk, MADE, Run, run};
-use super::words::{AGENT_KERNEL, is_there};
+use super::go_engine::go_engine;
 
 const DECLARATIONS: &str = "word/declarations.yaml";
 
@@ -92,17 +92,16 @@ fn a_selector_that_nothing_publishes_ends_the_program_before_a_step() {
 
 #[test]
 fn agent_kernel_refuses_the_same_selectors() {
-    if !is_there() {
-        eprintln!("skipped: no {AGENT_KERNEL} on the PATH to refuse the selectors");
+    let Some(go_engine) = go_engine() else {
         return;
-    }
+    };
     for (entry, _) in FAULTS {
         let desk = desk(entry);
-        let refused = run_on(AGENT_KERNEL, &desk);
+        let refused = run_on(go_engine, &desk);
         assert_eq!(refused.code, Some(1), "{entry}: {}", refused.stderr);
         assert!(refused.stderr.contains("$from("), "{}", refused.stderr);
         assert!(!desk.has_made(), "{entry}: the first script ran");
     }
     let some = desk(OPTIONAL);
-    run_on(AGENT_KERNEL, &some).ended(0, "succeeded", "Done");
+    run_on(go_engine, &some).ended(0, "succeeded", "Done");
 }

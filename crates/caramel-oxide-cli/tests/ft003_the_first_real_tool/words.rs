@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The three words that need nothing but exec, on `agent-kernel` and on
+//! The three words that need nothing but exec, on the Go engine and on
 //! `caramel-oxide`: backlog-guide, reports-init, and reports-validate
 //! (st023-the-first-words-run AC1).
 //!
 //! They are those of the release vendored under .sdlc-manager, and the engine is
-//! the `agent-kernel` on the PATH. Without one the test says so and compares
+//! the one that [`go_engine`] finds. Without one the test says so and compares
 //! nothing.
 
 use std::collections::BTreeMap;
@@ -17,11 +17,10 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::desk::{Desk, run};
+use super::go_engine::go_engine;
 
 /// The vendored release.
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.sdlc-manager");
-
-pub const AGENT_KERNEL: &str = "agent-kernel";
 
 /// A report that breaks nothing under the one name, and is refused under the
 /// other.
@@ -166,15 +165,13 @@ fn asks_a_model(directory: &Path) -> bool {
 
 #[test]
 fn the_three_words_are_the_same_on_both_programs() {
-    if !is_there() {
-        eprintln!("skipped: no {AGENT_KERNEL} on the PATH to compare caramel-oxide with");
+    let Some(go_engine) = go_engine() else {
         return;
-    }
+    };
     for case in CASES {
         let what = format!("{} with {}", case.word, case.request);
         let [theirs, ours] = on_one_day(|| {
-            [AGENT_KERNEL, env!("CARGO_BIN_EXE_caramel-oxide")]
-                .map(|program| run_word(program, &case))
+            [go_engine, env!("CARGO_BIN_EXE_caramel-oxide")].map(|program| run_word(program, &case))
         });
         assert_eq!(ours, theirs, "{what}");
         assert_eq!(ours.code, Some(case.code), "{what}: {ours:?}");
@@ -208,12 +205,6 @@ fn on_one_day<T>(both: impl Fn() -> T) -> T {
             return outcomes;
         }
     }
-}
-
-/// Whether there is an agent-kernel that is not caramel-oxide under its name.
-pub fn is_there() -> bool {
-    let asked = Command::new(AGENT_KERNEL).arg("--version").output();
-    asked.is_ok_and(|output| output.stdout.starts_with(AGENT_KERNEL.as_bytes()))
 }
 
 /// Runs a word in a directory of its own.

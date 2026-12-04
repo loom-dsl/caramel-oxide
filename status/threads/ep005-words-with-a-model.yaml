@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep005-words-with-a-model
+phase: plan
+next: Write the five stories of R5.1, the specification and the sdlc-manager tests first, and start both
+waiting:
+  - text: Start the chat that builds ep005-words-with-a-model?
+    date: "2026-12-03"
+history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#251
+    text: ep005 plans the nine sdlc-manager words with a model, in this sprint and before the roll

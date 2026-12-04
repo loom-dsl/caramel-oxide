@@ -1,0 +1,154 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep003-runs-sdlc-manager-words
+phase: test
+next: The owner reviews srd023-the-run and srd024-the-tool-kinds (AC2); the words with a model wait for the choice after the canary (AC5)
+waiting:
+  - text: Is the standing merge approval enough as your review of srd023-the-run and srd024-the-tool-kinds, or do you want to read them?
+    date: "2026-12-03"
+history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#247
+    text: ep003 says that the canary came first, and st028 names the issues that did its work
+  - date: "2026-12-03"
+    source: release
+    ref: mesh-intelligence/sdlc-manager@sdlc-manager/v0.20261203.4
+    text: 'sdlc-manager/v0.20261203.4 released with #446'
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#446
+    text: A test shows each model-free word refusing, with no credential and no network
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#215
+    text: Every model-free word of a release does the same on both engines
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#206
+    text: The machines of pop and merge run from scripted results
+  - date: "2026-12-03"
+    source: release
+    ref: mesh-intelligence/sdlc-manager@sdlc-manager/v0.20261203.3
+    text: 'sdlc-manager/v0.20261203.3 released with #422, #429, #420, #421, #433, #435, #437, #441'
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#220
+    text: The default row of an exec tool's outcomes may parse its output (R-TOOL-009)
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#221
+    text: The checker finds a cycle of an exhausted budget through a join (R-MACH-013)
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#216
+    text: The checker refuses a selector that no step can fill (R-MACH-009)
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#204
+    text: The REST client sends what agent-kernel sends and reads each answer
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#433
+    text: The issue words run in tests with no credential and no network
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#435
+    text: The planning words and peer-read run in tests with no credential and no network
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#437
+    text: onboard, setup and reconcile run in tests with no credential and no network
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#441
+    text: The backlog words run in tests that need no checkout of the engine
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#420
+    text: Each machine template carries a name, as R-MACH-001 asks
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#421
+    text: release and release-gate declare GateFailed once
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#203
+    text: A child run starts another word, and the predicates are proven on both engines
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#217
+    text: The comparison runs the words with a model on the first engine
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#200
+    text: caramel-oxide runs a word of exec tools from agent-kernel's command line
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#199
+    text: The engine runs a checked machine as an effect exchange and records each transition
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#429
+    text: reports-init and status-issues run in a test with no credential and no network
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#202
+    text: cargo xtask compare runs sdlc-manager's suite on both engines and compares each run
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#422
+    text: plan-write.yaml imports the unit whose type it names
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#211
+    text: Every model-free word starts in a test that runs offline (st028)
+  - date: "2026-12-03"
+    source: release
+    ref: mesh-intelligence/air-apparent@v0.20261203.0
+    text: 'v0.20261203.0 released with #1041'
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#198
+    text: The core reads values, selectors, and a step's input, and decides predicates and composed texts
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#194
+    text: caramel check accepts every word of the vendored sdlc-manager release
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#193
+    text: srd023 and srd024 specify the run of a word and its kinds of tool
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/air-apparent#1041
+    text: A command reads a corpus document and gives the critic's report, outside agent-kernel
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#192
+    text: AGENTS.md lets a session of ep003 read sdlc-manager and run agent-kernel
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#190
+    text: ep003 and its stories st020 to st027 are agreed
+  - date: "2026-12-03"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#186
+    text: 'ARCHITECTURE decision 13 changed, One binary, two roles: The architecture and srd019 to srd022 are amended from the trial''s report'
+  - date: "2026-12-03"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#162
+    text: 'ARCHITECTURE decision 13 taken: One binary, two roles'
+  - date: "2026-11-27"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#131
+    text: 'ARCHITECTURE decision 3 changed, The Checked type gate: ARCHITECTURE says check returns Checked<DocumentSet>, and the engine''s Checked<Machine> is projected from it'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 1 taken: A sans-io core'
+  - date: "2026-11-25"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#67
+    text: 'ARCHITECTURE decision 3 taken: The Checked type gate'

@@ -145,7 +145,7 @@ The report shows no model-free word that differs and none that was not run (st02
 <!-- req: R5.3 -->
 ### R5.3
 
-sdlc-manager's suite starts every model-free word of a release in a test that runs offline: with no credential, no network but the suite's stand-in, and no source of the Go engine (st028-every-word-starts-offline).
+sdlc-manager's suite starts every model-free word of a release in a test that runs offline: with no credential, no network but the suite's stand-in, and no source of the Go engine (st028-every-word-starts-offline). The tests are sdlc-manager's, and that story names its issues.
 
 <!-- req: R6 -->
 ## R6 - The plan
@@ -163,7 +163,7 @@ The first risk is R1, because it needs a release of air-apparent and then one of
 <!-- req: R6.3 -->
 ### R6.3
 
-The next sprint takes the nine words with a model, with the model's replies replayed, due 2026-12-15 (in004 R3.2). They need `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done`, and the file tools `read`, `write`, `edit`, `find`, and `list_files`. tpm as the canary and the roll follow (in004 R3.3, R3.4). Their stories are drafted at that Sprint Planning.
+The nine words with a model come after this epic, with the model's replies replayed, due 2026-12-15 (in004 R3.2). They need `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done`, and the file tools `read`, `write`, `edit`, `find`, and `list_files`. This epic first put tpm as the canary after them. On 2026-12-03 the owner chose the canary first, since daily work in tpm starts almost no word with a model, and ep004-tpm-runs-on-caramel-oxide plans it. Its record ends with the owner's choice between the words with a model and the roll (ep004 R4.2, in004 R3.4). The stories of the words with a model are drafted at the Sprint Planning after that choice.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -272,7 +272,7 @@ local
 <!-- ac: AC5 -->
 ### AC5
 
-The stories of the words with a model are drafted at the next Sprint Planning.
+The stories of the words with a model are drafted at the Sprint Planning after the owner's choice of ep004-tpm-runs-on-caramel-oxide R4.2.
 
 <!-- field: traces -->
 #### Traces

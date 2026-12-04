@@ -3,7 +3,7 @@
 
 document: ep003-runs-sdlc-manager-words
 phase: test
-next: Draft the stories of the nine words with a model at the Sprint Planning after the owner's choice at the end of the canary (AC5, ep004 R4.2)
+next: 'Nothing is left to build: the words with a model went to ep005-words-with-a-model, and the roll to ep006-every-repository-on-caramel-oxide. Mark it done when the owner says so'
 history:
   - date: "2026-12-04"
     source: issue

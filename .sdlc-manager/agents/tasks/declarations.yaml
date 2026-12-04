@@ -169,7 +169,8 @@ tools:
     config:
       profile: ../backlog-components/profile.yaml
       seed:
-        parameters: {}
+        parameters:
+          dir: $from(call).parameters.dir
   - name: issue_list
     type: builtin
     init: self_invoke

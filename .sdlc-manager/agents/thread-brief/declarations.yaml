@@ -96,6 +96,7 @@ tools:
           | ([$groups[].items[]] | length) as $n
           | "\($d.document): \($t.title | one)",
             "\($d.kind) in \($d.repository), " + (if ($t.status // "") == "agreed" then "agreed" elif ($t.status // "") == "retired" then "retired" else "not agreed yet" end) + (if $c.parent then ", under \($c.parent | tostring | sub("[?#].*$"; "") | sub("^.*/"; "") | sub("[.](md|yaml)$"; ""))" else "" end),
+            ($r.mark // empty | (.state | sub("_"; " ")) + " since \(.date): \(.reason | one)", (.waits_for // empty | "waits for: \(one)")),
             (if $held == null then "No record yet: no pass has ended on this thread, so its phase, its next step, and what waits are not known."
              elif $r.phase then "phase: \($r.phase)" else "No pass has ended on this thread, so its record holds its history alone." end),
             (if $d.ref == "" and $d.default != "" then "The document is read from " + (if $d.branch == "" then "this checkout" else "branch \($d.branch)" end) + ", and not merged yet." else empty end),

@@ -61,6 +61,11 @@ types:
   - name: BacklogComponentsInput
     schema:
       type: object
+      required: [dir]
+      properties:
+        dir:
+          description: 'The repository''s checkout; empty is the run''s directory.'
+          type: string
   - name: IssueListInput
     schema:
       type: object

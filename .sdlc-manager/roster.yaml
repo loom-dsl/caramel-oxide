@@ -49,9 +49,9 @@ groups:
     intro: Use these to read or check the backlog; to write a document, use the draft skill, and design for the architecture.
     profiles: [backlog-list, backlog-check, backlog-template, backlog-components, backlog-guide, backlog-record, backlog-author, backlog-reviewer, epic-issues, architecture-status]
   - name: thread
-    description: Print where a theme, initiative, or epic stands, or save it. Use to pick one up, such as in024, or when a person is done for today.
-    intro: Use thread-brief to pick a thread up, and pass-end to save where it was left, with the next step and the waiting decisions taken from the conversation. pass-end is one step from any checkout of the repository. It pushes the record, and nothing else, to the default branch, so it takes no issue and no merge, and the plate and the next brief show it at once. Say that it is saved only when the run ends in Done, and give the person its reason when it does not. A document's own changes still take an issue. Use thread-record to refresh the history alone.
-    profiles: [thread-brief, pass-end, thread-record]
+    description: Print where a theme, initiative, or epic stands, save it, or mark it done or on hold. Use to pick one up, such as in024, or to stop.
+    intro: Use thread-brief to pick a thread up, and pass-end to save where it was left, with the next step and the waiting decisions taken from the conversation. pass-end is one step from any checkout of the repository. It pushes the record, and nothing else, to the default branch, so it takes no issue and no merge, and the plate and the next brief show it at once. Say that it is saved only when the run ends in Done, and give the person its reason when it does not. A document's own changes still take an issue. Use thread-mark when the owner says that a theme, an initiative, or an epic is done or on hold, with the reason in the owner's words. Use thread-record to refresh the history alone.
+    profiles: [thread-brief, pass-end, thread-mark, thread-record]
   - name: ideas
     description: Add, end, or list the ideas for later of a theme, initiative, or epic.
     intro: Use these to add an idea, to end one, promoted to a requirement or dropped with a reason, and to read a document's plan and ideas; a requirement and the plan are the document's own text, which is written with the person on the issue's branch.

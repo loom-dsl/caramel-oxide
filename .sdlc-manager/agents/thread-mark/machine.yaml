@@ -1,0 +1,152 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: thread-mark
+purpose: |-
+  Mark a theme, an initiative, or an epic done or on hold, or take its mark off
+  (srd049 R10). Use when the owner says that one is finished, waits, or is taken
+  up again. state is done, on_hold, or none, which takes the mark off. reason is
+  why, in one line, and one on hold also says what it waits for, as waits_for.
+
+  The document is its id, or its number, such as ep005. The mark is dated today,
+  or with the day its reason begins with, as in "2026-11-28 The papers are
+  another group's". A new mark replaces the one before it. A document that was
+  dropped or replaced is retired by a change of its status, and not marked.
+
+  Done is refused while an issue under the document, or one its requirements
+  name, is open, and the reason names them. Close or move them first.
+
+  The run saves the record as pass-end does: one commit of that file alone on
+  origin's default branch, pushed, with no issue and no merge, from any checkout
+  of the repository that holds the document. Tell the person it is marked only
+  when the run ends in Done. A marked document is in no other list of the plate,
+  and what is below it is in none either, unless it is in the sprint or taken.
+configuration:
+  machine: plugin/agents/thread-mark/machine.yaml
+  tools: plugin/agents/thread-mark/tools.yaml
+invariants:
+- Every step is a word; no model acts anywhere in this machine
+- A refusal ends the run in Refused, with the word's reason, and nothing is saved
+- A document with an open issue under it is not marked done
+- The record is saved once, its history and its mark together, in a commit that changes no other file
+- The mark is worked out over the record origin holds, so a pass that landed first stays
+lifecycle: |-
+  1. Idle → Request (Seed): mark_request reads the request
+  2. Request → Document (RequestRead): thread_document finds the document
+  3. Document → Control (DocumentFound): read_control finds the program's system checkout
+  4. Control → System (ControlRead): thread_system names it, or this checkout where there is none
+  5. System → Registry (SystemNamed): registry_read_system reads the program's repositories
+  6. Registry → Mark (RegistryRead): thread_mark works out the mark, and reads the open issues for done
+  7. Mark → History (MarkRead): thread_history reads what was done and decided
+  8. History → Save (HistoryRead): thread_record_save pushes the record to origin's default branch
+  9. Save → Report (RecordSaved): mark_report says how the thread is marked
+  9a. Save → Request (RecordMoved): another push changed the record first, so the run starts over on it
+  10. Report → Done (Reported)
+external_labels:
+- seed
+initial_state: Idle
+budget:
+  command_timeout: 30m
+  max_iterations: 100
+states:
+- name: Idle
+  meaning: Initial state before the first word.
+- name: Request
+  meaning: mark_request reads the document, the mark, and its reason.
+- name: Document
+  meaning: thread_document finds the document in the checkout.
+- name: Control
+  meaning: read_control finds the checkout of the program's system repository.
+- name: System
+  meaning: thread_system names that checkout for the registry.
+- name: Registry
+  meaning: registry_read_system reads the program's repositories and where each is checked out.
+- name: Mark
+  meaning: thread_mark works out the mark, and for done reads the issues that are open.
+- name: History
+  meaning: thread_history reads the history from the repositories and the closed issues.
+- name: Save
+  meaning: thread_record_save puts the mark, the threads, and the history in the record, and pushes it.
+- name: Report
+  meaning: mark_report writes how the thread is marked.
+- name: Done
+  run_status: succeeded
+  meaning: |
+    Terminal. Origin's record holds the mark, or none, and the run's output says so.
+- name: Refused
+  run_status: failed
+  meaning: |
+    Terminal. Nothing was saved, and the reason is the run's last output.
+- name: Failed
+  run_status: failed
+  meaning: Terminal. A tool could not run.
+terminal_states:
+- Done
+- Refused
+- Failed
+signals:
+- name: Seed
+  trigger: Loop initialization.
+- name: RequestRead
+  trigger: The request is read.
+- name: RequestRefused
+  trigger: The request names no document, a state that is none, no reason, or no wait.
+- name: DocumentFound
+  trigger: The document is found.
+- name: DocumentRefused
+  trigger: The document is none here, or origin cannot be read.
+- name: ControlRead
+  trigger: The control files are read, or none is found and this repository stands alone.
+- name: ControlRefused
+  trigger: 'The control checkout is missing, ambiguous, or still in Markdown.'
+- name: SystemNamed
+  trigger: The system checkout is named.
+- name: RegistryRead
+  trigger: The registry is read, or refused and this repository stands alone.
+- name: MarkRead
+  trigger: The mark is worked out.
+- name: MarkRefused
+  trigger: An issue under the document is open, or the open issues or the record do not read.
+- name: HistoryRead
+  trigger: The history is read.
+- name: HistoryRefused
+  trigger: The document or its record does not read.
+- name: RecordSaved
+  trigger: Origin's record holds the mark and the history.
+- name: RecordMoved
+  trigger: Another push changed the record after this run read it.
+- name: RecordRefused
+  trigger: The record would not pass its schema, or origin did not take it.
+- name: Reported
+  trigger: The report is written.
+- name: CommandError
+  trigger: Infrastructure-level error (not a refusal).
+transitions:
+- {state: Idle, signal: Seed, next: Request, action: mark_request, label: request}
+- {state: Request, signal: RequestRead, next: Document, action: thread_document, label: document}
+- {state: Request, signal: RequestRefused, next: Refused}
+- {state: Document, signal: DocumentFound, next: Control, action: read_control, label: control}
+- {state: Document, signal: DocumentRefused, next: Refused}
+- {state: Control, signal: ControlRead, next: System, action: thread_system, label: system}
+- {state: Control, signal: ControlRefused, next: Refused}
+- {state: System, signal: SystemNamed, next: Registry, action: registry_read_system, label: registry}
+- {state: Registry, signal: RegistryRead, next: Mark, action: thread_mark, label: request}
+- {state: Mark, signal: MarkRead, next: History, action: thread_history, label: history}
+- {state: Mark, signal: MarkRefused, next: Refused}
+- {state: History, signal: HistoryRead, next: Save, action: thread_record_save, label: record}
+- {state: History, signal: HistoryRefused, next: Refused}
+- {state: Save, signal: RecordSaved, next: Report, action: mark_report, summary: true}
+- {state: Save, signal: RecordMoved, next: Request, action: mark_request, label: request}
+- {state: Save, signal: RecordRefused, next: Refused}
+- {state: Report, signal: Reported, next: Done}
+- {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Document, signal: CommandError, next: Failed}
+- {state: Control, signal: CommandError, next: Failed}
+- {state: System, signal: CommandError, next: Failed}
+- {state: Registry, signal: CommandError, next: Failed}
+- {state: Mark, signal: CommandError, next: Failed}
+- {state: History, signal: CommandError, next: Failed}
+- {state: Save, signal: CommandError, next: Failed}
+- {state: Report, signal: CommandError, next: Failed}

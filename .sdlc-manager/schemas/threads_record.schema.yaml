@@ -5,8 +5,9 @@
 # work on a theme, an initiative, or an epic stands, one YAML file per document
 # at status/threads/<id>.yaml in the repository that holds the document. The
 # thread-record profile writes it and generates threads and history; the other
-# fields are the thread's, and a new record has none of them. A record's keys
-# follow the order of properties here.
+# fields are the thread's, and a new record has none of them. The thread-mark
+# profile writes mark, and pass-end the rest. A record's keys follow the order of
+# properties here.
 $schema: https://json-schema.org/draft/2020-12/schema
 title: Thread record
 description: The phase, the active slice, the next step, and the decisions waiting of a theme, an initiative, or an epic, with the threads under it and its history.
@@ -20,6 +21,28 @@ properties:
   session:
     description: A pointer to the conversation that works the thread. No word reads it (eng07-threads).
     $ref: common.schema.yaml#/$defs/name
+  mark:
+    description: >-
+      That the thread is done, or on hold (st021). Absent while it is neither.
+      A document that was dropped or replaced is retired, and not marked.
+    type: object
+    required: [state, date, reason]
+    properties:
+      state:
+        enum: [done, on_hold]
+      date:
+        description: The day it was done, or put on hold.
+        $ref: common.schema.yaml#/$defs/date
+      reason:
+        description: Why, in one line.
+        $ref: common.schema.yaml#/$defs/name
+      waits_for:
+        description: What a thread on hold waits for, in one line.
+        $ref: common.schema.yaml#/$defs/name
+    additionalProperties: false
+    if: {properties: {state: {const: on_hold}}}
+    then: {required: [waits_for]}
+    else: {properties: {waits_for: false}}
   phase:
     description: The phase the thread is in. Absent until a pass sets it.
     enum: [plan, design, trial, build, test]

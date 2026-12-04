@@ -12,14 +12,16 @@ types:
         format: {description: 'text, the default, or json.'}
         today: {description: 'The day the plate is made for, YYYY-MM-DD; today when absent.'}
         others: {description: '"false" leaves the other programs out.'}
+        view: {description: 'open, the default, what is outstanding, or sprints, each theme and initiative by sprint.'}
   - name: Request
     schema:
       type: object
-      required: [format, today, others]
+      required: [format, today, others, view]
       properties:
         format: {description: 'text, the list a person reads, or json, the facts behind it.', type: string}
         today: {description: 'The day the plate is made for, YYYY-MM-DD; empty is today.', type: string}
         others: {description: '"false" leaves the other programs out, as a run for one of them does.', type: string}
+        view: {description: 'open, what is outstanding, or sprints, each theme and initiative by sprint.', type: string}
   - name: ReadInput
     schema:
       type: object
@@ -30,7 +32,7 @@ types:
     schema:
       description: One program's plate.
       type: object
-      required: [system, today, sprint, decisions, threads, waiting, queued, idle, finished, debt, notes]
+      required: [system, today, sprint, decisions, threads, done, on_hold, last_end, waiting, queued, idle, finished, documents, blind, debt, notes]
       properties:
         system: {description: 'The system repository, owner/name.', type: string}
         today: {type: string}
@@ -40,6 +42,12 @@ types:
           description: 'Each thread with work under way: its id, kind, title, repository, parent, whether it is agreed, in the sprint, and has a record, its phase, its slice, its next step, and the decisions that wait.'
           type: array
           items: {type: object}
+        done: {description: 'The documents marked done since the last sprint ended, each with its mark: its day and its reason.', type: array, items: {type: object}}
+        on_hold: {description: 'The documents marked on hold, each with its mark: its day, its reason, and what it waits for.', type: array, items: {type: object}}
+        last_end: {description: 'The last day of the last sprint released, empty when there is none.', type: string}
+        documents: {description: 'Every theme, initiative, and epic that is not retired, each with its mark and the open issues under it.', type: array, items: {type: object}}
+        axis: {description: 'For the view sprints, the sprints, past, running, and next, and each theme with its initiatives, what each did, holds, and has in them; null for another view.'}
+        blind: {description: The repositories whose open issues are not read., type: array, items: {type: string}}
         waiting: {description: The documents not yet agreed and not under way., type: array, items: {type: object}}
         queued: {description: 'The documents whose issues are filed and none is begun: none is closed, taken, or in the sprint.', type: array, items: {type: object}}
         idle: {description: The agreed documents no issue names., type: array, items: {type: object}}

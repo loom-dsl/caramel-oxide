@@ -23,7 +23,7 @@ types:
         control: {type: string, description: "The checkout of the program's system repository; empty finds it as read_control does."}
         ref: {type: string, description: Always empty; the control files are read as the checkout holds them.}
         system: {type: string, description: Always empty; read_control names the system repository.}
-        set: {type: object, description: 'The fields of the record a pass sets, phase, active, next, and waiting, null for one it takes out; absent where no pass ended.'}
+        set: {type: object, description: 'The fields of the record a pass sets, phase, active, next, and waiting, or the one a mark does, null for one it takes out; absent where neither is set.'}
   - name: ControlInput
     schema:
       type: object
@@ -151,6 +151,50 @@ types:
         in: {type: string, description: The phase the pass was in.}
         ended: {type: string, description: 'What became of it: done, failed, or empty while it goes on.'}
         decided: {type: array, items: {type: string}, description: The decisions taken out.}
+        mark: {description: 'The mark the record holds, which a pass leaves; null when none.'}
+  - name: MarkInput
+    schema:
+      type: object
+      properties:
+        document: {description: 'The theme, initiative, or epic, by its id, its number such as ep005, or its path.'}
+        state: {description: '"done", "on_hold", or "none", which takes the mark off.'}
+        reason: {description: 'Why, in one line, dated today or with the day it begins with.'}
+        waits_for: {description: 'What a thread on hold waits for, in one line.'}
+        control: {description: "The checkout of the program's system repository; found as every word finds it when absent."}
+  - name: MarkRequest
+    schema:
+      description: The request, every field a string, empty when it names none.
+      type: object
+      required: [document, state, reason, waits_for, save, control, ref, system]
+      properties:
+        document: {type: string}
+        state: {type: string, enum: [done, on_hold, none]}
+        reason: {type: string}
+        waits_for: {type: string}
+        save: {type: boolean}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+  - name: MarkWordInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'The request, or what the mark sets, as JSON.', type: string}
+        document: {description: "thread_document's output, as JSON.", type: string}
+        registry: {description: "registry_read_system's output, as JSON.", type: string}
+        record: {description: "thread_record_save's output, as JSON.", type: string}
+  - name: ThreadMark
+    schema:
+      description: A request of the record's words, with the mark it sets.
+      type: object
+      required: [document, control, ref, system, set, was]
+      properties:
+        document: {type: string, description: The document's id.}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+        set: {type: object, description: 'The record''s mark, null where it is taken off.'}
+        was: {description: 'The mark the record held, null when none.'}
   - name: BriefRequest
     schema:
       description: The document.

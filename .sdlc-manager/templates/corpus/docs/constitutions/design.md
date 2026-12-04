@@ -61,7 +61,7 @@ A reference to a requirement, interface, or SRD in another repository is a URL p
 <!-- article: D10 -->
 ### D10 - Code does the workflow; the model does language
 
-Every step a program can do is a word: fetching facts, deriving state, filing and linking issues, validating files, computing aggregates, tagging, and posting events. A skill is a thin script, at most 50 lines, that runs words with --json and relays the person's choices among the options the words compute. The model does three kinds of work only: turning loose conversation into a structured file, combining several files into one summary, and iterating on that content with the person. A specification that gives the model any other step is refused, and the step moves into a word. This extends D5: facts are fetched by code, judgment is asked, and language is the only thing the model writes.
+Every step a program can do is a word: fetching facts, deriving state, filing and linking issues, validating files, computing aggregates, tagging, and posting events. A skill is a thin script, at most 50 lines, that runs words with --json and relays the person's choices among the options the words compute. The model does four kinds of work only: turning loose conversation into a structured file, combining several files into one summary, iterating on that content with the person, and writing the change an admitted issue specifies, in that issue's worktree and behind its gates (ARCHITECTURE decision 19). A specification that gives the model any other step is refused, and the step moves into a word. This extends D5: facts are fetched by code, judgment is asked, and language is the only thing the model writes.
 
 <!-- article: D11 -->
 ### D11 - Configuration is Markdown with tags

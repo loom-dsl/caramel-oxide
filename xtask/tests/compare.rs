@@ -388,10 +388,14 @@ fn compare_lets_the_engine_see_that_no_model_is_there() {
     /// curl's status for a connection that was refused.
     const REFUSED: i32 = 7;
     let station = Station::new("refuses", ASKS);
-    let gone = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .and_then(|listener| listener.local_addr())
-        .expect("a port that was free");
-    let design = Design::new(&station.root.join("tmp"), &gone.to_string());
+    // The port of a client's end is taken and refuses a connection. One that was only
+    // given back could be another test's by now, and macOS does not answer at one
+    // that is bound and does not listen.
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port");
+    let held = TcpStream::connect(listener.local_addr().expect("its address"));
+    let held = held.expect("a connection");
+    let address = held.local_addr().expect("its address").to_string();
+    let design = Design::new(&station.root.join("tmp"), &address);
     let before = design.state();
     let output = design.run(&station, "{}\n");
     assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");

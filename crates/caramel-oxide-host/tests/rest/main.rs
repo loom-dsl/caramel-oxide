@@ -25,7 +25,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::{join, task, time};
 
-use server::{Reply, Server, is_untouched, listener};
+use server::{Reply, Server, is_untouched, listener, nobody};
 
 /// Bounds every wait that no test about the time is about.
 const HANG_GUARD: Duration = Duration::from_secs(300);
@@ -599,8 +599,9 @@ async fn an_answer_longer_than_its_limit_is_not_taken() {
 
 #[tokio::test]
 async fn without_an_answer_the_step_has_none() {
-    let nobody = format!("http://{}/x", listener().local_addr().expect("one"));
-    let reason = no_answer(perform(&host(), &get(nobody)).await);
+    let nobody = nobody();
+    let refuses = get(format!("http://{}/x", nobody.address));
+    let reason = no_answer(perform(&host(), &refuses).await);
     assert!(reason.contains("refused"), "{reason}");
     for bytes in [
         &b""[..],

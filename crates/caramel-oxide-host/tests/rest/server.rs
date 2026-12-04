@@ -100,6 +100,25 @@ pub fn listener() -> TcpListener {
     TcpListener::bind(("127.0.0.1", 0)).expect("a free port")
 }
 
+/// An address that refuses each connection, for as long as this is kept.
+///
+/// It is that of a client's end of a connection. One that was only given back could
+/// be the server of a test beside this one by now.
+pub struct Nobody {
+    pub address: SocketAddr,
+    _held: (TcpListener, TcpStream),
+}
+
+pub fn nobody() -> Nobody {
+    let listener = listener();
+    let held = TcpStream::connect(listener.local_addr().expect("an address"));
+    let held = held.expect("a connection");
+    Nobody {
+        address: held.local_addr().expect("an address"),
+        _held: (listener, held),
+    }
+}
+
 /// Says whether nobody has connected to a server that takes no connection.
 pub fn is_untouched(listener: &TcpListener) -> bool {
     listener

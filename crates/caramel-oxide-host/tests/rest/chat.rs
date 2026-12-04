@@ -9,7 +9,7 @@ use caramel_oxide_host::CancellationToken;
 use caramel_oxide_host::exec::Interrupted;
 use caramel_oxide_host::rest::RestHost;
 
-use super::server::{Reply, Server, is_untouched, listener};
+use super::server::{Reply, Server, is_untouched, listener, nobody};
 use super::{
     HALF, HANG_GUARD, LIMIT, MAX_BODY, NOWHERE, OK, answer, ends, gzip, half, holds, host,
     host_behind, late, lines, redirect,
@@ -113,9 +113,8 @@ async fn an_answer_that_cannot_be_read_whole_does_not_count() {
 
 #[tokio::test]
 async fn without_an_answer_the_reason_and_the_url_are_the_hosts() {
-    // Nobody listens there any more.
-    let address = listener().local_addr().expect("an address");
-    let closed = format!("http://{address}/x");
+    let nobody = nobody();
+    let closed = format!("http://{}/x", nobody.address);
     let (url, reason) = none(end(closed.clone()).await);
     assert_eq!(url, closed);
     // The URL is told once.
@@ -166,7 +165,8 @@ async fn the_tenth_redirect_is_not_followed() {
 
 #[tokio::test]
 async fn a_failure_after_a_redirect_names_where_it_led() {
-    let address = listener().local_addr().expect("an address");
+    let nobody = nobody();
+    let address = nobody.address;
     let server = Server::start([redirect(307, &format!("http://me:secret@{address}/y"))]);
     let (url, _) = none(end(server.url("/x")).await);
     // A server names no credential, so the one of its Location is left out.
@@ -188,7 +188,8 @@ async fn a_password_in_the_url_is_sent_to_its_host_and_not_shown() {
     let sent = other.requests().concat();
     assert!(!sent.contains("authorization"), "{sent}");
 
-    let address = listener().local_addr().expect("an address");
+    let nobody = nobody();
+    let address = nobody.address;
     let (url, reason) = none(end(named(format!("http://{address}/x"))).await);
     assert_eq!(url, format!("http://me:***@{address}/x"));
     assert!(!reason.contains("secret"), "{reason}");

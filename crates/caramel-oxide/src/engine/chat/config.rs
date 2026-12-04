@@ -83,7 +83,12 @@ impl Config {
         if profile != QWEN {
             return Err(ChatConfigError::ResponseProfile(profile));
         }
-        let prompt = given(config, "system_prompt").and_then(Value::as_str);
+        let prompt = match given(config, "system_prompt") {
+            None => "",
+            Some(prompt) => prompt
+                .as_str()
+                .ok_or(ChatConfigError::Field("system_prompt"))?,
+        };
         let temperature = match given(config, "temperature") {
             None => 0.0,
             Some(number) => number
@@ -99,9 +104,7 @@ impl Config {
             provider_url: text(config, "provider_url")?,
             manifest_state: manifest_state(config)?,
             max_time: Duration::from_secs(max_time.ok_or(ChatConfigError::Field("max_time"))?),
-            system_prompt: prompt
-                .ok_or(ChatConfigError::Field("system_prompt"))?
-                .to_owned(),
+            system_prompt: prompt.to_owned(),
             temperature: json::number(temperature),
             seed: whole(config, "seed")?.unwrap_or(SEED).to_string(),
             num_ctx: num_ctx.map(|number| number.to_string()),
@@ -209,6 +212,16 @@ mod tests {
     }
 
     #[test]
+    fn a_system_prompt_may_be_left_out() {
+        for (more, want) in [
+            (json!({"system_prompt": null}), ""),
+            (json!({"system_prompt": "S"}), "S"),
+        ] {
+            assert_eq!(config(&more).expect("a config").system_prompt, want);
+        }
+    }
+
+    #[test]
     fn a_config_that_asks_nothing_is_refused() {
         let field = ChatConfigError::Field;
         for (more, want) in [
@@ -220,7 +233,7 @@ mod tests {
             (json!({"max_time": "600"}), field("max_time")),
             (json!({"max_time": 1.5}), field("max_time")),
             (json!({"max_time": 1e30}), field("max_time")),
-            (json!({"system_prompt": null}), field("system_prompt")),
+            (json!({"system_prompt": 5}), field("system_prompt")),
             (json!({"temperature": "0"}), field("temperature")),
             (json!({"seed": 0.5}), field("seed")),
             (json!({"num_ctx": true}), field("num_ctx")),

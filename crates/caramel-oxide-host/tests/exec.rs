@@ -394,8 +394,7 @@ async fn a_program_in_a_relative_entry_of_the_path_does_not_run() {
     let relative = format!("{up}{}", deps.trim_start_matches('/'));
     let host = host_with_path(Path::new("/"), &format!("{relative}:{deps}"));
     let end = run(&host, &request(&name, &["--list"])).await;
-    let reason = "cannot run executable found relative to current directory";
-    let want = refused(format!("{relative}/{name}"), reason);
+    let want = StartError::Relative { program: name };
     assert_eq!(end, ExecEnd::NotStarted(want));
 }
 

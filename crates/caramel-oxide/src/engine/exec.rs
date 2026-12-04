@@ -17,7 +17,6 @@ use crate::check::{Types, body};
 use crate::model::{Exec, Located, Tool, TypeDecl};
 
 use super::argv::{Argv, Fault, InputError, text};
-use super::duration;
 use super::json;
 use super::log::{Decided, StepLog};
 use super::selector::Selector;
@@ -31,7 +30,7 @@ const GIT_REPO: &str = "git_repo";
 const STDIN_MAX: usize = 1_048_576;
 
 /// What agent-kernel says of a held output that nothing was written to.
-const HELD: &str = "exec: WaitDelay expired before I/O complete";
+pub(super) const HELD: &str = "exec: WaitDelay expired before I/O complete";
 
 /// Why an exec tool is refused when the profile is loaded. No statement of
 /// Loom refuses these declarations, so the checker passes them.
@@ -134,6 +133,13 @@ pub enum StartError {
     /// No directory of the `PATH` holds the program.
     #[error("exec: {program:?}: executable file not found in $PATH")]
     NotFound {
+        /// The program, as it was asked for.
+        program: String,
+    },
+    /// The directory that holds the program is a relative one of the `PATH`.
+    /// Which program that is would depend on where the command was started.
+    #[error("exec: {program:?}: cannot run executable found relative to current directory")]
+    Relative {
         /// The program, as it was asked for.
         program: String,
     },
@@ -260,10 +266,7 @@ impl ExecTool {
             ExecEnd::Exited { status, output } | ExecEnd::Held { status, output } => {
                 self.outcome(Some(status), output)
             }
-            ExecEnd::TimedOut => {
-                let error = format!("timeout executing {name} after {}", duration::write(limit));
-                Decided::broken(format!("timeout: {name}"), error)
-            }
+            ExecEnd::TimedOut => Decided::timed_out(name, limit),
             ExecEnd::NotStarted(error) => Decided::broken("", format!("{name}: {error}")),
             ExecEnd::NotGitRepo { directory, stderr } => {
                 let mut output = format!("not a git repository: {directory}").into_bytes();
@@ -388,7 +391,7 @@ fn rows(exec: &Exec) -> (Vec<Row>, Row) {
 
 /// Returns an output without the newlines at its end (srd024-the-tool-kinds
 /// R1.6).
-fn without_newlines(mut output: Vec<u8>) -> Vec<u8> {
+pub(super) fn without_newlines(mut output: Vec<u8>) -> Vec<u8> {
     while output.last() == Some(&b'\n') {
         output.pop();
     }

@@ -182,6 +182,8 @@ pub struct Builtin {
     pub init: Option<Located<String>>,
     /// The configuration the factory decodes, as written.
     pub config: Option<Located<Value>>,
+    /// The most lines of its output that a model is sent, as written.
+    pub output_cap: Option<Located<Value>>,
 }
 
 impl Builtin {
@@ -385,6 +387,7 @@ fn builtin(reader: &mut Reader, tool: &Fields<'_>) -> Builtin {
     Builtin {
         init: reader.required_text(tool, "init", Statement::Tool006, "a builtin tool"),
         config: tool.written_at("config"),
+        output_cap: tool.written_at("output_cap"),
     }
 }
 

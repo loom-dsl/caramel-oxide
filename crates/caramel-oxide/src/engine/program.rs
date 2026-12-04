@@ -24,6 +24,7 @@ use super::child::{ChildConfigError, ChildTool};
 use super::compose::{Compose, ComposeConfigError};
 use super::duration;
 use super::exec::{ExecConfigError, ExecTool};
+use super::file::{FileConfigError, FileKind, FileTool};
 use super::finished::Status;
 use super::json;
 use super::predicate::{Predicate, PredicateConfigError};
@@ -82,6 +83,14 @@ pub enum EngineError {
         /// What is wrong with its `config` or with the operation.
         error: RestConfigError,
     },
+    /// A tool that works on files has an `output_cap` that bounds nothing.
+    #[error("tool {tool}: {error}")]
+    File {
+        /// The tool.
+        tool: String,
+        /// What is wrong with its declaration.
+        error: FileConfigError,
+    },
     /// A tool that a transition runs has a limit of its own that does not end it
     /// before the machine's does (srd024-the-tool-kinds R4.6, R5.11).
     #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
@@ -136,6 +145,8 @@ pub(super) enum Runner {
     Child(ChildTool),
     /// A host sends a request.
     Rest(Box<RestTool>),
+    /// A host works on a file, or searches the files.
+    File(FileTool),
 }
 
 impl Runner {
@@ -145,7 +156,7 @@ impl Runner {
         match self {
             Self::Child(_) => Some(ChildTool::limit()),
             Self::Rest(rest) => Some(rest.longest()),
-            Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) => None,
+            Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) | Self::File(_) => None,
         }
     }
 }
@@ -361,7 +372,11 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
 
 fn runner(tool: &Tool, agent: &Agent) -> Result<Runner, EngineError> {
     let name = || tool.name.value.clone();
-    let Builtin { init, config } = match &tool.kind {
+    let Builtin {
+        init,
+        config,
+        output_cap,
+    } = match &tool.kind {
         Some(ToolKind::Exec(exec)) => {
             let built = ExecTool::new(tool, exec, &agent.types);
             let refused = |error| EngineError::Exec {
@@ -405,10 +420,18 @@ fn runner(tool: &Tool, agent: &Agent) -> Result<Runner, EngineError> {
                 tool: name(),
                 error,
             }),
-        init => Err(EngineError::Builtin {
-            tool: name(),
-            init: init.to_owned(),
-        }),
+        init => match FileKind::of(init) {
+            Some(kind) => FileTool::new(kind, output_cap.as_ref())
+                .map(Runner::File)
+                .map_err(|error| EngineError::File {
+                    tool: name(),
+                    error,
+                }),
+            None => Err(EngineError::Builtin {
+                tool: name(),
+                init: init.to_owned(),
+            }),
+        },
     }
 }
 

@@ -3,10 +3,7 @@
 
 document: ep003-runs-sdlc-manager-words
 phase: test
-next: The owner reviews srd023-the-run and srd024-the-tool-kinds (AC2); the words with a model wait for the choice after the canary (AC5)
-waiting:
-  - text: Is the standing merge approval enough as your review of srd023-the-run and srd024-the-tool-kinds, or do you want to read them?
-    date: "2026-12-03"
+next: Draft the stories of the nine words with a model at the Sprint Planning after the owner's choice at the end of the canary (AC5, ep004 R4.2)
 history:
   - date: "2026-12-04"
     source: issue

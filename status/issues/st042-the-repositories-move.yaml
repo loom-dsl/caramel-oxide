@@ -8,4 +8,5 @@ issues:
     title: The choosing program reads which repositories run on caramel-oxide, and one command moves them
     who: mesh-intelligence-owner
     opened: "2026-12-04"
-    state: open
+    closed: "2026-12-04"
+    state: closed

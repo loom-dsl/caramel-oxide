@@ -32,16 +32,27 @@ pub(super) fn numbered(text: &[u8], first: usize, last: usize) -> Vec<u8> {
 }
 
 /// Returns the most lines that an `output_cap` allows, which has no limit unless
-/// it is above 0, or the cap itself when it is no number. A fraction is cut off.
+/// it is above 0, or the cap itself when it is no number or [`too_large`]. A
+/// fraction is cut off.
 pub(super) fn most(cap: Option<&Located<Value>>) -> Result<Option<usize>, &Located<Value>> {
     let Some(declared) = cap else {
         return Ok(None);
     };
     match json::declared(&declared.value) {
         json::Value::Null => Ok(None),
-        json::Value::Number(most) => Ok(above_zero(&most)),
+        json::Value::Number(most) if !too_large(&most) => Ok(above_zero(&most)),
         _ => Err(declared),
     }
+}
+
+/// Returns whether a number is above the largest whole one of 64 bits with a sign.
+fn too_large(number: &serde_json::Number) -> bool {
+    // As a float, the largest one is this, the one after it.
+    const LARGEST: f64 = 9_223_372_036_854_775_808.0;
+    number.as_u64().map_or_else(
+        || json::float(number) > LARGEST,
+        |whole| i64::try_from(whole).is_err(),
+    )
 }
 
 /// Returns a number without its fraction, or `None` when that is not above 0.

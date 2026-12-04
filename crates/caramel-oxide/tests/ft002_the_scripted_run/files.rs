@@ -116,6 +116,6 @@ fn an_output_cap_that_is_no_number_refuses_the_profile() {
     let fields = "type: builtin, init: file_find, output_cap: many,";
     assert_eq!(
         refused(machine(FIRST, fields)).to_string(),
-        "tool a: output_cap is no number"
+        "tool a: output_cap is no number of 64 bits"
     );
 }

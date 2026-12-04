@@ -454,6 +454,7 @@ fn a_model_is_told_as_many_lines_of_an_output_as_the_tool_allows() {
         ("1", "1\n\n3", "1\n\n... 2 lines omitted"),
         ("0", "1\n2\n3", "1\n2\n3"),
         ("null", "1\n2\n3", "1\n2\n3"),
+        ("9223372036854775807", "1\n2\n3", "1\n2\n3"),
     ] {
         assert_eq!(
             opt(cap, output),
@@ -682,6 +683,11 @@ fn a_profile_that_no_conversation_fits_is_refused() {
         (
             "output_cap: 2",
             "output_cap: two",
+            EngineError::OutputCap("opt".to_owned()),
+        ),
+        (
+            "output_cap: 2",
+            "output_cap: 9223372036854775808",
             EngineError::OutputCap("opt".to_owned()),
         ),
         (

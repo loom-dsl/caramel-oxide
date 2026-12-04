@@ -121,8 +121,8 @@ pub enum EngineError {
         /// The state the transition leads to.
         target: String,
     },
-    /// The `output_cap` of a tool is no number.
-    #[error("tool {0} has an output_cap that is no number")]
+    /// The `output_cap` of a tool is no number, or one above 64 bits.
+    #[error("tool {0} has an output_cap that is no number of 64 bits")]
     OutputCap(String),
     /// A tool that works on files has an `output_cap` that bounds nothing.
     #[error("tool {tool}: {error}")]

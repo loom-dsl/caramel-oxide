@@ -2,12 +2,50 @@
 # SPDX-License-Identifier: MIT
 
 document: ep005-words-with-a-model
-phase: plan
-next: Write the five stories of R5.1, the specification and the sdlc-manager tests first, and start both
-waiting:
-  - text: Start the chat that builds ep005-words-with-a-model?
-    date: "2026-12-03"
+phase: test
+active: AC4, tpm takes the new build
+next: Once the record of the trial is written (mesh-intelligence/caramel-oxide#244, about 2026-12-08), tpm takes a build of main, and a word with a model started there runs on caramel-oxide all the way down
 history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#265
+    text: Every word of a release does the same, and the refusal of a word with a model goes
+  - date: "2026-12-04"
+    source: release
+    ref: mesh-intelligence/sdlc-manager@sdlc-manager/v0.20261204.1
+    text: 'sdlc-manager/v0.20261204.1 released with #481, #486'
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#258
+    text: A run asks the model, reads its reply, and runs the tool it chose
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#481
+    text: implement, plan, and tasks run offline in a test with a scripted model
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/sdlc-manager#486
+    text: The scripts of the words with a model hold each failing turn
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#263
+    text: A test of the relay holds the port where nothing listens
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#257
+    text: The four file tools work in the run's directory
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#255
+    text: The SRDs state a run with a model and the file tools
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#261
+    text: The comparison holds what each turn sends to the model
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#253
+    text: 'The five stories of ep005: the words with a model'
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#251

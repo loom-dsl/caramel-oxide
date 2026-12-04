@@ -8,4 +8,5 @@ issues:
     title: A run asks the model, reads its reply, and runs the tool it chose
     who: mesh-intelligence-owner
     opened: "2026-12-04"
-    state: open
+    closed: "2026-12-04"
+    state: closed

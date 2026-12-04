@@ -594,10 +594,10 @@ tools:
         set -eu
         # Put the history read into status/threads/<id>.yaml, and that file alone
         # into one commit on origin's default branch, which is pushed (srd049 R6,
-        # R8, GH-466): $1 is the request, whose set holds the fields a pass sets,
-        # $2 is thread_document's output, and thread_history's is stdin. Only
-        # document, threads, history, and those fields are written; the rest of
-        # the record origin holds, and its comments, stay as they are.
+        # R8, GH-466): $1 is the request, whose set holds the fields a pass
+        # or a mark sets, $2 is thread_document's output, and thread_history's is
+        # stdin. Only document, threads, history, and those fields are written;
+        # the rest of the record origin holds, and its comments, stay as they are.
         #
         # The commit is made with an index of its own on origin's commit, so no
         # checkout, index, or branch of the person's takes part in it, and a run
@@ -672,20 +672,21 @@ tools:
           jq -c --arg key "$key" '.[$key]' "$work/changed.json" > "$work/value.json"
           if [ "$(cat "$work/value.json")" = null ]; then KEY=$key yq -i 'del(.[strenv(KEY)])' "$work/record.yaml"; continue; fi
           KEY=$key VALUE=$work/value.json yq -i '.[strenv(KEY)] = load(strenv(VALUE)) | (.[strenv(KEY)] | ..) style = ""
-            | (.[strenv(KEY)] | .. | select(tag == "!!map") | .[] | key) style = "" | (.[strenv(KEY)] | select(tag == "!!seq") | .[] | .date) style = "double"' "$work/record.yaml"
+            | (.[strenv(KEY)] | .. | select(tag == "!!map") | .[] | key) style = "" | (.[strenv(KEY)] | select(tag == "!!seq") | .[] | .date) style = "double" | (.[strenv(KEY)] | select(tag == "!!map") | .date) style = "double"' "$work/record.yaml"
         done
         ID=$id THREADS=$work/threads.json HISTORY=$work/history.json yq -i '
           .document = strenv(ID) | .threads = load(strenv(THREADS)) | .history = load(strenv(HISTORY))
           | (.threads | ..) style = "" | (.history | ..) style = "" | (.history[] | .date) style = "double"
           | (.threads | .. | select(tag == "!!map") | .[] | key) style = "" | (.history | .. | select(tag == "!!map") | .[] | key) style = ""
           | del(.threads | select(. == null))
-          | pick((["document", "session", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
+          | pick((["document", "session", "mark", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "mark", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
         yq -o=json -I=0 '.' "$work/record.yaml" > "$work/written.json"
         jq -e -n --slurpfile a "$work/written.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null || { echo "$rec does not read back as it was meant" >&2; exit 2; }
 
         # The content as git stores the file here, its filters applied.
         content=$(git hash-object -w --path="$rec" "$work/record.yaml")
-        message=$(printf '%s' "$1" | jq -r --arg id "$id" 'if .set then "\($id): a pass ended, and the thread is in \(.set.phase) (the pass-end profile)" else "\($id): its thread record (the thread-record profile)" end')
+        message=$(printf '%s' "$1" | jq -r --arg id "$id" 'if .set and (.set | has("mark")) then "\($id): " + (if .set.mark == null then "its mark is taken off" elif .set.mark.state == "done" then "it is done" else "it is on hold" end) + " (the thread-mark profile)"
+          elif .set then "\($id): a pass ended, and the thread is in \(.set.phase) (the pass-end profile)" else "\($id): its thread record (the thread-record profile)" end')
         sign=
         if [ "$(git config --type=bool commit.gpgSign || true)" = true ]; then sign=-S; fi
         # commit_on COMMIT: a commit on COMMIT that changes the record alone.
@@ -744,7 +745,7 @@ tools:
       - {field: document, positional: true, position: 2, source: $from(document).$}
     visibility: internal
     category: word
-    description: "Save a thread's record, status/threads/<id>.yaml (srd049 R6, R8), in one commit of that file alone on origin's default branch, and push it: the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and stay as origin's record holds them where none does, as its session always does. A push another one beat is made again on what origin holds then, and where that push changed the record the run starts over. Nothing else of the person's is committed, pushed, or changed. A record that already holds what was read is not written."
+    description: "Save a thread's record, status/threads/<id>.yaml (srd049 R6, R8), in one commit of that file alone on origin's default branch, and push it: the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and its mark where one is set or taken off, and stay as origin's record holds them where none is, as its session always does. A push another one beat is made again on what origin holds then, and where that push changed the record the run starts over. Nothing else of the person's is committed, pushed, or changed. A record that already holds what was read is not written."
     signature:
       input: builtin.Message<sdlc-manager-threads-types.HistoryInput>
       emits:

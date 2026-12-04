@@ -8,20 +8,22 @@ title: "The Words of a Release on Two Engines: agent-kernel and caramel-oxide"
 <!-- field: introduction -->
 ## Introduction
 
-caramel-oxide is to run sdlc-manager's words in place of `agent-kernel` (ep003-runs-sdlc-manager-words). This document is the record of what decides whether it can, for the words without a model. It has two parts. The first is the comparison of every word, offline, which st027-every-model-free-word asks for. The second is the words that write, against the real GitHub, which st029-writes-to-the-real-github asks for.
+caramel-oxide is to run sdlc-manager's words in place of `agent-kernel` (ep003-runs-sdlc-manager-words, ep005-words-with-a-model). This document is the record of what decides whether it can. It has three parts. The first is the comparison of every word, offline, which st027-every-model-free-word and st036-every-word-the-same ask for. The second is the words that write, against the real GitHub, which st029-writes-to-the-real-github asks for. The third is one word that asked a live model.
 
-On 2026-12-04, in UTC, each of the 83 model-free words of sdlc-manager/v0.20261204.0 did the same on both engines: the same transitions, the same report, and the same exit. None was different and none was not run. The other nine words have a model and were not compared. The two releases before it gave the same result on the day before: v0.20261203.4 for the same 83 words, and v0.20261203.3 for its 80.
+On 2026-12-04, in UTC, each of the 93 words of sdlc-manager/v0.20261204.1 did the same on both engines: the same transitions, the same report, and the same exit. The nine words with a model are among them, and each of their requests to the model was the same text. No word was different, and none was not run or not compared. The releases before it gave the same result for their words without a model: v0.20261204.0 for 83, v0.20261203.4 for 83, and v0.20261203.3 for 80.
 
 Against the real GitHub, 15 of the 22 targets of sdlc-manager's suite that need it passed on both engines. The other seven failed on both, each for a reason in the suite. The words that those seven would have shown were then started by hand, and they did the same on both engines too.
 
+The word `draft` ran once on caramel-oxide against a live model and ended in its final state.
+
 | what | version |
 | --- | --- |
-| sdlc-manager | sdlc-manager/v0.20261204.0, commit eb40266, as installed in `~/.local/share/sdlc-manager` and vendored in .sdlc-manager |
+| sdlc-manager | sdlc-manager/v0.20261204.1, commit 9fcda08, as installed in `~/.local/share/sdlc-manager` and vendored in .sdlc-manager |
 | agent-kernel | v0.20261203.0, commit e0345dbf6577 |
-| caramel-oxide | 0.1.0, built from commit a7f16da of this repository |
+| caramel-oxide | 0.1.0, built from commit bda9668 of this repository |
 | machine | macOS 27.2.1, arm64 |
 
-These are the versions of the comparison. The targets ran before that release was installed, and their section names theirs.
+These are the versions of the comparison. The targets and the live run are older by a release or more, and their sections name theirs.
 
 <!-- section: how-it-was-run -->
 ## How it was run
@@ -31,111 +33,116 @@ cargo build
 cargo xtask compare --jobs 3
 ```
 
-No engine and no word was named, and the exit status was 0. The command runs the tests of sdlc-manager's own suite, at the tag of the release, first on one engine and then on the other. It records each run of a word, child runs too, and holds the two records against each other (README, Build and test; xtask/src/compare). All that a model-free word started in the second run was on caramel-oxide. Only the comparison's own recorder stood before an engine, the same one before both.
+No word was named, and the exit status was 0. The two programs that cargo had built were copied first and run from there, so that no later build changed them. The command runs the tests of sdlc-manager's own suite, at the tag of the release, first on one engine and then on the other. It records each run of a word, child runs too, and holds the two records against each other (README, Build and test; xtask/src/compare). All that a word started in the second run was on caramel-oxide. Only the comparison's own recorder stood before an engine, the same one before both. The engine was started without a switch for a word with a model, because it has none any more.
 
-The comparison held 956 runs of model-free words against each other. The suite's 429 tests took 16 min 51 s added up on agent-kernel and 17 min 0 s on caramel-oxide, three at a time. Nothing is decided by the time (st027, Non-goals).
+The model of these runs is a script of the suite, which answers whatever it is asked. So the comparison also keeps what each turn sends to it, the messages, the manifest, and the options, and compares it as text.
 
-The same command with `--engine "$(command -v agent-kernel)"` compares agent-kernel with itself, which checks the list of what is taken out. Over the same release it found the 83 words the same and none different, also over 956 runs.
+The comparison held 1,162 runs against each other, 50 of them of the words with a model, and 503 requests to the model. The suite's tests took 17 min 24 s added up on agent-kernel and 17 min 8 s on caramel-oxide, three at a time. Nothing is decided by the time (st027, Non-goals).
+
+The same command with `--engine "$(command -v agent-kernel)"` compares agent-kernel with itself, which checks the list of what is taken out. Over the same release it found the 93 words the same and none different, over 1,162 runs and 503 requests.
 
 <!-- section: the-words -->
 ## The words
 
-Each of the 83 words has among these runs one that succeeded and one that it refused, and both engines have the same number of each (st028 R1.2 and AC2). A refused run ends with the exit status 2. Its last state is `Refused` in all but six words: `Findings` in backlog-check, `Drifted` and `VendoredDrifted` in check, `Failed` in corpus-critic, `NotRefreshed` in refresh-skills, `NotTagged` in release-tag, and `NotVendored` in upgrade.
+Each of the 93 words has among these runs one that succeeded and one that did not, and both engines have the same number of each (st028 R1.2 and AC2). A run that did not succeed ends with the exit status 2. For a word without a model it is a refusal, and its last state is `Refused` in all but six words: `Findings` in backlog-check, `Drifted` and `VendoredDrifted` in check, `Failed` in corpus-critic, `NotRefreshed` in refresh-skills, `NotTagged` in release-tag, and `NotVendored` in upgrade.
 
-| word | result | runs compared | first difference, or why not run or not compared |
-| --- | --- | --- | --- |
-| admit | the same | 5 |  |
-| aggregate | the same | 4 |  |
-| approve | the same | 3 |  |
-| architecture-status | the same | 3 |  |
-| assign | the same | 2 |  |
-| backlog-author | the same | 2 |  |
-| backlog-check | the same | 19 |  |
-| backlog-components | the same | 2 |  |
-| backlog-guide | the same | 2 |  |
-| backlog-list | the same | 2 |  |
-| backlog-record | the same | 23 |  |
-| backlog-reviewer | the same | 3 |  |
-| backlog-template | the same | 2 |  |
-| check | the same | 3 |  |
-| checkouts | the same | 10 |  |
-| clean-up | the same | 16 |  |
-| close | the same | 19 |  |
-| close-completed | the same | 4 |  |
-| close-delivered | the same | 11 |  |
-| close-released | the same | 12 |  |
-| close-unplanned | the same | 4 |  |
-| comment | the same | 2 |  |
-| corpus-audit | the same | 18 |  |
-| corpus-critic | the same | 17 |  |
-| corpus-read | the same | 275 |  |
-| corpus-view | the same | 198 |  |
-| corpus-write | the same | 8 |  |
-| design | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| doctor | the same | 6 |  |
-| draft | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| draft-check | the same | 4 |  |
-| epic-issues | the same | 4 |  |
-| goals-plan | the same | 2 |  |
-| goals-push | the same | 4 |  |
-| idea-add | the same | 2 |  |
-| idea-end | the same | 2 |  |
-| idea-list | the same | 2 |  |
-| implement | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| init | the same | 5 |  |
-| install | the same | 6 |  |
-| issue-file | the same | 10 |  |
-| issue-link | the same | 3 |  |
-| issue-lint | the same | 13 |  |
-| issue-list | the same | 2 |  |
-| labels | the same | 3 |  |
-| merge | the same | 16 |  |
-| milestone | the same | 6 |  |
-| onboard | the same | 3 |  |
-| pass-end | the same | 23 |  |
-| peer-read | the same | 3 |  |
-| people-allocate | the same | 10 |  |
-| people-list | the same | 8 |  |
-| people-release | the same | 4 |  |
-| people-review | the same | 3 |  |
-| people-unreview | the same | 3 |  |
-| plan | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| plan-backlog | the same | 3 |  |
-| plan-candidates | the same | 4 |  |
-| plan-push | the same | 3 |  |
-| plan-write | the same | 5 |  |
-| plate | the same | 14 |  |
-| pop | the same | 8 |  |
-| reconcile | the same | 4 |  |
-| recur | the same | 3 |  |
-| refresh-skills | the same | 3 |  |
-| release | the same | 3 |  |
-| release-gate | the same | 6 |  |
-| release-milestone | the same | 11 |  |
-| release-rename | the same | 2 |  |
-| release-tag | the same | 5 |  |
-| reports-collect | the same | 3 |  |
-| reports-init | the same | 6 |  |
-| reports-path | the same | 3 |  |
-| reports-previous | the same | 5 |  |
-| reports-validate | the same | 2 |  |
-| reviewer | the same | 2 |  |
-| roll | the same | 2 |  |
-| setup | the same | 2 |  |
-| site | the same | 10 |  |
-| specify | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| sprint-end | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| sprint-end-facts | the same | 5 |  |
-| sprint-end-stories | the same | 6 |  |
-| status | the same | 2 |  |
-| status-issues | the same | 3 |  |
-| status-report | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| status-rollup | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| tasks | has a model | 0 | not compared: every run of it is on agent-kernel v0.20261203.0 |
-| thread-brief | the same | 5 |  |
-| thread-record | the same | 6 |  |
-| unassign | the same | 2 |  |
-| upgrade | the same | 2 |  |
+Each word with a model has three more runs that did not succeed. The model gives five replies that are no call, and the run ends in `BudgetExceeded`. The model reads the same file until the 100 iterations are used up, and the run ends there too. Nobody listens at the provider's address, and the run ends in `Failed`. `design` alone has its last iteration in `Parse`, for which its machine has no transition, and ends in that state. sdlc-manager has mended it for a later release (mesh-intelligence/sdlc-manager#488). `implement` also has a run that it refuses. In another run of each of the nine the model gives replies that fail one after another, among them a tool that is not there, an argument that is left out or of the wrong type, and a file that is not there, and then goes on to `Done`.
+
+| word | result | runs compared | requests to a model | first difference, or why not run |
+| --- | --- | --- | --- | --- |
+| admit | the same | 5 | 0 |  |
+| aggregate | the same | 4 | 0 |  |
+| approve | the same | 3 | 0 |  |
+| architecture-status | the same | 3 | 0 |  |
+| assign | the same | 2 | 0 |  |
+| backlog-author | the same | 2 | 0 |  |
+| backlog-check | the same | 19 | 0 |  |
+| backlog-components | the same | 3 | 0 |  |
+| backlog-guide | the same | 6 | 0 |  |
+| backlog-list | the same | 7 | 0 |  |
+| backlog-record | the same | 23 | 0 |  |
+| backlog-reviewer | the same | 3 | 0 |  |
+| backlog-template | the same | 2 | 0 |  |
+| check | the same | 3 | 0 |  |
+| checkouts | the same | 10 | 0 |  |
+| clean-up | the same | 16 | 0 |  |
+| close | the same | 19 | 0 |  |
+| close-completed | the same | 4 | 0 |  |
+| close-delivered | the same | 11 | 0 |  |
+| close-released | the same | 12 | 0 |  |
+| close-unplanned | the same | 4 | 0 |  |
+| comment | the same | 2 | 0 |  |
+| corpus-audit | the same | 18 | 0 |  |
+| corpus-critic | the same | 17 | 0 |  |
+| corpus-read | the same | 325 | 0 |  |
+| corpus-view | the same | 250 | 0 |  |
+| corpus-write | the same | 8 | 0 |  |
+| design | the same | 5 | 54 |  |
+| doctor | the same | 6 | 0 |  |
+| draft | the same | 5 | 53 |  |
+| draft-check | the same | 4 | 0 |  |
+| epic-issues | the same | 4 | 0 |  |
+| goals-plan | the same | 5 | 0 |  |
+| goals-push | the same | 6 | 0 |  |
+| idea-add | the same | 2 | 0 |  |
+| idea-end | the same | 2 | 0 |  |
+| idea-list | the same | 2 | 0 |  |
+| implement | the same | 6 | 58 |  |
+| init | the same | 5 | 0 |  |
+| install | the same | 6 | 0 |  |
+| issue-file | the same | 13 | 0 |  |
+| issue-link | the same | 3 | 0 |  |
+| issue-lint | the same | 13 | 0 |  |
+| issue-list | the same | 3 | 0 |  |
+| labels | the same | 3 | 0 |  |
+| merge | the same | 16 | 0 |  |
+| milestone | the same | 6 | 0 |  |
+| onboard | the same | 3 | 0 |  |
+| pass-end | the same | 23 | 0 |  |
+| peer-read | the same | 3 | 0 |  |
+| people-allocate | the same | 10 | 0 |  |
+| people-list | the same | 8 | 0 |  |
+| people-release | the same | 4 | 0 |  |
+| people-review | the same | 3 | 0 |  |
+| people-unreview | the same | 3 | 0 |  |
+| plan | the same | 6 | 61 |  |
+| plan-backlog | the same | 4 | 0 |  |
+| plan-candidates | the same | 6 | 0 |  |
+| plan-push | the same | 3 | 0 |  |
+| plan-write | the same | 7 | 0 |  |
+| plate | the same | 21 | 0 |  |
+| pop | the same | 22 | 0 |  |
+| reconcile | the same | 4 | 0 |  |
+| recur | the same | 3 | 0 |  |
+| refresh-skills | the same | 3 | 0 |  |
+| release | the same | 3 | 0 |  |
+| release-gate | the same | 6 | 0 |  |
+| release-milestone | the same | 11 | 0 |  |
+| release-rename | the same | 2 | 0 |  |
+| release-tag | the same | 5 | 0 |  |
+| reports-collect | the same | 3 | 0 |  |
+| reports-init | the same | 6 | 0 |  |
+| reports-path | the same | 3 | 0 |  |
+| reports-previous | the same | 5 | 0 |  |
+| reports-validate | the same | 2 | 0 |  |
+| reviewer | the same | 2 | 0 |  |
+| roll | the same | 2 | 0 |  |
+| setup | the same | 2 | 0 |  |
+| site | the same | 10 | 0 |  |
+| specify | the same | 5 | 53 |  |
+| sprint-end | the same | 7 | 58 |  |
+| sprint-end-facts | the same | 5 | 0 |  |
+| sprint-end-stories | the same | 6 | 0 |  |
+| status | the same | 2 | 0 |  |
+| status-issues | the same | 3 | 0 |  |
+| status-report | the same | 5 | 53 |  |
+| status-rollup | the same | 5 | 53 |  |
+| tasks | the same | 6 | 60 |  |
+| thread-brief | the same | 5 | 0 |  |
+| thread-mark | the same | 9 | 0 |  |
+| thread-record | the same | 6 | 0 |  |
+| unassign | the same | 2 | 0 |  |
+| upgrade | the same | 2 | 0 |  |
 
 <!-- section: how-differences-were-settled -->
 ## How the differences were settled
@@ -146,7 +153,11 @@ st027 R1.2 allows three ways.
 
 One more showed against the real GitHub alone, in the report of `comment`. A step that calls a REST operation names in its output the server that it spoke to, and agent-kernel writes the port there also when the URL does not: `https://api.github.com:443`. The suite's stand-in always has a port in its URL, so the comparison could not show it. caramel-oxide was mended, and srd024-the-tool-kinds R5.9 states it (mesh-intelligence/caramel-oxide#240).
 
+For the words with a model the stories st032 to st034 did the same with the conversation and the file tools (srd023 R9, srd024 R7 to R10). The comparison found no difference in any of the nine. It ran twice over this commit of sdlc-manager, once before its release and once after.
+
 **A statement decides against agent-kernel.** srd023 R8.2 lists six behaviours. No model-free word depends on one of them, so none shows in the table. For one of them, a selector with a signal, agent-kernel is asked to change (mesh-intelligence/air-apparent#1053), and so it is for the programs that a child leaves running when it is ended (mesh-intelligence/air-apparent#1052, srd024 R4.6). One more departure is the owner's decision and no statement's. Both engines are to refuse a REST path value of `.` or `..`. caramel-oxide does. agent-kernel v0.20261203.0 does not yet, and the change is merged for a later release (mesh-intelligence/air-apparent#1047, srd024 R5.2).
+
+Three more are in the tools that work on files, and the owner decided them on 2026-12-04. The query of `find` is always a search text. A `write` through a link that leads out of the workspace is refused, also where the link's target is not there yet. And the tools take the files of a workspace that was given as `--directory .` or not at all, where agent-kernel refuses them (srd024 R10.2, R10.7). agent-kernel is asked for the same (mesh-intelligence/air-apparent#1064, mesh-intelligence/air-apparent#1065). No run of the table meets one of the three.
 
 **No reader can see it.** These values differ between two runs of one engine, so the comparison puts a sign in their place on both sides:
 
@@ -220,18 +231,40 @@ The engines got the credential from the environment, as in daily use. Afterwards
 
 **The words of those targets, by hand.** So that these words write to the real GitHub too, nine of them ran in 43 steps on each engine: issue-file, issue-lint, issue-link, admit, comment, labels, milestone, release-milestone, and close-completed. The steps hold what each word refuses as well as what it writes, and a second start that must write nothing. The exit status, the last state, the report, the standard error, and what the repository held afterwards were compared. The first time, three steps of `comment` were different ([How the differences were settled](#how-the-differences-were-settled)). With caramel-oxide mended, all 43 steps are the same.
 
+<!-- section: a-live-model -->
+## One word with a live model
+
+On 2026-12-04 at 11:12 UTC the word `draft` ran once on caramel-oxide against a live model (ep005 R3.3, st036 R1.6). It ended in `Done` with the exit status 0, after 54 iterations and 28.6 seconds.
+
+| what | value |
+| --- | --- |
+| model | `deepseek-v4.1-flash:cloud`, and not the local qwen of the bindings, through the Ollama server 0.40.19 of this machine, which passes it on to Ollama's cloud |
+| word | `draft` of sdlc-manager/v0.20261204.0, whose files are the same in v0.20261204.1, as are those of the words that it starts |
+| caramel-oxide | 0.1.0, built from the code of commit 923dfd1, with `--allow-model`, the flag that such a word still needed then |
+| repository | a scratch one under `/tmp` without a remote, with a made-up architecture, theme, initiative, and epic about a garden whose valve opens alone |
+| tokens | 60,578 sent and 2,932 received |
+
+Two things in the word's binding were changed. One is the name of the model. The other is a paragraph at the end of the system prompt, with what a person wants drafted, since the word sends its model the hierarchy and not the run's request. The word writes nothing to GitHub. The run had an environment of its own, with no credential in it and a home directory that was empty, and the dialect sends none.
+
+The model was asked 18 times. Ten of its replies were calls that a tool took: four `read`, two `draft_check`, and one each of `list_files`, `backlog_template`, `write`, and `backlog_check`. Seven were refused as no valid call and went back to it through `report_parse_error`, at most three in a row, and a valid call came after each time. The last one called `done`. The run's record holds no text of a conversation, so it does not show what was wrong with the seven.
+
+The model wrote one story, st001-the-valve-stays-closed-while-it-rains, under the epic that it was told. The check of it during the run says nothing about the engine or the model. `draft_check` refused to read the story back, because its script calls `agent-kernel` by name and the run's environment had no program of that name. `backlog_check` had one finding or more, and the model ended the run there. Afterwards the story was added to git and both words ran again by hand on caramel-oxide, with the programs on the `PATH`. Both ended in `Done` without a finding.
+
 <!-- section: what-this-does-not-show -->
 ## What this does not show
 
-- **The nine words with a model.** caramel-oxide has no tool that asks a model. They are the next sprint's (ep003 R6.3).
+- **How well a model does the work of a word.** The comparison asks only that both engines ask it the same and do the same with its reply. The one live run shows that the dialect works over a real connection, and nothing else.
+- **A live model with any other word.** The other eight ran with a script alone.
+- **Other dialects, a credential for the provider, and native tool calls.** caramel-oxide has the dialect of Ollama alone and refuses one that asks for a credential. No word of this release uses a native tool call.
 - **The transitions against the real GitHub.** There the suite's assertions and the 43 steps decide, and no record of the two engines was held against the other (st029, Non-goals).
-- **The words of v0.20261204.0 against the real GitHub.** The targets ran over v0.20261203.3. What has changed since in how a word writes there is one thing: `pass-end` and `thread-record`, which are newer than the targets' release, push a commit to origin's default branch (mesh-intelligence/sdlc-manager#466). No run of them here pushed to the real GitHub. In the suite their origin is a bare repository on the machine. They also ran over tpm's own documents and the real tracker, with such a repository for origin: seven runs on each engine, `thread-brief` among them, five of which saved a record. The reports and the saved records were the same.
+- **The words of v0.20261204.1 against the real GitHub.** The targets ran over v0.20261203.3. What has changed since in how a word writes there is one thing: `pass-end`, `thread-record`, and `thread-mark`, which are newer than the targets' release, push a commit to origin's default branch (mesh-intelligence/sdlc-manager#466). No run of them here pushed to the real GitHub. In the suite their origin is a bare repository on the machine. With v0.20261204.0, `pass-end` and `thread-record` also ran over tpm's own documents and the real tracker, with such a repository for origin: seven runs on each engine, `thread-brief` among them, five of which saved a record. The reports and the saved records were the same.
+- **A word with a model against the real GitHub on caramel-oxide.** The two targets that start one had it on agent-kernel in both turns.
 - **Every answer that GitHub can give.** No run met its limit on calls, an outage, or an answer that was cut off.
 - **Linux.** Both engines ran on macOS.
-- **The tests that did not run.** They were left out on both engines, and every model-free word has a run in another test:
+- **The tests that did not run.** They were left out on both engines, and every word has a run in another test:
 
 - mage integration:siteProfile runs the site profile on agent-kernel (1): TestSiteProfileOnAgentKernel
-- needs the Go engine's source in a declarative-agents checkout beside the suite, to convert a corpus or to audit one that cites it (72): TestAdmissionLintsAsTheGoWord, TestAuditFailsOnMissingIndexedDocument, TestBacklogArchitectureReadsMarkdown, TestBacklogCheckFindsWhatTheViewRefuses, TestBacklogCheckReadsTheMarkdownTwin, TestBacklogComponentsReadsAMarkdownArchitecture, TestBacklogListReadsTheMarkdownTwin, TestBacklogMarkdownTemplatesAreTheirYAMLs, TestBacklogTemplateNamesTheEpicsOwnerInMarkdown, TestCheckRunsCorpusAudit, TestControlReadsAsLoadPolicy, TestConvertWritesRetiredInAsAString, TestConvertWritesTheFixtureCorpusAsYAMLThatPassesItsSchemas, TestCorpusGateReadsAnEncryptedBranch, TestCorpusViewReadsEachKindAsMageConvertWritesIt, TestDesignModelReadsAMarkdownArchitecture, TestDoctorChecksAndRepairsAMarkdownSystemSRD, TestDoctorExtendsForASettingNotAComment, TestDoctorReadsTheDeclaredCode, TestDoctorRefreshesACopyAReleaseLaidDown, TestDraftCheckWritesInTheFormTheCorpusHolds, TestDraftModelWritesMarkdownInAMarkdownCorpus, TestEpicIssuesReadsMarkdown, TestGoalsOverTheMarkdownCorpus, TestIdeaWords, TestIdeasOnKernel, TestInstallScriptInstallsAVerifiedRelease, TestIssueFileAndAdmissionDecideTheSameOverMarkdownSRDs, TestIssueFileDerivesAsTheGoWord, TestIssueListListsAnEpicsStoriesInMarkdown, TestMarkdownChangesNothingOnASecondRun, TestMarkdownConvertsUseCasesAndTestSuites, TestMarkdownLeavesTheRoadMapUnlinked, TestMarkdownMovesTheIssuesIntoRecords, TestMarkdownRefusesAYAMLComment, TestMarkdownRoundTripsTheFixtureCorpora, TestMarkdownWritesNothingWhenADocumentFails, TestMergeAuditsTheCorporaABranchChanges, TestMergeChecksAWatchedDocs, TestMergeDocumentReviewersReadsAConversion, TestParityInventoryIsComplete, TestPassEndKeepsThePassThatLandedFirst, TestPassEndKeepsWhatWaits, TestPassEndMovesThePhase, TestPassEndSavesToTheDefaultBranch, TestPassEndSaysWhatIsNotSaved, TestPlanBacklogOverTheMarkdownCorpus, TestPlanCandidatesOverTheMarkdownCorpus, TestPlanCorpusReadsTheMarkdownCorpus, TestPlanGapsReadsTheBaselineInEitherForm, TestPlanGapsRefusesWithNoCorpusCommand, TestPlanPushOverTheMarkdownCorpus, TestPlanWriteOverTheMarkdownCorpus, TestProgramWordsReadTheMarkdownCorpus, TestReadControlReadsMarkdownSRDs, TestReleaseCommitsComparesTheRequirementsInEitherForm, TestReleaseNextOverTheMarkdownCorpus, TestReleasePolicyReadsMarkdownSubsystems, TestSignOffPassesOverThePlanAndIdeas, TestSiteHistoryNotesAPairItCannotCompare, TestSiteReadsAMarkdownCorpus, TestSiteSourcesRefuseADocumentThatDoesNotRead, TestSprintEndStoriesReadsAndWritesMarkdown, TestThreadBriefHoldsTheFrame, TestThreadBriefReadsWhatIsMerged, TestThreadRecordKeepsWhatItCannotRead, TestThreadRecordWritesTheHistory, integration:backlog, integration:backlogReads, integration:hierarchyGate, integration:objectivesAudit, integration:siteMarkdown
+- needs the Go engine's source in a declarative-agents checkout beside the suite, to convert a corpus or to audit one that cites it (73): TestAdmissionLintsAsTheGoWord, TestAuditFailsOnMissingIndexedDocument, TestBacklogArchitectureReadsMarkdown, TestBacklogCheckFindsWhatTheViewRefuses, TestBacklogCheckReadsTheMarkdownTwin, TestBacklogComponentsReadsAMarkdownArchitecture, TestBacklogListReadsTheMarkdownTwin, TestBacklogMarkdownTemplatesAreTheirYAMLs, TestBacklogTemplateNamesTheEpicsOwnerInMarkdown, TestCheckRunsCorpusAudit, TestControlReadsAsLoadPolicy, TestConvertWritesRetiredInAsAString, TestConvertWritesTheFixtureCorpusAsYAMLThatPassesItsSchemas, TestCorpusGateReadsAnEncryptedBranch, TestCorpusViewReadsEachKindAsMageConvertWritesIt, TestDesignModelReadsAMarkdownArchitecture, TestDoctorChecksAndRepairsAMarkdownSystemSRD, TestDoctorExtendsForASettingNotAComment, TestDoctorReadsTheDeclaredCode, TestDoctorRefreshesACopyAReleaseLaidDown, TestDraftCheckWritesInTheFormTheCorpusHolds, TestDraftModelWritesMarkdownInAMarkdownCorpus, TestEpicIssuesReadsMarkdown, TestGoalsOverTheMarkdownCorpus, TestIdeaWords, TestIdeasOnKernel, TestInstallScriptInstallsAVerifiedRelease, TestIssueFileAndAdmissionDecideTheSameOverMarkdownSRDs, TestIssueFileDerivesAsTheGoWord, TestIssueListListsAnEpicsStoriesInMarkdown, TestMarkdownChangesNothingOnASecondRun, TestMarkdownConvertsUseCasesAndTestSuites, TestMarkdownLeavesTheRoadMapUnlinked, TestMarkdownMovesTheIssuesIntoRecords, TestMarkdownRefusesAYAMLComment, TestMarkdownRoundTripsTheFixtureCorpora, TestMarkdownWritesNothingWhenADocumentFails, TestMergeAuditsTheCorporaABranchChanges, TestMergeChecksAWatchedDocs, TestMergeDocumentReviewersReadsAConversion, TestParityInventoryIsComplete, TestPassEndKeepsThePassThatLandedFirst, TestPassEndKeepsWhatWaits, TestPassEndMovesThePhase, TestPassEndSavesToTheDefaultBranch, TestPassEndSaysWhatIsNotSaved, TestPlanBacklogOverTheMarkdownCorpus, TestPlanCandidatesOverTheMarkdownCorpus, TestPlanCorpusReadsTheMarkdownCorpus, TestPlanGapsReadsTheBaselineInEitherForm, TestPlanGapsRefusesWithNoCorpusCommand, TestPlanPushOverTheMarkdownCorpus, TestPlanWriteOverTheMarkdownCorpus, TestProgramWordsReadTheMarkdownCorpus, TestReadControlReadsMarkdownSRDs, TestReleaseCommitsComparesTheRequirementsInEitherForm, TestReleaseNextOverTheMarkdownCorpus, TestReleasePolicyReadsMarkdownSubsystems, TestSignOffPassesOverThePlanAndIdeas, TestSiteHistoryNotesAPairItCannotCompare, TestSiteReadsAMarkdownCorpus, TestSiteSourcesRefuseADocumentThatDoesNotRead, TestSprintEndStoriesReadsAndWritesMarkdown, TestThreadBriefHoldsTheFrame, TestThreadBriefReadsWhatIsMerged, TestThreadMark, TestThreadRecordKeepsWhatItCannotRead, TestThreadRecordWritesTheHistory, integration:backlog, integration:backlogReads, integration:hierarchyGate, integration:objectivesAudit, integration:siteMarkdown
 - needs the real GitHub, and the comparison has no credential and no network (22): integration:backlogRig, integration:cleanUp, integration:closeReleased, integration:issueGroup, integration:labels, integration:lint, integration:mergeBranch, integration:mergeGates, integration:mergeProfile, integration:onboardProfile, integration:planPush, integration:pop, integration:programWords, integration:push, integration:releaseMilestone, integration:releaseRig, integration:reports, integration:specifyFixesARefusal, integration:specifyProfile, integration:sprintEndRig, integration:tasks, integration:weeklyStatus
 - pass -spec-tool to build and run the tool (1): TestSpecToolConvertsAndFormats
 - this application is in no monorepo that holds agent-core (1): TestRuntimeGatesPassInTheMonorepo
@@ -239,13 +272,13 @@ The engines got the credential from the environment, as in daily use. Afterwards
 <!-- field: references -->
 ## References
 
-- docs/specs/epics/ep003-runs-sdlc-manager-words.md (AC4 is the gate that this record closes)
-- docs/specs/stories/st027-every-model-free-word.md and docs/specs/stories/st024-two-engines-compared.md (the record and the comparison)
+- docs/specs/epics/ep003-runs-sdlc-manager-words.md (AC4 is the gate that this record closes) and docs/specs/epics/ep005-words-with-a-model.md (its AC2 and AC3 are the gate for the words with a model)
+- docs/specs/stories/st027-every-model-free-word.md, docs/specs/stories/st036-every-word-the-same.md, and docs/specs/stories/st024-two-engines-compared.md (the record and the comparison)
 - docs/specs/epics/ep004-tpm-runs-on-caramel-oxide.md and docs/specs/stories/st029-writes-to-the-real-github.md (the targets against the real GitHub)
 - docs/specs/stories/st028-every-word-starts-offline.md (a finished run and a refused one of each word)
 - docs/specs/software-requirements/srd023-the-run.md and docs/specs/software-requirements/srd024-the-tool-kinds.md (each behaviour, with the run that showed it)
 - README.md, Build and test (how to repeat the comparison)
 - mesh-intelligence/loom-specification issue 83 (what Loom 2.0 does not state)
-- mesh-intelligence/air-apparent issues 1047, 1052, and 1053, and mesh-intelligence/sdlc-manager issues 414 (the corpus words run a command), 446 (a refused run of each word), 457 (the seven targets), and 466 (the push of `pass-end` and `thread-record`)
+- mesh-intelligence/air-apparent issues 1047, 1052, 1053, 1064, and 1065, and mesh-intelligence/sdlc-manager issues 414 (the corpus words run a command), 446 (a refused run of each word), 457 (the seven targets), 466 (the push of `pass-end` and `thread-record`), 486 (the runs of the words with a model), and 488 (the iterations that are used up in `Parse`)
 - mesh-intelligence/caramel-oxide issue 233 (the targets' table, the starts of each word, and the steps by hand)
 - tpm's in004-loom-2-rust, R3.1 and R3.2

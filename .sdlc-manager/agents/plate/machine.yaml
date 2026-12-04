@@ -4,9 +4,9 @@ kind: machine
 schema_version: 1
 name: plate
 purpose: |-
-  List the decisions waiting on a person, then every theme, initiative, and
-  epic under way with its next step. Use when asked what is open, on a person's
-  plate, or next.
+  List the decisions waiting on a person, and every theme, initiative, and epic
+  under way, or all by sprint. Use when asked what is open, next, done, or in a
+  sprint.
 
   Run it in the system repository's checkout (srd049, ARCHITECTURE decision
   18). It reads the planning documents of each registered repository, and of
@@ -16,8 +16,13 @@ purpose: |-
   decisions are its record's, status/threads/<id>.yaml, which the thread skill
   writes and a merge brings to that branch. A thread with no record is marked
   so, and its slice and next step are worked out from the stories' ranks and the
-  open issues. The request may set format to json for the facts behind the text,
-  and today to the day the plate is made for.
+  open issues. A thread marked done or on hold is listed by its mark alone.
+
+  With view set to sprints, it lists each theme and its initiatives by sprint
+  instead: what the past ones did, what the running one holds, and what the next
+  four have by a plan or by a due day. The request may also set format to json
+  for the facts behind the text, others to "false" to leave the other programs
+  out, and today to the day the plate is made for.
 configuration:
   machine: plugin/agents/plate/machine.yaml
   tools: plugin/agents/plate/tools.yaml

@@ -68,8 +68,7 @@ impl Talk {
         }
     }
 
-    /// Returns `program` with the profile. Without a flag of its own,
-    /// caramel-oxide starts no word that has a model.
+    /// Returns `program` with the profile, and caramel-oxide with a record.
     fn command(&self, program: &str) -> Command {
         let mut command = Command::new(program);
         command
@@ -80,14 +79,8 @@ impl Talk {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        command
-    }
-
-    /// Returns `program` with whatever it needs to run the profile.
-    fn allowed(&self, program: &str) -> Command {
-        let mut command = self.command(program);
         if program == CARAMEL_OXIDE {
-            command.args(["--allow-model", "--record", "record"]);
+            command.args(["--record", "record"]);
         }
         command
     }
@@ -159,7 +152,7 @@ fn a_word_with_a_model_goes_through_its_conversation() {
     let mut before: Option<Vec<Value>> = None;
     for program in programs() {
         let talk = Talk::new();
-        let mut running = talk.allowed(program).spawn().expect("it starts");
+        let mut running = talk.command(program).spawn().expect("it starts");
         let answered = replies
             .iter()
             .map(|reply| serve(&talk.question(&mut running), &answer(reply)));
@@ -195,32 +188,11 @@ fn a_word_with_a_model_goes_through_its_conversation() {
 }
 
 #[test]
-fn a_word_with_a_model_is_refused_without_the_flag() {
-    let talk = Talk::new();
-    let done = Run::from(talk.command(CARAMEL_OXIDE).output().expect("it runs"));
-    assert_eq!((done.code, &*done.stdout), (Some(1), ""), "{}", done.stderr);
-    let reason = "Error: talk has a model, and caramel-oxide runs no word with a model yet. ";
-    assert!(done.stderr.contains(reason), "{}", done.stderr);
-    let connection = talk.provider.accept().expect_err("no connection");
-    assert_eq!(connection.kind(), ErrorKind::WouldBlock);
-
-    // The flag is for the comparison with agent-kernel, so the help leaves it out.
-    let help = Run::from(
-        talk.command(CARAMEL_OXIDE)
-            .arg("--help")
-            .output()
-            .expect("it runs"),
-    );
-    assert!(help.stdout.contains("--core-root"), "{}", help.stdout);
-    assert!(!help.stdout.contains("--allow-model"), "{}", help.stdout);
-}
-
-#[test]
 fn a_provider_that_fails_ends_the_run_as_its_machine_says() {
     const BODY: &str = "HTTP/1.1 503 X\r\nConnection: close\r\nContent-Length: 6\r\n\r\n busy\n";
     for program in programs() {
         let talk = Talk::new();
-        let mut running = talk.allowed(program).spawn().expect("it starts");
+        let mut running = talk.command(program).spawn().expect("it starts");
         serve(&talk.question(&mut running), BODY.as_bytes());
         let done = Run::from(running.wait_with_output().expect("it ends"));
         assert_eq!(done.code, Some(2), "{program}: {}", done.stderr);
@@ -239,7 +211,7 @@ fn a_signal_ends_a_question_to_the_model() {
     for program in programs() {
         for signal in ["INT", "TERM"] {
             let talk = Talk::new();
-            let mut running = talk.allowed(program).spawn().expect("it starts");
+            let mut running = talk.command(program).spawn().expect("it starts");
             serve(&talk.question(&mut running), &answer("Wait."));
             let mut stream = talk.question(&mut running);
             serve(&stream, b"HTTP/1.1 200 X\r\nContent-Length: 9\r\n\r\n{");

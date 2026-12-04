@@ -46,7 +46,7 @@ $defs:
       minItems: 1
       items: {$ref: '#/$defs/reference'}
   plan:
-    description: A thread's plan, the slices of the document not yet done, in the order they are to be done (ARCHITECTURE decision 18), each a document's id or a line of text. It is outside what was agreed.
+    description: A thread's plan, the slices of the document not yet done, in the order they are to be done (ARCHITECTURE decision 18), each a document's id or a line of text. A line may begin with the last day of the sprint it is for, YYYY-MM-DD, and then a colon or a space. It is outside what was agreed.
     type: array
     minItems: 1
     items: {$ref: '#/$defs/name'}

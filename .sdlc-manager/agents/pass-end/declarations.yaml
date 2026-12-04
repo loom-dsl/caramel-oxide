@@ -124,7 +124,7 @@ tools:
                 elif any(.[]; (.text | plain) == ($new.text | plain)) then . else . + [$new | {text, date}] end)) as $waiting
           | {document: $d.document, control: $r.control, ref: "", system: "",
              set: {phase: $phase, active: $active, next: $r.next, waiting: (if $waiting == [] then null else $waiting | sort_by(.date) end)},
-             was: $was, in: $in, ended: $r.ended, decided: [$settled.gone[].text]}' "$work/request.json" > "$work/pass" 2> "$work/why" || status=$?
+             was: $was, in: $in, ended: $r.ended, decided: [$settled.gone[].text], mark: $b.mark}' "$work/request.json" > "$work/pass" 2> "$work/why" || status=$?
         if [ "$status" -eq 1 ]; then refuse "$(cat "$work/why")"; fi
         [ "$status" -eq 0 ] || { cat "$work/why" >&2; exit 2; }
         cat "$work/pass"
@@ -164,6 +164,7 @@ tools:
         ($ARGS.positional | map(fromjson)) as [$p, $r] | $p.set as $s
         | "\($r.document): \(if $r.action == "unchanged" then "this pass was saved already" else "the pass is saved" end), and the plate shows it now",
           (if $r.merged then empty else "The document is not merged into \($r.branch) yet, so the plate lists its decisions and not the thread." end),
+          (if $p.mark then "It stays marked \($p.mark.state | sub("_"; " ")) since \($p.mark.date), so the plate lists it as that alone. The thread-mark profile takes the mark off." else empty end),
           "",
           "phase: \($s.phase)" + (if $p.ended == "failed" then ", since the \($p.in) failed" elif $p.ended == "done" then ", since the \($p.in) is done" elif $p.was != "" and $p.was != $s.phase then ", it was \($p.was)" else "" end),
           "slice: \($s.active // "none")",

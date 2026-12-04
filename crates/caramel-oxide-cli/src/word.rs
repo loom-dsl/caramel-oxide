@@ -29,7 +29,7 @@ use crate::args::{Format, Roots, Word};
 use crate::moment;
 use crate::record::RecordFile;
 use crate::verdict::{self, Stream, WRITING, say};
-use crate::{model, version};
+use crate::version;
 
 /// What a message opens with that says why there is no run.
 const PREFIX: &str = "Error";
@@ -105,12 +105,6 @@ fn start(arguments: &Word) -> Result<Status> {
     let profile = given(arguments.profile.as_ref()).context("--profile is required")?;
     let core_root = given(arguments.core_root.as_ref());
     let agent = agent(profile, core_root)?;
-    if !arguments.allow_model
-        && let Some(refusal) =
-            model::refusal(profile, &agent, |child| self::agent(child, core_root))
-    {
-        return Err(anyhow!(refusal));
-    }
     let engine = |agent, request| {
         let engine = Engine::new(agent, request).map_err(|error| anyhow!(error));
         let engine = engine.and_then(|engine| {

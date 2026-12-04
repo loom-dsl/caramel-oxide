@@ -56,8 +56,8 @@ const NOT_A_GLOB: &str =
 /// Why a file tool is refused when the profile is loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum FileConfigError {
-    /// `output_cap` is no number.
-    #[error("output_cap is no number")]
+    /// `output_cap` is no number, or one above 64 bits.
+    #[error("output_cap is no number of 64 bits")]
     OutputCap,
 }
 
@@ -1006,6 +1006,7 @@ mod tests {
             ("output_cap: -3", 200),
             ("output_cap: 3", 3),
             ("output_cap: 1.5", 1),
+            ("output_cap: -1e30", 200),
         ] {
             let tool = configured(FIND, cap).expect("a tool");
             let found = |status, count| ended(&tool, &message(), exited(status, &lines(count))).1;
@@ -1022,7 +1023,7 @@ mod tests {
 
     #[test]
     fn a_cap_that_is_no_number_refuses_the_profile() {
-        for cap in ["many", "'2'", "[1]", "true"] {
+        for cap in ["many", "'2'", "[1]", "true", "9223372036854775808", "1e19"] {
             for (init, _) in TOOLS {
                 let tool = configured(init, &format!("output_cap: {cap}"));
                 assert_eq!(tool, Err(FileConfigError::OutputCap), "{init} of {cap}");

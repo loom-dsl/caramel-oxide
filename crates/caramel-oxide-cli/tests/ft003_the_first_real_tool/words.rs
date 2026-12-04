@@ -116,9 +116,9 @@ const CASES: [Case; 8] = [
 const WITH_A_MODEL: usize = 9;
 
 #[test]
-fn each_word_with_a_model_is_refused_with_the_way_back() {
+fn each_word_with_a_model_is_taken_without_a_switch() {
     let agents = Path::new(RELEASE).join("agents");
-    let mut refused = 0;
+    let mut taken = 0;
     for entry in fs::read_dir(&agents).expect("the release has words") {
         let word = entry.expect("it can be listed").path();
         if !asks_a_model(&word) {
@@ -136,17 +136,12 @@ fn each_word_with_a_model_is_refused_with_the_way_back() {
             .args(["--profile", &profile])
             .args(["--core-root", ".sdlc-manager/agent-core"])
             .args(["--directory", ".", "--validate-config"]));
-        done.is_refused(&format!(
-            "{name} has a model, and caramel-oxide runs no word with a model"
-        ));
-        assert!(
-            done.stderr.contains("AGENT_KERNEL_ENGINE=agent-kernel"),
-            "{}",
-            done.stderr
-        );
-        refused += 1;
+        assert_eq!(done.code, Some(0), "{name}: {}", done.stderr);
+        let valid = format!("config valid: profile {profile}\n");
+        assert!(done.stderr.ends_with(&valid), "{name}: {}", done.stderr);
+        taken += 1;
     }
-    assert_eq!(refused, WITH_A_MODEL);
+    assert_eq!(taken, WITH_A_MODEL);
 }
 
 /// Whether a file under the word declares the builtin that asks a model.

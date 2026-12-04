@@ -36,7 +36,7 @@ The trial runs a build of a commit that `cargo xtask canary` puts in place, and 
 <!-- req: R1.1 -->
 ### R1.1
 
-The release skill gates and tags caramel-oxide under the date scheme, and the GitHub release holds the program for macOS on arm64 with its checksum. st039 adds Linux. Each tag needs the owner's yes.
+The release skill gates and tags caramel-oxide under the date scheme, and the GitHub release holds the program for macOS on arm64 with its checksum. Each tag needs the owner's yes.
 
 <!-- req: R1.2 -->
 ### R1.2

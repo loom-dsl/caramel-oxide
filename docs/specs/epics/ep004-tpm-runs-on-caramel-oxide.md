@@ -93,7 +93,8 @@ The owner chose on 2026-12-03 that the nine words with a model come first (in004
 ## Non-goals
 
 - The other repositories, and the name `agent-kernel` for the binary, which are the roll of in004 R3.4.
-- A published release of caramel-oxide, and Linux. The canary is one machine, and it runs a build of a named commit of main. Both come before the roll.
+- A published release of caramel-oxide, which comes before the roll. The canary is one machine, and it runs a build of a named commit of main.
+- Linux, which the owner said on 2026-12-04 is not needed.
 - The words with a model, which ep005-words-with-a-model takes. Until then the program refuses one and names the engine that runs it.
 - Speed. It is measured for the record and decides nothing.
 - Any change of sdlc-manager's words for the canary.

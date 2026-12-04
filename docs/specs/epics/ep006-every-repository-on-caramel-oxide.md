@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- horizon: 2026-12-15..2027-01-12
+- horizon: 2026-12-15..2027-01-05
 - parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.1/docs/specs/initiatives/in004-loom-2-rust.md
 - depends_on:
   1. ep004-tpm-runs-on-caramel-oxide
@@ -22,10 +22,9 @@ authors: petar-djukic
 - plan:
   1. "2026-12-15: st037-native-tool-calls"
   1. "2026-12-15: st038-a-published-release"
-  1. "2026-12-22: st039-caramel-oxide-on-linux"
   1. "2026-12-22: st040-the-comparison-is-a-release-step"
-  1. "2026-12-29: st041-two-engines-side-by-side"
-  1. "2027-01-05: st042-the-repositories-move"
+  1. "2026-12-22: st041-two-engines-side-by-side"
+  1. "2026-12-29: st042-the-repositories-move"
 
 <!-- field: problem -->
 ## Problem
@@ -33,8 +32,6 @@ authors: petar-djukic
 tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08 with its record (mesh-intelligence/caramel-oxide#244). All 93 words of sdlc-manager/v0.20261204.1 do the same on both engines. The other repositories still run the Go engine, and in004-loom-2-rust R3.4 asks that they move. These things stand before it.
 
 **Nobody can install caramel-oxide.** The trial runs a build of a named commit, put in place by a command of this repository and chosen by a program made for the trial. sdlc-manager's installer wants `agent-kernel` and `spec-corpus` on the `PATH`, and it names air-apparent's installer for both.
-
-**It has not run on Linux.** sdlc-manager's container image is a Linux one, and an agent on a cluster runs there.
 
 **The next engine release of air-apparent would stop it.** It has native tool calls (mesh-intelligence/air-apparent#1080), with entries in the Ollama dialect and in a model's binding that caramel-oxide refuses even when they are off. All nine words with a model would stop as soon as sdlc-manager takes that release (mesh-intelligence/caramel-oxide#273).
 
@@ -67,7 +64,7 @@ caramel-oxide has a published release, with an installer. `agent-kernel` starts 
 <!-- req: R1.3 -->
 ### R1.3
 
-caramel-oxide is built, tested, and compared on Linux, on both processors of sdlc-manager's image (st039-caramel-oxide-on-linux).
+caramel-oxide is built, tested, and compared on macOS alone. The owner said on 2026-12-04 that Linux is not needed, so st039-caramel-oxide-on-linux is retired. sdlc-manager's image, which is a Linux one, keeps the Go engine.
 
 <!-- req: R2 -->
 ## R2 - The comparison goes with each release
@@ -101,7 +98,7 @@ A member whose words name a model provider other than Ollama stays until caramel
 <!-- req: R4.1 -->
 ### R4.1
 
-The work is 26 points. Nothing starts before the trial's record is written, but st037, which sdlc-manager's own coding agent waits for too. The last story ends after 2026-12-15, the day that in004 R3 names, so that day moves when the owner agrees to this epic.
+The work is 21 points. Nothing starts before the trial's record is written, but st037, which sdlc-manager's own coding agent waits for too. The last story ends after 2026-12-15, the day that in004 R3 names, so that day moves when the owner agrees to this epic.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -110,6 +107,7 @@ The work is 26 points. Nothing starts before the trial's record is written, but 
 - kernel-of-truth, which changes by Nokia's releases alone, and petar-djukic/go-unix-utils, which is a program of its own.
 - Comparing the speed of the engines, which is ep006-three-engines-compared of mesh-intelligence/tpm and waits for R1.2 and R1.3.
 - Publishing the repository, which in020-loom-dsl plans.
+- Linux, and with it the engine in sdlc-manager's image.
 - Loom 3.0.
 
 <!-- field: acceptance_criteria -->
@@ -138,7 +136,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-On a machine with neither engine, the installer gives `agent-kernel` and says where `spec-corpus` comes from, and one word runs, on macOS and on Linux.
+On a machine with neither engine, the installer gives `agent-kernel` and says where `spec-corpus` comes from, and one word runs, on macOS.
 
 <!-- field: traces -->
 #### Traces
@@ -149,8 +147,7 @@ On a machine with neither engine, the installer gives `agent-kernel` and says wh
 <!-- field: tests -->
 #### Tests
 
-- the installer in an empty home on macOS (R1.2)
-- the installer and the comparison in a Linux container, for amd64 and arm64 (R1.3)
+- the installer in an empty home on macOS (R1.2, R1.3)
 
 <!-- field: applicability -->
 #### Applicability

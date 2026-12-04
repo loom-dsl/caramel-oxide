@@ -20,7 +20,6 @@ authors: petar-djukic
 - depends_on:
   1. st037-native-tool-calls
   1. st038-a-published-release
-  1. st039-caramel-oxide-on-linux
   1. st040-the-comparison-is-a-release-step
   1. st041-two-engines-side-by-side
 - architecture:

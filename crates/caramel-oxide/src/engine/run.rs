@@ -374,6 +374,10 @@ impl Run {
                 Ok(request) => return self.ask(program, at, Request::Rest(request)),
                 Err(decided) => decided,
             },
+            (Runner::File(file), None) => match file.request(&self.log) {
+                Ok(request) => return self.ask(program, at, Request::File(request)),
+                Err(decided) => decided,
+            },
         };
         self.finish(program, at, decided, Duration::ZERO);
     }
@@ -406,7 +410,10 @@ impl Run {
             (Outcome::Exec(end), Runner::Exec(exec)) => exec.decide(end, program.command_timeout),
             (Outcome::Child(end), Runner::Child(child)) => child.decide(end),
             (Outcome::Rest(end), Runner::Rest(rest)) => rest.decide(&self.log, end),
-            (Outcome::Exec(_) | Outcome::Child(_) | Outcome::Rest(_), _) => {
+            (Outcome::File(end), Runner::File(file)) => file
+                .decide(&self.log, end, program.command_timeout)
+                .ok_or(ResumeError::Kind(id))?,
+            (Outcome::Exec(_) | Outcome::Child(_) | Outcome::Rest(_) | Outcome::File(_), _) => {
                 return Err(ResumeError::Kind(id));
             }
             (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {

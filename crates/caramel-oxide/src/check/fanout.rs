@@ -391,6 +391,7 @@ fn parse_calls_tools<'s>(
     let Builtin {
         init: Some(init),
         config,
+        ..
     } = builtin.as_ref()
     else {
         return None;

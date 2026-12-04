@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use super::child::{ChildEnd, ChildRequest};
 use super::exec::{ExecEnd, ExecRequest};
+use super::file::{FileEnd, FileRequest};
 use super::rest::{RestEnd, RestRequest};
 
 /// Names one effect of a run, so that a result reaches the step it is of.
@@ -42,6 +43,8 @@ pub enum Request {
     Exec(ExecRequest),
     /// Run a child (srd024-the-tool-kinds R4).
     Child(ChildRequest),
+    /// Work on a file, or search the files (srd024-the-tool-kinds R10).
+    File(FileRequest),
     /// Send a REST request (srd024-the-tool-kinds R5).
     Rest(RestRequest),
 }
@@ -53,6 +56,8 @@ pub enum Outcome {
     Exec(ExecEnd),
     /// How a child ended, for [`Request::Child`].
     Child(ChildEnd),
+    /// What became of the work on a file, for [`Request::File`].
+    File(FileEnd),
     /// How a request ended, for [`Request::Rest`].
     Rest(RestEnd),
     /// The signal and the output of the step, for an effect of any kind that

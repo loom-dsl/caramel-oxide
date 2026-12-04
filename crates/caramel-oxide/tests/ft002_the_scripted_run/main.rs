@@ -8,6 +8,7 @@
 mod children;
 mod composed;
 mod fan_out;
+mod files;
 mod helpers;
 mod run;
 mod words;

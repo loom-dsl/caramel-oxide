@@ -386,7 +386,7 @@ fn without_empty(mut values: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
 /// Returns a number without its fraction, as agent-kernel passes one on.
 // The cut is what is asked for, and a number past the ends becomes the end.
 #[allow(clippy::cast_possible_truncation)]
-fn whole(number: f64) -> i64 {
+pub(super) fn whole(number: f64) -> i64 {
     number as i64
 }
 

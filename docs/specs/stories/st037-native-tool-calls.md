@@ -1,7 +1,7 @@
 ---
 id: st037-native-tool-calls
 title: "caramel-oxide reads native tool calls, before sdlc-manager takes an engine release that has them"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

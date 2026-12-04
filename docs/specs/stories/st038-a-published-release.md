@@ -1,7 +1,7 @@
 ---
 id: st038-a-published-release
 title: "caramel-oxide has a release that a machine installs under the name agent-kernel"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -59,7 +59,7 @@ It says how `spec-corpus` is installed, which stays air-apparent's, and refuses 
 <!-- req: R2.3 -->
 ### R2.3
 
-The choosing program reads a list of the repositories whose words run on caramel-oxide. One command adds a repository or takes it out, one takes out all, and one says which engine answers in a folder. A repository that is not on the list, on a machine with no Go engine, is refused with a message that names both ways out.
+The installer keeps the list of the choosing program, which st042-the-repositories-move R1.3 made. A repository that is not on the list, on a machine with no Go engine, is refused with a message that names both ways out.
 
 <!-- req: R3 -->
 ## R3 - sdlc-manager's side

@@ -8,7 +8,7 @@ title: "Two Engines in One Repository: Who Starts Which, and Which Repository Mo
 <!-- field: introduction -->
 ## Introduction
 
-With the roll, caramel-oxide takes the name `agent-kernel` and runs sdlc-manager's words in every member of the program (in004-loom-2-rust R3.4, ep006-every-repository-on-caramel-oxide). Three members also have applications of their own that need air-apparent's engine, whose program has the same name: writing-manager, cohere-demo-private, and examples. This document says how both engines live in one repository, and in which order the members move. Each has a recommendation, and the owner decides both.
+With the roll, caramel-oxide takes the name `agent-kernel` and runs sdlc-manager's words in every member of the program (in004-loom-2-rust R3.4, ep006-every-repository-on-caramel-oxide). Three members also have applications of their own that need air-apparent's engine, whose program has the same name: writing-manager, cohere-demo-private, and examples. This document says how both engines live in one repository, and in which order the members move. Each has a recommendation. The owner agreed to both on 2026-12-04, and said of the order: "we can move them all today".
 
 <!-- section: today -->
 ## Who starts an engine today
@@ -34,14 +34,14 @@ caramel-oxide lacks parts of Loom 2.0 that these applications use: the applicati
 | 2. The choosing program starts the applications too | `agent-kernel` picks an engine by repository, for words and applications alike | it would have to tell a word from an application by the path of the profile, and the same command then means another engine for another file |
 | 3. The three repositories stay on the Go engine whole | nothing changes there | the words of the program run on two engines without end, and each sdlc-manager release must work on both |
 
-Recommended: the first. `agent-kernel` then always means a word, and the Go engine is started by its own name where an application pins it.
+The owner chose the first (docs/ARCHITECTURE.md decision 16). `agent-kernel` then always means a word, and the Go engine is started by its own name where an application needs the one on the `PATH`. Of the three repositories only examples has such commands.
 
-issue-orchestrator is the exception to look at. It is an application, but it uses the same parts of Loom 2.0 as the words and starts a target's words as its children. It runs on caramel-oxide if its four acceptance tests pass there, and then names no engine of its own.
+issue-orchestrator is an application that starts a target's words as its children. It is started as `air-apparent`, and its children as `agent-kernel`, so the words of each target run on that target's engine. Started as `agent-kernel`, it would give its own engine to the words of its target, and one such as go-unix-utils has words that caramel-oxide refuses.
 
 <!-- section: the-choosing-program -->
 ## The choosing program stays for the words
 
-The repositories of the program are checkouts on one machine, and a word starts the first `agent-kernel` on its `PATH`. If that were caramel-oxide itself, every repository would move at the same moment, and none could go back alone. So the small program of the trial, which chooses the engine by the repository's origin, stays during the roll. It reads a list of the repositories whose words run on caramel-oxide. A move adds one to the list, and going back takes it out.
+The repositories of the program are checkouts on one machine, and a word starts the first `agent-kernel` on its `PATH`. If that were caramel-oxide itself, every repository would move at the same moment, and none could go back alone. So the small program of the trial, which chooses the engine by the repository's origin, stays during the roll. It reads a list of the repositories whose words run on caramel-oxide. A move adds one to the list, after each of its words has loaded there, and going back takes it out (mesh-intelligence/caramel-oxide#282).
 
 Two repositories stay on the Go engine after the roll, because they stay on old sdlc-manager releases. On 2026-12-04 both engines checked each of their words without running it (`--validate-config`, caramel-oxide bda9668 and agent-kernel v0.20261203.0):
 
@@ -56,7 +56,7 @@ Two repositories stay on the Go engine after the roll, because they stay on old 
 <!-- section: the-order -->
 ## The order
 
-Recommended: from the repository where a fault costs least to the one where it costs most, and each one after the one before has worked for a day.
+From the repository where a fault costs least to the one where it costs most. The recommendation was a day between two groups. The owner moved all on 2026-12-04, so a word that only reads runs in each group before the next one moves.
 
 1. mesh-intelligence-defense, as the first one. It holds documents alone, and each roll of sdlc-manager begins with it.
 2. The other repositories with documents alone: the two books, substack, loom-specification, cohere-demo-data, tpm-reports, and performance-optimization.

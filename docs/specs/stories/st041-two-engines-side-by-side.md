@@ -1,7 +1,7 @@
 ---
 id: st041-two-engines-side-by-side
 title: "In a repository whose application needs air-apparent's engine, each command says which engine it means"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -18,7 +18,7 @@ authors: petar-djukic
 - points: 3
 - rank: 41
 - depends_on:
-  1. st038-a-published-release
+  1. st042-the-repositories-move
 - architecture:
   1. cli
 
@@ -38,12 +38,12 @@ writing-manager, cohere-demo-private, and examples run applications on air-appar
 <!-- req: R1.1 -->
 ### R1.1
 
-In the three repositories each command, check, slide, and README line that starts an application names `air-apparent`, installed at the release the repository pins.
+In the three repositories each command, check, slide, and README line that starts an application with the engine on the `PATH` names `air-apparent`. On 2026-12-04 only examples has such lines: writing-manager and cohere-demo-private build their engine at a path of its own.
 
 <!-- req: R1.2 -->
 ### R1.2
 
-issue-orchestrator's four acceptance tests run on caramel-oxide. If they pass it keeps the name `agent-kernel`, and if not it names `air-apparent` and the cause is filed here.
+issue-orchestrator is started as `air-apparent`, and it starts the words of its target as `agent-kernel`, so each target's words run on the engine of that target. A target such as petar-djukic/go-unix-utils stays on the Go engine.
 
 <!-- req: R2 -->
 ## R2 - The record
@@ -76,7 +76,7 @@ With caramel-oxide as `agent-kernel` and the Go engine as `air-apparent`, the ch
 #### Tests
 
 - mage test in writing-manager, cohere-demo-private, and examples
-- st077's acceptance tests in examples on caramel-oxide
+- st077's acceptance tests in examples, started as `air-apparent` (R1.2)
 
 <!-- field: applicability -->
 #### Applicability

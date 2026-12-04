@@ -1,7 +1,7 @@
 ---
 id: st040-the-comparison-is-a-release-step
 title: "The comparison of the two engines is a step of sdlc-manager's release gate"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

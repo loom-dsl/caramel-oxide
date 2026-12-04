@@ -78,7 +78,7 @@ The runner accepts documents whose `document.dsl` is exactly `1.0.3`. Any other 
 <!-- req: R2.2 -->
 ### R2.2
 
-The document is checked against the specification's published JSON Schema of that version before the interpreter sees it. The schema closes its objects, so a misspelt field is refused and not dropped, as ows-rs does with it (the same test). The trial's four documents, which ows-rs ran, are valid against that schema. This was checked once by hand.
+The document is checked against the specification's published JSON Schema of that version before the interpreter sees it. The schema closes the objects below the root of the document, so a misspelt field in one of them is refused and not dropped, as ows-rs does with it (the same test). It does not close the root itself, at 1.0.3 and at 1.1.0, so a misspelt `timeout` there passes, and the runner refuses a key at the root that the specification does not name. The schema lets three more things through that the runner refuses itself: a `then` that is none of `continue`, `exit`, and `end` and names no task of its own list, two tasks of one list with one name, and a `switch` with two default cases. These were run against both versions of the schema on 2026-12-04, with its look-ahead patterns left out (loom-specification's eng01-loom-3-0-survey). The trial's four documents, which ows-rs ran, are valid against that schema. This was checked once by hand.
 
 <!-- req: R2.3 -->
 ### R2.3
@@ -88,7 +88,7 @@ Of the language's tasks the runner accepts `call`, `do`, `for`, `raise`, `set`, 
 <!-- req: R2.4 -->
 ### R2.4
 
-A `switch` must have a default case, the one with no `when`. The specification does not say what happens when no case matches, and an interpreter that goes on to the next task would hide a forgotten case. ows-rs goes on (`design::a_switch_in_which_no_case_matches_goes_on_to_the_next_task`). An author who expects no other case raises an error in the default.
+A `switch` must have a default case, the one with no `when`. When no case matches, a `switch` follows its own `then`, which is the next task unless it says otherwise, so a forgotten case would look like work that went well. The specification's text does not say so, and its conformance kit does (ctk/features/switch.feature, "Switch task with implicit default case", read at v1.0.3 and v1.1.0 on 2026-12-04). ows-rs does the same (`design::a_switch_in_which_no_case_matches_goes_on_to_the_next_task`). An author who expects no other case raises an error in the default.
 
 <!-- req: R2.5 -->
 ### R2.5
@@ -280,7 +280,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-A document of another version, with an unknown field, with a refused task, with a `switch` that has no default, with a refused expression, or with another expression language is refused with the place of each fault, and nothing of it runs.
+A document of another version, with an unknown field, also at its root, with a `then` that names no task, with one name for two tasks of a list, with a refused task, with a `switch` that has no default or two, with a refused expression, or with another expression language is refused with the place of each fault, and nothing of it runs.
 
 <!-- field: traces -->
 #### Traces

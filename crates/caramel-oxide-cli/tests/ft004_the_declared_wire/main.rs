@@ -14,6 +14,7 @@ mod cases;
 mod documents;
 #[path = "../../../caramel-oxide/tests/go_engine/mod.rs"]
 mod go_engine;
+mod native;
 mod operations;
 #[path = "../../../caramel-oxide/tests/rest_client/program.rs"]
 mod program;

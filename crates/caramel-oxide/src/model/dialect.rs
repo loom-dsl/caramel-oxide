@@ -4,6 +4,9 @@
 //! The llm-configuration kind: a model dialect, one POST request and its
 //! reply (R-MODEL-007). Every part of the statement is shape, so nothing is
 //! left to check.
+//!
+//! `native_tools` is beyond the statement, which gives a dialect no such key. The
+//! dialects that words are run with have it (srd024-the-tool-kinds R7.8).
 
 use crate::finding::Statement;
 
@@ -11,11 +14,12 @@ use super::located::{Located, Value};
 use super::read::{Fields, Reader};
 use super::rest::{Answer, failures};
 
-/// The keys a dialect carries, beside its header, and no other (R-MODEL-007).
+/// The keys a dialect carries, beside its header, and no other (R-MODEL-007,
+/// srd024-the-tool-kinds R7.8).
 ///
 /// The request is a POST by the statement's own words, so a dialect names no
 /// method: `method` is another key, whatever its value.
-const KEYS: [&str; 9] = [
+const KEYS: [&str; 10] = [
     "kind",
     "schema_version",
     "unit",
@@ -24,7 +28,18 @@ const KEYS: [&str; 9] = [
     "auth",
     "body",
     "response",
+    "native_tools",
     "failures",
+];
+/// The keys of `native_tools`, and no other.
+const NATIVE_KEYS: [&str; 7] = [
+    "declaration",
+    "calls",
+    "name",
+    "arguments",
+    "id",
+    "call_message",
+    "result_message",
 ];
 
 /// An llm-configuration document's body.
@@ -42,6 +57,8 @@ pub struct Dialect {
     pub body: Option<Located<Value>>,
     /// Where the reply's text and token counts are read.
     pub response: Option<Located<Reply>>,
+    /// How the provider takes tools and gives calls of them.
+    pub native_tools: Option<Located<NativeTools>>,
     /// The statuses mapped to signals.
     pub failures: Vec<Located<Answer>>,
 }
@@ -57,6 +74,26 @@ pub struct Reply {
     pub input_tokens: Option<Located<String>>,
     /// The path to the output token count.
     pub output_tokens: Option<Located<String>>,
+}
+
+/// How a provider takes tools, and gives calls of them apart from the reply's
+/// text (srd024-the-tool-kinds R7.8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeTools {
+    /// The template that tells the provider of one tool, as written.
+    pub declaration: Option<Located<Value>>,
+    /// The path to the reply's calls.
+    pub calls: Option<Located<String>>,
+    /// The path from a call to the name of its tool.
+    pub name: Option<Located<String>>,
+    /// The path from a call to its arguments.
+    pub arguments: Option<Located<String>>,
+    /// The path from a call to what the provider knows it by.
+    pub id: Option<Located<String>>,
+    /// The template of the message that a call is in the history, as written.
+    pub call_message: Option<Located<Value>>,
+    /// The template of the message that its result is, as written.
+    pub result_message: Option<Located<Value>>,
 }
 
 /// Reads an llm-configuration document's body from its root mapping.
@@ -77,6 +114,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Dialect {
         auth: fields.written_at("auth"),
         body: fields.written_at("body"),
         response: reply(reader, fields),
+        native_tools: native_tools(reader, fields),
         failures: failures(reader, fields, STATEMENT),
         path,
     }
@@ -93,6 +131,24 @@ fn reply(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Reply>> {
         output_tokens: reader.text_at(&entry, "output_tokens", STATEMENT),
     };
     Some(field.located(reply))
+}
+
+fn native_tools(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<NativeTools>> {
+    const STATEMENT: Statement = Statement::Model007;
+    const WHAT: &str = "`native_tools`";
+    let field = fields.get("native_tools")?;
+    let entry = reader.fields(field.value, &field.path, STATEMENT, WHAT)?;
+    reader.only(&entry, &NATIVE_KEYS, STATEMENT, WHAT);
+    let native = NativeTools {
+        declaration: entry.written_at("declaration"),
+        calls: reader.text_at(&entry, "calls", STATEMENT),
+        name: reader.text_at(&entry, "name", STATEMENT),
+        arguments: reader.text_at(&entry, "arguments", STATEMENT),
+        id: reader.text_at(&entry, "id", STATEMENT),
+        call_message: entry.written_at("call_message"),
+        result_message: entry.written_at("result_message"),
+    };
+    Some(field.located(native))
 }
 
 #[cfg(test)]
@@ -118,5 +174,24 @@ mod tests {
             findings(DIALECT).is_empty(),
             "a dialect without a method maps clean"
         );
+    }
+
+    #[test]
+    fn native_tools_is_a_mapping_of_its_own_keys() {
+        for (native, want) in [
+            ("{calls: $.calls, declaration: {}, id: ''}", &[][..]),
+            ("[]", &["R-MODEL-007 8:15-8:17 /native_tools"]),
+            ("on", &["R-MODEL-007 8:15-8:17 /native_tools"]),
+            (
+                "{calls: [], stream: on}",
+                &[
+                    "R-MODEL-007 8:23-8:25 /native_tools/calls",
+                    "R-MODEL-007 8:27-8:33 /native_tools/stream",
+                ],
+            ),
+        ] {
+            let text = format!("{DIALECT}native_tools: {native}\n");
+            assert_eq!(findings(&text), want, "case: {native}");
+        }
     }
 }

@@ -11,7 +11,8 @@ use crate::check::{Agent, Types, admits, body};
 use crate::model::{Action, Machine, Tool, Transition};
 
 use super::super::program::EngineError;
-use super::manifest;
+use super::config;
+use super::manifest::Shown;
 use super::reply::Known;
 
 /// The external tools of an agent.
@@ -21,6 +22,8 @@ pub(in super::super) struct Choices {
     /// Whether a transition of the machine is a `$tool` one. Without any, no
     /// state says which tools a model may choose, so that it may choose all.
     bound: bool,
+    /// The states of the tools that ask a model which makes native calls.
+    native: BTreeSet<String>,
 }
 
 /// An external tool.
@@ -30,8 +33,7 @@ struct Choice {
     states: BTreeSet<String>,
     /// The fields its input requires.
     required: Vec<String>,
-    /// Its part of the system message.
-    part: String,
+    shown: Shown,
 }
 
 impl Choices {
@@ -51,6 +53,7 @@ impl Choices {
             return Ok(Self {
                 tools: BTreeMap::new(),
                 bound,
+                native: BTreeSet::new(),
             });
         }
         let types = Types::of_agent(&agent.types);
@@ -68,15 +71,22 @@ impl Choices {
             if bound && states.is_empty() {
                 return Err(EngineError::NoPhase(name.clone()));
             }
-            let part = manifest::part(tool, &agent.types);
+            let shown = Shown::new(tool, &agent.types);
             let choice = Choice {
                 states,
                 required: required(tool, &types),
-                part: part.ok_or_else(|| EngineError::Unshown(name.clone()))?,
+                shown: shown.ok_or_else(|| EngineError::Unshown(name.clone()))?,
             };
             tools.insert(name.clone(), choice);
         }
-        Ok(Self { tools, bound })
+        let asking = agent.tools.values();
+        Ok(Self {
+            tools,
+            bound,
+            native: asking
+                .filter_map(|tool| config::native_state(&tool.value))
+                .collect(),
+        })
     }
 
     /// Returns the names of the tools a model may choose in `state`.
@@ -84,9 +94,15 @@ impl Choices {
         self.offered(state).map(|(name, _)| name)
     }
 
-    /// Returns the system message's parts for the tools of `state`.
-    pub(super) fn parts(&self, state: &str) -> impl Iterator<Item = &str> {
-        self.offered(state).map(|(_, choice)| choice.part.as_str())
+    /// Returns the tools of `state` as a model is shown them.
+    pub(super) fn shown(&self, state: &str) -> Vec<&Shown> {
+        let offered = self.offered(state);
+        offered.map(|(_, choice)| &choice.shown).collect()
+    }
+
+    /// Says whether a model that is asked in `state` makes native calls.
+    pub(super) fn is_native(&self, state: &str) -> bool {
+        self.native.contains(state)
     }
 
     /// Returns every external tool, as a reply in `state` can name it.

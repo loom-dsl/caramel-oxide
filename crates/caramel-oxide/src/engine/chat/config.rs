@@ -8,10 +8,12 @@ use std::time::Duration;
 
 use thiserror::Error;
 
+use crate::model::{INVOKE_LLM, Tool, ToolKind};
+
 use super::super::json::{self, Value};
 
 /// The fields of an `invoke_llm`.
-const INVOKE: [&str; 10] = [
+const INVOKE: [&str; 11] = [
     "model",
     "provider_url",
     "dialect",
@@ -22,7 +24,9 @@ const INVOKE: [&str; 10] = [
     "temperature",
     "seed",
     "num_ctx",
+    NATIVE_TOOLS,
 ];
+const NATIVE_TOOLS: &str = "native_tools";
 const MANIFEST_STATE: &str = "manifest_state";
 /// The one response profile that a word names.
 const QWEN: &str = "qwen";
@@ -49,12 +53,21 @@ pub enum ChatConfigError {
     /// The provider takes a credential.
     #[error("the model dialect has the auth type {0:?}, and the engine has none but \"none\"")]
     Auth(String),
-    /// A text in the dialect's body has a slot that no value of a request fills.
-    #[error("the model dialect's body has {0:?}, which is no slot of a request")]
+    /// A text in the dialect has a slot that no value of a request fills there.
+    #[error("the model dialect has {0:?}, which is no slot that stands there")]
     Slot(String),
     /// The messages stand in the dialect's body not at all or more than once.
     #[error("the model dialect's body has to have the messages once")]
     Messages,
+    /// The tools stand in the body of a dialect without native tool calls, or not
+    /// once in that of one with them.
+    #[error(
+        "the model dialect's body has to have the tools once with native_tools, and not without"
+    )]
+    Tools,
+    /// The binding has native tool calls on, and its dialect has none.
+    #[error("config field \"native_tools\" is on, and the model dialect has no native_tools")]
+    NativeTools,
 }
 
 /// What an `invoke_llm` asks, and with what.
@@ -69,6 +82,8 @@ pub(super) struct Config {
     pub(super) temperature: String,
     pub(super) seed: String,
     pub(super) num_ctx: Option<String>,
+    /// Whether the model makes native tool calls.
+    pub(super) native_tools: bool,
 }
 
 impl Config {
@@ -108,8 +123,20 @@ impl Config {
             temperature: json::number(temperature),
             seed: whole(config, "seed")?.unwrap_or(SEED).to_string(),
             num_ctx: num_ctx.map(|number| number.to_string()),
+            native_tools: native_tools(config)?,
         })
     }
+}
+
+/// Returns the state of an `invoke_llm` that has native tool calls on.
+pub(super) fn native_state(tool: &Tool) -> Option<String> {
+    let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
+        return None;
+    };
+    let asks = builtin.init.as_ref()?.value == INVOKE_LLM;
+    let config = json::declared(&builtin.config.as_ref()?.value);
+    let native = asks && native_tools(&config).unwrap_or_default();
+    native.then(|| manifest_state(&config).ok())?
 }
 
 /// Reads the `config` of a `parse_response`, which is a state alone.
@@ -122,6 +149,12 @@ pub(super) fn parse_response(config: &Value) -> Result<String, ChatConfigError> 
 pub(super) fn only(config: &Value, field: &'static str) -> Result<String, ChatConfigError> {
     known(config, &[field])?;
     text(config, field)
+}
+
+fn native_tools(config: &Value) -> Result<bool, ChatConfigError> {
+    let on = given(config, NATIVE_TOOLS).map(Value::as_bool);
+    on.unwrap_or(Some(false))
+        .ok_or(ChatConfigError::Field(NATIVE_TOOLS))
 }
 
 fn manifest_state(config: &Value) -> Result<String, ChatConfigError> {
@@ -212,6 +245,18 @@ mod tests {
     }
 
     #[test]
+    fn native_tool_calls_are_off_where_nothing_turns_them_on() {
+        for (more, want) in [
+            (json!({}), false),
+            (json!({"native_tools": null}), false),
+            (json!({"native_tools": false}), false),
+            (json!({"native_tools": true}), true),
+        ] {
+            assert_eq!(config(&more).expect("a config").native_tools, want);
+        }
+    }
+
+    #[test]
     fn a_system_prompt_may_be_left_out() {
         for (more, want) in [
             (json!({"system_prompt": null}), ""),
@@ -237,6 +282,8 @@ mod tests {
             (json!({"temperature": "0"}), field("temperature")),
             (json!({"seed": 0.5}), field("seed")),
             (json!({"num_ctx": true}), field("num_ctx")),
+            (json!({"native_tools": "true"}), field("native_tools")),
+            (json!({"native_tools": 1}), field("native_tools")),
             (
                 json!({"response_profile": "gemma"}),
                 ChatConfigError::ResponseProfile("gemma".to_owned()),

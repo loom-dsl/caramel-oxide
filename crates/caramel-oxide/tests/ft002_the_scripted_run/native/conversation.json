@@ -1,0 +1,13 @@
+[
+{"message": {"content": "", "tool_calls": [{"id": "c1", "function": {"name": "echo_it", "arguments": {"text": "a <b>"}}}]}, "tool": "echo_it", "prints": "a <b>"},
+{"message": {"content": "[tool_call]\n{\"tool\": \"echo_it\", \"parameters\": {\"text\": \"b\"}}\n[/tool_call]"}, "tool": "echo_it", "prints": "b"},
+{"message": {"content": "Next is \"opt\".", "tool_calls": [{"id": "c3", "function": {"index": 0, "name": "opt", "arguments": {"text": "1\n2\n3\n4"}}}]}, "tool": "opt", "prints": "1\n2\n3\n4"},
+{"message": {"content": "", "tool_calls": [{"id": "c4", "function": {"name": "change", "arguments": {"text": "x"}}}, {"id": "c5", "function": {"name": "echo_it", "arguments": {"text": "y"}}}]}, "tool": "change", "prints": "x"},
+{"message": {"content": ""}},
+{"message": {"content": "", "tool_calls": [{"function": {"name": "close", "arguments": {}}}]}},
+{"message": {"content": "", "tool_calls": [{"id": "c8", "function": {"name": "echo_it", "arguments": {"text": 5}}}]}},
+{"message": {"content": "I have no more.", "tool_calls": []}},
+{"message": {"content": "", "tool_calls": [{"id": "c10", "function": {"name": "hand_over"}}]}, "tool": "hand_over", "prints": "over"},
+{"message": {"content": "", "tool_calls": [{"id": "c11", "function": {"name": "echo_it", "arguments": "{\"text\": \"é&\"}"}}]}, "tool": "echo_it", "prints": "é&"},
+{"message": {"content": "", "tool_calls": [{"id": "c12", "function": {"name": "done", "arguments": {"summary": "All is said."}}}]}}
+]

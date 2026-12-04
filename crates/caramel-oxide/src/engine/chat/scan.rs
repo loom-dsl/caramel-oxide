@@ -53,14 +53,26 @@ pub(super) fn fault(text: &str) -> Option<String> {
 /// with its escapes read and its value as it is written, in their order and
 /// also those of a name that stands twice. Another value has none.
 pub(super) fn members(text: &str) -> Vec<(String, &str)> {
-    let mut spans = Vec::new();
-    if kind(text) != Kind::Object || Scanner::new(text).scan(&mut spans).is_err() {
-        return Vec::new();
-    }
-    let spans = spans.into_iter();
+    let spans = spans(text, Kind::Object).into_iter();
     spans
         .map(|[name, from, to]| (unquoted(&text[name..]), &text[from..to]))
         .collect()
+}
+
+/// Returns the items of the array that the JSON `text` is, as they are written.
+/// Another value has none.
+pub(super) fn items(text: &str) -> Vec<&str> {
+    let spans = spans(text, Kind::Array).into_iter();
+    spans.map(|[_, from, to]| &text[from..to]).collect()
+}
+
+/// Returns the places of each value that the JSON `text` of a kind holds itself.
+fn spans(text: &str, wanted: Kind) -> Vec<[usize; 3]> {
+    let mut spans = Vec::new();
+    if kind(text) != wanted || Scanner::new(text).scan(&mut spans).is_err() {
+        return Vec::new();
+    }
+    spans
 }
 
 /// Returns the text of the JSON string that `text` begins with. A half of a
@@ -141,9 +153,9 @@ impl<'t> Scanner<'t> {
         }
     }
 
-    /// Goes through the text, and adds the places of each member of its
-    /// outermost object: where the name begins, and where the value begins and
-    /// ends.
+    /// Goes through the text, and adds the places of each value that the
+    /// outermost one holds itself: where its name begins, and where it begins
+    /// and ends. An item of an array has no name and begins there.
     fn scan(&mut self, members: &mut Vec<[usize; 3]>) -> Result<(), String> {
         let mut next = Next::Value;
         loop {
@@ -183,8 +195,7 @@ impl<'t> Scanner<'t> {
         Next::After
     }
 
-    /// Notes where a member's value ends, when the place is the outermost
-    /// object again.
+    /// Notes where a value ends, when the place is in the outermost one again.
     fn ended(&self, members: &mut [[usize; 3]]) {
         if self.open.len() == 1
             && let Some(member) = members.last_mut()
@@ -211,7 +222,10 @@ impl<'t> Scanner<'t> {
         Ok(())
     }
 
-    fn value(&mut self, members: &mut [[usize; 3]]) -> Result<Next, String> {
+    fn value(&mut self, members: &mut Vec<[usize; 3]>) -> Result<Next, String> {
+        if self.open == [false] {
+            members.push([self.at; 3]);
+        }
         match self.peek() {
             Some(c @ (b'{' | b'[')) => {
                 self.at += 1;
@@ -414,7 +428,7 @@ fn is_shown(c: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEPTH, fault, members, quoted, unquoted};
+    use super::{DEPTH, fault, items, members, quoted, unquoted};
 
     /// agent-kernel's word for each, which is the standard library's of its
     /// language (v0.20261203.0). `talk/replies.json` has more of them.
@@ -500,6 +514,22 @@ mod tests {
         assert_eq!(found, want);
         for text in ["[1]", "{", "null", r#""{}""#] {
             assert_eq!(members(text), []);
+        }
+    }
+
+    #[test]
+    fn the_items_of_an_array_are_as_they_are_written() {
+        let text = r#" [ 1.50 , [2, {"a": [3]}],{"b" : [ ]} , "]" , null ] "#;
+        let want = [
+            "1.50",
+            r#"[2, {"a": [3]}]"#,
+            r#"{"b" : [ ]}"#,
+            r#""]""#,
+            "null",
+        ];
+        assert_eq!(items(text), want);
+        for text in ["[ ]", "[1", r#"{"a": [1]}"#, "1", r#""[1]""#] {
+            assert_eq!(items(text), [""; 0], "{text}");
         }
     }
 

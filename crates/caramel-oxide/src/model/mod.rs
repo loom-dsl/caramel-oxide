@@ -53,7 +53,7 @@ mod tests_support;
 pub use application::{Application, Channel, Instances, Pattern, Reliability, Service};
 pub(crate) use compose::MAX_DEPTH;
 pub use contract::{Classification, DefaultOutcome, Outcome, Outcomes, Parse, SideEffect, Undo};
-pub use dialect::{Dialect, Reply};
+pub use dialect::{Dialect, NativeTools, Reply};
 pub use document::{Body, Document, Header, Kind, Mapped, map};
 pub use located::{Located, Scalar, ScalarKind, Value};
 pub use machine::{Budget, Compose, Enter, Exit, FailurePolicy, Form, Machine, Signal, State};

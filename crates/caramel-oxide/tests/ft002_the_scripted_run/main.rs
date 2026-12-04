@@ -11,5 +11,6 @@ mod conversation;
 mod fan_out;
 mod files;
 mod helpers;
+mod native;
 mod run;
 mod words;

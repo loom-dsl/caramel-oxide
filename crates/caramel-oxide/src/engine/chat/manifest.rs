@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The system message of a request: the profile's prompt, how a call is
-//! written, and the tools the model may choose (srd024-the-tool-kinds R7.4).
+//! The system message of a request, the profile's prompt and how a call is made,
+//! and the tools the model may choose, which stand in it or beside it
+//! (srd024-the-tool-kinds R7.4, R7.9).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -22,39 +23,88 @@ When you have completed the task, call the done tool:\n\n\
 \"<brief summary of what you did>\"}}\n[/tool_call]\n\n\
 The available tools and their parameter schemas are listed below.";
 
+/// How a call is made by a model that makes native ones.
+const NATIVE_FORM: &str = "\n\n\n\n## Tools\n\n\
+IMPORTANT: Every response must be exactly one tool call. Call one tool at a time. When you have \
+completed the task, call the done tool with a brief summary of what you did.";
+
+/// The name, the description, and the parameters of the call that ends a
+/// conversation, for a model that makes native calls.
+pub(super) const DONE: (&str, &str, &str) = (
+    "done",
+    "Say that the task is complete.",
+    "{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\",\
+     \"description\":\"A brief summary of what you did.\"}},\"required\":[\"summary\"]}",
+);
+
 /// The key of a schema that names a type.
 const REFERENCE: &str = "$type";
 /// How deep types may name each other before they name themselves.
 const DEPTH: usize = 64;
 
-/// Returns the system message that has `prompt` and the part of each tool. A
-/// model without a tool to choose is told only the prompt, without the newlines
-/// at its end.
-pub(super) fn system<'p>(prompt: &str, parts: impl IntoIterator<Item = &'p str>) -> String {
-    let mut parts = parts.into_iter().peekable();
-    if parts.peek().is_none() {
-        return prompt.trim_end_matches('\n').to_owned();
+/// A tool as a model is shown it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Shown {
+    pub(super) name: String,
+    pub(super) description: String,
+    /// The schema of its input, as JSON over several lines.
+    pub(super) schema: String,
+}
+
+impl Shown {
+    /// Reads a tool, or returns `None` when the type of its input is none that a
+    /// model can be shown.
+    pub(super) fn new(tool: &Tool, types: &BTreeMap<String, Located<TypeDecl>>) -> Option<Self> {
+        let input = tool.signature.as_ref()?.value.input.as_ref()?;
+        let declared = match body(&input.value) {
+            Some(body) => Types { types }.named(body, &BTreeMap::new(), 0)?,
+            None => empty(),
+        };
+        let mut schema = String::new();
+        write(&mut schema, &declared, 0);
+        let description = tool.description.as_ref();
+        Some(Self {
+            name: tool.name.value.clone(),
+            description: description.map_or(String::new(), |text| text.value.clone()),
+            schema,
+        })
+    }
+}
+
+/// Returns the system message that has `prompt` and a part for each tool. A model
+/// without a tool to choose is told only the prompt, without the newlines at its
+/// end.
+pub(super) fn system(prompt: &str, tools: &[&Shown]) -> String {
+    if tools.is_empty() {
+        return alone(prompt);
     }
     let mut out = format!("{prompt}{FORM}");
-    out.extend(parts);
+    for Shown {
+        name,
+        description,
+        schema,
+    } in tools
+    {
+        // Writing to a String cannot fail.
+        let _ = write!(
+            out,
+            "\n\n### {name}\n{description}\n\n```json\n{schema}\n```"
+        );
+    }
     out
 }
 
-/// Returns the part of the message for one tool, or `None` when the type of its
-/// input is none that a model can be shown.
-pub(super) fn part(tool: &Tool, types: &BTreeMap<String, Located<TypeDecl>>) -> Option<String> {
-    let input = tool.signature.as_ref()?.value.input.as_ref()?;
-    let schema = match body(&input.value) {
-        Some(body) => Types { types }.named(body, &BTreeMap::new(), 0)?,
-        None => empty(),
-    };
-    let description = tool.description.as_ref();
-    let description = description.map_or("", |text| text.value.as_str());
-    let name = &tool.name.value;
-    let mut out = format!("\n\n### {name}\n{description}\n\n```json\n");
-    write(&mut out, &schema, 0);
-    out.push_str("\n```");
-    Some(out)
+/// Returns the system message for a model that makes native calls, whose tools
+/// stand elsewhere in the request.
+pub(super) fn native_system(prompt: &str, tools: &[&Shown]) -> String {
+    if tools.is_empty() {
+        return alone(prompt);
+    }
+    format!("{prompt}{NATIVE_FORM}")
+}
+
+fn alone(prompt: &str) -> String {
+    prompt.trim_end_matches('\n').to_owned()
 }
 
 /// The schema of a message that carries nothing.
@@ -155,11 +205,10 @@ fn write(out: &mut String, value: &Value, level: usize) {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::part;
+    use super::Shown;
     use crate::model::{Body, map};
 
-    /// Returns the schema in the part of a tool whose input has the type
-    /// `types.<name>`.
+    /// Returns the schema of a tool whose input has the type `types.<name>`.
     fn shown(name: &str) -> Option<String> {
         let unit = format!(
             "kind: tool-declaration\nschema_version: 1\nunit: types\ntypes:\n  \
@@ -179,9 +228,8 @@ mod tests {
             let name = format!("types.{}", declared.value.name.value);
             (name, declared.clone())
         });
-        let part = part(&unit.tools[0].value, &types.collect::<BTreeMap<_, _>>())?;
-        let schema = part.strip_prefix("\n\n### a\n\n\n```json\n")?;
-        Some(schema.strip_suffix("\n```")?.to_owned())
+        let shown = Shown::new(&unit.tools[0].value, &types.collect::<BTreeMap<_, _>>())?;
+        Some(shown.schema)
     }
 
     #[test]

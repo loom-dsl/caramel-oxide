@@ -12,7 +12,7 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::iter;
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -25,7 +25,7 @@ use super::operations::CARAMEL_OXIDE;
 use super::program::serve;
 
 /// Where the profile is.
-const TALK: &str = concat!(
+pub const TALK: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../caramel-oxide/tests/ft002_the_scripted_run/talk"
 );
@@ -38,20 +38,20 @@ const PROVIDER: &str = "http://localhost:11434/";
 const DONE: &str = r#"{"tool": "done", "parameters": {"summary": "All is said."}}"#;
 
 /// The profile in a directory of its own, whose provider is this host.
-struct Talk {
+pub struct Talk {
     directory: TempDir,
     provider: TcpListener,
 }
 
 /// What a run printed and how it exited.
-struct Run {
-    code: Option<i32>,
-    stdout: String,
-    stderr: String,
+pub struct Run {
+    pub code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
 }
 
 impl Talk {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let provider = TcpListener::bind(("127.0.0.1", 0)).expect("a free port");
         provider
             .set_nonblocking(true)
@@ -68,6 +68,35 @@ impl Talk {
             directory,
             provider,
         }
+    }
+
+    /// Puts `to` in the place of `from` in one of the profile's files.
+    pub fn edit(&self, file: &str, from: &str, to: &str) {
+        let text = self.read(file);
+        assert!(text.contains(from), "{file} has no {from}");
+        self.write(file, &text.replace(from, to));
+    }
+
+    pub fn read(&self, file: &str) -> String {
+        fs::read_to_string(self.directory.path().join(file)).expect("it can be read")
+    }
+
+    /// Writes a file beside the profile, in the place of one of that name.
+    pub fn write(&self, file: &str, text: &str) {
+        fs::write(self.directory.path().join(file), text).expect("it can be written");
+    }
+
+    /// Runs `program` with a model that gives these answers, and returns what it
+    /// sent for them and how it ended.
+    pub fn run(&self, program: &str, answers: &[Vec<u8>]) -> (Vec<Value>, Run) {
+        let mut running = self.command(program).spawn().expect("it starts");
+        let sent = answers.iter().map_while(|answer| {
+            let stream = self.asked(&mut running).ok()?;
+            Some(serve(&stream, answer))
+        });
+        let sent = sent.collect();
+        let ended = running.wait_with_output().expect("it ends");
+        (sent, Run::from(ended))
     }
 
     /// Returns `program` with the profile, and caramel-oxide with a record.
@@ -90,12 +119,20 @@ impl Talk {
     /// Waits for the next question of a run, which ends the test when the run
     /// ends without one.
     fn question(&self, running: &mut Child) -> TcpStream {
+        let asked = self.asked(running);
+        asked.expect("the run asks further")
+    }
+
+    /// Waits for the next question of a run, or returns how the run ended without
+    /// one.
+    fn asked(&self, running: &mut Child) -> Result<TcpStream, ExitStatus> {
         loop {
             match self.provider.accept() {
-                Ok((stream, _)) => return stream,
+                Ok((stream, _)) => return Ok(stream),
                 Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                    let ended = running.try_wait().expect("a child to wait for");
-                    assert_eq!(ended, None, "the run asked no further");
+                    if let Some(ended) = running.try_wait().expect("a child to wait for") {
+                        return Err(ended);
+                    }
                     thread::sleep(Duration::from_millis(1));
                 }
                 Err(error) => panic!("no connection: {error}"),
@@ -104,8 +141,7 @@ impl Talk {
     }
 
     fn record(&self) -> String {
-        let record = fs::read_to_string(self.directory.path().join("record"));
-        record.expect("there is a record")
+        self.read("record")
     }
 }
 
@@ -121,12 +157,12 @@ impl From<Output> for Run {
 }
 
 /// The programs to compare.
-fn programs() -> impl Iterator<Item = &'static str> {
+pub fn programs() -> impl Iterator<Item = &'static str> {
     iter::once(CARAMEL_OXIDE).chain(go_engine())
 }
 
 /// What the model says, one reply after another.
-fn replies() -> Vec<String> {
+pub fn replies() -> Vec<String> {
     let file = fs::read_to_string(format!("{TALK}/conversation.json")).expect("the replies");
     let replies = json::parse(&file).expect("the replies are JSON");
     let replies = replies.as_array().expect("a list").iter();
@@ -138,11 +174,14 @@ fn replies() -> Vec<String> {
 }
 
 /// The provider's answer with a reply, for 7 tokens and 3.
-fn answer(reply: &str) -> Vec<u8> {
+pub fn answer(reply: &str) -> Vec<u8> {
     let reply = json::json(&reply.into());
-    let body = format!(
-        r#"{{"message":{{"role":"assistant","content":{reply}}},"prompt_eval_count":7,"eval_count":3}}"#
-    );
+    answer_with(&format!(r#"{{"role":"assistant","content":{reply}}}"#))
+}
+
+/// The provider's answer with a message, for 7 tokens and 3.
+pub fn answer_with(message: &str) -> Vec<u8> {
+    let body = format!(r#"{{"message":{message},"prompt_eval_count":7,"eval_count":3}}"#);
     let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close";
     format!("{head}\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes()
 }
@@ -154,13 +193,8 @@ fn a_word_with_a_model_goes_through_its_conversation() {
     let mut before: Option<Vec<Value>> = None;
     for program in programs() {
         let talk = Talk::new();
-        let mut running = talk.command(program).spawn().expect("it starts");
-        let answered = replies
-            .iter()
-            .map(|reply| serve(&talk.question(&mut running), &answer(reply)));
-        let sent: Vec<Value> = answered.collect();
-        let done = Run::from(running.wait_with_output().expect("it ends"));
-
+        let answers: Vec<_> = replies.iter().map(|reply| answer(reply)).collect();
+        let (sent, done) = talk.run(program, &answers);
         assert_eq!(done.code, Some(0), "{program}: {}", done.stderr);
         assert_eq!(done.stdout, "All is said.\n", "{program}");
         let ending = "terminal state: succeeded\nfinal machine state: Done\n";

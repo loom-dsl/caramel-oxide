@@ -1,0 +1,46 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Ollama's with native tool calls, as ../talk/dialect.yaml without them.
+kind: llm-configuration
+schema_version: 1
+unit: dialect
+provider_name: ollama
+path: /api/chat
+auth: {type: none}
+body:
+  model: "{{ params.model }}"
+  messages: "{{ params.messages }}"
+  stream: false
+  tools: "{{ params.tools }}"
+  options:
+    temperature: "{{ params.temperature }}"
+    seed: "{{ params.seed }}"
+    num_ctx: "{{ params.num_ctx }}"
+response:
+  text: $.message.content
+  input_tokens: $.prompt_eval_count
+  output_tokens: $.eval_count
+native_tools:
+  declaration:
+    type: function
+    function:
+      name: "{{ params.name }}"
+      description: "{{ params.description }}"
+      parameters: "{{ params.parameters }}"
+  calls: $.message.tool_calls
+  name: $.function.name
+  arguments: $.function.arguments
+  id: $.id
+  call_message:
+    role: assistant
+    content: "{{ params.content }}"
+    tool_calls: ["{{ params.call }}"]
+  result_message:
+    role: tool
+    tool_name: "{{ params.name }}"
+    tool_call_id: "{{ params.id }}"
+    content: "{{ params.content }}"
+failures:
+  - {status: [401, 403], signal: ProviderUnauthorized}
+  - {status: [429], signal: ProviderThrottled}
+  - {status: [500, 502, 503, 504], signal: ProviderUnavailable}

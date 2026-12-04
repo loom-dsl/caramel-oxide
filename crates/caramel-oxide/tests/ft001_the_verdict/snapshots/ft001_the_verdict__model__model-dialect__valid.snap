@@ -77,6 +77,7 @@ Document {
                     ),
                 } @ 18:3-21:43 /response,
             ),
+            native_tools: None,
             failures: [
                 Answer {
                     status: [

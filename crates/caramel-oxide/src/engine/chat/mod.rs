@@ -16,9 +16,12 @@ mod choice;
 mod config;
 mod conversation;
 mod manifest;
+mod native;
 mod provider;
 mod reply;
 mod scan;
+mod template;
+mod written;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -37,7 +40,8 @@ pub(super) use reply::Chosen;
 pub(super) use scan::quoted;
 
 use config::Config;
-use provider::{Provider, Values};
+use native::Call;
+use provider::Provider;
 use reply::Known;
 
 const PARSE_RESPONSE: &str = "parse_response";
@@ -108,6 +112,8 @@ pub enum ChatEnd {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Reply {
     text: String,
+    /// The native call it makes beside its text.
+    call: Option<Call>,
     tokens: Tokens,
 }
 
@@ -130,6 +136,8 @@ pub(super) struct Invoke {
     provider: Provider,
     /// The system message, which is the same for each request.
     system: String,
+    /// The tools beside it, when the model makes native calls and has any.
+    tools: Option<String>,
 }
 
 /// A `parse_response`.
@@ -137,6 +145,8 @@ pub(super) struct Invoke {
 pub(super) struct Parse {
     state: String,
     tools: BTreeMap<String, Known>,
+    /// Whether the reply may be one call as a whole (R8.2).
+    whole: bool,
     /// What every reply that is a call fails with.
     unkept: bool,
 }
@@ -173,6 +183,7 @@ impl ChatTool {
             PARSE_RESPONSE => config::parse_response(config).map(|state| {
                 Self::Parse(Parse {
                     tools: choices.known(&state),
+                    whole: choices.is_native(&state),
                     state,
                     unkept,
                 })
@@ -243,10 +254,11 @@ impl ChatTool {
             return Decided::failed("the tool asks no model");
         };
         match invoke.read(end) {
-            Ok(Reply { text, tokens }) => {
-                conversation.assistant(&text);
+            Ok(Reply { text, call, tokens }) => {
+                let output = call.as_ref().map_or(&text, |call| &call.text).clone();
+                conversation.assistant(text, call);
                 conversation.count(tokens);
-                Decided::raised(LLM_RESPONDED, text)
+                Decided::raised(LLM_RESPONDED, output)
             }
             Err(reason) => {
                 let error = json::text(&reason).into_owned();
@@ -259,7 +271,7 @@ impl ChatTool {
     /// conversation then has too.
     pub(super) fn raised(&self, conversation: &mut Conversation, signal: &str, output: &[u8]) {
         if matches!(self, Self::Invoke(_)) && signal == LLM_RESPONDED {
-            conversation.assistant(&json::text(output));
+            conversation.assistant(json::text(output).into_owned(), None);
         }
     }
 }
@@ -291,11 +303,27 @@ impl Invoke {
         choices: &Choices,
     ) -> Result<Self, ChatConfigError> {
         let config = Config::new(config)?;
-        let parts = choices.parts(&config.manifest_state);
+        let mut provider = Provider::new(dialect.ok_or(ChatConfigError::NoDialect)?)?;
+        let shown = choices.shown(&config.manifest_state);
+        let prompt = &config.system_prompt;
+        let (system, tools) = if config.native_tools {
+            let native = provider.native.as_ref();
+            let native = native.ok_or(ChatConfigError::NativeTools)?;
+            (
+                manifest::native_system(prompt, &shown),
+                native.tools(&shown),
+            )
+        } else {
+            // What the dialect says of native calls is held to its rules and not
+            // used.
+            provider.native = None;
+            (manifest::system(prompt, &shown), None)
+        };
         Ok(Self {
-            system: manifest::system(&config.system_prompt, parts),
-            provider: Provider::new(dialect.ok_or(ChatConfigError::NoDialect)?)?,
             config,
+            provider,
+            system,
+            tools,
         })
     }
 
@@ -303,13 +331,16 @@ impl Invoke {
         let Self {
             config, provider, ..
         } = self;
-        let values = Values {
-            model: json::quoted(&config.model),
-            messages: conversation.json(&self.system),
-            temperature: config.temperature.clone(),
-            seed: config.seed.clone(),
-            num_ctx: config.num_ctx.clone(),
-        };
+        let model = json::quoted(&config.model);
+        let messages = conversation.json(&self.system, provider.native.as_ref());
+        let values = [
+            (provider::MODEL, Some(&*model)),
+            (provider::MESSAGES, Some(&*messages)),
+            (provider::TEMPERATURE, Some(&*config.temperature)),
+            (provider::SEED, Some(&*config.seed)),
+            (provider::NUM_CTX, config.num_ctx.as_deref()),
+            (provider::TOOLS, self.tools.as_deref()),
+        ];
         let base = config.provider_url.trim_end_matches('/');
         ChatRequest {
             url: format!("{base}{}", provider.path),
@@ -361,7 +392,9 @@ fn trimmed(bytes: &[u8]) -> &[u8] {
 
 impl Parse {
     fn decide(&self, tool: &str, conversation: &mut Conversation, reply: &[u8]) -> Decided {
-        let (signal, output) = match reply::read(&json::text(reply), &self.state, &self.tools) {
+        let reply = json::text(reply);
+        let read = reply::read(&reply, self.whole, &self.state, &self.tools);
+        let (signal, output) = match read {
             reply::Reply::Call(message) => (TOOL_DONE, message),
             reply::Reply::Done(summary) => (TASK_COMPLETED, summary),
             reply::Reply::Refused(reason) => return Decided::raised(PARSE_FAILED, reason),

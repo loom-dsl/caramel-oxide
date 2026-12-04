@@ -5,6 +5,7 @@
 //! it: the replies in a row that were no call, and the tokens.
 
 use super::super::{json, lines};
+use super::native::{Call, NativeTools};
 
 /// The tokens that the replies of a run took (srd023-the-run R9.7).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -36,10 +37,12 @@ pub(in super::super) struct Conversation {
     pub(in super::super) tokens: Tokens,
 }
 
+/// A message, by whom it is from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Message {
-    role: &'static str,
-    content: String,
+enum Message {
+    User(String),
+    /// What the model said, with the native call it made beside that.
+    Assistant(String, Option<Call>),
 }
 
 impl Conversation {
@@ -50,12 +53,13 @@ impl Conversation {
             Some(most) => json::text(&lines::cut(text.to_vec(), most)).into_owned(),
             None => json::text(text).into_owned(),
         };
-        self.push("user", content);
+        self.messages.push(Message::User(content));
     }
 
-    /// Adds what the model answered.
-    pub(super) fn assistant(&mut self, reply: &str) {
-        self.push("assistant", reply.to_owned());
+    /// Adds what the model answered. What it is told next is the result of its
+    /// native call (srd024-the-tool-kinds R7.11).
+    pub(super) fn assistant(&mut self, said: String, call: Option<Call>) {
+        self.messages.push(Message::Assistant(said, call));
     }
 
     /// Takes every message out, and counts on.
@@ -67,17 +71,30 @@ impl Conversation {
         self.tokens.add(tokens);
     }
 
-    /// Returns the messages of a request as JSON, the system's before them.
-    pub(super) fn json(&self, system: &str) -> String {
-        let system = message("system", system);
-        let others = self.messages.iter();
-        let others = others.map(|Message { role, content }| message(role, content));
-        let messages: Vec<String> = [system].into_iter().chain(others).collect();
+    /// Returns the messages of a request as JSON, the system's before them. A
+    /// provider that takes native calls is sent them in the form of `native`, and
+    /// another one as texts.
+    pub(super) fn json(&self, system: &str, native: Option<&NativeTools>) -> String {
+        let mut messages = vec![message("system", system)];
+        let mut before = None;
+        for now in &self.messages {
+            messages.push(match now {
+                Message::User(told) => match (native, before) {
+                    (Some(native), Some(call)) => native.result_message(told, call),
+                    _ => message("user", told),
+                },
+                Message::Assistant(said, Some(call)) => match native {
+                    Some(native) => native.call_message(said, call),
+                    None => message("assistant", &call.told(said)),
+                },
+                Message::Assistant(said, None) => message("assistant", said),
+            });
+            before = match now {
+                Message::User(_) => None,
+                Message::Assistant(_, call) => call.as_ref(),
+            };
+        }
         format!("[{}]", messages.join(","))
-    }
-
-    fn push(&mut self, role: &'static str, content: String) {
-        self.messages.push(Message { role, content });
     }
 }
 
@@ -93,16 +110,17 @@ mod tests {
     fn the_system_is_first_and_a_reset_keeps_what_is_counted() {
         let mut conversation = Conversation::default();
         conversation.user(b"a\xff<\nb", Some(1));
-        conversation.assistant("b\n\"");
+        conversation.assistant("b\n\"".to_owned(), None);
         let told = r#"[{"content":"S","role":"system"},{"content":"a�\u003c\n\n... 1 lines omitted","role":"user"},"#;
         let answer = r#"{"content":"b\n\"","role":"assistant"}]"#;
-        assert_eq!(conversation.json("S"), format!("{told}{answer}"));
+        assert_eq!(conversation.json("S", None), format!("{told}{answer}"));
         for (input, output) in [(3, 4), (i64::MAX, -1)] {
             conversation.count(Tokens { input, output });
         }
         conversation.refused = 2;
         conversation.reset();
-        assert_eq!(conversation.json(""), r#"[{"content":"","role":"system"}]"#);
+        let emptied = conversation.json("", None);
+        assert_eq!(emptied, r#"[{"content":"","role":"system"}]"#);
         assert_eq!(conversation.refused, 2);
         assert_eq!(
             conversation.tokens,

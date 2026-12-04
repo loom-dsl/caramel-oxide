@@ -15,6 +15,8 @@ A word with a model uses ten builtins more: `invoke_llm`, `parse_response`, `rep
 
 This SRD states the five kinds for st020-the-run-spec in R1 to R5 and the ten builtins for st032-the-model-step-spec in R7 to R10: the fields each one reads, what the engine hands to the host, the output, and the signal of each outcome. srd023-the-run states the run around them. The two follow the same rule. A requirement cites the Loom 2.0 statement that holds it, or names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03 in small profiles, with a server on the same machine in GitHub's place. The fields are those that the 285 exec tools, 71 predicates, 4 composed texts, 47 children, and 26 REST operations of sdlc-manager/v0.20261203.1 use.
 
+Native tool calls came later, for st037-native-tool-calls. R7.8 to R7.11 and the last part of R8.2 state them. They name what runs showed on 2026-12-04 of an agent-kernel that was built from the main branch of mesh-intelligence/air-apparent, with mesh-intelligence/air-apparent#1080 and before a release that has it. Here it is agent-kernel with #1080.
+
 The program that an exec tool runs is outside every check (R-TOOL-009). So is what a server answers.
 
 <!-- field: goals -->
@@ -244,6 +246,8 @@ mesh-intelligence/loom-specification#83 lists these behaviours with those of srd
 
 The runs for st032-the-model-step-spec add the messages of a request, the text of the system message and the manifest, and what `output_cap` cuts (R7.2 to R7.4); the failures of a provider (R7.5 to R7.7); how a call is found in a reply, and the words of each refusal (R8.2 to R8.6); the outputs of the four small builtins (R9); and the file tools, with the three places where caramel-oxide departs from agent-kernel (R10.2, R10.7).
 
+The runs for st037-native-tool-calls add how tools are sent and native calls are read and kept (R7.8 to R7.11), and the call that is read whole (R8.2). For these R-MODEL-007 has to change too. It says that a dialect carries no other key than those it names, and `native_tools` is none of them.
+
 <!-- req: R6.2 -->
 ### R6.2
 
@@ -255,22 +259,22 @@ Where a text of agent-kernel names its own language or its own requirement, as R
 <!-- req: R7.1 -->
 ### R7.1
 
-`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, and `num_ctx`. The first six have to be there, and `temperature` is 0, `seed` 42, and `system_prompt` empty where they are not. `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
+`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, `num_ctx`, and `native_tools`. The first six have to be there, and `temperature` is 0, `seed` 42, `system_prompt` empty, and `native_tools` false where they are not. `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
 
 <!-- req: R7.2 -->
 ### R7.2
 
-`dialect` is an llm-configuration (R-MODEL-007), and a path under `/opt/<name>` names a file of the library that the profile's `libraries` bind to the name. The request is a POST to `provider_url`, without slashes at its end, followed by `path`. The body is `body`, in which `{{ params.<name> }}` is the value of `model`, `messages`, `temperature`, `seed`, or `num_ctx`, with its type. An entry whose parameter has no value is left out, and `num_ctx` has none when it is absent or not above 0. The body is JSON as srd023-the-run R3.7 writes it, with `Content-Type: application/json`. `auth` with another `type` than `none` refuses the profile. So does a dialect that lacks one of `provider_name`, `path`, `body`, `response.text`, and `failures`, whose `body` does not have the messages once or has another slot, which gives a status two signals or one that is none of `ProviderUnauthorized`, `ProviderThrottled`, and `ProviderUnavailable`, or whose path into the reply does not begin with `$.`. (agent-kernel v0.20261203.0: `{"messages":[...],"model":"m1","options":{"seed":42,"temperature":0},"stream":false}` for the dialect of Ollama; `http://host/base/` gave `/base/api/chat`.)
+`dialect` is an llm-configuration (R-MODEL-007), and a path under `/opt/<name>` names a file of the library that the profile's `libraries` bind to the name. The request is a POST to `provider_url`, without slashes at its end, followed by `path`. The body is `body`, in which `{{ params.<name> }}` is the value of `model`, `messages`, `temperature`, `seed`, `num_ctx`, or `tools`, with its type. An entry whose parameter has no value is left out. `num_ctx` has none when it is absent or not above 0, and `tools` has none without native tool calls (R7.9). The body is JSON as srd023-the-run R3.7 writes it, with `Content-Type: application/json`. `auth` with another `type` than `none` refuses the profile. So does a dialect that lacks one of `provider_name`, `path`, `body`, `response.text`, and `failures`, whose `body` does not have the messages once or has another slot, which gives a status two signals or one that is none of `ProviderUnauthorized`, `ProviderThrottled`, and `ProviderUnavailable`, or whose path into the reply does not begin with `$.`. (agent-kernel v0.20261203.0: `{"messages":[...],"model":"m1","options":{"seed":42,"temperature":0},"stream":false}` for the dialect of Ollama; `http://host/base/` gave `/base/api/chat`.)
 
 <!-- req: R7.3 -->
 ### R7.3
 
-`messages` is a list of objects with `content` and `role`. The first one has the role `system` and is not a part of the conversation. It is made for each request from the step's own `config`. Then comes the conversation, at whose end stands now the output of the step that ended last, with the role `user`. A run whose first step asks the model has its request there, `Resume.` for an empty one, and `Begin.` without any. When the step ran an exec tool that has an `output_cap` above 0, and the output has more lines, it has the first `output_cap` lines, an empty line, and `... <n> lines omitted`. No other kind of tool is cut here, and `file_find` cuts its own output (R10.7). An `output_cap` that is no number, or one above 9223372036854775807, refuses the profile. When the reply is there, its text follows with the role `assistant`, also when it is empty. A call that fails leaves the conversation with the user's message at its end. (agent-kernel v0.20261203.0: six lines under a cap of 5 gave `5\n\n... 1 lines omitted`; an output of 3,000,000 bytes without a cap was sent whole; a cap of 9223372036854775807 cut nothing, and the next number was refused as the declarations were read; a second call after a failed one sent two messages of the user.)
+`messages` is a list of objects with `content` and `role`, save for a native call and its result (R7.11). The first one has the role `system` and is not a part of the conversation. It is made for each request from the step's own `config`. Then comes the conversation, at whose end stands now the output of the step that ended last, with the role `user`. A run whose first step asks the model has its request there, `Resume.` for an empty one, and `Begin.` without any. When the step ran an exec tool that has an `output_cap` above 0, and the output has more lines, it has the first `output_cap` lines, an empty line, and `... <n> lines omitted`. No other kind of tool is cut here, and `file_find` cuts its own output (R10.7). An `output_cap` that is no number, or one above 9223372036854775807, refuses the profile. When the reply is there, its text follows with the role `assistant`, also when it is empty. A call that fails leaves the conversation with the user's message at its end. (agent-kernel v0.20261203.0: six lines under a cap of 5 gave `5\n\n... 1 lines omitted`; an output of 3,000,000 bytes without a cap was sent whole; a cap of 9223372036854775807 cut nothing, and the next number was refused as the declarations were read; a second call after a failed one sent two messages of the user.)
 
 <!-- req: R7.4 -->
 ### R7.4
 
-The system message starts with `system_prompt` as it is written. After it comes this text, in which `\n` is a newline: `\n\n\n\n## Available Tools\n\nIMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] tags. Call one tool at a time. Do not include any other text. The format is:\n\n[tool_call]\n{"tool": "<tool_name>", "parameters": {<parameters>}}\n[/tool_call]\n\nWhen you have completed the task, call the done tool:\n\n[tool_call]\n{"tool": "done", "parameters": {"summary": "<brief summary of what you did>"}}\n[/tool_call]\n\nThe available tools and their parameter schemas are listed below.`. It is the text of the `response_profile` with the name `qwen`, and another one refuses the profile.
+This is the system message without native tool calls, and R7.9 states the one with them. It starts with `system_prompt` as it is written. After it comes this text, in which `\n` is a newline: `\n\n\n\n## Available Tools\n\nIMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] tags. Call one tool at a time. Do not include any other text. The format is:\n\n[tool_call]\n{"tool": "<tool_name>", "parameters": {<parameters>}}\n[/tool_call]\n\nWhen you have completed the task, call the done tool:\n\n[tool_call]\n{"tool": "done", "parameters": {"summary": "<brief summary of what you did>"}}\n[/tool_call]\n\nThe available tools and their parameter schemas are listed below.`. It is the text of the `response_profile` with the name `qwen`, and another one refuses the profile.
 
 Then comes the manifest, one part for each tool that the model may choose in `manifest_state` (srd023-the-run R9.3), sorted by name. `done` is not among them. A part is ``\n\n### <name>\n<description>\n\n```json\n<schema>\n``` ``, without a newline at the end. The description is the tool's as it is written. The schema is that of the body of the tool's input, as JSON with the types that it names put in, the fields sorted by name, each level two spaces further in, an empty list and an empty object on one line, and the characters of srd023-the-run R3.7 escaped. An input that carries nothing has `{"properties": {}, "type": "object"}`. In a machine without a `$tool` transition the model may choose every external tool. Without any tool to choose the system message is `system_prompt` alone, without the newlines at its end. (agent-kernel v0.20261203.0: as shown, for the tools of agent-core and for small ones; it has profiles for other models as well, which no word names.)
 
@@ -289,6 +293,44 @@ A failed call ends the step with `CommandError` and is not made again. Its text 
 
 A redirect is followed, at most ten requests in all. 301, 302, and 303 make the second request a GET without a body, and 307 and 308 send the same one again. A proxy is used as R5.6 says. A credential goes to the host of `provider_url` alone. caramel-oxide sends neither the credential that a `Location` names nor a `Referer`, and agent-kernel sends both. No word's provider redirects. No network policy holds this request: the profile itself names the provider. (agent-kernel v0.20261203.0: as shown for 302 and 307 to another port, and `HTTP_PROXY` got a request for a host that is not the machine.)
 
+<!-- req: R7.8 -->
+### R7.8
+
+A dialect may have `native_tools`, which says how the provider takes tools and gives calls. The dialect of Ollama has it. `declaration` is the object that tells the provider of one tool, `call_message` the one that a call is in the history, and `result_message` the one that its result is. `{{ params.<name> }}` stands in each as in R7.2, also more than once. A `declaration` has `name`, `description`, and `parameters`, a `call_message` has `call` and may have `content`, and a `result_message` has `content` and may have `name` and `id`. `calls` is the path to the list of calls in a reply, and `name`, `arguments`, and `id` are paths from one call on. `id` alone may be missing.
+
+The `body` of a dialect with `native_tools` has `{{ params.tools }}` once, and that of one without has it nowhere. A dialect is refused when it breaks this, lacks a field or a slot that it has to have, or has another field or slot, and the profile with it, also when no binding has `native_tools` on. So is a binding that has it on over a dialect without it. caramel-oxide departs from agent-kernel twice here. It refuses a slot with other text around it, as in `body`, where agent-kernel puts the value into the text, and it refuses a `native_tools` with nothing in it, which agent-kernel takes as none. No dialect has either.
+
+R-MODEL-007 gives a dialect no such key. caramel-oxide takes it and `caramel check` does too, because the dialect of agent-core has it and no word with a model would load otherwise (R6.1). Any other key is refused as before. (agent-kernel with #1080: `native_tools.calls is required`; `native_tools.declaration does not place params.description`; `native_tools.call_message references params.name, which invoke_llm does not supply`; `body places params.tools, and the dialect declares no native_tools`; `body places params.tools 2 times; a dialect that declares native_tools places them exactly once`; `invoke_llm config sets native_tools, and dialect "..." declares none`; `cannot unmarshal string into Go struct field LLMToolConfig.native_tools of type bool`. Each was refused with `native_tools` off too, the last two aside.)
+
+<!-- req: R7.9 -->
+### R7.9
+
+With `native_tools` off, `tools` has no value, a native call in a reply is not looked at, and the request is the one that R7.2 to R7.4 state, byte for byte.
+
+With it on, `tools` is a list of one `declaration` for each tool of the manifest (R7.4), sorted by name. `name` and `description` are the tool's, and the description is empty where there is none. `parameters` is the schema of R7.4 without white space. After them always comes `done`, also behind a tool of that name, with the description `Say that the task is complete.` and the parameters `{"type":"object","properties":{"summary":{"type":"string","description":"A brief summary of what you did."}},"required":["summary"]}`, in this order.
+
+The system message is then `system_prompt` as it is written and this text: `\n\n\n\n## Tools\n\nIMPORTANT: Every response must be exactly one tool call. Call one tool at a time. When you have completed the task, call the done tool with a brief summary of what you did.`. The manifest is not in it.
+
+Where the model has no tool to choose, `tools` has no value, so that the list has no `done` either, and the system message is the prompt alone, as in R7.4. A native call is read all the same. (agent-kernel with #1080: as shown, for the tools of both parts of a small machine and for a machine without any.)
+
+<!-- req: R7.10 -->
+### R7.10
+
+With `native_tools` on, a reply is a native call when `calls` leads to a list that is not empty. The first one is the call, and the others are only counted (R7.11). The step ends with `LLMResponded` and the call as a text, `{"tool":<name>,"parameters":<arguments>}` without white space between its parts, whatever text the reply has beside it. `parse_response` reads that as it reads any reply (R8), so a tool that is not there or may not be chosen, a missing argument, and `done` are treated as in a text. A list that is empty, another value at `calls`, and none are no call. Then the reply is its text, and without a text the step ends with an empty one, which `parse_response` refuses with `malformed JSON: unexpected end of JSON input`. `response.text_required` refuses an empty text only without a call.
+
+The name is the text at `name`, with the characters of srd023-the-run R3.7 escaped. It is empty where there is none or null, also when the call is no object. Arguments that are no text are written as JSON with the names of each object sorted, of a name that stands twice the last one, each number as the provider wrote it, and `<`, `>`, and `&` as themselves. Arguments that are a text, as some providers send them, stand as they are, without the white space at the ends. They are `{}` when they are missing, null, or a text of white space. So a text that is no JSON is a call that is refused with its fault: `{"text": ` gives `malformed JSON: invalid character '}' looking for beginning of value`.
+
+An `id` or a name that is no text is written as agent-kernel's language prints it, with its numbers as the provider wrote them: `7.50`, `[1 b <nil>]`, and `map[k:1]`. (agent-kernel with #1080: as shown, on some 130 replies. The arguments `{"text":"a","n":3.0,"z":1.50}` gave `{"tool":"echo_it","parameters":{"n":3.0,"text":"a","z":1.50}}`.)
+
+<!-- req: R7.11 -->
+### R7.11
+
+The conversation holds a native call with the text that the reply had, and the message of the user that follows is its result (srd023-the-run R9.1). That is the output of whatever step ended before the next question: the tool, `report_parse_error`, or `nudge_reread`. After `reset_history` neither is there.
+
+An `invoke_llm` with `native_tools` on sends the two as its own dialect's `call_message` and `result_message`. `call` is the first call with all its fields, as JSON with the names sorted, the numbers as they were written, and the characters of srd023-the-run R3.7 escaped. The other calls of the reply are not in it. `content` is the reply's text, empty without one, and in the result what the model is told, with the cap of R7.3. `name` is the call's. `id` is its `id` as a text, and has no value when that is missing, null, or empty, so the entry is left out. When the reply made more calls than one, an empty line and this text follow in the result: `Your last reply made <n> tool calls. Only the first, <name>, was taken, and the others did not run. Make one tool call in a reply.`. The white space at the ends of the whole is then left out.
+
+An `invoke_llm` with it off sends them as any other messages. The one of the assistant is the reply's text, a newline, and the call as the step's output has it, without the white space at the ends. The one of the user is what the model was told, and nothing is said there of further calls. A reply without a native call, and what follows it, is sent as in R7.3 by both. (agent-kernel with #1080: as shown. `{"content":"","role":"assistant","tool_calls":[{"function":{"arguments":{"text":"a"},"name":"echo_it"},"id":"c1"}]}` and `{"content":"a","role":"tool","tool_call_id":"c1","tool_name":"echo_it"}` for the dialect of Ollama; a second part with another dialect sent the calls of the first part in its own form, and one with `native_tools` off sent `A\n{"tool":"echo_it","parameters":{"text":"a"}}`.)
+
 <!-- req: R8 -->
 ## R8 - parse_response
 
@@ -303,6 +345,10 @@ A redirect is followed, at most ten requests in all. 301, 302, and 303 make the 
 The JSON text of a reply is found in four steps. First, each `<think>` with all up to the next `</think>` is taken out, wherever it stands, and after that each `<thinking>` up to the next `</thinking>`. One that is not closed takes all that follows it along. Second, when the rest holds `[tool_call]` with a `[/tool_call]` after it, the text is what stands between the first of them and the next end. Third, when there is no such pair, the rest begins after the first `[tool_call]`, if it has one, and when it holds a `{` the text goes from the first one to the last `}`, or to the end when no `}` follows. A code fence may stand before it. Fourth, without a `{`, it is the whole rest.
 
 White space at its ends is left out. A text that is no JSON is read once more with each newline, carriage return, and tab inside a string written as `\n`, `\r`, or `\t`, and when that fails too the fault is the one of the text itself. So a call in a code fence, between `<tool_call>` tags, in an array, or with words around it is read, and two calls without tags are not. (agent-kernel v0.20261203.0: as shown, on some 90 replies.)
+
+With `native_tools` on, a reply that is one call as a whole comes before these steps. That is one JSON object, with white space around it or none, that has a `tool` which is a text and not empty, and no other field than `tool` and `parameters`. No `<think>` and no `[tool_call]` is looked for in it, so that an argument may have one in its text. Any other reply is read in the four steps. It is on for a `parse_response` when it is on for an `invoke_llm` with the same `manifest_state`. (agent-kernel with #1080: `{"tool":"echo_it","parameters":{"text":"a <think>b</think> c"}}` gave the argument `a <think>b</think> c`, as a native call and as a text, and `a  c` with `native_tools` off or with a third field.)
+
+caramel-oxide departs from agent-kernel where the order of the tools in the selection counts there. Of two `invoke_llm` with the same `manifest_state`, agent-kernel goes by the last one that is selected before the `parse_response`, and caramel-oxide reads the whole call when either has `native_tools` on. A `parse_response` that is selected before every such `invoke_llm` reads the whole call in agent-kernel without `native_tools` too, and in caramel-oxide it does not. Each word with a model has one `invoke_llm` and selects it first. (agent-kernel with #1080, and v0.20261203.0 for the last: as shown, with each order of three.)
 
 <!-- req: R8.3 -->
 ### R8.3
@@ -395,7 +441,8 @@ caramel-oxide departs from agent-kernel once here too. It gives the query after 
 ## Non-goals
 
 - `read_resource`, `load_corpus`, and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
-- The other builtins of agent-core, the native tool calls and the other dialects of its providers, and the response profiles beside `qwen`. No word uses them.
+- The other builtins of agent-core, the other dialects of its providers, and the response profiles beside `qwen`. No word uses them.
+- Streaming, and running more than the first of the native calls of one reply.
 - REST servers (R-REST-002), and `auth` of another type than `bearer`.
 - Undo, receipts, and compensation, which no model-free word runs.
 
@@ -556,6 +603,10 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 - [R7.5](#r75)
 - [R7.6](#r76)
 - [R7.7](#r77)
+- [R7.8](#r78)
+- [R7.9](#r79)
+- [R7.10](#r710)
+- [R7.11](#r711)
 - [R8.1](#r81)
 - [R8.2](#r82)
 - [R8.3](#r83)
@@ -572,6 +623,8 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 
 - core tests of the request of each turn, of the manifest for each form of an input type, and of the cap (R7.1 to R7.4)
 - core tests of each reply and of each refusal, with the replies that agent-kernel was given (R7.5, R7.6, R8.1 to R8.6, R9.1 to R9.4)
+- core tests of a dialect that native calls cannot be made with, and of each odd form of a call (R7.8, R7.10, R8.2)
+- command tests of a word with a model against a stand-in for the provider, with a native call, a call in a text, both, two calls, and an empty reply, with other dialects and settings in one conversation, and with `native_tools` off, on caramel-oxide and on agent-kernel where there is one that has them (R7.8 to R7.11, R8.2)
 - host tests against a local server for the limits, the redirects, the proxy, and each way that a provider does not answer (R7.6, R7.7)
 
 <!-- field: applicability -->

@@ -141,6 +141,14 @@ cargo xtask compare --engine "$(command -v agent-kernel)"   # agent-kernel twice
 cargo xtask compare --word close --word merge               # these words alone
 ```
 
+Some tests go through the same cases on caramel-oxide and on the Go engine, `air-apparent`, when that is on the PATH, and say so when it is not. The cases with native tool calls need one that has them, which v0.20261203.0 has not, and they name the one that they leave out. To test against another build, put a link to it with that name first on the PATH:
+
+```bash
+mkdir -p target/go-engine
+ln -sf /path/to/agent-kernel target/go-engine/air-apparent
+PATH="$PWD/target/go-engine:$PATH" cargo test --test ft004_the_declared_wire -- --nocapture
+```
+
 Integration tests are organized per release, one directory per release and one file per use case, so any scope runs on its own. Until a release is implemented there is nothing for these to run:
 
 ```bash
@@ -187,6 +195,8 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
 Every kind of tool that a word uses is built, so each of the 93 words of the release sdlc-manager/v0.20261204.1 runs. Nine of them have a model: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks. Such a word asks the model that its binding names, in `.sdlc-manager/agents/<word>/llm/default.yaml`, at the Ollama server of the same file, which is the one on this machine until you change it. The dialect of Ollama is the only one that the program has, and it sends no credential there.
+
+Such a word tells its model to write each call of a tool as a text. With `native_tools: true` in the `config` of the binding, and a dialect that has `native_tools`, the request declares the tools and the model makes native calls. No word's binding has it on.
 
 `caramel-oxide --version` names the commit that the program was built from when the build was told one, in the variable `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`), and otherwise says that it is a build of no named commit.
 

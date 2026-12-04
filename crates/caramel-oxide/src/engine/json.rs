@@ -132,7 +132,15 @@ pub fn plain(value: &Value) -> String {
 #[must_use]
 pub fn quoted(text: &str) -> String {
     let mut out = String::new();
-    write_string(&mut out, text);
+    write_string(&mut out, text, is_escaped);
+    out
+}
+
+/// Writes `text` as a JSON string in which `<`, `>`, and `&` stand for
+/// themselves.
+pub(super) fn quoted_openly(text: &str) -> String {
+    let mut out = String::new();
+    write_string(&mut out, text, is_separator);
     out
 }
 
@@ -239,7 +247,7 @@ fn write_value(out: &mut String, value: &Value) {
         Value::Null => out.push_str("null"),
         Value::Bool(held) => out.push_str(if *held { "true" } else { "false" }),
         Value::Number(n) => out.push_str(&number(float(n))),
-        Value::String(text) => write_string(out, text),
+        Value::String(text) => write_string(out, text, is_escaped),
         Value::Array(items) => {
             out.push('[');
             for (index, item) in items.iter().enumerate() {
@@ -260,7 +268,7 @@ fn write_value(out: &mut String, value: &Value) {
                 if index > 0 {
                     out.push(',');
                 }
-                write_string(out, name);
+                write_string(out, name, is_escaped);
                 out.push(':');
                 write_value(out, item);
             }
@@ -271,7 +279,12 @@ fn write_value(out: &mut String, value: &Value) {
 
 /// Says whether a character is escaped that JSON lets stand.
 fn is_escaped(c: char) -> bool {
-    matches!(c, '\u{2028}' | '\u{2029}') || HTML.contains(&c)
+    is_separator(c) || HTML.contains(&c)
+}
+
+/// Says whether a character is one that only separates lines or paragraphs.
+fn is_separator(c: char) -> bool {
+    matches!(c, '\u{2028}' | '\u{2029}')
 }
 
 fn write_code(out: &mut String, c: char) {
@@ -279,7 +292,9 @@ fn write_code(out: &mut String, c: char) {
     let _ = write!(out, "\\u{:04x}", u32::from(c));
 }
 
-fn write_string(out: &mut String, text: &str) {
+/// Writes a JSON string with those characters escaped that JSON requires, and
+/// those that `escaped` names.
+fn write_string(out: &mut String, text: &str, escaped: impl Fn(char) -> bool) {
     out.push('"');
     for c in text.chars() {
         match c {
@@ -290,7 +305,7 @@ fn write_string(out: &mut String, text: &str) {
             '\t' => out.push_str("\\t"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
-            c if c < ' ' || is_escaped(c) => write_code(out, c),
+            c if c < ' ' || escaped(c) => write_code(out, c),
             c => out.push(c),
         }
     }

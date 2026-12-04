@@ -301,6 +301,8 @@ The issue names the first two.
 
 A machine with a model has a transition whose action is `$tool` (R-MACH-010). On the way to it the builtins of srd024-the-tool-kinds R7 to R9 ask the model, read its reply, and refuse a reply that is no call. A run has one conversation, a list of messages from the user and the assistant in their order. It is empty at the start, every step that asks a model uses the same one, and a child's run has its own. It is in the core and in no record (R7.2). A run without a model has none.
 
+A reply may be a native call (srd024-the-tool-kinds R7.10). The conversation then holds the call beside the reply's text, and the user's message after it is the result of that call. Which form the two have in a request is up to the step that asks (srd024-the-tool-kinds R7.11), so steps with other dialects or settings share one conversation. A native call that `parse_response` refuses counts as any other reply that is no call (R9.5). (agent-kernel with mesh-intelligence/air-apparent#1080, built on 2026-12-04 before a release had it: as shown, and three native calls of a tool that is not there ended a run with `max_consecutive_parse_errors` of 3.)
+
 <!-- req: R9.2 -->
 ### R9.2
 
@@ -334,7 +336,7 @@ The arguments are held to the tool's input type before the tool runs (R-MACH-010
 <!-- field: non_goals -->
 ## Non-goals
 
-- Native tool calls, streaming, and suspending a run in a conversation. The words with a model use none of them.
+- Streaming, running several calls of one reply, and suspending a run in a conversation. The words with a model use none of them.
 - `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `max_duration`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them.
 - agent-kernel's other flags: applications, channels, telemetry, and Dolt.
 - The wording of standard error before its last two lines.

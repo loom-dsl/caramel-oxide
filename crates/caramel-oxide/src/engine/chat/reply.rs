@@ -43,17 +43,38 @@ pub(super) enum Reply {
     Refused(String),
 }
 
-/// Reads `reply`, which may name the `tools` in the state `state`.
-pub(super) fn read(reply: &str, state: &str, tools: &BTreeMap<String, Known>) -> Reply {
-    let mut reply = reply.to_owned();
-    for (open, close) in THOUGHTS {
-        reply = without(&reply, open, close);
-    }
-    call(&reply, state, tools).unwrap_or_else(Reply::Refused)
+/// Reads `reply`, which may name the `tools` in the state `state`. With `whole` it
+/// may be one call as a whole, in which nothing is looked for (R8.2).
+pub(super) fn read(
+    reply: &str,
+    whole: bool,
+    state: &str,
+    tools: &BTreeMap<String, Known>,
+) -> Reply {
+    let text = reply.trim_matches(scan::WHITE);
+    let call = if whole && is_call(text) {
+        call(text, state, tools)
+    } else {
+        let mut rest = reply.to_owned();
+        for (open, close) in THOUGHTS {
+            rest = without(&rest, open, close);
+        }
+        call(found(&rest), state, tools)
+    };
+    call.unwrap_or_else(Reply::Refused)
 }
 
-fn call(reply: &str, state: &str, tools: &BTreeMap<String, Known>) -> Result<Reply, String> {
-    let text = found(reply);
+/// Says whether `text` is an object that names a tool and has nothing but its
+/// parameters beside the name.
+fn is_call(text: &str) -> bool {
+    let envelope = Envelope::read(text, ENVELOPE);
+    let mut members = scan::members(text).into_iter();
+    envelope.is_ok_and(|envelope| !envelope.tool.is_empty())
+        && members.all(|(name, _)| is(&name, TOOL) || is(&name, PARAMETERS))
+}
+
+/// Reads the JSON text of a reply.
+fn call(text: &str, state: &str, tools: &BTreeMap<String, Known>) -> Result<Reply, String> {
     let written = Envelope::read(text, ENVELOPE);
     // A model leaves out the escape of a line break in a long text. The fault
     // it is told is that of its own text, also when another one follows.

@@ -34,8 +34,26 @@ const TALK: [(&str, &str); 7] = [
     ("machine.yaml", include_str!("talk/machine.yaml")),
 ];
 
+/// A machine that asks its model once.
+pub const ONE: &str = "kind: machine
+schema_version: 1
+name: one
+purpose: One question.
+external_labels: [seed]
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 10}
+summary_signal: LLMResponded
+states: [Idle, Work, {name: Done, run_status: succeeded}, {name: Failed, run_status: failed}]
+terminal_states: [Done, Failed]
+signals: [Seed, CommandError, LLMResponded]
+transitions:
+  - {state: Idle, signal: Seed, next: Work, action: ask}
+  - {state: Work, signal: LLMResponded, next: Done}
+  - {state: Work, signal: CommandError, next: Failed}
+";
+
 /// A machine that asks the model again with whatever a tool made of its reply.
-const ECHO: &str = "kind: machine
+pub const ECHO: &str = "kind: machine
 schema_version: 1
 name: echo
 purpose: Shows the model what became of its reply.
@@ -57,7 +75,7 @@ transitions:
 
 /// Returns the agent of `talk/` with each first text of `edits` replaced by the
 /// second, in whichever files have it.
-fn talk(edits: &[(&str, &str)]) -> Checked<Agent> {
+pub fn talk(edits: &[(&str, &str)]) -> Checked<Agent> {
     let mut files = TALK.map(|(path, text)| (path, text.to_owned()));
     for (from, to) in edits {
         let found = files.iter().any(|(_, text)| text.contains(from));
@@ -70,7 +88,7 @@ fn talk(edits: &[(&str, &str)]) -> Checked<Agent> {
 }
 
 /// Returns the agent of a machine that has only `tools`.
-fn alone(machine: &str, tools: &str) -> Checked<Agent> {
+pub fn alone(machine: &str, tools: &str) -> Checked<Agent> {
     let selection = format!("kind: tool-selection\nschema_version: 1\ntools: [{tools}]\n");
     texts(&TALK.map(|(path, text)| match path {
         "machine.yaml" => (path, machine),
@@ -80,7 +98,7 @@ fn alone(machine: &str, tools: &str) -> Checked<Agent> {
 }
 
 /// A provider's answer.
-fn answered(tool: &str, status: u16, body: impl Into<Vec<u8>>) -> Scripted {
+pub fn answered(tool: &str, status: u16, body: impl Into<Vec<u8>>) -> Scripted {
     let body = body.into();
     Scripted::new(tool, Outcome::Chat(ChatEnd::Answered { status, body }))
 }
@@ -93,7 +111,7 @@ fn replied(tool: &str, reply: &str) -> Scripted {
 }
 
 /// The start of the first part.
-fn begun() -> Scripted {
+pub fn begun() -> Scripted {
     exit("start", 0, "Echo a text.")
 }
 
@@ -104,7 +122,7 @@ fn echoed(text: &str) -> [Scripted; 2] {
 }
 
 /// The requests that were sent.
-fn requests(played: &Played) -> Vec<&ChatRequest> {
+pub fn requests(played: &Played) -> Vec<&ChatRequest> {
     let requests = played.effects.iter();
     let requests = requests.filter_map(|effect| match &effect.request {
         Request::Chat(request) => Some(request),
@@ -257,23 +275,7 @@ fn the_first_question_is_what_the_run_was_given() {
 
 #[test]
 fn a_model_without_a_tool_is_told_only_the_prompt() {
-    let machine = "kind: machine
-schema_version: 1
-name: one
-purpose: One question.
-external_labels: [seed]
-initial_state: Idle
-budget: {command_timeout: 1m, max_iterations: 10}
-summary_signal: LLMResponded
-states: [Idle, Work, {name: Done, run_status: succeeded}, {name: Failed, run_status: failed}]
-terminal_states: [Done, Failed]
-signals: [Seed, CommandError, LLMResponded]
-transitions:
-  - {state: Idle, signal: Seed, next: Work, action: ask}
-  - {state: Work, signal: LLMResponded, next: Done}
-  - {state: Work, signal: CommandError, next: Failed}
-";
-    let played = play(alone(machine, "ask"), None, &[replied("ask", "Hello.")]);
+    let played = play(alone(ONE, "ask"), None, &[replied("ask", "Hello.")]);
     assert_eq!(played.report(), "Hello.\n");
     let body: Value = serde_json::from_slice(&requests(&played)[0].body).expect("JSON");
     let system = "You are the first part. Say \"<é>\" & go on.";

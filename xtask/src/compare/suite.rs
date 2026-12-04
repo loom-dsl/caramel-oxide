@@ -29,9 +29,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use super::engine::Engines;
+use super::engine::Engine;
 use super::fence::Fence;
-use super::words::{LIBRARY, Words};
+use super::words;
 use super::wrapper::{self, Station};
 
 /// The variable that puts the suite into its installed mode.
@@ -46,6 +46,9 @@ const SOURCE: &str = "src/sdlc-manager";
 
 const MAGEFILES: &str = "magefiles";
 const MAGE: &str = "github.com/magefile/mage";
+
+/// The engine's library in a home, which every word is run with.
+const LIBRARY: &str = "agent-core";
 
 /// The directory beside the suite that its tests look for, and what they look for
 /// in it.
@@ -163,7 +166,8 @@ pub struct Suite {
     /// The copy of the home that every test reads.
     home: PathBuf,
     pub release: String,
-    pub words: Words,
+    /// The names of the release's words, in order.
+    pub words: Vec<String>,
     pub tests: Vec<Test>,
     /// The suite's source files, each with the tests it holds.
     files: Vec<(String, Vec<String>)>,
@@ -193,7 +197,7 @@ impl Suite {
         fs::copy(std::env::current_exe()?, &wrapper).context("copying the wrapper")?;
         let mut suite = Self {
             fence,
-            words: Words::of(&copied_home)?,
+            words: words::of(&copied_home)?,
             go_tests: work.join("suite.test"),
             targets: work.join("suite.mage"),
             environment: environment(&copied_home)?,
@@ -297,7 +301,7 @@ impl Suite {
         command
     }
 
-    /// Runs one test on `engines`, with its files in `directory`, of which the
+    /// Runs one test on `engine`, with its files in `directory`, of which the
     /// records stay.
     ///
     /// # Errors
@@ -307,11 +311,11 @@ impl Suite {
     pub fn run(
         &self,
         test: &Test,
-        engines: &Engines,
+        engine: &Engine,
         directory: &Path,
         stop: &AtomicBool,
     ) -> Result<Outcome> {
-        let station = Station::lay_down(directory, &self.wrapper, engines)?;
+        let station = Station::lay_down(directory, &self.wrapper, engine)?;
         let (home, scratch) = (directory.join("home"), directory.join("tmp"));
         fs::create_dir_all(&home)?;
         fs::create_dir_all(&scratch)?;
@@ -349,7 +353,7 @@ impl Suite {
         let said = String::from_utf8_lossy(&fs::read(&log)?).into_owned();
         // Best effort: a leftover costs only room, and goes with the work
         // directory.
-        for left in [scratch.as_path(), &home, beside] {
+        for left in [scratch.as_path(), &home, beside, &station.aside()] {
             let _ = fs::remove_dir_all(left);
         }
         Ok(match ended {

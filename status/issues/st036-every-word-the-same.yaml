@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st036-every-word-the-same
+issues:
+  mesh-intelligence/caramel-oxide#261:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/261
+    title: The comparison holds what each turn sends to the model
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

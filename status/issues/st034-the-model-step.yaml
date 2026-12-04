@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st034-the-model-step
+issues:
+  mesh-intelligence/caramel-oxide#258:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/258
+    title: A run asks the model, reads its reply, and runs the tool it chose
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    state: open

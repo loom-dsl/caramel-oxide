@@ -17,10 +17,6 @@ use rustix::io::Errno;
 
 use super::place::clean;
 
-/// Why a program that a relative entry of the `PATH` holds does not run: which
-/// one it is would depend on the directory the command was started in.
-const RELATIVE: &str = "cannot run executable found relative to current directory";
-
 /// How much of a file says whether it is a text.
 const HEAD: u64 = 128;
 
@@ -38,9 +34,8 @@ pub(super) fn on_path(program: &OsStr, path: Option<&OsStr>) -> Result<PathBuf, 
         .find(|file| is_executable(file));
     match found {
         Some(file) if file.is_absolute() => Ok(file),
-        Some(file) => Err(StartError::Refused {
-            path: file.to_string_lossy().into_owned(),
-            reason: RELATIVE.to_owned(),
+        Some(_) => Err(StartError::Relative {
+            program: program.to_string_lossy().into_owned(),
         }),
         None => Err(StartError::NotFound {
             program: program.to_string_lossy().into_owned(),

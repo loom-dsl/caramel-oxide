@@ -35,7 +35,7 @@ pub(crate) fn absolute(directory: &Path, pwd: Option<&OsStr>) -> Option<PathBuf>
 }
 
 /// Returns a path without `.`, `..`, and empty parts, by its text alone.
-pub(super) fn clean(path: &Path) -> PathBuf {
+pub(crate) fn clean(path: &Path) -> PathBuf {
     let mut clean = PathBuf::new();
     for part in path.components() {
         match (part, clean.components().next_back()) {

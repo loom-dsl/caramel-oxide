@@ -20,6 +20,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::child::ChildHost;
 use crate::exec::{ExecHost, Interrupted};
+use crate::file::FileHost;
 use crate::rest::RestHost;
 
 /// Performs every effect of a run.
@@ -28,6 +29,7 @@ pub struct Host {
     exec: ExecHost,
     children: ChildHost,
     rest: RestHost,
+    files: FileHost,
 }
 
 /// What a run added since it was last followed, oldest first.
@@ -53,10 +55,12 @@ pub enum RunError {
 
 impl Host {
     /// Creates the host of a run whose programs `exec` starts, whose children
-    /// `children` does, and whose requests `rest` sends.
+    /// `children` does, and whose requests `rest` sends. Its files are those of
+    /// the workspace of `exec`.
     #[must_use]
     pub fn new(exec: ExecHost, children: ChildHost, rest: RestHost) -> Self {
         Self {
+            files: FileHost::new(exec.clone()),
             exec,
             children,
             rest,
@@ -156,6 +160,9 @@ impl Host {
                 Outcome::Child(self.children.perform(request, interrupt).await?)
             }
             Request::Rest(request) => Outcome::Rest(self.rest.perform(request, interrupt).await?),
+            Request::File(request) => {
+                Outcome::File(self.files.perform(request, effect.limit, interrupt).await?)
+            }
         })
     }
 }

@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st028-every-word-starts-offline
+issues:
+  mesh-intelligence/caramel-oxide#247:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/247
+    title: ep003 says that the canary came first, and st028 names the issues that did its work
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

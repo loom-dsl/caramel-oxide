@@ -120,7 +120,7 @@ The first risk is the release of sdlc-manager that R3.1 needs, so the fourth sto
 <!-- field: non_goals -->
 ## Non-goals
 
-- The roll itself, a published release of caramel-oxide, and Linux, which are in004 R3.4.
+- The roll itself and a published release of caramel-oxide, which are in004 R3.4.
 - A dialect other than the one that the nine words use.
 - Native tool calls, unless a release of sdlc-manager that the comparison runs uses them.
 - How well a model does the work of a word. The comparison asks only that both engines ask it the same and do the same with its reply.

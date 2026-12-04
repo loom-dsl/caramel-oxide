@@ -1,7 +1,7 @@
 ---
 id: st039-caramel-oxide-on-linux
 title: "caramel-oxide is built, tested, and compared on Linux"
-status: to_be_agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -25,6 +25,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+The owner said on 2026-12-04 that the program does not need Linux, so this story is not built. sdlc-manager's image keeps the Go engine. What follows is the story as it was planned.
 
 Every run of caramel-oxide that is recorded was on macOS (eng04-two-engines-over-a-release). sdlc-manager's image is Debian, for amd64 and arm64, and it holds the Go engine. How a program is started, ended at its time limit, and cleaned up with its children differs between the two systems, and the words start many.
 

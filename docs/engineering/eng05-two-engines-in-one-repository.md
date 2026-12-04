@@ -51,7 +51,7 @@ Two repositories stay on the Go engine after the roll, because they stay on old 
 | petar-djukic/go-unix-utils | v0.3.4 | 82 | 82 | 51 |
 | mesh-intelligence/tpm, to compare | v0.20261204.1 | 93 | 93 | 93 |
 
-`check`, `pop`, and `merge` are among the words that caramel-oxide refuses in both. The old words it does load were never compared, so they are no reason to run them there. The choosing program goes when neither repository is left on such a release. A machine that has none of them, such as sdlc-manager's image, has caramel-oxide as `agent-kernel` and no choosing program.
+`check`, `pop`, and `merge` are among the words that caramel-oxide refuses in both. The old words it does load were never compared, so they are no reason to run them there. The choosing program goes when neither repository is left on such a release. A Mac that has none of them has caramel-oxide as `agent-kernel` and no choosing program. sdlc-manager's image is a Linux one and keeps the Go engine, since the owner said on 2026-12-04 that Linux is not needed.
 
 <!-- section: the-order -->
 ## The order

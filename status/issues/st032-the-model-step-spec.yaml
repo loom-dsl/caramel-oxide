@@ -8,4 +8,5 @@ issues:
     title: The SRDs state a run with a model and the file tools
     who: mesh-intelligence-owner
     opened: "2026-12-04"
-    state: open
+    closed: "2026-12-04"
+    state: closed

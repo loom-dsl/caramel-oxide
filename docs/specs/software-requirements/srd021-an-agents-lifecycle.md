@@ -180,7 +180,14 @@ The runner needs a service account that may create, read, and delete Agents in i
 <!-- req: R6.2 -->
 ### R6.2
 
-The right to create an Agent is the right to run any image in the namespace, under any service account an Agent may name. Whoever gives the runner its documents has that right. A caller of the service gives an input and no document, and an author puts nothing from the input into an Agent's `runtime`, `packages`, or `serviceAccount`.
+The right to create an Agent is the right to run any image in the namespace, under any service account an Agent may name. Whoever gives the runner its documents has that right. A caller of the service gives an input and no document, and R6.3 keeps the input away from what this right covers.
+
+<!-- req: R6.3 -->
+### R6.3
+
+An Agent that a workflow creates is defined in the workflow's document, which is committed and released as a chart is. The body of the create call and its `spec` are written out there. The `runtime`, the `packages`, and the `serviceAccount` in the `spec` are constants, with no expression in them at any depth. Any other field may have one. The owner decided this on 2026-12-04.
+
+A load refuses a document whose create call breaks the rule, also by an expression in the place of the body or of the `spec`. Where the method or the host of a call is an expression, only the run shows that the call creates an Agent. So the function `http` holds each create to the same rule, by the call as the document writes it and before it evaluates anything. It sends nothing then, and the call ends in an error of status 403.
 
 <!-- req: R7 -->
 ## R7 - What the trial left open
@@ -381,18 +388,21 @@ local
 <!-- ac: AC7 -->
 ### AC7
 
-The runner's service account has the rights of R6.1 and no other.
+The runner's service account has the rights of R6.1 and no other, and no input changes the image, the packages, or the service account of an Agent.
 
 <!-- field: traces -->
 #### Traces
 
 - [R6.1](#r61)
 - [R6.2](#r62)
+- [R6.3](#r63)
 
 <!-- field: tests -->
 #### Tests
 
 - a test on kind with exactly those rights (R6.1)
+- negative tests of the load over an expression in the `runtime`, in a package's image, in the `serviceAccount`, in the place of the `spec`, and in the place of the body (R6.3)
+- a test whose create has its method and its host from expressions and breaks the rule, asserting the 403 and that nothing was sent, and one that keeps the rule and has an expression in its `env`, asserting the Agent is created (R6.3)
 - owner review (R6.2)
 
 <!-- field: applicability -->

@@ -3,9 +3,21 @@
 
 document: ep006-every-repository-on-caramel-oxide
 phase: build
-active: st042-the-repositories-move
-next: 'st042-the-repositories-move: build the list of the choosing program (mesh-intelligence/caramel-oxide#282), turn it on, and move every member in the order of eng05. Then st041 in mesh-intelligence/examples'
+active: st037-native-tool-calls
+next: 'st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), in a clean room: caramel-oxide reads native tool calls, so that sdlc-manager can take the engine release that has them. All members have moved since 2026-12-04 (eng06-the-roll)'
 history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#288
+    text: The record of the move of the program's repositories to caramel-oxide
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#286
+    text: The tests that compare with the Go engine find it under the name air-apparent
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#282
+    text: The choosing program reads which repositories run on caramel-oxide, and one command moves them
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#284

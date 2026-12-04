@@ -84,10 +84,7 @@ impl Part {
     pub(super) fn json(&self, values: &BTreeMap<&str, Value>) -> String {
         let value = |name: &str| values.get(name).unwrap_or(&Value::Null);
         match self {
-            // A declared whole number keeps its digits, as no value that was read
-            // does.
-            Self::Literal(Value::Number(number)) if !number.is_f64() => number.to_string(),
-            Self::Literal(value) => json::json(value),
+            Self::Literal(value) => json::exact(value),
             Self::Param(name) => json::json(value(name)),
             Self::Text(pieces) => {
                 let pieces = pieces.iter().map(|piece| match piece {

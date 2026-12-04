@@ -1,0 +1,136 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: words
+imports: [types.yaml]
+tools:
+  - name: start
+    type: exec
+    binary: printf
+    args: ['%s', 'Echo a text.']
+    visibility: internal
+    description: Says what the model is to do.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+  - name: echo_it
+    type: exec
+    binary: printf
+    args: ['%s']
+    description: |
+      Says a text.
+      It says no more.
+    signature:
+      input: builtin.Message<types.Echo>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+    argv:
+      - {field: text, positional: true}
+  - name: opt
+    type: exec
+    binary: printf
+    args: ['%s']
+    description: Says a text, or nothing.
+    signature:
+      input: builtin.Message<types.Opt>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+    argv:
+      - {field: text, positional: true}
+    output_cap: 2
+  - name: three
+    type: exec
+    binary: printf
+    args: ['%s']
+    description: Takes three texts.
+    signature:
+      input: builtin.Message<types.Three>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+    argv:
+      - {field: a, positional: true}
+      - {field: b, positional: true}
+      - {field: c, positional: true}
+  - name: change
+    type: exec
+    binary: printf
+    args: ['%s']
+    description: Changes a text.
+    signature:
+      input: builtin.Message<types.Echo>
+      emits:
+        - {signal: Changed, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+    argv:
+      - {field: text, positional: true}
+    outcomes:
+      - {exit: 0, signal: Changed}
+      - {default: ToolFailed}
+  - name: hand_over
+    type: exec
+    binary: printf
+    args: [over]
+    description: Hands over to the last part.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Closed, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+    phases: [Work]
+    outcomes:
+      - {exit: 0, signal: Closed}
+      - {default: ToolFailed}
+  - name: close
+    type: exec
+    binary: printf
+    args: [closed]
+    description: Closes the last part.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Closed, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+    phases: [Last]
+    outcomes:
+      - {exit: 0, signal: Closed}
+      - {default: ToolFailed}
+  - name: report_parse_error
+    type: builtin
+    init: report_parse_error
+    visibility: internal
+    description: Tells the model what was wrong.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: BudgetExhausted, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: command_state}]
+    undo: {strategy: parse_retry_counter_restore}
+    config: {feedback_template: "No call: {{error}} ({{error}}, {{ error }})\n"}
+  - name: reset_history
+    type: builtin
+    init: reset_history
+    visibility: internal
+    description: Forgets the conversation.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: state_mutation}]
+    undo: {strategy: conversation_restore}
+  - name: nudge_reread
+    type: builtin
+    init: nudge_reread
+    visibility: internal
+    description: Tells the model to look again.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+    config: {nudge_text: Look at it again.}

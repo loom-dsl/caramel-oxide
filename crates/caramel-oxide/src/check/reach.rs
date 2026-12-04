@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Action, ForEach, Located, Tool, Transition, Visibility};
+use crate::model::{Action, ForEach, Located, Tool, Transition};
 
 use super::closure::{Closure, emits};
 use super::facts::{AWAIT_APPROVAL, COMMAND_ERROR, Facts, LOOP_SIGNALS, SEED};
@@ -413,19 +413,31 @@ pub(super) fn tools<'s>(
         Some(Action::Chosen) => {
             let declared = closure.tools.iter();
             let offered = declared.filter(|(name, tool)| {
-                let tool = &tool.value;
-                let external = tool.visibility.as_ref();
-                let phase = |phase: &Located<String>| phase.value == next;
-                external.is_some_and(|at| at.value == Visibility::External)
-                    && closure.selected.contains(*name)
-                    && (tool.phases.is_empty() || tool.phases.iter().any(phase))
-                    && (facts.is_final(next)
-                        || emits(tool).iter().all(|signal| facts.routes(next, signal)))
+                let routes = |signal: &str| facts.routes(next, signal);
+                closure.selected.contains(*name)
+                    && admits(&tool.value, next, facts.is_final(next), routes)
             });
             offered.map(|(name, _)| *name).collect()
         }
         None => Vec::new(),
     }
+}
+
+/// Says whether a model may choose `tool` where the `$tool` transition leads to
+/// `target`: the tool is external, its `phases` include the state when it has
+/// any, and the state `routes` each of its signals or is final (R-MACH-010,
+/// R-TOOL-010).
+pub(crate) fn admits(
+    tool: &Tool,
+    target: &str,
+    is_final: bool,
+    routes: impl Fn(&str) -> bool,
+) -> bool {
+    let phase = |phase: &Located<String>| phase.value == target;
+    let signals = emits(tool);
+    tool.is_external()
+        && (tool.phases.is_empty() || tool.phases.iter().any(phase))
+        && (is_final || !signals.is_empty() && signals.into_iter().all(routes))
 }
 
 /// Returns the signals a tool declares: its signature's, or those of the REST

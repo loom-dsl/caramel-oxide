@@ -1,0 +1,84 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: model
+tools:
+  - name: ask
+    type: builtin
+    init: invoke_llm
+    visibility: internal
+    category: boundary
+    description: Asks the model.
+    signature:
+      input: builtin.Message<builtin.Text>
+      emits:
+        - {signal: LLMResponded, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: external_api_call}, {kind: state_mutation}]
+    reversibility: {classification: reversible}
+    undo: {strategy: conversation_truncate, requires: [conversation_checkpoint]}
+    config:
+      model: small
+      dialect: dialect.yaml
+      provider_url: http://localhost:11434/
+      manifest_state: Work
+      response_profile: qwen
+      max_time: 20
+      system_prompt: |
+        You are the first part. Say "<é>" & go on.
+  - name: read_reply
+    type: builtin
+    init: parse_response
+    visibility: internal
+    description: Reads the reply as a call.
+    signature:
+      input: builtin.Message<builtin.Text>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: TaskCompleted, message: builtin.Message<builtin.Text>}
+        - {signal: ParseFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: command_state}]
+    undo: {strategy: parse_retry_counter_restore}
+    config: {manifest_state: Work}
+  - name: ask_last
+    type: builtin
+    init: invoke_llm
+    visibility: internal
+    category: boundary
+    description: Asks the model.
+    signature:
+      input: builtin.Message<builtin.Text>
+      emits:
+        - {signal: LLMResponded, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: external_api_call}, {kind: state_mutation}]
+    reversibility: {classification: reversible}
+    undo: {strategy: conversation_truncate, requires: [conversation_checkpoint]}
+    config:
+      model: small
+      dialect: dialect.yaml
+      provider_url: http://localhost:11434/
+      manifest_state: Last
+      response_profile: qwen
+      max_time: 20
+      system_prompt: ''
+      temperature: 0.50
+      seed: 7
+      num_ctx: 4096
+  - name: read_last
+    type: builtin
+    init: parse_response
+    visibility: internal
+    description: Reads the reply as a call.
+    signature:
+      input: builtin.Message<builtin.Text>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: TaskCompleted, message: builtin.Message<builtin.Text>}
+        - {signal: ParseFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects: [{kind: command_state}]
+    undo: {strategy: parse_retry_counter_restore}
+    config: {manifest_state: Last}

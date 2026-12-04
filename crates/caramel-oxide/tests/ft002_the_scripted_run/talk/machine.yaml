@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: talk
+purpose: A conversation in two parts, each with its own tools.
+external_labels: [seed]
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 100, max_consecutive_parse_errors: 3}
+summary_signal: TaskCompleted
+states:
+  - Idle
+  - Begun
+  - Work
+  - Read
+  - Handed
+  - Last
+  - LastRead
+  - {name: Done, run_status: succeeded}
+  - {name: Failed, run_status: failed}
+  - {name: Spent, run_status: budget_exceeded}
+terminal_states: [Done, Failed, Spent]
+signals: [Seed, ArgumentsRejected, BudgetExhausted, Changed, Closed, CommandError, LLMResponded, ParseFailed, TaskCompleted, ToolDone, ToolFailed]
+transitions:
+  - {state: Idle, signal: Seed, next: Begun, action: start, label: start}
+  - {state: Begun, signal: ToolDone, next: Work, action: ask}
+  - {state: Begun, signal: ToolFailed, next: Failed}
+  - {state: Work, signal: LLMResponded, next: Read, action: read_reply}
+  - {state: Read, signal: ToolDone, next: Work, action: $tool, label: act}
+  - {state: Read, signal: ParseFailed, next: Work, action: report_parse_error}
+  - {state: Read, signal: TaskCompleted, next: Done}
+  - {state: Work, signal: ToolDone, next: Work, action: ask}
+  - {state: Work, signal: ToolFailed, next: Work, action: ask}
+  - {state: Work, signal: ArgumentsRejected, next: Work, action: ask}
+  - {state: Work, signal: Changed, next: Work, action: nudge_reread}
+  - {state: Work, signal: Closed, next: Handed, action: reset_history}
+  - {state: Handed, signal: ToolDone, next: Last, action: ask_last}
+  - {state: Last, signal: LLMResponded, next: LastRead, action: read_last}
+  - {state: LastRead, signal: ToolDone, next: Last, action: $tool, label: act}
+  - {state: LastRead, signal: ParseFailed, next: Last, action: report_parse_error}
+  - {state: LastRead, signal: TaskCompleted, next: Done}
+  - {state: Last, signal: ToolDone, next: Last, action: ask_last}
+  - {state: Last, signal: ToolFailed, next: Last, action: ask_last}
+  - {state: Last, signal: ArgumentsRejected, next: Last, action: ask_last}
+  - {state: Last, signal: Closed, next: Done}
+  - {state: Last, signal: Changed, next: Last, action: nudge_reread}
+  - {state: Idle, signal: CommandError, next: Failed}
+  - {state: Begun, signal: CommandError, next: Failed}
+  - {state: Begun, signal: BudgetExhausted, next: Spent}
+  - {state: Work, signal: CommandError, next: Failed}
+  - {state: Work, signal: BudgetExhausted, next: Spent}
+  - {state: Read, signal: CommandError, next: Failed}
+  - {state: Read, signal: BudgetExhausted, next: Spent}
+  - {state: Handed, signal: CommandError, next: Failed}
+  - {state: Handed, signal: BudgetExhausted, next: Spent}
+  - {state: Last, signal: CommandError, next: Failed}
+  - {state: Last, signal: BudgetExhausted, next: Spent}
+  - {state: LastRead, signal: CommandError, next: Failed}
+  - {state: LastRead, signal: BudgetExhausted, next: Spent}

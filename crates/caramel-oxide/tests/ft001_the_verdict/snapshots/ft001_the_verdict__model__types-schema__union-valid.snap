@@ -72,6 +72,74 @@ Document {
                             },
                         ) @ 10:7-14:29 /types/0/schema,
                     ),
+                    written: Some(
+                        Mapping(
+                            [
+                                (
+                                    "type" @ 10:7-10:11 /types/0/schema/type,
+                                    Scalar(
+                                        "object",
+                                    ) @ 10:13-10:19 /types/0/schema/type,
+                                ),
+                                (
+                                    "properties" @ 11:7-11:17 /types/0/schema/properties,
+                                    Mapping(
+                                        [
+                                            (
+                                                "kind" @ 12:9-12:13 /types/0/schema/properties/kind,
+                                                Mapping(
+                                                    [
+                                                        (
+                                                            "type" @ 12:16-12:20 /types/0/schema/properties/kind/type,
+                                                            Scalar(
+                                                                "string",
+                                                            ) @ 12:22-12:28 /types/0/schema/properties/kind/type,
+                                                        ),
+                                                        (
+                                                            "enum" @ 12:30-12:34 /types/0/schema/properties/kind/enum,
+                                                            Sequence(
+                                                                [
+                                                                    Scalar(
+                                                                        "implement",
+                                                                    ) @ 12:37-12:46 /types/0/schema/properties/kind/enum/0,
+                                                                ],
+                                                            ) @ 12:36-12:47 /types/0/schema/properties/kind/enum,
+                                                        ),
+                                                    ],
+                                                ) @ 12:15-12:48 /types/0/schema/properties/kind,
+                                            ),
+                                            (
+                                                "path" @ 13:9-13:13 /types/0/schema/properties/path,
+                                                Mapping(
+                                                    [
+                                                        (
+                                                            "type" @ 13:16-13:20 /types/0/schema/properties/path/type,
+                                                            Scalar(
+                                                                "string",
+                                                            ) @ 13:22-13:28 /types/0/schema/properties/path/type,
+                                                        ),
+                                                    ],
+                                                ) @ 13:15-13:29 /types/0/schema/properties/path,
+                                            ),
+                                        ],
+                                    ) @ 12:9-13:29 /types/0/schema/properties,
+                                ),
+                                (
+                                    "required" @ 14:7-14:15 /types/0/schema/required,
+                                    Sequence(
+                                        [
+                                            Scalar(
+                                                "kind",
+                                            ) @ 14:18-14:22 /types/0/schema/required/0,
+                                            Scalar(
+                                                "path",
+                                            ) @ 14:24-14:28 /types/0/schema/required/1,
+                                        ],
+                                    ) @ 14:17-14:29 /types/0/schema/required,
+                                ),
+                            ],
+                        ) @ 10:7-14:29 /types/0/schema,
+                    ),
                     description: None,
                 } @ 8:5-14:29 /types/0,
                 TypeDecl {
@@ -129,6 +197,74 @@ Document {
                             },
                         ) @ 17:7-21:32 /types/1/schema,
                     ),
+                    written: Some(
+                        Mapping(
+                            [
+                                (
+                                    "type" @ 17:7-17:11 /types/1/schema/type,
+                                    Scalar(
+                                        "object",
+                                    ) @ 17:13-17:19 /types/1/schema/type,
+                                ),
+                                (
+                                    "properties" @ 18:7-18:17 /types/1/schema/properties,
+                                    Mapping(
+                                        [
+                                            (
+                                                "kind" @ 19:9-19:13 /types/1/schema/properties/kind,
+                                                Mapping(
+                                                    [
+                                                        (
+                                                            "type" @ 19:16-19:20 /types/1/schema/properties/kind/type,
+                                                            Scalar(
+                                                                "string",
+                                                            ) @ 19:22-19:28 /types/1/schema/properties/kind/type,
+                                                        ),
+                                                        (
+                                                            "enum" @ 19:30-19:34 /types/1/schema/properties/kind/enum,
+                                                            Sequence(
+                                                                [
+                                                                    Scalar(
+                                                                        "review",
+                                                                    ) @ 19:37-19:43 /types/1/schema/properties/kind/enum/0,
+                                                                ],
+                                                            ) @ 19:36-19:44 /types/1/schema/properties/kind/enum,
+                                                        ),
+                                                    ],
+                                                ) @ 19:15-19:45 /types/1/schema/properties/kind,
+                                            ),
+                                            (
+                                                "verdict" @ 20:9-20:16 /types/1/schema/properties/verdict,
+                                                Mapping(
+                                                    [
+                                                        (
+                                                            "type" @ 20:19-20:23 /types/1/schema/properties/verdict/type,
+                                                            Scalar(
+                                                                "string",
+                                                            ) @ 20:25-20:31 /types/1/schema/properties/verdict/type,
+                                                        ),
+                                                    ],
+                                                ) @ 20:18-20:32 /types/1/schema/properties/verdict,
+                                            ),
+                                        ],
+                                    ) @ 19:9-20:32 /types/1/schema/properties,
+                                ),
+                                (
+                                    "required" @ 21:7-21:15 /types/1/schema/required,
+                                    Sequence(
+                                        [
+                                            Scalar(
+                                                "kind",
+                                            ) @ 21:18-21:22 /types/1/schema/required/0,
+                                            Scalar(
+                                                "verdict",
+                                            ) @ 21:24-21:31 /types/1/schema/required/1,
+                                        ],
+                                    ) @ 21:17-21:32 /types/1/schema/required,
+                                ),
+                            ],
+                        ) @ 17:7-21:32 /types/1/schema,
+                    ),
                     description: None,
                 } @ 15:5-21:32 /types/1,
                 TypeDecl {
@@ -178,6 +314,78 @@ Document {
                                 values: [],
                                 description: None,
                             },
+                        ) @ 24:7-30:32 /types/2/schema,
+                    ),
+                    written: Some(
+                        Mapping(
+                            [
+                                (
+                                    "type" @ 24:7-24:11 /types/2/schema/type,
+                                    Scalar(
+                                        "object",
+                                    ) @ 24:13-24:19 /types/2/schema/type,
+                                ),
+                                (
+                                    "properties" @ 25:7-25:17 /types/2/schema/properties,
+                                    Mapping(
+                                        [
+                                            (
+                                                "steps" @ 26:9-26:14 /types/2/schema/properties/steps,
+                                                Mapping(
+                                                    [
+                                                        (
+                                                            "type" @ 27:11-27:15 /types/2/schema/properties/steps/type,
+                                                            Scalar(
+                                                                "array",
+                                                            ) @ 27:17-27:22 /types/2/schema/properties/steps/type,
+                                                        ),
+                                                        (
+                                                            "items" @ 28:11-28:16 /types/2/schema/properties/steps/items,
+                                                            Mapping(
+                                                                [
+                                                                    (
+                                                                        "oneOf" @ 29:13-29:18 /types/2/schema/properties/steps/items/oneOf,
+                                                                        Sequence(
+                                                                            [
+                                                                                Mapping(
+                                                                                    [
+                                                                                        (
+                                                                                            "$type" @ 29:22-29:27 /types/2/schema/properties/steps/items/oneOf/0/$type,
+                                                                                            Scalar(
+                                                                                                "union-example-types.Implement",
+                                                                                            ) @ 29:29-29:58 /types/2/schema/properties/steps/items/oneOf/0/$type,
+                                                                                        ),
+                                                                                    ],
+                                                                                ) @ 29:21-29:59 /types/2/schema/properties/steps/items/oneOf/0,
+                                                                                Mapping(
+                                                                                    [
+                                                                                        (
+                                                                                            "$type" @ 29:62-29:67 /types/2/schema/properties/steps/items/oneOf/1/$type,
+                                                                                            Scalar(
+                                                                                                "union-example-types.Review",
+                                                                                            ) @ 29:69-29:95 /types/2/schema/properties/steps/items/oneOf/1/$type,
+                                                                                        ),
+                                                                                    ],
+                                                                                ) @ 29:61-29:96 /types/2/schema/properties/steps/items/oneOf/1,
+                                                                            ],
+                                                                        ) @ 29:20-29:97 /types/2/schema/properties/steps/items/oneOf,
+                                                                    ),
+                                                                    (
+                                                                        "discriminator" @ 30:13-30:26 /types/2/schema/properties/steps/items/discriminator,
+                                                                        Scalar(
+                                                                            "kind",
+                                                                        ) @ 30:28-30:32 /types/2/schema/properties/steps/items/discriminator,
+                                                                    ),
+                                                                ],
+                                                            ) @ 29:13-30:32 /types/2/schema/properties/steps/items,
+                                                        ),
+                                                    ],
+                                                ) @ 27:11-30:32 /types/2/schema/properties/steps,
+                                            ),
+                                        ],
+                                    ) @ 26:9-30:32 /types/2/schema/properties,
+                                ),
+                            ],
                         ) @ 24:7-30:32 /types/2/schema,
                     ),
                     description: None,

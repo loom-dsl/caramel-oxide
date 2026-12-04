@@ -160,6 +160,7 @@ impl Host {
                 Outcome::Child(self.children.perform(request, interrupt).await?)
             }
             Request::Rest(request) => Outcome::Rest(self.rest.perform(request, interrupt).await?),
+            Request::Chat(request) => Outcome::Chat(self.rest.ask(request, interrupt).await?),
             Request::File(request) => {
                 Outcome::File(self.files.perform(request, effect.limit, interrupt).await?)
             }

@@ -9,6 +9,10 @@
 
 use std::io::Write as _;
 
+use crate::model::{Located, Value};
+
+use super::json;
+
 /// Returns the lines of `text` from `first` to `last`, each as `<number>|<line>`.
 /// Both are in the range, which begins at 1, and a `last` after the last line is
 /// that line. The numbers have spaces before them up to the width of the last one.
@@ -25,6 +29,26 @@ pub(super) fn numbered(text: &[u8], first: usize, last: usize) -> Vec<u8> {
         out.extend_from_slice(line);
     }
     out
+}
+
+/// Returns the most lines that an `output_cap` allows, which has no limit unless
+/// it is above 0, or the cap itself when it is no number. A fraction is cut off.
+pub(super) fn most(cap: Option<&Located<Value>>) -> Result<Option<usize>, &Located<Value>> {
+    let Some(declared) = cap else {
+        return Ok(None);
+    };
+    match json::declared(&declared.value) {
+        json::Value::Null => Ok(None),
+        json::Value::Number(most) => Ok(above_zero(&most)),
+        _ => Err(declared),
+    }
+}
+
+/// Returns a number without its fraction, or `None` when that is not above 0.
+/// One that is too large is the largest one.
+pub(super) fn above_zero(number: &serde_json::Number) -> Option<usize> {
+    let number = json::whole(json::float(number));
+    (number > 0).then(|| usize::try_from(number).unwrap_or(usize::MAX))
 }
 
 /// Returns the first `most` lines of `text` and how many are left out, or the

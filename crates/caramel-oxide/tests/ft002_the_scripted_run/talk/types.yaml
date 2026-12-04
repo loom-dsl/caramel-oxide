@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: types
+types:
+  - name: Echo
+    description: Only the schema's own words reach a model.
+    schema:
+      type: object
+      properties:
+        text: {type: string, description: 'What to say, <as it is> & no more.'}
+        n: {type: integer, enum: [3, 1, 2.0]}
+        loud: {type: boolean}
+        tags: {type: array, items: {type: string}}
+        kind: {type: string, enum: [b, a]}
+      required: [text]
+  - name: Opt
+    schema:
+      type: object
+      properties:
+        text: {type: string}
+        in: {$type: types.Inner}
+        all: {$type: types.Page<types.Inner>}
+        rest: {$type: builtin.Object}
+        said: {$type: builtin.Text}
+        none: {$type: builtin.Empty}
+  - name: Inner
+    schema: {type: object, properties: {d: {type: string}}, required: [d]}
+  - name: Page
+    params: [T]
+    schema: {type: object, properties: {items: {type: array, items: {$type: $T}}}, required: []}
+  - name: Three
+    schema: {type: object, properties: {b: {type: string}, a: {type: string}, c: {type: string}}, required: [c, a, b]}

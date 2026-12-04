@@ -7,6 +7,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use super::chat::{ChatEnd, ChatRequest};
 use super::child::{ChildEnd, ChildRequest};
 use super::exec::{ExecEnd, ExecRequest};
 use super::file::{FileEnd, FileRequest};
@@ -47,6 +48,8 @@ pub enum Request {
     File(FileRequest),
     /// Send a REST request (srd024-the-tool-kinds R5).
     Rest(RestRequest),
+    /// Ask a model (srd024-the-tool-kinds R7).
+    Chat(ChatRequest),
 }
 
 /// What became of an effect.
@@ -60,6 +63,8 @@ pub enum Outcome {
     File(FileEnd),
     /// How a request ended, for [`Request::Rest`].
     Rest(RestEnd),
+    /// How the request to a model ended, for [`Request::Chat`].
+    Chat(ChatEnd),
     /// The signal and the output of the step, for an effect of any kind that
     /// the host did not perform: one it replays from a script, or one it
     /// refuses, with `CommandError` and the reason.

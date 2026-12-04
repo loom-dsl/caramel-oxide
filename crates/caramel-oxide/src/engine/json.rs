@@ -18,10 +18,47 @@ use crate::model;
 const HTML: [char; 3] = ['<', '>', '&'];
 
 /// Parses `text` as one JSON value, or returns `None` when it is not JSON. A
-/// byte inside a string that is no UTF-8 is read as [`text`] reads it.
+/// byte inside a string that is no UTF-8 is read as [`text`] reads it, and the
+/// escape of half a surrogate pair as U+FFFD.
 #[must_use]
 pub fn parse(text: impl AsRef<[u8]>) -> Option<Value> {
-    serde_json::from_str(&self::text(text.as_ref())).ok()
+    let text = self::text(text.as_ref());
+    let value = serde_json::from_str(&text).ok();
+    value.or_else(|| serde_json::from_str(&paired(&text)?).ok())
+}
+
+/// Writes each escape that is half a surrogate pair as the one of U+FFFD, which
+/// the parser refuses otherwise. A text without any gives none.
+fn paired(text: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = text;
+    let mut halves = false;
+    while let Some(at) = rest.find('\\') {
+        let (before, escape) = rest.split_at(at);
+        out.push_str(before);
+        // Both are ASCII, except for the character after a backslash that is no
+        // escape, and then the text is no JSON.
+        let length = match unit(escape) {
+            None => 2,
+            Some(0xD800..0xDC00) if matches!(unit(&escape[6..]), Some(0xDC00..0xE000)) => 12,
+            Some(0xD800..0xE000) => {
+                out.push_str(r"\ufffd");
+                halves = true;
+                rest = &escape[6..];
+                continue;
+            }
+            Some(_) => 6,
+        };
+        out.push_str(escape.get(..length)?);
+        rest = &escape[length..];
+    }
+    halves.then(|| out + rest)
+}
+
+/// Returns the code of the `\u` escape that `text` begins with.
+fn unit(text: &str) -> Option<u16> {
+    let digits = text.strip_prefix(r"\u")?.get(..4)?;
+    u16::from_str_radix(digits, 16).ok()
 }
 
 /// Returns `bytes` as text, with U+FFFD for each byte that is no UTF-8.
@@ -71,6 +108,15 @@ pub fn json(value: &Value) -> String {
     out
 }
 
+/// Writes a declared scalar as [`json`] does, with the digits of a whole number
+/// as they are. No value that was read has any but a float's.
+pub(super) fn exact(value: &Value) -> String {
+    match value {
+        Value::Number(number) if !number.is_f64() => number.to_string(),
+        value => json(value),
+    }
+}
+
 /// Writes `value` as plain text: a string as itself, null as the empty text,
 /// and anything else as its JSON.
 #[must_use]
@@ -113,6 +159,26 @@ pub(crate) fn decimal(number: &serde_json::Number) -> String {
 /// Returns a JSON number as the 64-bit float every number of a run is.
 pub(crate) fn float(number: &serde_json::Number) -> f64 {
     number.as_f64().unwrap_or(f64::NAN)
+}
+
+/// Returns a number without its fraction, as agent-kernel passes one on.
+// The cut is what is asked for, and a number past the ends becomes the end.
+#[allow(clippy::cast_possible_truncation)]
+pub(super) fn whole(number: f64) -> i64 {
+    number as i64
+}
+
+/// Returns the kind of a value that is no text, by agent-kernel's name for it
+/// (srd024-the-tool-kinds R1.3, R6.2).
+pub(super) fn kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "<nil>",
+        Value::Bool(_) => "bool",
+        Value::Number(_) => "float64",
+        Value::String(_) => "string",
+        Value::Array(_) => "[]interface {}",
+        Value::Object(_) => "map[string]interface {}",
+    }
 }
 
 /// Writes the JSON text `text` without the white space between its parts. Its
@@ -305,6 +371,33 @@ mod tests {
     fn text_that_is_no_json_has_no_value() {
         assert!(parse("name: x").is_none());
         assert!(parse("").is_none());
+    }
+
+    #[test]
+    fn half_a_surrogate_pair_is_one_replacement_character() {
+        for (text, want) in [
+            (
+                r#"["\ud83d", "\ude00\ud83d"]"#,
+                "[\"\u{fffd}\",\"\u{fffd}\u{fffd}\"]",
+            ),
+            (
+                r#""\\ud83d \ud83d\ude00 \uD800\n""#,
+                "\"\\\\ud83d \u{1f600} \u{fffd}\\n\"",
+            ),
+            (r#""\ud83d\ud83d\ude00""#, "\"\u{fffd}\u{1f600}\""),
+        ] {
+            let value = parse(text).map(|value| json(&value));
+            assert_eq!(value.as_deref(), Some(want), "{text}");
+        }
+        for text in [
+            r#""\ud83d"#,
+            r#""\ud83d \q""#,
+            r#""\ud83d \é""#,
+            r#""\ud83d \"#,
+            r#""\u+83""#,
+        ] {
+            assert_eq!(parse(text), None, "{text}");
+        }
     }
 
     #[test]

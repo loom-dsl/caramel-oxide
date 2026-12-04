@@ -10,8 +10,8 @@
 //! every word, and each yields the agent an engine runs, with no parameter
 //! reference left in it. The engine builds every tool of such an agent of a kind
 //! it has, `NO_PARAMETERS` apart, so nothing it refuses on its own stands in a
-//! word (srd024-the-tool-kinds). It takes every word without a model whole, and
-//! the children that word starts.
+//! word (srd024-the-tool-kinds). It takes every word whole, and the children that
+//! one without a model starts.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -139,6 +139,25 @@ fn the_engine_takes_every_word_without_a_model_and_its_children() {
         }
     }
     assert!(children > 0, "some word starts a child");
+}
+
+#[test]
+fn the_engine_takes_every_word_with_a_model() {
+    let mut words = 0;
+    for profile in profiles() {
+        let agent = checked(&profile);
+        if !has_model(agent.get()) {
+            continue;
+        }
+        words += 1;
+        let refused = Engine::new(agent, None)
+            .err()
+            .map(|error| error.to_string());
+        let (word, tool, fault) = NO_PARAMETERS;
+        let known = (profile == word).then(|| format!("tool {tool}: {fault}"));
+        assert_eq!(refused, known, "{profile}");
+    }
+    assert_eq!(words, 9);
 }
 
 /// Returns the agent of a word, which the checker passes.

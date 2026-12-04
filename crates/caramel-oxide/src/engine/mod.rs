@@ -15,10 +15,12 @@
 //! For a tool that runs a program, [`exec`] builds the whole effect and reads
 //! how the program ended (R1 there). For one that runs a child [`child`] does the
 //! same with the child (R4), and for one that calls a REST operation [`rest`] does
-//! with a request and its answer (R5). [`file`](mod@file) does so for the four tools that
-//! work on files (R10).
+//! with a request and its answer (R5). [`chat`] has the builtins of a conversation
+//! with a model, of which one alone needs a host (R7 to R9), and
+//! [`file`](mod@file) the four tools that work on files (R10).
 
 mod argv;
+pub mod chat;
 pub mod child;
 pub mod compose;
 mod duration;

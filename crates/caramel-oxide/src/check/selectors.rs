@@ -310,13 +310,13 @@ mod tests {
 
     /// The tools every machine here may run, and the place of `read`.
     const TOOLS: &str = "kind: tool-declaration\nschema_version: 1\nunit: d\nimports: [types.yaml]\ntools:
-  - {name: x, type: exec, binary: x, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.X>}, {signal: ToolFailed, message: builtin.Message<builtin.Text>}]}}
-  - {name: y, type: exec, binary: y, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.Y>}]}}
-  - {name: xy, type: exec, binary: xy, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.Named>}, {signal: Other, message: builtin.Message<types.Y>}, {signal: LoadFailed, message: builtin.Message<types.List>}, {signal: Gone, message: builtin.Message}]}}
-  - {name: list, type: exec, binary: list, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.List>}]}}
-  - {name: say, type: exec, binary: say, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<builtin.Text>}]}}
-  - {name: wait, type: exec, binary: wait, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<builtin.Empty>}]}}
-  - {name: note, type: exec, binary: note, visibility: external, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.Y>}]}}
+  - {name: x, type: exec, binary: x, visibility: internal, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.X>}, {signal: ToolFailed, message: builtin.Message<builtin.Text>}]}}
+  - {name: y, type: exec, binary: y, visibility: internal, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.Y>}]}}
+  - {name: xy, type: exec, binary: xy, visibility: internal, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.Named>}, {signal: Other, message: builtin.Message<types.Y>}, {signal: LoadFailed, message: builtin.Message<types.List>}, {signal: Gone, message: builtin.Message}]}}
+  - {name: list, type: exec, binary: list, visibility: internal, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.List>}]}}
+  - {name: say, type: exec, binary: say, visibility: internal, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<builtin.Text>}]}}
+  - {name: wait, type: exec, binary: wait, visibility: internal, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<builtin.Empty>}]}}
+  - {name: note, type: exec, binary: note, signature: {input: builtin.Message, emits: [{signal: Ok, message: builtin.Message<types.Y>}]}}
   - {name: get, type: builtin, init: rest_client_invoke, config: {rest_ref: hub, operation: issue}}
 ";
 
@@ -360,7 +360,7 @@ mod tests {
              transitions:\n  - {{{transitions}}}\n"
         );
         let read = format!(
-            "{TOOLS}  - {{name: read, {read}, signature: {{input: builtin.Message, \
+            "{TOOLS}  - {{name: read, {read}, visibility: internal, signature: {{input: builtin.Message, \
              emits: [{{signal: Ok, message: builtin.Message<builtin.Text>}}]}}}}\n"
         );
         let selection = "kind: tool-selection\nschema_version: 1\n\

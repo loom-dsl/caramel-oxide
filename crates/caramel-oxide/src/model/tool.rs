@@ -58,6 +58,11 @@ const KEYS: [&str; 22] = [
 pub(crate) const SELF_INVOKE: &str = "self_invoke";
 const CHILD: &str = "profile";
 
+/// The builtin whose tool asks a model, and the field of its `config` that names
+/// the model dialect.
+pub(crate) const INVOKE_LLM: &str = "invoke_llm";
+const DIALECT: &str = "dialect";
+
 /// The words a tool's `type` takes, absent meaning exec (R-TOOL-006).
 const TOOL_TYPES: [(&str, ToolType); 2] =
     [("builtin", ToolType::Builtin), ("exec", ToolType::Exec)];
@@ -186,6 +191,25 @@ pub struct Builtin {
     pub output_cap: Option<Located<Value>>,
 }
 
+impl Tool {
+    /// Says whether a model may choose the tool, which it may when the tool
+    /// does not say (R-TOOL-006).
+    #[must_use]
+    pub fn is_external(&self) -> bool {
+        let visibility = self.visibility.as_ref().map(|at| at.value);
+        visibility != Some(Visibility::Internal)
+    }
+
+    /// Returns the most lines of the tool's output that a model is sent, as
+    /// written. No statement gives the field a form.
+    pub(crate) fn output_cap(&self) -> Option<&Located<Value>> {
+        match self.kind.as_ref()? {
+            ToolKind::Builtin(builtin) => builtin.output_cap.as_ref(),
+            ToolKind::Exec(exec) => exec.output_cap.as_ref(),
+        }
+    }
+}
+
 impl Builtin {
     /// Returns the path of the profile the tool runs a child of, as written,
     /// when it is such a tool and names one.
@@ -194,6 +218,16 @@ impl Builtin {
         let config = self.config.as_ref()?;
         (init.value == SELF_INVOKE)
             .then(|| config.value.get(CHILD))
+            .flatten()
+    }
+
+    /// Returns the path of the model dialect the tool asks a model with, as
+    /// written, when it is such a tool and names one (R-MODEL-007).
+    pub(crate) fn dialect(&self) -> Option<&Located<Value>> {
+        let init = self.init.as_ref()?;
+        let config = self.config.as_ref()?;
+        (init.value == INVOKE_LLM)
+            .then(|| config.value.get(DIALECT))
             .flatten()
     }
 }
@@ -218,7 +252,7 @@ pub struct Exec {
     pub stdin_source: Option<Located<Value>>,
     /// The most bytes it is given there, as written.
     pub stdin_max_bytes: Option<Located<Value>>,
-    /// The most bytes of its output that are kept, as written.
+    /// The most lines of its output that a model is sent, as written.
     pub output_cap: Option<Located<Value>>,
 }
 

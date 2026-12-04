@@ -17,7 +17,6 @@ use thiserror::Error;
 
 use crate::model::{Located, Value as Declared};
 
-use super::argv::whole;
 use super::exec::{ExecEnd, HELD, without_newlines};
 use super::json::{self, Value};
 use super::lines;
@@ -329,11 +328,7 @@ impl FileTool {
         kind: FileKind,
         output_cap: Option<&Located<Declared>>,
     ) -> Result<Self, FileConfigError> {
-        let most = match output_cap.map(|cap| json::declared(&cap.value)) {
-            None | Some(Value::Null) => None,
-            Some(Value::Number(most)) => above_zero(&most),
-            Some(_) => return Err(FileConfigError::OutputCap),
-        };
+        let most = lines::most(output_cap).map_err(|_| FileConfigError::OutputCap)?;
         Ok(Self {
             kind,
             most: most.unwrap_or(FOUND),
@@ -394,7 +389,7 @@ impl FileTool {
             None | Some("") => Err(missing(field)),
             Some(text) => Ok(text.to_owned()),
         };
-        let number = |field| message.get(field)?.as_number().and_then(above_zero);
+        let number = |field| message.get(field)?.as_number().and_then(lines::above_zero);
         Ok(match self.kind {
             FileKind::Read => Call::Read {
                 path: required(PATH)?,
@@ -561,13 +556,6 @@ fn failed(call: &Call, part: Part, fault: &SystemFault) -> Option<Decided> {
 
 fn missing(field: &str) -> Decided {
     Decided::raised(TOOL_FAILED, format!("missing required parameter: {field}"))
-}
-
-/// Returns a number without its fraction, or `None` when that is not above 0.
-/// One that is too large is the largest one.
-fn above_zero(number: &serde_json::Number) -> Option<usize> {
-    let number = whole(json::float(number));
-    (number > 0).then(|| usize::try_from(number).unwrap_or(usize::MAX))
 }
 
 /// Returns a text around bytes that need not be UTF-8.

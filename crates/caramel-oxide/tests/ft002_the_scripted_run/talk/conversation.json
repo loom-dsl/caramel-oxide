@@ -1,0 +1,13 @@
+[
+{"reply": "I will say it."},
+{"reply": "[tool_call]\n{\"tool\": \"echo_it\", \"parameters\": {\"text\": 5}}\n[/tool_call]"},
+{"reply": "<think>So a \"text\".</think>\n{\"tool\": \"echo_it\", \"parameters\": {\"text\": \"a <b>\"}}", "tool": "echo_it", "prints": "a <b>"},
+{"reply": "{\"tool\": \"three\", \"parameters\": {\"a\": \"1\"}}"},
+{"reply": "{\"tool\": \"nope\", \"parameters\": {}}"},
+{"reply": "```json\n{\"tool\": \"opt\", \"text\": \"1\\n2\\n3\\n4\"}\n```", "tool": "opt", "prints": "1\n2\n3\n4"},
+{"reply": "{\"tool\": \"close\", \"parameters\": {}}"},
+{"reply": "{\"tool\": \"change\", \"parameters\": {\"text\": \"x\"}}\nChanged.", "tool": "change", "prints": "x"},
+{"reply": "{\"tool\": \"hand_over\", \"parameters\": {}}", "tool": "hand_over", "prints": "over"},
+{"reply": "{\"tool\": \"echo_it\", \"parameters\": {\"text\": \"é&\"}}", "tool": "echo_it", "prints": "é&"},
+{"reply": "{\"tool\": \"close\", \"parameters\": {}}", "tool": "close", "prints": "closed"}
+]

@@ -8,9 +8,11 @@
 //! the [`RestEnd`] the core decides the step from. `credential` holds the one
 //! value that the core never sees, `client` says how a server is reached,
 //! `message` what is sent to it and where its redirects lead, and `answer` reads
-//! what it answers.
+//! what it answers. `chat` does the same for a step that asks a model, whose
+//! provider is another server with other limits (R7).
 
 mod answer;
+mod chat;
 mod client;
 mod credential;
 mod message;
@@ -32,7 +34,7 @@ use crate::exec::Interrupted;
 use credential::Credential;
 use message::Message;
 
-/// Performs the effects of REST tools.
+/// Performs the effects of REST tools, and of those that ask a model.
 #[derive(Clone)]
 pub struct RestHost {
     environment: BTreeMap<OsString, OsString>,
@@ -103,6 +105,12 @@ impl RestHost {
         })
     }
 
+    /// Returns the client of the command, or why there is none.
+    fn client(&self) -> Result<&Client, &String> {
+        let client = self.client.get_or_init(|| client::new(&self.environment));
+        client.as_ref()
+    }
+
     /// Sends the request, and another one for each redirect that is followed,
     /// and returns the answer that counts.
     async fn exchange(
@@ -111,8 +119,7 @@ impl RestHost {
         credential: Option<&Credential<'_>>,
         bounds: &Bounds<'_>,
     ) -> Result<RestAnswer, Unanswered> {
-        let client = self.client.get_or_init(|| client::new(&self.environment));
-        let client = client.as_ref().map_err(no_answer)?;
+        let client = self.client().map_err(no_answer)?;
         let message = Message::first(request, credential);
         let mut message = message.map_err(|error| no_answer(reason(&*error)))?;
         let mut sent = 0;
@@ -126,10 +133,11 @@ impl RestHost {
                 }
             };
             sent += 1;
-            match message.redirected(&answer, request, sent)? {
-                Some(next) => message = next,
-                None => return answer::read(answer, request, bounds).await,
-            }
+            let Some(next) = message.redirected(&answer, request, sent)? else {
+                let limit = request.max_response_bytes;
+                return answer::read(answer, limit, request.timeout, bounds).await;
+            };
+            message = next;
         }
     }
 }

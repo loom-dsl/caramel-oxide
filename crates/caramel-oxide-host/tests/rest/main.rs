@@ -3,8 +3,10 @@
 
 //! REST requests as real exchanges with a server on this host: the credential,
 //! the redirects, the network policy, each way an exchange can end, and the
-//! proxies (srd024-the-tool-kinds R5.5 to R5.12).
+//! proxies (srd024-the-tool-kinds R5.5 to R5.12). `chat` has the requests to a
+//! model's provider (R7.5 to R7.7).
 
+mod chat;
 mod server;
 
 use std::ffi::OsString;
@@ -23,7 +25,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::{join, task, time};
 
-use server::{Reply, Server, is_untouched, listener};
+use server::{Reply, Server, is_untouched, listener, nobody};
 
 /// Bounds every wait that no test about the time is about.
 const HANG_GUARD: Duration = Duration::from_secs(300);
@@ -597,8 +599,9 @@ async fn an_answer_longer_than_its_limit_is_not_taken() {
 
 #[tokio::test]
 async fn without_an_answer_the_step_has_none() {
-    let nobody = format!("http://{}/x", listener().local_addr().expect("one"));
-    let reason = no_answer(perform(&host(), &get(nobody)).await);
+    let nobody = nobody();
+    let refuses = get(format!("http://{}/x", nobody.address));
+    let reason = no_answer(perform(&host(), &refuses).await);
     assert!(reason.contains("refused"), "{reason}");
     for bytes in [
         &b""[..],
@@ -640,12 +643,21 @@ const EACH_ANSWER: Duration = Duration::from_secs(1);
 /// has read the first ones.
 const MORE_THAN_IS_HELD: usize = 64 << 20;
 
-/// Returns how an exchange ends whose server sends `last`, after a redirect when
-/// the exchange `is_redirected`, and then no more.
+/// Returns the first half of an answer that is longer than a connection holds.
+fn half() -> Vec<u8> {
+    let length = 2 * MORE_THAN_IS_HELD;
+    let mut half = format!("HTTP/1.1 200 X\r\nContent-Length: {length}\r\n\r\n").into_bytes();
+    half.resize(half.len() + MORE_THAN_IS_HELD, b' ');
+    half
+}
+
+/// Returns how the exchange that `ask` has with a URL ends whose server sends
+/// `last`, after a redirect when the exchange `is_redirected`, and then no more.
+/// Its time limit is [`LIMIT`].
 ///
 /// The clock stands meanwhile, but for the time that the server takes, and then it
 /// is at the limit at once. So nothing here depends on how fast the machine is.
-async fn late(is_redirected: bool, last: &[u8]) -> RestEnd {
+async fn late<T>(is_redirected: bool, last: &[u8], ask: impl AsyncFnOnce(String) -> T) -> T {
     time::pause();
     // While this waits, the clock does not go on by itself.
     let (goes_on, stands) = channel::<()>();
@@ -669,15 +681,10 @@ async fn late(is_redirected: bool, last: &[u8]) -> RestEnd {
         drop(goes_on);
         held.expect("a connection")
     };
-    let request = RestRequest {
-        timeout: LIMIT,
-        max_response_bytes: usize::MAX,
-        ..get(format!("http://{}/x", listener.local_addr().expect("one")))
-    };
-    let host = host();
+    let url = format!("http://{}/x", listener.local_addr().expect("one"));
     let client = async {
         let start = time::Instant::now();
-        let end = perform(&host, &request).await;
+        let end = ask(url).await;
         let took = start.elapsed();
         time::resume();
         // It is the one limit of all requests.
@@ -691,11 +698,24 @@ async fn late(is_redirected: bool, last: &[u8]) -> RestEnd {
     end
 }
 
+/// Returns how such an exchange of a REST request ends.
+async fn late_rest(is_redirected: bool, last: &[u8]) -> RestEnd {
+    let ask = async |url| {
+        let request = RestRequest {
+            timeout: LIMIT,
+            max_response_bytes: usize::MAX,
+            ..get(url)
+        };
+        perform(&host(), &request).await
+    };
+    late(is_redirected, last, ask).await
+}
+
 #[tokio::test]
 async fn the_time_limit_ends_an_exchange_without_an_answer() {
     for is_redirected in [false, true] {
         for begun in ["", "HTTP/1.1 200 X\r\n"] {
-            let end = late(is_redirected, begun.as_bytes()).await;
+            let end = late_rest(is_redirected, begun.as_bytes()).await;
             assert_eq!(no_answer(end), "no answer within 60s");
         }
     }
@@ -703,11 +723,9 @@ async fn the_time_limit_ends_an_exchange_without_an_answer() {
 
 #[tokio::test]
 async fn the_time_limit_ends_an_answer_that_does_not() {
-    let length = 2 * MORE_THAN_IS_HELD;
-    let mut half = format!("HTTP/1.1 200 X\r\nContent-Length: {length}\r\n\r\n").into_bytes();
-    half.resize(half.len() + MORE_THAN_IS_HELD, b' ');
+    let half = half();
     for is_redirected in [false, true] {
-        let end = late(is_redirected, &half).await;
+        let end = late_rest(is_redirected, &half).await;
         assert_eq!(broken(end), "no end of the answer within 60s");
     }
 }

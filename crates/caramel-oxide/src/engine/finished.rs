@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+use super::chat::Tokens;
 use super::json;
 
 /// The most bytes of a summary that a report holds (srd023-the-run R2.1).
@@ -118,6 +119,9 @@ pub struct Finished {
     pub state: String,
     /// How many iterations it took (srd023-the-run R4.4).
     pub iterations: u64,
+    /// The tokens its model took, none for a run without one
+    /// (srd023-the-run R9.7).
+    pub tokens: Tokens,
     /// The run's summary, whole, and empty for a run without one
     /// (srd023-the-run R5.1).
     pub summary: Vec<u8>,
@@ -150,13 +154,14 @@ impl Finished {
 
 #[cfg(test)]
 mod tests {
-    use super::{Finished, REPORT_MAX, Status};
+    use super::{Finished, REPORT_MAX, Status, Tokens};
 
     fn finished(summary: &[u8]) -> Finished {
         Finished {
             status: Status::Succeeded,
             state: "Done".to_owned(),
             iterations: 1,
+            tokens: Tokens::default(),
             summary: summary.to_owned(),
             notes: Vec::new(),
             last: None,

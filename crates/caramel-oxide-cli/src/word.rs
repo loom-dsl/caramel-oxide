@@ -16,6 +16,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, anyhow};
 use caramel_oxide::check::{Agent, Checked};
+use caramel_oxide::engine::chat::Tokens;
 use caramel_oxide::engine::child::{ChildError, check_children};
 use caramel_oxide::engine::{self, Engine, Finished, LastStep, json};
 use caramel_oxide_host::child::ChildHost;
@@ -104,7 +105,10 @@ fn start(arguments: &Word) -> Result<Status> {
     let profile = given(arguments.profile.as_ref()).context("--profile is required")?;
     let core_root = given(arguments.core_root.as_ref());
     let agent = agent(profile, core_root)?;
-    if let Some(refusal) = model::refusal(profile, &agent, |child| self::agent(child, core_root)) {
+    if !arguments.allow_model
+        && let Some(refusal) =
+            model::refusal(profile, &agent, |child| self::agent(child, core_root))
+    {
         return Err(anyhow!(refusal));
     }
     let engine = |agent, request| {
@@ -168,12 +172,12 @@ fn end(finished: &Finished, took: Duration) -> Status {
         status,
         state,
         iterations,
+        tokens: Tokens { input, output },
         ..
     } = finished;
-    // No tool of this engine asks a model, so no run has used a token.
     say(&format!(
-        "{now} run complete: status={status} iterations={iterations} tokens_in=0 tokens_out=0 \
-         duration={took:?}"
+        "{now} run complete: status={status} iterations={iterations} tokens_in={input} \
+         tokens_out={output} duration={took:?}"
     ));
     if let (engine::Status::Failed, Some(last)) = (status, &finished.last) {
         say(&format!("{now} run failed at {}", failure(last)));

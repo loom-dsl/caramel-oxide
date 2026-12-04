@@ -94,7 +94,7 @@ crates/
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results; `caramel-oxide`: runs a word with agent-kernel's flags
   caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool or a child as a process, a REST tool as a request over HTTP
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
-canary/                  the program that has the name `agent-kernel` while the canary is on, and chooses the engine; it goes away with the roll
+canary/                  the program that has the name `agent-kernel` while the canary is on, and chooses the engine; it goes away when no repository is left on an old release of sdlc-manager
 xtask/                   build automation: test-release, ci, advisories, vendor-spec, spec-pin, compare, canary
 trials/
   ows-rs/                the trial of ows-rs, outside code: a workspace of its own, built only in a container
@@ -233,7 +233,7 @@ Turn it off. The Go engine's file is back as it was, with its time and its mode:
 cargo xtask canary off
 ```
 
-To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. A word with a model needs this while the build in place is 28fedcd, which refuses such a word. A later build runs it (ep005-words-with-a-model R4.1):
+To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it:
 
 ```bash
 AGENT_KERNEL_ENGINE=agent-kernel agent-kernel --profile ...     # or caramel-oxide

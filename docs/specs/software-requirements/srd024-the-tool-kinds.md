@@ -242,7 +242,7 @@ No model-free word declares `retry`, so a request is sent once. `side_effects`, 
 
 mesh-intelligence/loom-specification#83 lists these behaviours with those of srd023-the-run R8.1: the order of the arguments, the optional entry and the empty text, and the texts of a failed input (R1.2 to R1.5); the output of an exec tool, and the program that a signal ended (R1.6, R1.7); `git_repo` (R1.8); the two ends of a time limit (R1.10); all of `value_predicate`, `compose`, and the part of `self_invoke` that R-RUN-004 leaves open (R2, R3, R4); and of a REST client the path's and the body's form, the redirects, the policy's texts, the output, the stages, and the limits (R5.2 to R5.11). It also proposes that Loom states the refusal of `.` and `..` in a path's value (R5.2).
 
-The runs for st032-the-model-step-spec add the messages of a request, the text of the system message and the manifest, and what `output_cap` cuts (R7.2 to R7.4); the failures of a provider (R7.5 to R7.7); how a call is found in a reply, and the words of each refusal (R8.2 to R8.6); the outputs of the four small builtins (R9); and the file tools (R10).
+The runs for st032-the-model-step-spec add the messages of a request, the text of the system message and the manifest, and what `output_cap` cuts (R7.2 to R7.4); the failures of a provider (R7.5 to R7.7); how a call is found in a reply, and the words of each refusal (R8.2 to R8.6); the outputs of the four small builtins (R9); and the file tools, with the three places where caramel-oxide departs from agent-kernel (R10.2, R10.7).
 
 <!-- req: R6.2 -->
 ### R6.2
@@ -348,6 +348,48 @@ A name that is no external tool of the profile is refused with `unknown tool "<n
 ### R9.4
 
 `done` as the action of a transition ends with `TaskCompleted` and the output `task completed`. No word runs it. The model calls it, and `parse_response` answers that call (R8.5). (agent-kernel v0.20261203.0: as shown.)
+
+<!-- req: R10 -->
+## R10 - The four file tools
+
+<!-- req: R10.1 -->
+### R10.1
+
+`file_read`, `file_write`, `file_edit`, and `file_find` work on files of the workspace (srd023-the-run R1.3). Their arguments are the fields of the message that arrives, or of the model's call, and none of them reads `config`. A field that the type requires and that is empty ends the step with `ToolFailed` and `missing required parameter: <field>`, before the disk is looked at. The order is `path`, `old_string`, `new_string`, and `query` for `file_find`. An empty `content` is a content, and an empty `path` of `file_find` is none. Undo and the receipts of `file_write` and `file_edit` are not a part of this (Non-goals). (agent-kernel v0.20261203.0: as shown; an empty `new_string` was refused, so `file_edit` cannot take a text away alone.)
+
+<!-- req: R10.2 -->
+### R10.2
+
+A `path` that is not absolute is from the workspace. It is cleaned as a text first: `.`, a second slash, a slash at the end, and `x/..` go. Then its links are followed, and the result has to be in the workspace, whose own links are followed too. Anything else ends the step with `ToolFailed`. Outside the workspace it is `path rejected: path <path> is outside the workspace`, whether something is there or not. What is not there is `path rejected: path not found: <path>`, for every tool but `file_write`. Any other fault is `path rejected: cannot resolve path <path>: <reason>` with the system's words, as `not a directory`. The path stands there as it was given. A name that begins with the workspace's name is outside. (agent-kernel v0.20261203.0: as shown, for `..`, an absolute path, a link to a file, a link to a directory on the way, a link to itself, and a directory without permission.)
+
+caramel-oxide departs from agent-kernel twice, so that a tool works in the workspace and nowhere else. A workspace that is written as a relative path, `.` among them, and one that was not named, is the directory that it names. agent-kernel refuses every file that is there as outside then, and the skills start a word with `--directory .`. And `file_write` follows a link whose target does not exist before it looks where it leads, so such a link out of the workspace is refused as outside. agent-kernel makes the file there. (agent-kernel v0.20261203.0: `path rejected: path a.txt is outside the workspace` with `--directory .`; a write through the link `dangout -> ../none` made `../none`.)
+
+<!-- req: R10.3 -->
+### R10.3
+
+Two names of a file stand in the texts. A refusal of R10.2, a text about a directory, and the system's words name the path as it was given. The texts that R10.4 to R10.6 write with `<file>` name the file itself, with its links followed, as a relative path from the workspace as the run has it. When the workspace has a link in it, that relative path goes out of the link and down again, as `../work/a.txt`. A file that `file_write` makes is named by its cleaned path. (agent-kernel v0.20261203.0: `wrote 1 bytes to ../work/a.txt` for a workspace that was a link to `work`, and `../../../../../../../private/var/...` under the temporary directory of macOS.)
+
+<!-- req: R10.4 -->
+### R10.4
+
+`file_read` ends with `ToolDone` and the file's lines, each as `<number>|<line>`, joined by newlines. The number has spaces before it up to the width of the last number shown. The file is split at each newline, so one that ends with a newline has one empty line more, and an empty file has the output `1|`. `start_line` and `end_line` count from 1 and are both in the range, each can be there alone, and one that is not above 0 is as none. An `end_line` after the last line is the last line, and a range that holds no line gives an empty output. `raw: true` gives the file's bytes and takes no notice of a range. Bytes that are no UTF-8 are passed on as they are, and there is no limit of the length. A file with a NUL in its first 512 bytes ends the step with `ToolFailed` and `file appears to be binary: <file>`, also with `raw`. So does a directory, with `path is a directory, not a file: <path>\nContents: <names>\nUse read on a specific file.`, where the names of all its entries are sorted by their bytes with `, ` between them, and a file that cannot be opened, with `cannot read <path>: open <absolute path>: <reason>`. (agent-kernel v0.20261203.0: as shown.)
+
+<!-- req: R10.5 -->
+### R10.5
+
+`file_write` writes `content` over the file, in place, or makes the file with the mode 0644 and the directories above it with 0755, both less the umask. An old file keeps its mode and its links. It ends with `ToolDone` and `wrote <n> bytes to <file>`. A failure of the disk ends the step with `CommandError` and an empty output, and the reason is for the line on standard error alone, as in R1.9: `write snapshot <path>: ` for an old file that cannot be read or is a directory, `write mkdir <path>: ` for a directory that cannot be made, or `write <path>: `, each with the system's words. Directories that were made before stay. (agent-kernel v0.20261203.0: as shown; `write snapshot d: d is a directory`.)
+
+<!-- req: R10.6 -->
+### R10.6
+
+`file_edit` puts `new_string` in the place of `old_string`, byte for byte, where the file has it once. It writes as `file_write` does and ends with `EditDone` and `replacement applied in <file>`, also when the two texts are the same. Several occurrences, counted without overlap, end it with `ToolFailed` and `ambiguous match: <n> occurrences found in <file>`, although the declaration says that the first one is replaced. None ends it with `ToolFailed` and `search text not found in <file>\n\nCurrent file contents:\n` and the file as `file_read` shows it, of more than 100 lines only the first 100, and then `\n\n... <n> lines omitted`. A binary file is treated as any other. A failure of the disk is as in R10.5, with `edit read <path>: ` or `edit write <path>: `. (agent-kernel v0.20261203.0: as shown; 101 lines with a newline at the end gave `... 2 lines omitted`.)
+
+<!-- req: R10.7 -->
+### R10.7
+
+`file_find` runs the program `rg` from the `PATH` in the workspace, with the environment that srd023-the-run R1.9 gives a program and an empty standard input. The arguments are `--no-heading`, `--line-number`, the query, and with a `path` the absolute path of what it names, with its links followed. The exit status 0 gives `ToolDone` and what `rg` wrote to standard output without the newlines at its end. 1 gives `ToolDone` and an empty output. Any other gives `ToolFailed` and `find failed (exit <n>): <standard output>\nNote: query uses ripgrep regex syntax, not glob. Use \.go$ to match Go files.` Standard error is dropped. An output of `ToolDone` with more lines than `output_cap`, or than 200 where that is not above 0, is cut in the step itself, as R7.3 cuts it. A `rg` that cannot start gives `ToolFailed` and `find error: ` with the reason of R1.9, and one that a signal ended `find error: <nil>`. The time limit is the machine's, as for any program (R1.10). The order of the files is ripgrep's and differs from run to run. (agent-kernel v0.20261203.0: as shown, with `rg` 16.0.0 and with scripts in its place.)
+
+caramel-oxide departs from agent-kernel once here too. It gives the query after `--regexp`, so a query that begins with `-` is a pattern, as the declaration says of every query. agent-kernel gives it alone, and `rg` takes it for an option. (agent-kernel v0.20261203.0: the query `--pre=sh` ran a file that the model had written as a script, and an option that follows links showed a file outside the workspace.)
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -531,6 +573,34 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 - core tests of the request of each turn, of the manifest for each form of an input type, and of the cap (R7.1 to R7.4)
 - core tests of each reply and of each refusal, with the replies that agent-kernel was given (R7.5, R7.6, R8.1 to R8.6, R9.1 to R9.4)
 - host tests against a local server for the limits, the redirects, the proxy, and each way that a provider does not answer (R7.6, R7.7)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC7 -->
+### AC7
+
+The four file tools do what R10 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R10.1](#r101)
+- [R10.2](#r102)
+- [R10.3](#r103)
+- [R10.4](#r104)
+- [R10.5](#r105)
+- [R10.6](#r106)
+- [R10.7](#r107)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of the texts, the lines, the ranges, and the refusals of each tool (R10.1, R10.3, R10.4, R10.6, R10.7)
+- host tests with a path that leaves the workspace in each way, and with a workspace that is a link and one that is relative (R10.2, R10.3)
+- the cases that agent-kernel was given, with its outputs and files, on caramel-oxide, and on agent-kernel where it is named as the engine, the three departures aside (R10.1 to R10.7)
 
 <!-- field: applicability -->
 #### Applicability

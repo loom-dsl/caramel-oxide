@@ -163,14 +163,14 @@ The first risk is R1, because it needs a release of air-apparent and then one of
 <!-- req: R6.3 -->
 ### R6.3
 
-The nine words with a model come after this epic, with the model's replies replayed, due 2026-12-15 (in004 R3.2). They need `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done`, and the file tools `read`, `write`, `edit`, `find`, and `list_files`. This epic first put tpm as the canary after them. On 2026-12-03 the owner chose the canary first, since daily work in tpm starts almost no word with a model, and ep004-tpm-runs-on-caramel-oxide plans it. Its record ends with the owner's choice between the words with a model and the roll (ep004 R4.2, in004 R3.4). The stories of the words with a model are drafted at the Sprint Planning after that choice.
+The nine words with a model come after this epic, with the model's replies replayed (in004 R3.2). They need `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done`, and the file tools `read`, `write`, `edit`, `find`, and `list_files`. This epic first put tpm as the canary after them. On 2026-12-03 the owner chose the canary first, since daily work in tpm starts almost no word with a model, and ep004-tpm-runs-on-caramel-oxide plans it. The owner then chose the words with a model before the roll (in004 R3.4), in the same sprint, and ep005-words-with-a-model plans them and their stories.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - A tool or a word as a workflow document, and any use of ows-rs.
 - The application and population families of Loom 2.0, which in004 leaves out.
-- The words with a model, which the next sprint takes.
+- The words with a model, which ep005-words-with-a-model takes.
 - Changing a declaration of sdlc-manager only so that caramel-oxide accepts it. A change there needs a Loom statement that the declaration breaks, or R1.2.
 - The program's differential suite (in020 R5), which compares the engines over shared definitions and not over sdlc-manager's words.
 - A second parser of the corpus format, in Rust. The command of R1 can be rewritten later, and no word would change.
@@ -272,7 +272,7 @@ local
 <!-- ac: AC5 -->
 ### AC5
 
-The stories of the words with a model are drafted at the Sprint Planning after the owner's choice of ep004-tpm-runs-on-caramel-oxide R4.2.
+ep005-words-with-a-model plans the words with a model.
 
 <!-- field: traces -->
 #### Traces
@@ -282,7 +282,7 @@ The stories of the words with a model are drafted at the Sprint Planning after t
 <!-- field: tests -->
 #### Tests
 
-- the backlog-check profile over those stories (R6.3)
+- the backlog-check profile over that epic (R6.3)
 
 <!-- field: applicability -->
 #### Applicability

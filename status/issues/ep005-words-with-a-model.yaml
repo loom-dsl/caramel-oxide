@@ -10,8 +10,3 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-04"
     state: closed
-  mesh-intelligence/caramel-oxide#273:
-    url: https://github.com/mesh-intelligence/caramel-oxide/issues/273
-    title: caramel-oxide accepts native tool calls before sdlc-manager takes them
-    opened: "2026-12-04"
-    state: open

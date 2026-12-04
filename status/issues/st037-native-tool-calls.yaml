@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st037-native-tool-calls
+issues:
+  mesh-intelligence/caramel-oxide#273:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/273
+    title: caramel-oxide accepts native tool calls before sdlc-manager takes them
+    opened: "2026-12-04"
+    state: open

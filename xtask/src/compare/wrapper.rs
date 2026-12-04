@@ -11,9 +11,11 @@
 //!
 //! Where its files go must not depend on the environment, because the suite
 //! starts some runs with one it made itself. Each test of the suite has its own
-//! file of the wrapper, and the directory above the file's holds the names of the
-//! engines and the records ([`Station`]). The wrapper picks the engine by the
-//! profile it was started with ([`Engines`]), for a child run as for any other.
+//! file of the wrapper, and the directory above the file's holds the name of the
+//! engine and the records ([`Station`]).
+//!
+//! For a run that asks a model it starts a [`relay`](super::relay), points the
+//! run's [`binding`](super::binding) there, and keeps what the engine sends.
 //!
 //! Both outputs can be one pipe, and then their order can matter to the caller.
 //! An engine writes its report after everything but the last two lines of
@@ -32,8 +34,10 @@ use anyhow::{Context, Result};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2};
 use signal_hook::iterator::Signals;
 
-use super::engine::{Engine, Engines};
+use super::binding::{Binding, Repointed};
+use super::engine::Engine;
 use super::record::{Exit, Recording, Started, is_last_line};
+use super::relay::Relay;
 
 /// The name the suite and the words know the engine by.
 pub const NAME: &str = "agent-kernel";
@@ -46,9 +50,13 @@ const PASSED_ON: [i32; 6] = [SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2]
 
 const KILL: &str = "/bin/kill";
 
-/// Ends the engine, by its process id, when the wrapper is gone without a word:
-/// a wrapper that is killed cannot pass that signal on.
-const WATCH: [&str; 2] = ["-c", "read -r over || kill -9 \"$0\" 2> /dev/null"];
+/// Ends the engine, by its process id, when the wrapper is gone without a word: a
+/// wrapper that is killed cannot pass that signal on. It puts the run's binding back
+/// then, too, when there is one: the first path to the second.
+const WATCH: [&str; 2] = [
+    "-c",
+    "read -r over || { kill -9 \"$0\"; [ -z \"$1\" ] || mv -f \"$1\" \"$2\"; } 2> /dev/null",
+];
 
 /// The directory that belongs to one test of the suite on one engine.
 pub struct Station {
@@ -58,20 +66,21 @@ pub struct Station {
 impl Station {
     const BIN: &str = "bin";
     pub const RUNS: &str = "runs";
-    const ENGINES: &str = "engines.json";
+    const ENGINE: &str = "engine.json";
+    const ASIDE: &str = "aside";
 
     /// Lays the directory down, with `wrapper` in it.
     ///
     /// # Errors
     ///
     /// Returns an error when a file cannot be written.
-    pub fn lay_down(root: &Path, wrapper: &Path, engines: &Engines) -> Result<Self> {
+    pub fn lay_down(root: &Path, wrapper: &Path, engine: &Engine) -> Result<Self> {
         let station = Self {
             root: root.to_owned(),
         };
         fs::create_dir_all(station.bin())?;
         fs::create_dir_all(station.runs())?;
-        fs::write(root.join(Self::ENGINES), serde_json::to_vec(engines)?)?;
+        fs::write(root.join(Self::ENGINE), serde_json::to_vec(engine)?)?;
         give_its_own(wrapper, &station.bin().join(NAME))
             .with_context(|| format!("placing {}", wrapper.display()))?;
         Ok(station)
@@ -95,13 +104,18 @@ impl Station {
         self.root.join(Self::BIN)
     }
 
+    /// Where a binding is while a run has a relay in its place.
+    pub fn aside(&self) -> PathBuf {
+        self.root.join(Self::ASIDE)
+    }
+
     /// The directory of the records.
     pub fn runs(&self) -> PathBuf {
         self.root.join(Self::RUNS)
     }
 
-    fn engines(&self) -> Result<Engines> {
-        let path = self.root.join(Self::ENGINES);
+    fn engine(&self) -> Result<Engine> {
+        let path = self.root.join(Self::ENGINE);
         let written = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         Ok(serde_json::from_slice(&written)?)
     }
@@ -148,21 +162,23 @@ pub fn main() -> ExitCode {
 
 fn wrap() -> Result<Exit> {
     let station = Station::of_this_program()?;
-    let engines = station.engines()?;
+    let engine = station.engine()?;
     let started = started()?;
-    let engine = engines.of(&started);
-    let recording = Recording::begin(&station.runs(), &started, engine)?;
+    let recording = Recording::begin(&station.runs(), &started, &engine)?;
+    // Taken before the engine starts, so that no signal is lost between, and before
+    // the binding names a relay, so that none ends this process then.
+    let mut signals = Signals::new(PASSED_ON)?;
+    let listening = Listening::begin(&station, &started, &recording)?;
 
     let mut command = Command::new(&engine.program);
     command
         .arg0(NAME)
         .args(env::args_os().skip(1))
+        .args(engine.model_flag(&started))
         .args(engine.child_flags(&started, &station.bin().join(NAME)))
         .args(engine.transition_flags(&recording.transitions()))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    // Taken before the engine starts, so that no signal is lost between.
-    let mut signals = Signals::new(PASSED_ON)?;
     let mut child = command
         .spawn()
         .with_context(|| format!("starting {}", engine.program.display()))?;
@@ -170,6 +186,7 @@ fn wrap() -> Result<Exit> {
     let mut watch = Command::new("/bin/sh")
         .args(WATCH)
         .arg(&pid)
+        .args(listening.iter().flat_map(Listening::paths))
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -185,8 +202,11 @@ fn wrap() -> Result<Exit> {
         }
     });
 
-    pass_through(&mut child, engine, &recording)?;
+    pass_through(&mut child, &engine, &recording)?;
     let status = child.wait()?;
+    if let Some(listening) = listening {
+        listening.end()?;
+    }
     if let Some(mut over) = watch.stdin.take() {
         // The watch ends with this line, and it has ended already if this fails.
         let _ = over.write_all(b"\n");
@@ -197,6 +217,65 @@ fn wrap() -> Result<Exit> {
     };
     recording.end(exit)?;
     Ok(exit)
+}
+
+/// What keeps the requests of a run to its model.
+pub struct Listening {
+    relay: Relay,
+    /// The binding is put back when this goes, so also when the wrapper ends with an
+    /// error.
+    binding: Repointed,
+}
+
+impl Listening {
+    /// Begins to listen, where the run asks a model. Where its requests cannot be
+    /// kept the record says why, and the run goes on without.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the record cannot be written.
+    pub fn begin(
+        station: &Station,
+        started: &Started,
+        recording: &Recording,
+    ) -> Result<Option<Self>> {
+        let binding = match Binding::of(started, &station.root) {
+            Ok(Some(binding)) => binding,
+            Ok(None) => return Ok(None),
+            Err(why) => {
+                recording.not_kept(&why)?;
+                return Ok(None);
+            }
+        };
+        // Where nobody answers the engine has to find that out itself, and it sends
+        // nothing.
+        let Some(relay) = Relay::start(binding.provider(), recording.sent())? else {
+            return Ok(None);
+        };
+        match binding.point_at(relay.address(), &station.aside()) {
+            Ok(binding) => Ok(Some(Self { relay, binding })),
+            Err(error) => {
+                recording.not_kept(&format!("its binding cannot name a relay: {error}"))?;
+                relay.finish()?;
+                Ok(None)
+            }
+        }
+    }
+
+    /// Where the binding is, and where it belongs.
+    fn paths(&self) -> [&Path; 2] {
+        [&self.binding.original, &self.binding.file]
+    }
+
+    /// Ends when the engine has ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a request could not be kept.
+    pub fn end(self) -> Result<()> {
+        drop(self.binding);
+        self.relay.finish()
+    }
 }
 
 /// What this process was started with.

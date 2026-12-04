@@ -50,9 +50,12 @@ pub enum Verdict {
     /// Every run that was compared is the same, and there was at least one.
     Same {
         runs: usize,
+        /// How many requests to a model they sent, on one engine.
+        requests: usize,
     },
     Different {
         runs: usize,
+        requests: usize,
         different: usize,
         test: String,
         first: String,
@@ -60,9 +63,6 @@ pub enum Verdict {
     NotRun {
         reason: String,
     },
-    /// It has a model, so the first engine runs it in both runs and nothing of it
-    /// is compared.
-    WithModel,
 }
 
 /// The whole result of a comparison.
@@ -76,16 +76,17 @@ pub struct Table {
     pub tested: Vec<Tested>,
 }
 
-/// Judges one word without a model by every run of it.
+/// Judges one word by every run of it.
 ///
 /// A check of a word's profile can show a difference, and it is no run of the
 /// word. `why_not` says why the suite started none.
 pub fn judge(word: &str, tested: &[Tested], why_not: impl Fn() -> String) -> Verdict {
     let subject = Subject::Word(word.to_owned());
-    let (mut runs, mut different, mut first) = (0, 0, None);
+    let (mut runs, mut requests, mut different, mut first) = (0, 0, 0, None);
     for test in tested {
         for compared in test.counted().filter(|one| one.subject == subject) {
             runs += usize::from(!compared.only_checked);
+            requests += compared.requests;
             if let Some(difference) = &compared.difference {
                 different += 1;
                 first.get_or_insert((&test.name, difference));
@@ -95,11 +96,12 @@ pub fn judge(word: &str, tested: &[Tested], why_not: impl Fn() -> String) -> Ver
     match first {
         Some((test, first)) => Verdict::Different {
             runs,
+            requests,
             different,
             test: test.clone(),
             first: first.clone(),
         },
-        None if runs > 0 => Verdict::Same { runs },
+        None if runs > 0 => Verdict::Same { runs, requests },
         None => Verdict::NotRun { reason: why_not() },
     }
 }
@@ -155,39 +157,39 @@ impl Table {
         }
         writeln!(
             text,
-            "- {} words: {} the same, {} different, {} not run, {} with a model and not compared\n",
+            "- {} words: {} the same, {} different, {} not run\n",
             self.rows.len(),
             self.count(|verdict| matches!(verdict, Verdict::Same { .. })),
             self.different(),
-            self.count(|verdict| matches!(verdict, Verdict::NotRun { .. })),
-            self.count(|verdict| matches!(verdict, Verdict::WithModel))
+            self.count(|verdict| matches!(verdict, Verdict::NotRun { .. }))
         )?;
         writeln!(
             text,
-            "| word | result | runs compared | first difference, or why not run or not compared |"
+            "| word | result | runs compared | requests to a model | first difference, or why not run |"
         )?;
-        writeln!(text, "| --- | --- | --- | --- |")?;
+        writeln!(text, "| --- | --- | --- | --- | --- |")?;
         for (word, verdict) in &self.rows {
-            let (result, runs, why) = match verdict {
-                Verdict::Same { runs } => ("the same", *runs, String::new()),
+            let (result, runs, requests, why) = match verdict {
+                Verdict::Same { runs, requests } => ("the same", *runs, *requests, String::new()),
                 Verdict::Different {
                     runs,
+                    requests,
                     different,
                     test,
                     first,
                 } => (
                     "different",
                     *runs,
+                    *requests,
                     format!("{test}, {first} ({different} of its runs differ)"),
                 ),
-                Verdict::NotRun { reason } => ("not run", 0, reason.clone()),
-                Verdict::WithModel => (
-                    "has a model",
-                    0,
-                    format!("not compared: every run of it is on {first}"),
-                ),
+                Verdict::NotRun { reason } => ("not run", 0, 0, reason.clone()),
             };
-            writeln!(text, "| {word} | {result} | {runs} | {} |", cell(&why))?;
+            writeln!(
+                text,
+                "| {word} | {result} | {runs} | {requests} | {} |",
+                cell(&why)
+            )?;
         }
 
         let others = self.other_profiles();

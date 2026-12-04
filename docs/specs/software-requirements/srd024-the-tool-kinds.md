@@ -1,6 +1,6 @@
 ---
 id: srd024-the-tool-kinds
-title: "The kinds of tool that a word without a model uses"
+title: "The kinds of tool that a word uses"
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,7 +11,9 @@ authors: petar-djukic
 
 A word of sdlc-manager without a model uses five kinds of tool: `exec`, `value_predicate`, `compose`, `self_invoke`, and `rest_client_invoke`. Loom 2.0 states what an exec tool is (R-TOOL-009), what a REST definition holds (R-REST-001), and what a child's run returns (R-RUN-004). It names no builtin, and it leaves open how an argument is built, what an output is, and which signal each failure has.
 
-This SRD states the five kinds for st020-the-run-spec: the fields each one reads, what the engine hands to the host, the output, and the signal of each outcome. srd023-the-run states the run around them. The two follow the same rule. A requirement cites the Loom 2.0 statement that holds it, or names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03 in small profiles, with a server on the same machine in GitHub's place. The fields are those that the 285 exec tools, 71 predicates, 4 composed texts, 47 children, and 26 REST operations of sdlc-manager/v0.20261203.1 use.
+A word with a model uses ten builtins more: `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done` for the conversation, and `file_read`, `file_write`, `file_edit`, and `file_find` for the model to work with files. Loom 2.0 states what a chat dialect is (R-MODEL-007) and which tools a model may choose (R-MACH-010, R-TOOL-010), and not the words that the model gets.
+
+This SRD states the five kinds for st020-the-run-spec in R1 to R5 and the ten builtins for st032-the-model-step-spec in R7 to R10: the fields each one reads, what the engine hands to the host, the output, and the signal of each outcome. srd023-the-run states the run around them. The two follow the same rule. A requirement cites the Loom 2.0 statement that holds it, or names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03 in small profiles, with a server on the same machine in GitHub's place. The fields are those that the 285 exec tools, 71 predicates, 4 composed texts, 47 children, and 26 REST operations of sdlc-manager/v0.20261203.1 use.
 
 The program that an exec tool runs is outside every check (R-TOOL-009). So is what a server answers.
 
@@ -69,7 +71,7 @@ The exit status gives the signal, by the table of R-TOOL-009. A program that a s
 <!-- req: R1.9 -->
 ### R1.9
 
-A program that cannot start ends the step with `CommandError` and an empty output. The reason is for the line on standard error alone (srd023-the-run R2.3). It is `<tool>: exec: "<binary>": executable file not found in $PATH` when the `PATH` does not hold it, and `<tool>: fork/exec <path>: <reason>` when the system refuses to start it, with the system's own words for the reason: `no such file or directory` when its directory is missing, `not a directory`, `permission denied`, `invalid argument` for an argument with a NUL in it, or `argument list too long`. (agent-kernel v0.20261127.0: as shown; the next step read an empty text from `$from(a).$`, and the report was empty.)
+A program that cannot start ends the step with `CommandError` and an empty output. The reason is for the line on standard error alone (srd023-the-run R2.3). It is `<tool>: exec: "<binary>": executable file not found in $PATH` when the `PATH` does not hold it, `<tool>: exec: "<binary>": cannot run executable found relative to current directory` when a relative entry of the `PATH` does, and `<tool>: fork/exec <path>: <reason>` when the system refuses to start it, with the system's own words for the reason: `no such file or directory` when its directory is missing, `not a directory`, `permission denied`, `invalid argument` for an argument with a NUL in it, or `argument list too long`. (agent-kernel v0.20261127.0: as shown; the next step read an empty text from `$from(a).$`, and the report was empty. agent-kernel v0.20261203.0: as shown for a relative entry.)
 
 <!-- req: R1.10 -->
 ### R1.10
@@ -240,16 +242,160 @@ No model-free word declares `retry`, so a request is sent once. `side_effects`, 
 
 mesh-intelligence/loom-specification#83 lists these behaviours with those of srd023-the-run R8.1: the order of the arguments, the optional entry and the empty text, and the texts of a failed input (R1.2 to R1.5); the output of an exec tool, and the program that a signal ended (R1.6, R1.7); `git_repo` (R1.8); the two ends of a time limit (R1.10); all of `value_predicate`, `compose`, and the part of `self_invoke` that R-RUN-004 leaves open (R2, R3, R4); and of a REST client the path's and the body's form, the redirects, the policy's texts, the output, the stages, and the limits (R5.2 to R5.11). It also proposes that Loom states the refusal of `.` and `..` in a path's value (R5.2).
 
+The runs for st032-the-model-step-spec add the messages of a request, the text of the system message and the manifest, and what `output_cap` cuts (R7.2 to R7.4); the failures of a provider (R7.5 to R7.7); how a call is found in a reply, and the words of each refusal (R8.2 to R8.6); the outputs of the four small builtins (R9); and the file tools, with the three places where caramel-oxide departs from agent-kernel (R10.2, R10.7).
+
 <!-- req: R6.2 -->
 ### R6.2
 
 Where a text of agent-kernel names its own language or its own requirement, as R1.3 and R1.7 do, the issue proposes a text without it. caramel-oxide keeps agent-kernel's until the switch, because a word prints these texts and the comparison is over what a word prints.
 
+<!-- req: R7 -->
+## R7 - invoke_llm
+
+<!-- req: R7.1 -->
+### R7.1
+
+`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, and `num_ctx`. The first six have to be there, and `temperature` is 0 and `seed` 42 where they are not. `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
+
+<!-- req: R7.2 -->
+### R7.2
+
+`dialect` is an llm-configuration (R-MODEL-007), and a path under `/opt/<name>` names a file of the library that the profile's `libraries` bind to the name. The request is a POST to `provider_url`, without slashes at its end, followed by `path`. The body is `body`, in which `{{ params.<name> }}` is the value of `model`, `messages`, `temperature`, `seed`, or `num_ctx`, with its type. An entry whose parameter has no value is left out, and `num_ctx` has none when it is absent or not above 0. The body is JSON as srd023-the-run R3.7 writes it, with `Content-Type: application/json`. `auth` with another `type` than `none` refuses the profile. (agent-kernel v0.20261203.0: `{"messages":[...],"model":"m1","options":{"seed":42,"temperature":0},"stream":false}` for the dialect of Ollama; `http://host/base/` gave `/base/api/chat`.)
+
+<!-- req: R7.3 -->
+### R7.3
+
+`messages` is a list of objects with `content` and `role`. The first one has the role `system` and is not a part of the conversation. It is made for each request from the step's own `config`. Then comes the conversation, at whose end stands now the output of the step that ended last, with the role `user`. When the tool of that step has an `output_cap` above 0 and the output has more lines, it has the first `output_cap` lines, an empty line, and `... <n> lines omitted`. When the reply is there, its text follows with the role `assistant`, also when it is empty. A call that fails leaves the conversation with the user's message at its end. (agent-kernel v0.20261203.0: six lines under a cap of 5 gave `5\n\n... 1 lines omitted`; an output of 3,000,000 bytes without a cap was sent whole; a second call after a failed one sent two messages of the user.)
+
+<!-- req: R7.4 -->
+### R7.4
+
+The system message starts with `system_prompt` as it is written. After it comes this text, in which `\n` is a newline: `\n\n\n\n## Available Tools\n\nIMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] tags. Call one tool at a time. Do not include any other text. The format is:\n\n[tool_call]\n{"tool": "<tool_name>", "parameters": {<parameters>}}\n[/tool_call]\n\nWhen you have completed the task, call the done tool:\n\n[tool_call]\n{"tool": "done", "parameters": {"summary": "<brief summary of what you did>"}}\n[/tool_call]\n\nThe available tools and their parameter schemas are listed below.`. It is the text of the `response_profile` with the name `qwen`, and another one refuses the profile.
+
+Then comes the manifest, one part for each tool that the model may choose in `manifest_state` (srd023-the-run R9.3), sorted by name. `done` is not among them. A part is ``\n\n### <name>\n<description>\n\n```json\n<schema>\n``` ``, without a newline at the end. The description is the tool's as it is written. The schema is that of the body of the tool's input, as JSON with the types that it names put in, the fields sorted by name, each level two spaces further in, an empty list and an empty object on one line, and the characters of srd023-the-run R3.7 escaped. An input that carries nothing has `{"properties": {}, "type": "object"}`. (agent-kernel v0.20261203.0: as shown, for the tools of agent-core and for small ones; it has profiles for other models as well, which no word names.)
+
+<!-- req: R7.5 -->
+### R7.5
+
+A reply with the status 200 has its text at `response.text` and its tokens at `response.input_tokens` and `response.output_tokens`. A text that is not there, or that is no text, is the empty one. A token count that is not there is 0, and a fraction is cut off. A reply that is compressed with gzip is read. (agent-kernel v0.20261203.0: as shown, for `{"message": {}}`, a `content` of 5, and 7.9 tokens.)
+
+<!-- req: R7.6 -->
+### R7.6
+
+A failed call ends the step with `CommandError` and is not made again. Its text begins with the dialect's `provider_name`, here `<name>`. Without a connection, without a reply in `max_time`, and when the connection breaks before one, it is `<name> chat request failed: Post "<URL>": ` and the reason, which is the host's own text and is not compared. For a status other than 200 it is `<name> <path> returned status <n> (<signal>): <body>`, with the signal that `failures` gives the status or `unmapped`, and of the body at most 4096 bytes, without white space at its ends. For a body that is no JSON it is `decode <name> response: ` and the fault as in R8.3. For a token count that is no number it is `<name> usage at <path> is <kind>, not a number`, with the kinds of R1.3. For a body longer than 1,048,576 bytes, and for one that breaks off, it is `read <name> chat response: exceeds 1048576 bytes or failed`. (agent-kernel v0.20261203.0: as shown, for 401, 403, 429, 500, 503, 404, 400, 201, and 204; `Retry-After` changed nothing.)
+
+<!-- req: R7.7 -->
+### R7.7
+
+A redirect is followed, at most ten requests in all. 301, 302, and 303 make the second request a GET without a body, and 307 and 308 send the same one again. A proxy is used as R5.6 says. No network policy holds this request: the profile itself names the provider. (agent-kernel v0.20261203.0: as shown for 302 and 307 to another port, and `HTTP_PROXY` got a request for a host that is not the machine.)
+
+<!-- req: R8 -->
+## R8 - parse_response
+
+<!-- req: R8.1 -->
+### R8.1
+
+`parse_response` reads the reply that arrived as one call of a tool. `config` holds `manifest_state` alone. (agent-kernel v0.20261203.0 also takes `response_profile` there, which no word has.) A call ends the step with `ToolDone` and `{"tool":<name>,"parameters":<arguments>}`, in that order and without white space. Arguments that stood under `parameters` keep their order and the spelling of their numbers, with the characters of srd023-the-run R3.7 escaped. Anything else ends it with `ParseFailed` and the reason. (agent-kernel v0.20261203.0: `{"tool":"echo_it","parameters":{"text":"a","z":1,"n":2.0,"b":"\\u003c\\u0026é"}}`.)
+
+<!-- req: R8.2 -->
+### R8.2
+
+The JSON text of a reply is found in four steps. First, each `<think>` with all up to the next `</think>` is taken out, wherever it stands, and after that each `<thinking>` up to the next `</thinking>`. One that is not closed takes all that follows it along. Second, when the rest holds `[tool_call]` with a `[/tool_call]` after it, the text is what stands between the first of them and the next end. Third, when there is no such pair and the rest holds a `{`, the text goes from the first one to the last `}`, or to the end when no `}` follows. `[tool_call]` or a code fence may stand before it. Fourth, without a `{`, it is the whole rest.
+
+White space at its ends is left out, and a newline, a carriage return, or a tab inside a string counts as `\n`, `\r`, or `\t`. So a call in a code fence, between `<tool_call>` tags, in an array, or with words around it is read, and two calls without tags are not. (agent-kernel v0.20261203.0: as shown, on some 90 replies.)
+
+<!-- req: R8.3 -->
+### R8.3
+
+A text that is no JSON is refused with `malformed JSON: ` and its first fault. The faults are `unexpected end of JSON input`, ``invalid escape sequence `<what>` in string``, and `invalid character '<c>' ` with the place: `looking for beginning of value`, `looking for beginning of object key string`, `after object key`, `after object key:value pair`, `after array element`, `after top-level value`, `in string`, or `in literal <word> (expecting '<c>')`. JSON that is no object is refused with `malformed JSON: json: cannot unmarshal <kind> into Go value of type llm.responseEnvelope`, where the kind is `array`, `string`, `number`, or `bool`, and a `tool` that is no text with `malformed JSON: json: cannot unmarshal <kind> into Go struct field responseEnvelope.tool of type string`, where it can be `object` too. `null` is as an empty object.
+
+These words reach the model, so they are kept as they are while the engines are compared. (agent-kernel v0.20261203.0: `not json` gave `invalid character 'o' in literal null (expecting 'u')`, an empty reply `unexpected end of JSON input`, and a byte 1 in a string `invalid character '\x01' in string`.)
+
+<!-- req: R8.4 -->
+### R8.4
+
+The object has `tool` and `parameters`. Both names count in any case of their letters, and of a name that stands twice the last one counts. Without `parameters` the arguments are the object's other fields, sorted by name, and fields beside `parameters` are ignored. A `tool` that is missing, null, or empty is refused with `missing required field "tool"`. (agent-kernel v0.20261203.0: `{"tool":"echo_it","text":"b","name":"z"}` gave the arguments `{"name":"z","text":"b"}`, and `{"tool":"echo_it","arguments":{"text":"a"}}` lacked `text`.)
+
+<!-- req: R8.5 -->
+### R8.5
+
+`done` ends the step with `TaskCompleted`, whether the profile selects it or not. The output is the argument `summary` when that is a text that is not empty, and else the arguments as JSON, `{}` without any. (agent-kernel v0.20261203.0: `{"summary":5}` for a number and `"fin"` for parameters that are a text.)
+
+<!-- req: R8.6 -->
+### R8.6
+
+A name that is no external tool of the profile is refused with `unknown tool "<name>"; available tools: [<names>]`, with the names of R7.4 and `, ` between them. An external tool that the model may not choose in `manifest_state` is refused with `tool "<name>" is not available in state "<state>"; available tools: [<names>]` (R-MACH-010). Arguments that lack a field which the tool's input type requires, or that are no object, are refused with `tool "<name>" missing required parameters: [<names>]`, with the names sorted and `, ` between them. Arguments of a tool that requires nothing pass here and are held to their type by `$tool` (srd023-the-run R9.4). (agent-kernel v0.20261203.0: as shown, with two states that each have a `$tool`; an internal tool was unknown.)
+
+<!-- req: R9 -->
+## R9 - report_parse_error, reset_history, nudge_reread, and done
+
+<!-- req: R9.1 -->
+### R9.1
+
+`report_parse_error` ends with `ToolDone` and `config.feedback_template`, in which each `{{error}}` is the output that arrived. An empty template refuses the profile. srd023-the-run R9.5 says when it ends with `BudgetExhausted` or `CommandError`. (agent-kernel v0.20261203.0: `{{ error }}` was left.)
+
+<!-- req: R9.2 -->
+### R9.2
+
+`reset_history` empties the conversation and ends with `ToolDone` and the output `Begin.`, which the next request then has as the only message after the system's. (agent-kernel v0.20261203.0: as shown.)
+
+<!-- req: R9.3 -->
+### R9.3
+
+`nudge_reread` ends with `ToolDone` and the output that arrived, an empty line, and `config.nudge_text`. (agent-kernel v0.20261203.0: as shown, after an `edit`.)
+
+<!-- req: R9.4 -->
+### R9.4
+
+`done` as the action of a transition ends with `TaskCompleted` and the output `task completed`. No word runs it. The model calls it, and `parse_response` answers that call (R8.5). (agent-kernel v0.20261203.0: as shown.)
+
+<!-- req: R10 -->
+## R10 - The four file tools
+
+<!-- req: R10.1 -->
+### R10.1
+
+`file_read`, `file_write`, `file_edit`, and `file_find` work on files of the workspace (srd023-the-run R1.3). Their arguments are the fields of the message that arrives, or of the model's call, and none of them reads `config`. A field that the type requires and that is empty ends the step with `ToolFailed` and `missing required parameter: <field>`, before the disk is looked at. The order is `path`, `old_string`, `new_string`, and `query` for `file_find`. A field of another type than its own is as none, and a number loses its fraction, so a `start_line` of 2.5 is 2. An empty `content` is a content, and an empty `path` of `file_find` is none. At the machine's time limit a step ends with `CommandError` and `timeout: <kind>`, where the kind is `read`, `write`, `edit`, or `find`, whatever the tool's name is. Undo and the receipts of `file_write` and `file_edit` are not a part of this (Non-goals). (agent-kernel v0.20261203.0: as shown; an empty `new_string` was refused, so `file_edit` cannot take a text away alone.)
+
+<!-- req: R10.2 -->
+### R10.2
+
+A `path` that is not absolute is from the workspace. It is cleaned as a text first: `.`, a second slash, a slash at the end, and `x/..` go. Then its links are followed, and the result has to be in the workspace, whose own links are followed too. Anything else ends the step with `ToolFailed`. Outside the workspace it is `path rejected: path <path> is outside the workspace`, whether something is there or not. What is not there is `path rejected: path not found: <path>`, for every tool but `file_write`, and so is a link in the workspace to nothing, wherever it leads. Any other fault is `path rejected: cannot resolve path <path>: <reason>`, also on a way that leads out. The reason is `not a directory`, `EvalSymlinks: too many links` after 255 of them, or `lstat <absolute path>: ` with the system's words. A workspace that is not there gives `path rejected: cannot resolve workspace root: lstat <absolute path>: no such file or directory`. The path stands there as it was given. A name that begins with the workspace's name is outside. (agent-kernel v0.20261203.0: as shown, for `..`, an absolute path, a link to a file, a link to a directory on the way, a link to itself, and a directory without permission.)
+
+caramel-oxide departs from agent-kernel twice, so that a tool works in the workspace and nowhere else. A workspace that is written as a relative path, `.` among them, and one that was not named, is the directory that it names. agent-kernel refuses every file that is there as outside then, and the skills start a word with `--directory .`. For the same reason the workspace `/` holds every path, where agent-kernel refuses each absolute one. And `file_write` follows a link whose target does not exist before it looks where it leads, so such a link out of the workspace is refused as outside, and so is a path behind it. agent-kernel makes the file there, and for a path behind it ends with `CommandError`, because the link is in the way of a directory. (agent-kernel v0.20261203.0: `path rejected: path a.txt is outside the workspace` with `--directory .`; a write through the link `dangout -> ../none` made `../none`.)
+
+<!-- req: R10.3 -->
+### R10.3
+
+Two names of a file stand in the texts. A refusal of R10.2 and a text about a directory name the path as it was given. The system's words name the absolute path, with the links of an old file followed and those of a new one left in it. The texts that R10.4 to R10.6 write with `<file>` name the file itself, with its links followed, as a relative path from the workspace as the run has it. When the workspace has a link in it, that relative path goes out of the link and down again, as `../work/a.txt`. A file that `file_write` makes is named by its cleaned path. (agent-kernel v0.20261203.0: `wrote 1 bytes to ../work/a.txt` for a workspace that was a link to `work`, and `../../../../../../../private/var/...` under the temporary directory of macOS.)
+
+<!-- req: R10.4 -->
+### R10.4
+
+`file_read` ends with `ToolDone` and the file's lines, each as `<number>|<line>`, joined by newlines. The number has spaces before it up to the width of the last number shown. The file is split at each newline, so one that ends with a newline has one empty line more, and an empty file has the output `1|`. `start_line` and `end_line` count from 1 and are both in the range, each can be there alone, and one that is not above 0 is as none. An `end_line` after the last line is the last line, and a range that holds no line gives an empty output. `raw: true` gives the file's bytes and takes no notice of a range. Bytes that are no UTF-8 are passed on as they are, and there is no limit of the length. A file with a NUL in its first 512 bytes ends the step with `ToolFailed` and `file appears to be binary: <file>`, also with `raw`. So does a directory, with `path is a directory, not a file: <path>\nContents: <names>\nUse read on a specific file.`, where the names of all its entries are sorted by their bytes with `, ` between them, and a file that cannot be opened, with `cannot read <path>: open <absolute path>: <reason>`. (agent-kernel v0.20261203.0: as shown.)
+
+<!-- req: R10.5 -->
+### R10.5
+
+`file_write` writes `content` over the file, in place, or makes the file with the mode 0644 and the directories above it with 0755, both less the umask. An old file keeps its mode and its links. It ends with `ToolDone` and `wrote <n> bytes to <file>`. A failure of the disk ends the step with `CommandError` and an empty output, and the reason is for the line on standard error alone, as in R1.9: `write snapshot <path>: ` for an old file that cannot be read or is a directory, `write mkdir <path>: ` for a directory that cannot be made, or `write <path>: `, each with the system's words. Directories that were made before stay. (agent-kernel v0.20261203.0: as shown; `write snapshot d: d is a directory`.)
+
+<!-- req: R10.6 -->
+### R10.6
+
+`file_edit` puts `new_string` in the place of `old_string`, byte for byte, where the file has it once. It writes as `file_write` does and ends with `EditDone` and `replacement applied in <file>`, also when the two texts are the same. Several occurrences, counted without overlap, end it with `ToolFailed` and `ambiguous match: <n> occurrences found in <file>`, although the declaration says that the first one is replaced. None ends it with `ToolFailed` and `search text not found in <file>\n\nCurrent file contents:\n` and the file as `file_read` shows it, of more than 100 lines only the first 100, and then `\n\n... <n> lines omitted`. A binary file is treated as any other. A failure of the disk is as in R10.5, with `edit read <path>: ` or `edit write <path>: `. (agent-kernel v0.20261203.0: as shown; 101 lines with a newline at the end gave `... 2 lines omitted`.)
+
+<!-- req: R10.7 -->
+### R10.7
+
+`file_find` runs the program `rg` from the `PATH` in the workspace, with the environment that srd023-the-run R1.9 gives a program and an empty standard input. The arguments are `--no-heading`, `--line-number`, the query, and with a `path` the absolute path of what it names, with its links followed. The exit status 0 gives `ToolDone` and what `rg` wrote to standard output without the newlines at its end. 1 gives `ToolDone` and an empty output. Any other gives `ToolFailed` and `find failed (exit <n>): <standard output>\nNote: query uses ripgrep regex syntax, not glob. Use \.go$ to match Go files.` Standard error is dropped. An output of `ToolDone` with more lines than `output_cap`, or than 200 where that is not above 0, is cut in the step itself, as R7.3 cuts it. A `rg` that cannot start gives `ToolFailed` and `find error: ` with the reason of R1.9, and one that a signal ended `find error: <nil>`. A `rg` that ended with 0 and whose output another program still holds gives `find error: exec: WaitDelay expired before I/O complete`. An `output_cap` that is no number refuses the profile. The time limit is the machine's, as for any program (R1.10). The order of the files is ripgrep's and differs from run to run. (agent-kernel v0.20261203.0: as shown, with `rg` 16.0.0 and with scripts in its place.)
+
+caramel-oxide departs from agent-kernel once here too. It gives the query after `--regexp`, so a query that begins with `-` is a pattern, as the declaration says of every query. agent-kernel gives it alone, and `rg` takes it for an option. (agent-kernel v0.20261203.0: the query `--pre=sh` ran a file that the model had written as a script, and an option that follows links showed a file outside the workspace.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
 - `read_resource`, `load_corpus`, and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
-- The builtins of the words with a model.
+- The other builtins of agent-core, the native tool calls and the other dialects of its providers, and the response profiles beside `qwen`. No word uses them.
 - REST servers (R-REST-002), and `auth` of another type than `bearer`.
 - Undo, receipts, and compensation, which no model-free word runs.
 
@@ -389,6 +535,72 @@ An issue in mesh-intelligence/loom-specification holds the list of R6.
 #### Tests
 
 - owner review (R6.1, R6.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC6 -->
+### AC6
+
+A run asks a model with the request that R7 states, and reads its reply as R7 and R8 say.
+
+<!-- field: traces -->
+#### Traces
+
+- [R7.1](#r71)
+- [R7.2](#r72)
+- [R7.3](#r73)
+- [R7.4](#r74)
+- [R7.5](#r75)
+- [R7.6](#r76)
+- [R7.7](#r77)
+- [R8.1](#r81)
+- [R8.2](#r82)
+- [R8.3](#r83)
+- [R8.4](#r84)
+- [R8.5](#r85)
+- [R8.6](#r86)
+- [R9.1](#r91)
+- [R9.2](#r92)
+- [R9.3](#r93)
+- [R9.4](#r94)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of the request of each turn, of the manifest for each form of an input type, and of the cap (R7.1 to R7.4)
+- core tests of each reply and of each refusal, with the replies that agent-kernel was given (R7.5, R7.6, R8.1 to R8.6, R9.1 to R9.4)
+- host tests against a local server for the limits, the redirects, the proxy, and each way that a provider does not answer (R7.6, R7.7)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC7 -->
+### AC7
+
+The four file tools do what R10 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R10.1](#r101)
+- [R10.2](#r102)
+- [R10.3](#r103)
+- [R10.4](#r104)
+- [R10.5](#r105)
+- [R10.6](#r106)
+- [R10.7](#r107)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of the texts, the lines, the ranges, and the refusals of each tool (R10.1, R10.3, R10.4, R10.6, R10.7)
+- host tests with a path that leaves the workspace in each way, and with a workspace that is a link and one that is relative (R10.2, R10.3)
+- the cases that agent-kernel was given, with its outputs and files, on caramel-oxide, and on agent-kernel where it is named as the engine, the three departures aside (R10.1 to R10.7)
 
 <!-- field: applicability -->
 #### Applicability

@@ -16,7 +16,8 @@
 //! how the program ended (R1 there). For one that runs a child [`child`] does the
 //! same with the child (R4), and for one that calls a REST operation [`rest`] does
 //! with a request and its answer (R5). [`chat`] has the builtins of a conversation
-//! with a model, of which one alone needs a host (R7 to R9).
+//! with a model, of which one alone needs a host (R7 to R9), and
+//! [`file`](mod@file) the four tools that work on files (R10).
 
 mod argv;
 pub mod chat;
@@ -26,8 +27,10 @@ mod duration;
 mod effect;
 pub mod exec;
 mod fan_out;
+pub mod file;
 mod finished;
 pub mod json;
+mod lines;
 pub mod log;
 mod message;
 pub mod predicate;

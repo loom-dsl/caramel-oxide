@@ -3,6 +3,10 @@
 
 //! The steps a run has taken, in the order they ended (srd023-the-run R3.1).
 
+use std::time::Duration;
+
+use super::duration;
+
 /// The label of the step that holds a run's request.
 pub const SEED: &str = "seed";
 
@@ -55,6 +59,12 @@ impl Decided {
     pub(super) fn failed(reason: impl Into<String>) -> Self {
         let error = reason.into();
         Self::broken(error.clone(), error)
+    }
+
+    /// Returns the end of a step that the host ended at its time limit.
+    pub(super) fn timed_out(name: &str, limit: Duration) -> Self {
+        let error = format!("timeout executing {name} after {}", duration::write(limit));
+        Self::broken(format!("timeout: {name}"), error)
     }
 
     /// Returns the end of a step that went wrong, with another output than the

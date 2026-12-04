@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st033-the-file-tools
+issues:
+  mesh-intelligence/caramel-oxide#257:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/257
+    title: The four file tools work in the run's directory
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

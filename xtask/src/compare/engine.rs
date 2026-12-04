@@ -6,11 +6,12 @@
 //! `agent-kernel` and `caramel-oxide` take the same flags for a run (srd023-the-run
 //! R1). They differ in how they are asked for a run's transitions and in how
 //! they write them (R1.6), and no other module of the comparison knows which of
-//! them it has before it. [`Engines`] says which of them runs what.
+//! them it has before it.
 
 use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,11 @@ const RECORD_FLAG: &str = "--record";
 /// R1.5).
 const CHILD_FLAG: &str = "--child-agent-binary";
 
+/// The flag without which a `caramel-oxide` refuses a word with a model. It is for
+/// tests and the comparison, so no help names it, and it goes away with the refusal
+/// (st036-every-word-the-same R1.5).
+const MODEL_FLAG: &str = "--allow-model";
+
 /// What the lines of standard error say that `TRACE_FLAG` adds.
 const TRACE_NOTICE: &str = "telemetry: ";
 
@@ -46,32 +52,9 @@ pub struct Engine {
     /// The program's name and version, as `--version` prints them.
     pub version: String,
     dialect: Dialect,
-}
-
-/// The engines of one run of a test.
-///
-/// caramel-oxide has no builtin that asks a model, and a test that starts a word
-/// with a model starts others after it. So such a word runs on the first engine in
-/// both runs, and what it starts runs on the engine whose run it is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Engines {
-    /// The engine whose run it is.
-    pub engine: Engine,
-    /// The first engine, which is the same one in the first run.
-    pub first: Engine,
-    /// The names of the words that the first engine runs.
-    pub with_model: Vec<String>,
-}
-
-impl Engines {
-    /// The engine that runs what `started` asks for.
-    pub fn of(&self, started: &Started) -> &Engine {
-        if started.word(&self.with_model).is_some() {
-            &self.first
-        } else {
-            &self.engine
-        }
-    }
+    /// Whether it knows [`MODEL_FLAG`].
+    #[serde(default)]
+    takes_model_flag: bool,
 }
 
 /// Which of the two programs an engine is.
@@ -123,10 +106,21 @@ impl Engine {
             .next()
             .unwrap_or(&line)
             .replace(" version ", " ");
+        // Every flag is read before one of them acts, so one that the program does
+        // not know ends it here (srd023-the-run R1.1).
+        let takes_model_flag = dialect == Dialect::CaramelOxide
+            && Command::new(&program)
+                .args([MODEL_FLAG, "--version"])
+                .stdin(Stdio::null())
+                .output()
+                .with_context(|| format!("running {} {MODEL_FLAG}", program.display()))?
+                .status
+                .success();
         Ok(Self {
             program,
             version,
             dialect,
+            takes_model_flag,
         })
     }
 
@@ -137,6 +131,12 @@ impl Engine {
             Dialect::CaramelOxide => RECORD_FLAG,
         };
         [flag.into(), file.into()]
+    }
+
+    /// The flag that lets the engine run a word with a model, where it needs one.
+    /// It is there for a word without one too, which can start such a word.
+    pub fn model_flag(&self, started: &Started) -> Option<&'static str> {
+        (self.takes_model_flag && !started.has(MODEL_FLAG)).then_some(MODEL_FLAG)
     }
 
     /// The flags that make the engine start a child run through `wrapper`, when

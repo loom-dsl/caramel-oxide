@@ -8,7 +8,9 @@
 //! engine is good enough for the suite. This comparison shows whether the two
 //! took the same way: for each run of a word, child runs included, it holds the
 //! transitions, the report, the last two lines of standard error, and the exit of
-//! one engine against those of the other.
+//! one engine against those of the other. The model of a word is a script of the
+//! suite, which answers whatever it is asked. So what the run sends to the model is
+//! held against the other engine's, too (st036-every-word-the-same R1.2).
 //!
 //! How it works, in the order of a run:
 //!
@@ -20,14 +22,16 @@
 //! 3. Each test finds, first on its `PATH`, its own file of [`wrapper`], which is
 //!    named `agent-kernel`, starts the engine, and keeps a [`record`] of the run.
 //!    So the directory a record lies in says which test it belongs to, also for a
-//!    child run whose environment the test made itself. A word with a model
-//!    ([`words`]) runs on the first engine in both runs, and all else on the engine
-//!    whose run it is ([`engine::Engines`]).
-//! 4. [`taken_out`] removes what differs between two runs of one engine, and
+//!    child run whose environment the test made itself.
+//! 4. Where the run asks a model, the wrapper finds its [`binding`], points it at a
+//!    [`relay`] to the suite's stand-in for as long as the run lasts, and keeps each
+//!    request.
+//! 5. [`taken_out`] removes what differs between two runs of one engine, and
 //!    [`pairing`] puts each run beside its counterpart in the same test on the
-//!    other engine and finds the first difference.
-//! 5. [`table`] gives each word its row. A word is the same when at least one run
-//!    of it was compared and none differs. A word with a model is not compared.
+//!    other engine and finds the first difference. [`body`] finds the one between
+//!    two requests.
+//! 6. [`table`] gives each word its row. A word is the same when at least one run
+//!    of it was compared and none differs.
 //!
 //! No credential reaches a test: its environment is made from nothing, its home
 //! directory is empty, and [`fence`] keeps every process of the suite from
@@ -36,10 +40,13 @@
 //! With one program as both engines the command has to call no word different.
 //! That is how the list in [`taken_out`] is checked.
 
+mod binding;
+mod body;
 mod engine;
 mod fence;
 mod pairing;
 mod record;
+mod relay;
 mod suite;
 mod table;
 mod taken_out;
@@ -64,12 +71,12 @@ use ::canary::Prefix;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use signal_hook::consts::{SIGINT, SIGTERM};
 
-use engine::{Engine, Engines};
+use engine::Engine;
 use fence::Fence;
 use pairing::{Comparable, Subject};
 use record::Run;
 use suite::{Outcome, Suite, Test};
-use table::{Table, Tested, Verdict};
+use table::{Table, Tested};
 use taken_out::Circumstances;
 
 pub use fence::{TRIAL, try_from_behind};
@@ -99,15 +106,13 @@ pub struct Options {
     home: Option<PathBuf>,
 
     /// An engine, at most two. One is compared with the agent-kernel on the PATH
-    /// [default: the caramel-oxide that cargo built beside this program]. The first
-    /// of the two also runs each word with a model when it is the second one's turn.
-    /// The canary's program stands for the Go engine behind it.
+    /// [default: the caramel-oxide that cargo built beside this program]. The
+    /// canary's program stands for the Go engine behind it.
     #[arg(long = "engine", value_name = "PROGRAM")]
     engines: Vec<PathBuf>,
 
     /// Compare this word alone: every test runs on the first engine, and on the
-    /// second one only those in which such a word ran. No test runs for a word with
-    /// a model, which is not compared. Can be given again.
+    /// second one only those in which such a word ran. Can be given again.
     #[arg(long = "word", value_name = "NAME")]
     words: Vec<String>,
 
@@ -161,10 +166,9 @@ pub fn compare(options: &Options) -> Result<()> {
         .unwrap_or_else(|| thread::available_parallelism().map_or(1, |all| all.get() / 2))
         .max(1);
     eprintln!(
-        "compare: {} words of {}, {} of them with a model, {} tests, {jobs} at a time, in {}",
-        suite.words.all.len(),
+        "compare: {} words of {}, {} tests, {jobs} at a time, in {}",
+        suite.words.len(),
         suite.release,
-        suite.words.with_model.len(),
         tests.len(),
         work.path.display()
     );
@@ -279,11 +283,11 @@ fn names(engines: &[Engine; 2]) -> [String; 2] {
     }
 }
 
-/// The tests the options choose: none when every word they name has a model.
+/// The tests the options choose.
 fn chosen<'a>(suite: &'a Suite, options: &Options) -> Result<Vec<&'a Test>> {
     for word in &options.words {
         ensure!(
-            suite.words.all.contains(word),
+            suite.words.contains(word),
             "{} has no word {word}",
             suite.release
         );
@@ -293,9 +297,6 @@ fn chosen<'a>(suite: &'a Suite, options: &Options) -> Result<Vec<&'a Test>> {
             suite.tests.iter().any(|test| test.name == *name),
             "the suite has no test {name}"
         );
-    }
-    if suite.words.leaves_nothing_of(&options.words) {
-        return Ok(Vec::new());
     }
     Ok(suite
         .tests
@@ -357,17 +358,11 @@ fn run_all(both: &Both, tests: &[&Test], jobs: usize) -> Result<Table> {
     let rows = both
         .suite
         .words
-        .all
         .iter()
         .filter(|word| both.words.is_empty() || both.words.contains(word))
         .map(|word| {
             let why_not = || why_not_run(word, both.suite, &tested);
-            let verdict = if both.suite.words.with_model.contains(word) {
-                Verdict::WithModel
-            } else {
-                table::judge(word, &tested, why_not)
-            };
-            (word.clone(), verdict)
+            (word.clone(), table::judge(word, &tested, why_not))
         })
         .collect();
     Ok(Table {
@@ -456,13 +451,10 @@ impl Both<'_> {
             .work
             .join(["first", "second"][engine])
             .join(test.name.replace(':', "."));
-        let engines = Engines {
-            engine: self.engines[engine].clone(),
-            first: self.engines[0].clone(),
-            with_model: self.suite.words.with_model.clone(),
-        };
         let from = SystemTime::now();
-        let outcome = self.suite.run(test, &engines, &directory, self.stop)?;
+        let outcome = self
+            .suite
+            .run(test, &self.engines[engine], &directory, self.stop)?;
         let until = SystemTime::now();
         let here = Circumstances::new(&directory, from, until);
         let runs = Run::read_all(&suite::records(&directory))?

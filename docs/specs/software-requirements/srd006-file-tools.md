@@ -6,6 +6,8 @@ title: File Tools (Read, Write, Edit, Find, List) via Native File I/O
 <!-- field: problem -->
 ## Problem
 
+Replaced by srd024-the-tool-kinds R10. This document stays as the record of the design of 2025 and early 2026.
+
 Agents manipulate files: read a source, write a target, edit a line, scan
 a file for matching lines, list a directory. Each operation is a file-system
 mutation or query that the tool layer performs through native I/O.

@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st032-the-model-step-spec
+issues:
+  mesh-intelligence/caramel-oxide#255:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/255
+    title: The SRDs state a run with a model and the file tools
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

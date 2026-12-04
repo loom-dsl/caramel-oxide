@@ -464,6 +464,16 @@ fn a_model_is_told_as_many_lines_of_an_output_as_the_tool_allows() {
 }
 
 #[test]
+fn only_the_output_of_a_program_is_cut_for_a_model() {
+    let nudge = "config: {nudge_text: Look at it again.}";
+    let capped = format!("{nudge}\n    output_cap: 1");
+    let call = r#"{"tool": "change", "text": "b"}"#;
+    let ran = exit("change", 0, "b");
+    let told = after(&[(nudge, &capped)], call, Some(ran));
+    assert_eq!(told, "user: b\n\nLook at it again.");
+}
+
+#[test]
 fn a_tool_that_fails_is_the_models_to_handle() {
     let call = r#"{"tool": "echo_it", "text": "a"}"#;
     let ran = exit("echo_it", 3, "no");

@@ -4,10 +4,7 @@
 //! The one conversation of a run (srd023-the-run R9.1), with what is counted of
 //! it: the replies in a row that were no call, and the tokens.
 
-use super::super::json;
-
-/// What stands in place of the lines that are left out.
-const CUT: &str = "\n\n... ";
+use super::super::{json, lines};
 
 /// The tokens that the replies of a run took (srd023-the-run R9.7).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -49,9 +46,10 @@ impl Conversation {
     /// Adds what the model is told. Of a text with more lines than `cap` it is
     /// told that many, and how many are left out (srd024-the-tool-kinds R7.3).
     pub(super) fn user(&mut self, text: &[u8], cap: Option<usize>) {
-        let text = json::text(text);
-        let content = cap.and_then(|cap| capped(&text, cap));
-        let content = content.unwrap_or_else(|| text.into_owned());
+        let content = match cap {
+            Some(most) => json::text(&lines::cut(text.to_vec(), most)).into_owned(),
+            None => json::text(text).into_owned(),
+        };
         self.push("user", content);
     }
 
@@ -87,39 +85,16 @@ fn message(role: &str, content: &str) -> String {
     format!(r#"{{"content":{},"role":"{role}"}}"#, json::quoted(content))
 }
 
-/// Returns the first `cap` lines of `text` and the number of the others, or
-/// `None` when there are no others.
-fn capped(text: &str, cap: usize) -> Option<String> {
-    let (end, _) = text.match_indices('\n').nth(cap.checked_sub(1)?)?;
-    let omitted = text[end..].matches('\n').count();
-    Some(format!("{}{CUT}{omitted} lines omitted", &text[..end]))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Conversation, Tokens, capped};
-
-    #[test]
-    fn a_long_output_is_cut_after_its_lines() {
-        for (text, cap, want) in [
-            ("1\n2\n3\n4", 2, Some("1\n2\n\n... 2 lines omitted")),
-            ("1\n2\n", 2, Some("1\n2\n\n... 1 lines omitted")),
-            ("\n\n", 1, Some("\n\n... 2 lines omitted")),
-            ("1\r\n2", 1, Some("1\r\n\n... 1 lines omitted")),
-            ("1\n2", 2, None),
-            ("", 1, None),
-            ("1\n2", 0, None),
-        ] {
-            assert_eq!(capped(text, cap).as_deref(), want, "{text:?}");
-        }
-    }
+    use super::{Conversation, Tokens};
 
     #[test]
     fn the_system_is_first_and_a_reset_keeps_what_is_counted() {
         let mut conversation = Conversation::default();
-        conversation.user(b"a\xff<", None);
+        conversation.user(b"a\xff<\nb", Some(1));
         conversation.assistant("b\n\"");
-        let told = r#"[{"content":"S","role":"system"},{"content":"a�\u003c","role":"user"},"#;
+        let told = r#"[{"content":"S","role":"system"},{"content":"a�\u003c\n\n... 1 lines omitted","role":"user"},"#;
         let answer = r#"{"content":"b\n\"","role":"assistant"}]"#;
         assert_eq!(conversation.json("S"), format!("{told}{answer}"));
         for (input, output) in [(3, 4), (i64::MAX, -1)] {

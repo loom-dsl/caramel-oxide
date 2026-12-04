@@ -25,8 +25,10 @@ use super::child::{ChildConfigError, ChildTool};
 use super::compose::{Compose, ComposeConfigError};
 use super::duration;
 use super::exec::{ExecConfigError, ExecTool};
+use super::file::{FileConfigError, FileKind, FileTool};
 use super::finished::Status;
 use super::json;
+use super::lines;
 use super::predicate::{Predicate, PredicateConfigError};
 use super::rest::{RestConfigError, RestTool};
 use super::selector::Selector;
@@ -119,9 +121,17 @@ pub enum EngineError {
         /// The state the transition leads to.
         target: String,
     },
-    /// The `output_cap` of a tool is no whole number.
-    #[error("tool {0} has an output_cap that is no whole number")]
+    /// The `output_cap` of a tool is no number.
+    #[error("tool {0} has an output_cap that is no number")]
     OutputCap(String),
+    /// A tool that works on files has an `output_cap` that bounds nothing.
+    #[error("tool {tool}: {error}")]
+    File {
+        /// The tool.
+        tool: String,
+        /// What is wrong with its declaration.
+        error: FileConfigError,
+    },
     /// A tool that a transition runs has a limit of its own that does not end it
     /// before the machine's does (srd024-the-tool-kinds R4.6, R5.11).
     #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
@@ -178,6 +188,8 @@ pub(super) enum Runner {
     Rest(Box<RestTool>),
     /// It is about a conversation with a model, which a host may have to ask.
     Chat(ChatTool),
+    /// A host works on a file, or searches the files.
+    File(FileTool),
 }
 
 impl Runner {
@@ -188,7 +200,7 @@ impl Runner {
             Self::Child(_) => Some(ChildTool::limit()),
             Self::Rest(rest) => Some(rest.longest()),
             Self::Chat(chat) => chat.limit(),
-            Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) => None,
+            Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) | Self::File(_) => None,
         }
     }
 }
@@ -455,7 +467,11 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
 
 fn runner(tool: &Tool, agent: &Agent, choices: &Choices) -> Result<Runner, EngineError> {
     let name = || tool.name.value.clone();
-    let Builtin { init, config, .. } = match &tool.kind {
+    let Builtin {
+        init,
+        config,
+        output_cap,
+    } = match &tool.kind {
         Some(ToolKind::Exec(exec)) => {
             let built = ExecTool::new(tool, exec, &agent.types);
             let refused = |error| EngineError::Exec {
@@ -500,6 +516,13 @@ fn runner(tool: &Tool, agent: &Agent, choices: &Choices) -> Result<Runner, Engin
                 error,
             }),
         init => {
+            if let Some(kind) = FileKind::of(init) {
+                let built = FileTool::new(kind, output_cap.as_ref()).map(Runner::File);
+                return built.map_err(|error| EngineError::File {
+                    tool: name(),
+                    error,
+                });
+            }
             let budget = agent.machine.budget.as_ref();
             let limit = budget.and_then(|at| at.value.max_consecutive_parse_errors.as_ref());
             let limit = limit.map_or(0, |most| most.value);
@@ -519,19 +542,12 @@ fn runner(tool: &Tool, agent: &Agent, choices: &Choices) -> Result<Runner, Engin
 }
 
 /// Returns the most lines of a tool's output that a model is told, when it has
-/// such a limit (srd024-the-tool-kinds R7.3).
+/// such a limit (srd024-the-tool-kinds R7.3). agent-kernel holds only a program's
+/// output to it here: `file_find` cuts its own, and no other builtin has one.
 fn cap(tool: &Tool) -> Result<Option<usize>, EngineError> {
-    let Some(cap) = tool.output_cap() else {
-        return Ok(None);
-    };
-    match json::declared(&cap.value) {
-        json::Value::Null => Ok(None),
-        json::Value::Number(number) if !number.is_f64() => {
-            let cap = number.as_u64().filter(|cap| *cap > 0);
-            Ok(cap.map(|cap| usize::try_from(cap).unwrap_or(usize::MAX)))
-        }
-        _ => Err(EngineError::OutputCap(tool.name.value.clone())),
-    }
+    let refused = |_| EngineError::OutputCap(tool.name.value.clone());
+    let most = lines::most(tool.output_cap()).map_err(refused)?;
+    Ok(most.filter(|_| matches!(tool.kind, Some(ToolKind::Exec(_)))))
 }
 
 fn route(

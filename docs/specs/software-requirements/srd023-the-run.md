@@ -11,14 +11,14 @@ authors: petar-djukic
 
 sdlc-manager's words are Loom 2.0 declarations, and today the Go binary `agent-kernel` runs them. caramel-oxide is to run them in its place (ep003-runs-sdlc-manager-words). Loom 2.0 states how a machine runs. It does not state the command that starts a run, what the run prints, or the detail of how one step reads another. sdlc-manager depends on what `agent-kernel` does there.
 
-This SRD states the run for a machine without a model, for st020-the-run-spec. The tools a step can run are in srd024-the-tool-kinds. A requirement restates no Loom 2.0 statement. It cites the statement that holds it, by its id in loom-specification/v2.0.0, or it names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03, in parentheses. Where the parentheses name v0.20261203.0, the run was made later on that day, for st022-the-engine-loop. Those runs used small profiles written for the question and the vendored release sdlc-manager/v0.20261203.1. Nobody read the engine's source (AGENTS.md, Clean room).
+This SRD states the run, for st020-the-run-spec without a model, and in R9 what a model adds to it, for st032-the-model-step-spec. The tools a step can run are in srd024-the-tool-kinds. A requirement restates no Loom 2.0 statement. It cites the statement that holds it, by its id in loom-specification/v2.0.0, or it names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03, in parentheses. Where the parentheses name v0.20261203.0, the run was made later on that day, for st022-the-engine-loop. Those runs used small profiles written for the question and the vendored release sdlc-manager/v0.20261203.1. Nobody read the engine's source (AGENTS.md, Clean room).
 
 One fact in st020-the-run-spec was wrong. It says that the report is the last step's output. The report is the run's summary (R2.1).
 
 <!-- field: goals -->
 ## Goals
 
-- G1: An implementer can say, from this SRD, srd024-the-tool-kinds, and Loom 2.0 alone, what `caramel-oxide` prints and how it exits for any model-free word and request.
+- G1: An implementer can say, from this SRD, srd024-the-tool-kinds, and Loom 2.0 alone, what `caramel-oxide` prints and how it exits for any word and request, and what it asks a model.
 - G2: The same machine, request, and tool results give the same record on any host.
 - G3: Every behaviour that no statement holds is listed for loom-specification.
 
@@ -272,6 +272,8 @@ The runs for st022-the-engine-loop showed more, which that issue is to get too: 
 
 The runs for st023-the-first-words-run, the command's, add these: the reading of repeated, empty, and wrong flags (R1.1); the profile's `directory` (R1.3); and a standard output that is closed or that nobody reads (R2.4). Those for the check of selectors add which messages a selector without a signal is held against, and which fields the end of a REST step has for it (R2.5).
 
+The runs for st032-the-model-step-spec add the output of `ArgumentsRejected` (R9.4), what counts as a parse error in a row and the words when the limit is reached (R9.5), and when `max_tokens` is looked at (R9.6). R-MACH-010 and R-MACH-013 hold the rest.
+
 <!-- req: R8.2 -->
 ### R8.2
 
@@ -291,10 +293,48 @@ It holds a selector to less than R-MACH-009 says, and caramel-oxide follows the 
 
 The issue names the first two.
 
+<!-- req: R9 -->
+## R9 - A run with a model
+
+<!-- req: R9.1 -->
+### R9.1
+
+A machine with a model has a transition whose action is `$tool` (R-MACH-010). On the way to it the builtins of srd024-the-tool-kinds R7 to R9 ask the model, read its reply, and refuse a reply that is no call. A run has one conversation, a list of messages from the user and the assistant in their order. It is empty at the start, every step that asks a model uses the same one, and a child's run has its own. It is in the core and in no record (R7.2). A run without a model has none.
+
+<!-- req: R9.2 -->
+### R9.2
+
+`$tool` reads the message that arrived, which `parse_response` left: `{"tool": <name>, "parameters": <arguments>}`. It runs the tool of that name in the directory, with the limits, and with the signals that the tool has when a transition names it, and the arguments are the message that the tool gets. In the record the transition's action is `$tool` and the step's tool is the one that ran, with the transition's label (R7.1). It is one iteration. (agent-kernel v0.20261203.0: the arguments of an exec tool without a `source` were the fields of the model's `parameters`.)
+
+<!-- req: R9.3 -->
+### R9.3
+
+The tools that a model may choose in a state are those of R-MACH-010 and R-TOOL-010: the external tools of the profile whose phases include the state that the `$tool` transition leads to. A profile is refused when an external tool has no phase, and when an `invoke_llm` or a `parse_response` on the way to a `$tool` transition has no `manifest_state` or one that is not that state. (agent-kernel v0.20261203.0: `tool "never" derives no dynamic phase: target "Work" has no transition for emitted signals [Nowhere]`; `manifest_state "Parse" disagrees with $tool target "Work" after Parse/ToolDone`; `requires manifest_state "Work" for $tool target after Parse/ToolDone`. The wording of a refusal before the run is not compared.)
+
+<!-- req: R9.4 -->
+### R9.4
+
+The arguments are held to the tool's input type before the tool runs (R-MACH-010). When they do not fit, the step ends with `ArgumentsRejected` and the output `{"tool":"<name>","reason":"<fault>"}`, in that order, with the faults and the words of R4.3. The tool does not run. The step is an iteration and the model's reply was one that parsed, so it does not count for R9.5. A whole number that is written with a fraction, as `2.0`, fits an integer, and a field that the type does not name is passed on. (agent-kernel v0.20261203.0: `text is integer where string is expected`, `tags.0 is integer where string is expected`, `n is null where integer is expected`, `kind is c, not one of [a b]`, `in.d is required and missing`, and for parameters that are a text `the value is string where object is expected`.)
+
+<!-- req: R9.5 -->
+### R9.5
+
+`max_consecutive_parse_errors` counts the steps of `report_parse_error` since the last reply that parsed. The one that reaches the number ends with `BudgetExhausted` in place of `ToolDone`, with the output `parse error retry limit reached: <error>`, and the model is not asked again. One without the budget, or with 0, ends with `CommandError` and `tool report_parse_error changed state and reported ToolDone without a receipt, so its effect could not be reversed after a restart`, because the receipt is the count (R-TOOL-008). A number below 0 is no limit. (agent-kernel v0.20261203.0: with 3, two bad replies, a good one, and three bad ones asked the model six times, and three bad ones at the start three times.)
+
+<!-- req: R9.6 -->
+### R9.6
+
+`max_tokens` is held against the sum of the input and the output tokens of every reply of the run. When a step has ended and the sum is not below it, `BudgetExhausted` arrives in place of the step's own signal and in place of each one after it, as with `max_iterations` (R-MACH-013, R4.4). A number of 0 or less is no limit. No word has the budget. (agent-kernel v0.20261203.0: with 10 tokens a reply, a budget of 10 ended the run after the first reply and one of 11 after the second.)
+
+<!-- req: R9.7 -->
+### R9.7
+
+`run complete` on standard error (R2.3) has the sums of the input and of the output tokens. A run that is cancelled while it waits for a model ends as R4.9 says, with the output `cancelled: invoke_llm`. (agent-kernel v0.20261203.0: as shown.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
-- The words with a model: `$tool`, a manifest, `invoke_llm`, and the budgets `max_tokens` and `max_consecutive_parse_errors`.
+- Native tool calls, streaming, and suspending a run in a conversation. The words with a model use none of them.
 - `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `max_duration`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them.
 - agent-kernel's other flags: applications, channels, telemetry, and Dolt.
 - The wording of standard error before its last two lines.
@@ -440,6 +480,34 @@ An issue in mesh-intelligence/loom-specification holds the list of R8.
 #### Tests
 
 - owner review (R8.1, R8.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC6 -->
+### AC6
+
+A run with a model goes as R9 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R9.1](#r91)
+- [R9.2](#r92)
+- [R9.3](#r93)
+- [R9.4](#r94)
+- [R9.5](#r95)
+- [R9.6](#r96)
+- [R9.7](#r97)
+
+<!-- field: tests -->
+#### Tests
+
+- scripted conversations in the core, natively and on wasm32, with each refusal and each budget (R9.1, R9.2, R9.4 to R9.6)
+- core tests of a profile with a tool that no state admits and with a wrong manifest_state (R9.3)
+- a command test of the tokens and of a cancelled conversation (R9.7)
 
 <!-- field: applicability -->
 #### Applicability

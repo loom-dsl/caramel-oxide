@@ -8,7 +8,8 @@
 //! which the core reads. The host decides nothing that the declaration did not
 //! state. [`Host`] takes a run from its first effect to its end, [`exec`] runs
 //! the program of an exec tool (srd024-the-tool-kinds R1), [`child`] runs a child
-//! (R4 there), and [`rest`] sends the request of a REST tool (R5).
+//! (R4 there), [`rest`] sends the request of a REST tool (R5), and [`file`](mod@file)
+//! does the work of a tool on files (R10).
 
 #![warn(clippy::pedantic)]
 #![warn(missing_docs)]
@@ -17,6 +18,7 @@
 mod bounds;
 pub mod child;
 pub mod exec;
+pub mod file;
 pub mod rest;
 mod run;
 

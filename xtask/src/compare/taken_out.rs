@@ -113,6 +113,18 @@ impl Circumstances {
 
     /// The text without what differs between two runs of one engine.
     pub fn take_out(&self, text: &str) -> String {
+        self.take_out_spelled(text, |at, character| &text[at..at + character.len_utf8()])
+    }
+
+    /// [`Self::take_out`] for a text that is written in another way than it reads,
+    /// as a string in JSON is. `spelled` gives a character as it is written, by its
+    /// place in the text. What stays is written as it was.
+    pub fn take_out_spelled<'a>(
+        &self,
+        text: &str,
+        spelled: impl Fn(usize, char) -> &'a str,
+    ) -> String {
+        let mut written = String::with_capacity(text.len());
         let mut place = Text {
             before: String::with_capacity(text.len()),
             rest: text,
@@ -122,16 +134,18 @@ impl Circumstances {
                 .iter()
                 .find_map(|entry| Some((entry, (entry.find)(self, &place)?)));
             if let Some((entry, found)) = found {
-                place.before.push_str(found.kept);
-                place.before.push_str(entry.sign);
-                place.before.push_str(found.after);
+                for part in [found.kept, entry.sign, found.after] {
+                    place.before.push_str(part);
+                    written.push_str(part);
+                }
                 place.rest = &place.rest[found.length..];
             } else {
+                written.push_str(spelled(text.len() - place.rest.len(), next));
                 place.before.push(next);
                 place.rest = &place.rest[next.len_utf8()..];
             }
         }
-        place.before
+        written
     }
 }
 
@@ -375,7 +389,18 @@ fn short_commit<'a>(_: &Circumstances, text: &Text<'a>) -> Option<Found<'a>> {
     // Digits alone are a number elsewhere, and letters alone can be a word.
     let named = || {
         let before = text.before.trim_end_matches(['\\', '"', ':', ' ']);
-        text.before.ends_with('@') || before.ends_with(" at") || before.ends_with("commit")
+        // `[branch id] subject`, as git says of a commit that it made.
+        let made = || {
+            let branch = text.before.rsplit('[').next().unwrap_or_default();
+            text.rest[length..].starts_with("] ")
+                && branch.len() < text.before.len()
+                && branch.ends_with(' ')
+                && !branch.contains([']', ',', '"', '\n'])
+        };
+        text.before.ends_with('@')
+            || before.ends_with(" at")
+            || before.ends_with("commit")
+            || made()
     };
     ((7..=12).contains(&length) && (mixed || named())).then(|| Found::whole(length))
 }

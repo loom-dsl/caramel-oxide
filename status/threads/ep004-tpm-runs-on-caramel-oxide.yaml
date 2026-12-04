@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep004-tpm-runs-on-caramel-oxide
+phase: test
+active: st031-tpms-daily-work
+next: Look at the canary's log each working day until ten tpm issues and one corpus release went through (mesh-intelligence/caramel-oxide#244)
+history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#233
+    text: The words that write run against the real GitHub on both engines
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#240
+    text: A REST step names the port of its server also when the URL does not
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#234
+    text: One command turns the canary on and off and says where it stands
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#231
+    text: A small program starts the engine that the repository calls for
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#232
+    text: caramel-oxide names its commit, and the engine for a word with a model
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#230
+    text: The advisories that the gate reports are settled
+  - date: "2026-12-03"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#228
+    text: 'The epic of the canary: tpm runs on caramel-oxide'

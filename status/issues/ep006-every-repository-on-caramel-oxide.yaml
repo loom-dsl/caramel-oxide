@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: ep006-every-repository-on-caramel-oxide
+issues:
+  mesh-intelligence/caramel-oxide#276:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/276
+    title: The plan of the roll keeps the choosing program, since the repositories share one machine
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed
+  mesh-intelligence/caramel-oxide#278:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/278
+    title: The roll's stories hold the Go engine's installer and the comparison until the gate makes it
+    who: mesh-intelligence-owner
+    opened: "2026-12-04"
+    closed: "2026-12-04"
+    state: closed

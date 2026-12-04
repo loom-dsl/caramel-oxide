@@ -5,11 +5,12 @@
 //! (srd023-the-run R9, srd024-the-tool-kinds R7, and st034).
 //!
 //! The profile and what its model says are those of the core's tests, so a run
-//! sends what agent-kernel sent there. Where there is an agent-kernel, it goes
+//! sends what agent-kernel sent there. Where there is a Go engine, it goes
 //! through the same runs.
 
 use std::fs;
 use std::io::{ErrorKind, Read};
+use std::iter;
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Output, Stdio};
 use std::thread;
@@ -19,7 +20,8 @@ use caramel_oxide::engine::json::{self, Value};
 use tempfile::TempDir;
 
 use super::documents::ROOT;
-use super::operations::{AGENT_KERNEL, CARAMEL_OXIDE, is_there};
+use super::go_engine::go_engine;
+use super::operations::CARAMEL_OXIDE;
 use super::program::serve;
 
 /// Where the profile is.
@@ -119,8 +121,8 @@ impl From<Output> for Run {
 }
 
 /// The programs to compare.
-fn programs() -> &'static [&'static str] {
-    &[CARAMEL_OXIDE, AGENT_KERNEL][..if is_there() { 2 } else { 1 }]
+fn programs() -> impl Iterator<Item = &'static str> {
+    iter::once(CARAMEL_OXIDE).chain(go_engine())
 }
 
 /// What the model says, one reply after another.
@@ -229,7 +231,7 @@ fn a_signal_ends_a_question_to_the_model() {
             assert!(done.stderr.ends_with(ending), "{program}: {}", done.stderr);
             let counted = " tokens_in=7 tokens_out=3 ";
             assert!(done.stderr.contains(counted), "{program}: {}", done.stderr);
-            if *program == CARAMEL_OXIDE {
+            if program == CARAMEL_OXIDE {
                 let record = talk.record();
                 assert!(record.contains(r#""status":"cancelled""#), "{record}");
             }

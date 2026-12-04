@@ -15,6 +15,8 @@
 
 mod cases;
 mod documents;
+#[path = "../go_engine/mod.rs"]
+mod go_engine;
 mod program;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,6 +31,7 @@ use caramel_oxide::engine::rest::{Network, Redirects, RestAnswer, RestEnd, RestR
 
 use cases::{ADDRESS, Case, PATH_VALUES, Reply, cases, origin, recorded};
 use documents::{RECORD, agent, checked, config, operations, vendored};
+use go_engine::go_engine;
 
 /// How many operations the vendored unit has, so one that reads as empty is no
 /// pass.
@@ -162,10 +165,11 @@ fn every_operation_is_built_as_it_is_vendored_and_has_a_usual_and_an_awkward_cas
 }
 
 #[test]
-#[ignore = "runs agent-kernel, and writes recorded.json"]
+#[ignore = "runs the Go engine, and writes recorded.json"]
 fn record() {
     let listener = TcpListener::bind(ADDRESS).expect("the port is free");
-    let recorded: Vec<String> = program::run("agent-kernel", &listener, &cases())
+    let go_engine = go_engine().expect("the Go engine is on the PATH");
+    let recorded: Vec<String> = program::run(go_engine, &listener, &cases())
         .iter()
         .map(|(name, entry)| format!("{}: {}", json::quoted(name), json::json(entry)))
         .collect();

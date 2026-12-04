@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! A word that runs another one in a process of its own, on `caramel-oxide` at
-//! both ends, and the same on `agent-kernel` where there is one
+//! both ends, and the same on the Go engine where there is one
 //! (srd024-the-tool-kinds R4, st025-predicates-and-children AC2).
 
 use std::fs;
@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 
 use super::desk::{Desk, Run, run, text};
 use super::ends::{HANG_GUARD, held};
-use super::words::{AGENT_KERNEL, is_there};
+use super::go_engine::go_engine;
 
 /// The parent's profile, and its files that a test changes.
 const PARENT: &str = "parent/profile.yaml";
@@ -172,10 +172,9 @@ fn what_is_wrong_with_a_child_refuses_its_parent() {
 
 #[test]
 fn both_engines_end_a_parent_the_same() {
-    if !is_there() {
-        eprintln!("no {AGENT_KERNEL} on the PATH: nothing is compared");
+    let Some(go_engine) = go_engine() else {
         return;
-    }
+    };
     let whole = "printf 'a\\n\\n'";
     for (first, second, flags) in [
         (whole, "echo two", &[][..]),
@@ -186,13 +185,14 @@ fn both_engines_end_a_parent_the_same() {
         ("pwd", "", &["--directory", "word"]),
         ("pwd", "", &["--directory", "./word/"]),
     ] {
-        let [theirs, ours] = [AGENT_KERNEL, env!("CARGO_BIN_EXE_caramel-oxide")].map(|program| {
+        let [theirs, ours] = [go_engine, env!("CARGO_BIN_EXE_caramel-oxide")].map(|program| {
             let desk = Desk::new();
             let prepared = desk.command(first, second);
             let mut command = Command::new(program);
             command
                 .args(prepared.get_args())
-                .args(["--profile", PARENT]);
+                .args(["--profile", PARENT])
+                .args(["--child-agent-binary", program]);
             with_requests(&desk, command.args(flags).current_dir(desk.path("")));
             let output = command.output().expect("it runs");
             no_request_is_left(&desk);

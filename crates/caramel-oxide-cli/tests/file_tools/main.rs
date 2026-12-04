@@ -16,6 +16,8 @@
 
 mod cases;
 mod desk;
+#[path = "../../../caramel-oxide/tests/go_engine/mod.rs"]
+mod go_engine;
 
 use std::num::NonZero;
 use std::path::Path;
@@ -26,9 +28,9 @@ use serde_json::Value;
 
 use cases::{Case, Search, cases};
 use desk::Desk;
+use go_engine::go_engine;
 
 const CARAMEL_OXIDE: &str = env!("CARGO_BIN_EXE_caramel-oxide");
-const AGENT_KERNEL: &str = "agent-kernel";
 
 /// How many cases the file has, so one that reads as empty is no pass.
 const CASES: usize = 154;
@@ -48,9 +50,10 @@ fn each_call_does_on_caramel_oxide_what_the_case_says() {
 }
 
 #[test]
-#[ignore = "runs agent-kernel, which has to be on the PATH"]
+#[ignore = "runs the Go engine, which has to be on the PATH"]
 fn each_call_does_on_agent_kernel_what_the_case_says() {
-    let program = desk::on_path(AGENT_KERNEL).expect("agent-kernel is on the PATH");
+    let program = go_engine().and_then(desk::on_path);
+    let program = program.expect("the Go engine is on the PATH");
     let problems = differences(&program, Case::theirs);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

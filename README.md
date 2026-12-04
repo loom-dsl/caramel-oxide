@@ -51,7 +51,7 @@ The Validator consumes a `Machine` and returns a `ValidatedMachine`, and the dis
 
 ## Scope and status
 
-The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs a word without a model ([Run a word](#run-a-word)). The table below counts the older specification set, whose first implementation target is release 00.0.
+The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs every word of an sdlc-manager release ([Run a word](#run-a-word)). The table below counts the older specification set, whose first implementation target is release 00.0.
 
 Table 1. Specification and implementation counts
 
@@ -136,8 +136,6 @@ The Loom specification the engine answers to is vendored, so the tests and the m
 
 The model of a word with one is a script of the suite, which answers whatever it is asked, so two engines can take the same way and send it different messages. Therefore the command keeps each request. For the length of a run it points the word's binding, the file that names the provider, at a relay that passes every byte on, and then puts the file back. The requests are compared in order, each as the text it is, so another order of keys or another way to write a number is a difference too. The table names the first one, as `request 3: messages.4.content: ...`, and has the number of requests for each word. The command changes only a copy of the binding that a test made for itself outside any repository. With any other the requests are not kept, and the word counts as different, with the reason.
 
-`caramel-oxide` still refuses a word with a model. The command gives it the hidden flag `--allow-model` when the program knows that flag. With a program that does not, these words differ.
-
 ```bash
 cargo xtask compare --engine "$(command -v agent-kernel)"   # agent-kernel twice
 cargo xtask compare --word close --word merge               # these words alone
@@ -188,7 +186,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-Every kind of tool that a word uses is built. Only the words with a model do not run, until each has been compared: a word whose profile selects the builtin `invoke_llm`, and each word that starts one. They are refused before they run, with a message that names the word and says to put `AGENT_KERNEL_ENGINE=agent-kernel` before the command to run it on the Go engine while [the canary](#the-canary) is on. The release sdlc-manager/v0.20261204.0 has nine: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks.
+Every kind of tool that a word uses is built, so each of the 93 words of the release sdlc-manager/v0.20261204.1 runs. Nine of them have a model: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks. Such a word asks the model that its binding names, in `.sdlc-manager/agents/<word>/llm/default.yaml`, at the Ollama server of the same file, which is the one on this machine until you change it. The dialect of Ollama is the only one that the program has, and it sends no credential there.
 
 `caramel-oxide --version` names the commit that the program was built from when the build was told one, in the variable `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`), and otherwise says that it is a build of no named commit.
 
@@ -216,7 +214,7 @@ Turn it off. The Go engine's file is back as it was, with its time and its mode:
 cargo xtask canary off
 ```
 
-To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. A word with a model needs this in tpm:
+To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. A word with a model needs this in tpm, whose build, 28fedcd, refuses such a word. That holds until the canary's record is written and tpm takes a new build (ep005-words-with-a-model R4.1):
 
 ```bash
 AGENT_KERNEL_ENGINE=agent-kernel agent-kernel --profile ...     # or caramel-oxide

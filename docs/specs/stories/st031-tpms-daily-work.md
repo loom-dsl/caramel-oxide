@@ -62,7 +62,7 @@ A fault that writes something wrong, or that loses work, turns the canary off fi
 <!-- req: R1.5 -->
 ### R1.5
 
-A document in docs/engineering is the record: the period, the builds, the issues and the release, the starts of each word and how long they took beside the Go engine's, each fault with how it was settled, and the starts of a word with a model. It ends with the choice of ep004-tpm-runs-on-caramel-oxide R4.2, and the owner's answer.
+A document in docs/engineering is the record: the period, the builds, the issues and the release, the starts of each word and how long they took beside the Go engine's, each fault with how it was settled, and the starts of a word with a model. It ends with what the roll has to know (ep004-tpm-runs-on-caramel-oxide R4.2).
 
 <!-- field: non_goals -->
 ## Non-goals

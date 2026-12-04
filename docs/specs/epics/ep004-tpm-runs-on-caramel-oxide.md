@@ -87,14 +87,14 @@ The stories are 11 points: st029 and st030 can be built side by side, and st031 
 <!-- req: R4.2 -->
 ### R4.2
 
-The record of the canary ends with a choice for the owner: the roll to every repository first, with the name `agent-kernel` for the binary (in004 R3.4), or the nine words with a model first (in004 R3.2, ep003 R6.3). It gives how often a word with a model was started in the meantime.
+The owner chose on 2026-12-03 that the nine words with a model come first (in004 R3.2, ep005-words-with-a-model), and the roll to every repository after them, with the name `agent-kernel` for the binary (in004 R3.4). The record of the canary gives how often a word with a model was started in the meantime, and it ends with what the roll has to know.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - The other repositories, and the name `agent-kernel` for the binary, which are the roll of in004 R3.4.
 - A published release of caramel-oxide, and Linux. The canary is one machine, and it runs a build of a named commit of main. Both come before the roll.
-- The words with a model. The program refuses one and names the engine that runs it.
+- The words with a model, which ep005-words-with-a-model takes. Until then the program refuses one and names the engine that runs it.
 - Speed. It is measured for the record and decides nothing.
 - Any change of sdlc-manager's words for the canary.
 
@@ -148,7 +148,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-The record of the canary is in docs/engineering: the issues and the release that went through, the number of starts of each word, each fault and how it was settled, and the owner's choice of what comes next.
+The record of the canary is in docs/engineering: the issues and the release that went through, the number of starts of each word, each fault and how it was settled, and what the roll has to know.
 
 <!-- field: traces -->
 #### Traces

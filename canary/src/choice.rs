@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! Which engine a start gets, and what chose it
-//! (st030-tpm-starts-the-rust-engine R1.1, R1.2, R1.5).
+//! (st030-tpm-starts-the-rust-engine R1.1, R1.2, R1.5, st042-the-repositories-move).
 
 use std::ffi::OsString;
 use std::io;
@@ -10,18 +10,27 @@ use std::path::Path;
 
 use crate::engine::{Engine, INHERITED, NAMED};
 use crate::log::Chooser;
-use crate::repository::engine_for;
+use crate::prefix::Prefix;
+use crate::repositories::Repositories;
+use crate::repository::Repository;
 
 /// Returns the engine that a person names, or else the one of the word that started
-/// this one, or else the one of the repository at `directory`. `variable` looks a
-/// variable of the environment up, and an empty one names none.
+/// this one, or else the one of the repository at `directory`: caramel-oxide where
+/// its Git remote `origin` is on the list under `prefix`, and the Go engine anywhere
+/// else, also where git can read no repository. `variable` looks a variable of the
+/// environment up, and an empty one names none.
+///
+/// The list is not read for an engine that is named, so a word that runs goes on to
+/// its end, whatever happens to the list.
 ///
 /// # Errors
 ///
-/// Returns an error when a variable names what is no engine.
+/// Returns an error when a variable names what is no engine, and when the list does
+/// not read. It names the variable or the file.
 pub fn choose(
     variable: impl Fn(&str) -> Option<OsString>,
     directory: &Path,
+    prefix: &Prefix,
 ) -> io::Result<(Engine, Chooser)> {
     for (name, chooser) in [(NAMED, Chooser::Person), (INHERITED, Chooser::Word)] {
         if let Some(value) = variable(name).filter(|value| !value.is_empty()) {
@@ -34,7 +43,12 @@ pub fn choose(
             return Ok((engine?, chooser));
         }
     }
-    Ok((engine_for(directory), Chooser::Repository))
+    let list = Repositories::read(&prefix.repositories())?;
+    let engine = match Repository::of(directory) {
+        Some(repository) if list.contains(&repository) => Engine::CaramelOxide,
+        _ => Engine::AgentKernel,
+    };
+    Ok((engine, Chooser::Repository))
 }
 
 #[cfg(test)]
@@ -48,7 +62,8 @@ mod tests {
             let value = if name == NAMED { named } else { inherited };
             value.map(OsString::from)
         };
-        choose(variable, nowhere.path())
+        let prefix = Prefix::new(nowhere.path().to_owned());
+        choose(variable, nowhere.path(), &prefix)
     }
 
     #[test]

@@ -9,15 +9,16 @@ use std::io;
 use std::path::Path;
 
 use ::canary::log::{self, Chooser};
-use ::canary::{Engine, INHERITED, NAMED, ON_CARAMEL_OXIDE, Prefix, State, choose};
+use ::canary::{Engine, INHERITED, NAMED, Prefix, Repositories, Repository, State, choose};
 use anyhow::{Context, Result, ensure};
 
 use super::held::{self, Held};
 use super::starts::{self, Since};
 use crate::version;
 
-/// Says whether the canary is on, what it has, which engine answers in `directory`,
-/// and what the log holds. `variable` looks a variable of the environment up.
+/// Says whether the canary is on, what it has, which repositories are on the list,
+/// which engine answers in `directory`, and what the log holds. `variable` looks a
+/// variable of the environment up.
 ///
 /// # Errors
 ///
@@ -44,6 +45,7 @@ pub fn of(
             }
         }
     }
+    said.push_str(&listed(&prefix.repositories())?);
     let answer = answer(prefix, &held, directory, variable);
     writeln!(said, "- in {}: {answer}", directory.display())?;
 
@@ -66,6 +68,20 @@ fn recorded(path: &Path, state: &io::Result<State>) -> Result<String> {
         // The canary was never on in this prefix, or someone took the file away.
         Err(error) if error.kind() == io::ErrorKind::NotFound => writeln!(said, ", not there")?,
         Err(error) => writeln!(said, ", which cannot be read: {error}")?,
+    }
+    Ok(said)
+}
+
+/// Says which repositories are on the list at `path`.
+fn listed(path: &Path) -> Result<String> {
+    let mut said = String::new();
+    match Repositories::read(path) {
+        Ok(list) => {
+            let there = if path.exists() { "" } else { ", not there" };
+            writeln!(said, "- list: {}{there}", path.display())?;
+            writeln!(said, "- on the list: {list}")?;
+        }
+        Err(error) => writeln!(said, "- list: {error}")?,
     }
     Ok(said)
 }
@@ -99,19 +115,23 @@ fn answer(
     if *held != Held::Program {
         return format!("{held}, as in every directory, because the canary is off");
     }
-    let (engine, chooser) = match choose(variable, directory) {
+    let (engine, chooser) = match choose(variable, directory, prefix) {
         Ok(chosen) => chosen,
         Err(error) => return format!("no engine, because {error}"),
     };
     let why = match (chooser, engine) {
         (Chooser::Person, _) => format!("{NAMED} names it"),
         (Chooser::Word, _) => format!("{INHERITED} names it, as for what a word starts"),
-        (Chooser::Repository, Engine::CaramelOxide) => {
-            format!("the repository's origin is {ON_CARAMEL_OXIDE}")
-        }
-        (Chooser::Repository, Engine::AgentKernel) => {
-            format!("it is no repository whose origin is {ON_CARAMEL_OXIDE}")
-        }
+        (Chooser::Repository, engine) => match Repository::of(directory) {
+            Some(repository) => {
+                let is = match engine {
+                    Engine::CaramelOxide => "is",
+                    Engine::AgentKernel => "is not",
+                };
+                format!("the repository's origin is {repository}, which {is} on the list")
+            }
+            None => "it is no repository whose origin is on github.com".to_owned(),
+        },
     };
     match version::of(&prefix.engine(engine)) {
         Ok(line) => format!("{line}, because {why}"),

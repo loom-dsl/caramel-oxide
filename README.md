@@ -192,7 +192,7 @@ Every kind of tool that a word uses is built, so each of the 93 words of the rel
 
 ## The canary
 
-While the canary is on, the words of one repository, mesh-intelligence/tpm, run on `caramel-oxide`, and all others on `agent-kernel`, the Go engine. A skill and a word's script start `agent-kernel` by its name as before. A small program has that name then, looks at the Git remote `origin` of the directory that the word is over, and starts the engine for it. What a word starts runs on the word's engine.
+While the canary is on, the words of the repositories on a list run on `caramel-oxide`, and all others on `agent-kernel`, the Go engine. A skill and a word's script start `agent-kernel` by its name as before. A small program has that name then, looks at the Git remote `origin` of the directory that the word is over, and starts the engine for it. What a word starts runs on the word's engine.
 
 Turn it on from a checkout that is at a commit of origin/main and unchanged. The command builds that commit, puts the Go engine's file aside, and gives its name to the program. With the canary on, it takes the new build:
 
@@ -201,7 +201,26 @@ git switch main && git pull --ff-only
 cargo xtask canary on --commit "$(git rev-parse HEAD)"
 ```
 
-See where it stands, at any time and from any checkout of this repository. The command names the build, says which engine answers in a directory and why, and sums up the starts of each word: how many there were, how many did not exit with 0, how many a person sent to a named engine, and how long they took.
+Move a repository to `caramel-oxide` by its checkout or a worktree of it, or several at once. The command first loads each word that the checkout vendors (`.sdlc-manager/agents/*/profile.yaml`) on the `caramel-oxide` that is in place, and runs none. A repository moves when all of them load. One with a word that does not load stays where it is, and the command names its words, moves the others, and ends with the exit status 1:
+
+```bash
+cargo xtask canary move ../mesh-intelligence-defense
+cargo xtask canary move ../substack ../paperkit
+```
+
+Take a repository back to the Go engine, by its checkout or by its owner and name, or take all back. Nothing is checked or built for it, and the checkout need not be there:
+
+```bash
+cargo xtask canary back ../substack
+cargo xtask canary back mesh-intelligence/substack
+cargo xtask canary back --all
+```
+
+Either holds from the next word on. A word that runs stays on its engine to the end, with all that it starts. The list is `repositories.json` beside the state, an array of names in JSON such as `["mesh-intelligence/substack", "mesh-intelligence/tpm"]`. Where there is no such file, mesh-intelligence/tpm is on the list alone. `on` and `off` leave it as it is. With a list that does not read, the program starts no engine and names the file, unless the engine is named for the start, and `back --all` writes a new one.
+
+An application that needs the Go engine starts it by the name `air-apparent`. `on` puts that name beside `agent-kernel`, as a link to the Go engine that it put aside, and `off` takes it away. It is the engine itself, with no choosing program before it: an `agent-kernel` that the application starts gets the engine that the directory of that start calls for. A file of that name from elsewhere stays, and both commands say so. Do not copy another engine over the link, as `cp` would write it into the file that the words run from. Take the link away first.
+
+See where it stands, at any time and from any checkout of this repository. The command names the build and the repositories on the list, says which engine answers in a directory and why, and sums up the starts of each word: how many there were, how many did not exit with 0, how many a person sent to a named engine, and how long they took.
 
 ```bash
 cargo xtask canary status --directory ../tpm
@@ -214,13 +233,13 @@ Turn it off. The Go engine's file is back as it was, with its time and its mode:
 cargo xtask canary off
 ```
 
-To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. A word with a model needs this in tpm, whose build, 28fedcd, refuses such a word. That holds until the canary's record is written and tpm takes a new build (ep005-words-with-a-model R4.1):
+To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. A word with a model needs this while the build in place is 28fedcd, which refuses such a word. A later build runs it (ep005-words-with-a-model R4.1):
 
 ```bash
 AGENT_KERNEL_ENGINE=agent-kernel agent-kernel --profile ...     # or caramel-oxide
 ```
 
-When nothing builds, one `mv` goes back by hand. It takes away the file that the Go engine's words run from, so one that runs at that moment may not find it for its children:
+When nothing builds, one `mv` goes back by hand. It takes away the file that the Go engine's words run from, so one that runs at that moment may not find it for its children, and `air-apparent` leads nowhere until `on` puts the engine aside again:
 
 ```bash
 mv ~/.local/share/caramel-oxide-canary/agent-kernel ~/.local/bin/agent-kernel
@@ -228,7 +247,7 @@ mv ~/.local/share/caramel-oxide-canary/agent-kernel ~/.local/bin/agent-kernel
 
 An install of an air-apparent release puts the Go engine back under its name, and the canary is off with that. `status` says so, `on` puts that engine aside, and `off` leaves it in place.
 
-Both engines, the state `canary.json`, and the log `starts.jsonl` lie in `~/.local/share/caramel-oxide-canary`, and stay there when the canary goes off. `--prefix` names another directory than `~/.local`. The log has one line of JSON for each start: the time, the engine and its version, what chose it (`repository`, `word`, or `person`), the profile, the directory, the exit status or the signal, and the milliseconds it took. It holds nothing of the request, the outputs, or the environment. A child that an engine starts by itself runs on the same engine and has no line.
+Both engines, the state `canary.json`, the list `repositories.json`, and the log `starts.jsonl` lie in `~/.local/share/caramel-oxide-canary`, and stay there when the canary goes off. `--prefix` names another directory than `~/.local`. The log has one line of JSON for each start: the time, the engine and its version, what chose it (`repository`, `word`, or `person`), the profile, the directory, the exit status or the signal, and the milliseconds it took. It holds nothing of the request, the outputs, or the environment. A child that an engine starts by itself runs on the same engine and has no line.
 
 The program exits with 125 when the engine that it chose cannot start, and says why. It never takes the other one instead.
 

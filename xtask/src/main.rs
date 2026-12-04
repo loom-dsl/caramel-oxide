@@ -88,11 +88,12 @@ enum Command {
     /// runs do the same on both.
     Compare(compare::Options),
 
-    /// Turn the canary on or off, or say where it stands.
+    /// Turn the canary on or off, move a repository to caramel-oxide or back, or say
+    /// where it stands.
     ///
     /// While it is on, a program has the name `agent-kernel`. It starts
-    /// caramel-oxide for a word of mesh-intelligence/tpm and the Go engine for any
-    /// other (st030-tpm-starts-the-rust-engine).
+    /// caramel-oxide for a word of the repositories on its list and the Go engine for
+    /// any other (st030-tpm-starts-the-rust-engine, st042-the-repositories-move).
     #[command(subcommand)]
     Canary(canary::Command),
 
@@ -249,6 +250,10 @@ mod tests {
             "xtask canary off --prefix home",
             "xtask canary status",
             "xtask canary status --directory ../tpm --since 2026-12-03T14:00:00Z",
+            "xtask canary move ../tpm",
+            "xtask canary move ../tpm ../paperkit --prefix home",
+            "xtask canary back ../tpm mesh-intelligence/paperkit --prefix home",
+            "xtask canary back --all",
         ] {
             assert!(Cli::try_parse_from(canary.split(' ')).is_ok(), "{canary}");
         }
@@ -256,6 +261,9 @@ mod tests {
             "xtask canary on",
             "xtask canary on --commit main",
             "xtask canary status --since today",
+            "xtask canary move",
+            "xtask canary back",
+            "xtask canary back --all ../tpm",
         ] {
             assert!(
                 Cli::try_parse_from(refused.split(' ')).is_err(),

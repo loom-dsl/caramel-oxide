@@ -12,12 +12,16 @@ use crate::engine::Engine;
 /// The name that a skill and a word's script know the engine by.
 const PROGRAM: &str = "agent-kernel";
 
+/// The name that an application knows the Go engine by.
+const AIR_APPARENT: &str = "air-apparent";
+
 const BIN: &str = "bin";
 
-/// The directory of everything but the program.
+/// The directory of everything but the two names.
 const SHARE: &str = "share/caramel-oxide-canary";
 
 const STATE: &str = "canary.json";
+const REPOSITORIES: &str = "repositories.json";
 const LOG: &str = "starts.jsonl";
 
 /// The directory that `bin` and `share` lie in, as `~/.local` is one.
@@ -67,7 +71,13 @@ impl Prefix {
         self.0.join(BIN).join(PROGRAM)
     }
 
-    /// The directory of the engines, the state, and the log.
+    /// The name of the Go engine itself, while the canary is on.
+    #[must_use]
+    pub fn air_apparent(&self) -> PathBuf {
+        self.0.join(BIN).join(AIR_APPARENT)
+    }
+
+    /// The directory of the engines, the state, the list, and the log.
     #[must_use]
     pub fn share(&self) -> PathBuf {
         self.0.join(SHARE)
@@ -83,6 +93,12 @@ impl Prefix {
     #[must_use]
     pub fn state(&self) -> PathBuf {
         self.share().join(STATE)
+    }
+
+    /// The file that [`Repositories`](crate::Repositories) are kept in.
+    #[must_use]
+    pub fn repositories(&self) -> PathBuf {
+        self.share().join(REPOSITORIES)
     }
 
     /// The file of the [`log`](crate::log).

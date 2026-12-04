@@ -10,6 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::Engine;
+use crate::json;
 
 /// The two engines that were put in place. A field that this program does not
 /// know is left out when it reads one, so a later one may add some.
@@ -59,11 +60,7 @@ impl State {
     ///
     /// Returns an error when the file cannot be written.
     pub fn write(&self, path: &Path) -> io::Result<()> {
-        let mut text = serde_json::to_vec_pretty(self)?;
-        text.push(b'\n');
-        let new = path.with_extension("new");
-        fs::write(&new, text)?;
-        fs::rename(new, path)
+        json::write(path, self)
     }
 
     /// The version of `engine`.

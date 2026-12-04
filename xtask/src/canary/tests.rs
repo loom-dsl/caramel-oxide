@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The command in a prefix of the test's own, with scripts in the place of the
-//! programs and of the build (st030-tpm-starts-the-rust-engine AC2).
+//! programs and of the build (st030-tpm-starts-the-rust-engine AC2). What puts a
+//! repository on the list and takes it off is tested in tests/moves.rs.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -19,7 +20,9 @@ use tempfile::TempDir;
 use super::checkout::{self, Built, Commit};
 use super::starts::Since;
 use super::{off, on, status};
-use crate::git;
+use crate::{git, version};
+
+mod moves;
 
 const GO: &str = "agent-kernel version v0.1 (commit a, built b)";
 const LATER_GO: &str = "agent-kernel version v0.2 (commit c, built d)";
@@ -155,9 +158,9 @@ fn head(checkout: &Path) -> String {
     String::from_utf8_lossy(&printed).trim().to_owned()
 }
 
-/// What a build makes: caramel-oxide says its commit, and the program has the words
-/// of the canary's and fails when somebody starts it. They lie beside the checkout,
-/// since nothing here ignores a target directory.
+/// What a build makes: caramel-oxide says its commit and loads a word as the engine
+/// does, and the program has the words of the canary's and fails when somebody starts
+/// it. They lie beside the checkout, since nothing here ignores a target directory.
 fn made(checkout: &Path, commit: &str) -> Built {
     let target = checkout.with_file_name("target");
     fs::create_dir_all(&target).expect("make the target directory");
@@ -165,7 +168,10 @@ fn made(checkout: &Path, commit: &str) -> Built {
         caramel_oxide: target.join("caramel-oxide"),
         program: target.join("canary"),
     };
-    let says = format!("echo 'caramel-oxide version 0 (commit {commit})'");
+    let says = format!(
+        "case $1 in --version) echo 'caramel-oxide version 0 (commit {commit})' ;; *) {} ;; esac",
+        moves::LOADS
+    );
     script(&built.caramel_oxide, &says);
     let program = "echo 'the canary of caramel-oxide: started'; touch \"$0.started\"";
     script(&built.program, program);
@@ -200,7 +206,7 @@ fn the_canary_goes_on_and_off_and_on_and_each_file_is_as_it_was() {
         assert_eq!(state.caramel_oxide.commit, home.commit);
         fs::write(home.prefix.log(), "a line\n").expect("write to the log");
 
-        let beside = home.files();
+        let mut beside = home.files();
         let said = home.off().expect("it goes off");
         assert!(said.starts_with("The canary is off: "), "{said}");
         assert_eq!(
@@ -209,6 +215,8 @@ fn the_canary_goes_on_and_off_and_on_and_each_file_is_as_it_was() {
             "the bytes, the mode, and the time"
         );
         let mut after = home.files();
+        let air_apparent = beside.remove(&home.prefix.air_apparent());
+        assert_eq!(air_apparent, Some(engine.clone()), "the engine itself");
         assert_eq!(
             after.keys().collect::<Vec<_>>(),
             beside.keys().collect::<Vec<_>>()
@@ -501,6 +509,8 @@ fn without_the_go_engine_the_program_stays() {
     home.on(build).expect("it goes on");
     let aside = home.prefix.engine(Engine::AgentKernel);
     fs::remove_file(&aside).expect("remove the engine");
+    // It leads to the engine that is gone.
+    fs::remove_file(home.prefix.air_apparent()).expect("remove the name");
     let before = home.files();
     for error in [home.off(), home.on(builds_nothing)] {
         let error = error.expect_err("no engine to start").to_string();
@@ -561,19 +571,27 @@ fn the_status_says_which_engine_answers_and_why() {
     let rust = format!("caramel-oxide version 0 (commit {})", home.commit);
     let said = home.status(&tpm);
     assert!(said.starts_with("The canary is on: "), "{said}");
-    let origin = "because the repository's origin is mesh-intelligence/tpm";
+    let origin = "because the repository's origin is mesh-intelligence/tpm, which is on the list";
     says(&said, &tpm, &format!("{rust}, {origin}"));
     for line in [
         format!("- prefix: {}\n", home.prefix.path().display()),
         format!("- state: {}\n", home.prefix.state().display()),
         format!("- build: {rust}, of commit {}\n", home.commit),
         format!("- put aside: {GO}\n"),
+        format!(
+            "- list: {}, not there\n",
+            home.prefix.repositories().display()
+        ),
+        "- on the list: mesh-intelligence/tpm\n".to_owned(),
     ] {
         assert!(said.contains(&line), "{line} in {said}");
     }
-    let no_repository = "because it is no repository whose origin is mesh-intelligence/tpm";
+    let other = "because the repository's origin is a/b, which is not on the list";
+    says(&home.status(&another), &another, &format!("{GO}, {other}"));
+    let nowhere = home.path("target");
+    let no_repository = "because it is no repository whose origin is on github.com";
     let go = format!("{GO}, {no_repository}");
-    says(&home.status(&another), &another, &go);
+    says(&home.status(&nowhere), &nowhere, &go);
     let said = home.status_with(&tpm, None, NAMED, "agent-kernel");
     says(&said, &tpm, &format!("{GO}, because {NAMED} names it"));
     let said = home.status_with(&another, None, INHERITED, "caramel-oxide");
@@ -591,11 +609,89 @@ fn the_status_says_which_engine_answers_and_why() {
     );
     assert!(said.starts_with("The canary is on: "), "{said}");
 
+    let list = home.prefix.repositories();
+    fs::write(&list, "[\"a/b\", \"c/d\"]").expect("write a list");
+    let said = home.status(&another);
+    let on = "because the repository's origin is a/b, which is on the list";
+    says(&said, &another, &format!("{rust}, {on}"));
+    let names = format!("- list: {}\n- on the list: a/b, c/d\n", list.display());
+    assert!(said.contains(&names), "{said}");
+    fs::write(&list, "[").expect("spoil the list");
+    let said = home.status(&another);
+    let unread = format!(
+        "cannot read the list of the repositories, {}: ",
+        list.display()
+    );
+    assert!(said.contains(&format!("- list: {unread}")), "{said}");
+    assert!(
+        said.contains(&format!("no engine, because {unread}")),
+        "{said}"
+    );
+
     let gone = home.path("gone");
     let error = status::of(&home.prefix, &gone, None, |_| None).expect_err("no directory");
     assert_eq!(error.to_string(), format!("there is no {}", gone.display()));
     let started = home.prefix.program().with_extension("started");
     assert!(!started.exists(), "the program was not started");
+}
+
+#[test]
+fn the_go_engine_has_the_name_air_apparent_while_the_canary_is_on() {
+    let home = Home::new();
+    let name = home.prefix.air_apparent();
+    for go in [GO, LATER_GO] {
+        // It leads to the engine that is put aside, also when that is a later one.
+        home.install(go, 0o755, 1_800_000_000_000_000_001);
+        for _ in 0..2 {
+            let said = home.on(build).expect("it goes on, or takes the new build");
+            let want = format!("{} is the Go engine itself.\n", name.display());
+            assert!(said.contains(&want), "{said}");
+            assert_eq!(version::of(&name).expect("it starts"), go);
+        }
+    }
+    let said = home.off().expect("it goes off");
+    assert!(
+        said.contains(&format!("{} is gone.", name.display())),
+        "{said}"
+    );
+    assert!(fs::symlink_metadata(&name).is_err());
+
+    // Also when an install has turned the canary off, and nothing says it was on.
+    home.on(build).expect("it goes on again");
+    home.install(GO, 0o755, 1_800_000_000_000_000_001);
+    fs::remove_file(home.prefix.state()).expect("lose the state");
+    home.off().expect("it goes off");
+    assert!(fs::symlink_metadata(&name).is_err());
+}
+
+#[test]
+fn a_file_of_the_name_air_apparent_from_elsewhere_stays() {
+    type Put = fn(&Home, &Path);
+    let cases: [(&str, Put); 3] = [
+        ("a program", |_, name| script(name, "echo mine")),
+        ("the same engine, installed under the name", |home, name| {
+            fs::copy(home.prefix.program(), name).expect("copy the engine");
+        }),
+        ("a link", |home, name| {
+            symlink(home.path("gone"), name).expect("link");
+        }),
+    ];
+    for (case, put) in cases {
+        let home = Home::new();
+        let name = home.prefix.air_apparent();
+        put(&home, &name);
+        let is = || (fs::read_link(&name).ok(), fs::read(&name).ok());
+        let was = is();
+        let stays = format!(
+            "{} is a file that this command did not put there, and it stays.",
+            name.display()
+        );
+        for said in [home.on(build), home.on(build), home.off()] {
+            let said = said.expect(case);
+            assert!(said.contains(&stays), "{case}: {said}");
+            assert_eq!(is(), was, "{case}");
+        }
+    }
 }
 
 /// Writes a start of `word` to the log.

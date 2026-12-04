@@ -6,6 +6,7 @@ schema_version: 1
 tools:
   - doctor_request
   - doctor_facts
+  - refresh_skills_release
   - install_skills_render
   - install_skills_plan
   - install_skills_apply

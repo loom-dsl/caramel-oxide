@@ -50,7 +50,7 @@ groups:
     profiles: [backlog-list, backlog-check, backlog-template, backlog-components, backlog-guide, backlog-record, backlog-author, backlog-reviewer, epic-issues, architecture-status]
   - name: thread
     description: Print where a theme, initiative, or epic stands, or save it. Use to pick one up, such as in024, or when a person is done for today.
-    intro: Use thread-brief to pick a thread up, and pass-end to save where it was left, with the next step and the waiting decisions taken from the conversation. The record reaches the plate and the next brief by a merge, so run pass-end in the worktree of the issue the pass worked, before its merge; when there is none, file an issue for the record, pop it, run pass-end there, and merge it. Use thread-record to refresh the history alone.
+    intro: Use thread-brief to pick a thread up, and pass-end to save where it was left, with the next step and the waiting decisions taken from the conversation. pass-end is one step from any checkout of the repository. It pushes the record, and nothing else, to the default branch, so it takes no issue and no merge, and the plate and the next brief show it at once. Say that it is saved only when the run ends in Done, and give the person its reason when it does not. A document's own changes still take an issue. Use thread-record to refresh the history alone.
     profiles: [thread-brief, pass-end, thread-record]
   - name: ideas
     description: Add, end, or list the ideas for later of a theme, initiative, or epic.

@@ -4,26 +4,28 @@ kind: machine
 schema_version: 1
 name: thread-record
 purpose: |-
-  Write the record of a theme, an initiative, or an epic,
+  Save the record of a theme, an initiative, or an epic,
   status/threads/<id>.yaml (srd049), and generate its history from the
   tracker, newest first. Use to create a thread's record, or to bring its
-  history up to date. The document is its id, or its number, such as ep005,
-  and commit, when true, commits the record on the current branch.
+  history up to date. The document is its id, or its number, such as ep005.
 
   Each line of the history has its day, its source, and where to read it: an
   issue merged under the document, an ARCHITECTURE decision, a release, a
   requirement changed or dropped between two release tags, or an idea's end.
-  The run starts in a checkout of the repository holding the document, on the
-  branch of an issue, and reads the program's other repositories beside it,
-  at the default branch origin holds. The phase, the active slice, the next
-  step, and the decisions waiting stay as the record holds them.
+  The run starts in any checkout of the repository holding the document, and
+  reads the program's other repositories beside it, at the default branch
+  origin holds. The phase, the active slice, the next step, and the decisions
+  waiting stay as the record holds them. The record is saved as pass-end saves
+  it: one commit of that file alone on origin's default branch, pushed, with
+  no issue and no merge, and nothing else of the person's touched.
 configuration:
   machine: plugin/agents/thread-record/machine.yaml
   tools: plugin/agents/thread-record/tools.yaml
 invariants:
 - Every step is a word; no model acts anywhere in this machine
-- A refusal ends the run in Refused, with the word's reason, and writes nothing
-- The record's document, threads, and history are the only fields written, and a second run over the same tracker writes nothing
+- A refusal ends the run in Refused, with the word's reason, and nothing is saved
+- The record's document, threads, and history are the only fields written, and a second run over the same tracker saves nothing
+- The commit changes no other file, and no edit, commit, or branch of the person's is committed, pushed, or lost
 - A repository that cannot be read is named, and the lines an earlier run wrote from it stay
 lifecycle: |-
   1. Idle → Request (Seed): thread_record_request reads the request
@@ -32,19 +34,20 @@ lifecycle: |-
   4. Control → System (ControlRead): thread_system names it, or this checkout where there is none
   5. System → Registry (SystemNamed): registry_read_system reads the program's repositories
   6. Registry → History (RegistryRead): thread_history reads what was done and decided
-  7. History → Write (HistoryRead): thread_record_write writes the record
-  8. Write → Done (RecordWritten)
+  7. History → Save (HistoryRead): thread_record_save writes the record
+  8. Save → Done (RecordSaved)
+  8a. Save → Request (RecordMoved): another push changed the record first, so the run starts over on it
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 30m
-  max_iterations: 16
+  max_iterations: 100
 states:
 - name: Idle
   meaning: Initial state before the first word.
 - name: Request
-  meaning: thread_record_request reads the document and whether the record is committed.
+  meaning: thread_record_request reads the document.
 - name: Document
   meaning: thread_document finds the document in the checkout.
 - name: Control
@@ -55,16 +58,16 @@ states:
   meaning: registry_read_system reads the program's repositories and where each is checked out.
 - name: History
   meaning: thread_history reads the history from the repositories and the closed issues.
-- name: Write
-  meaning: thread_record_write puts the threads and the history in the record.
+- name: Save
+  meaning: thread_record_save puts the threads and the history in the record, and pushes it.
 - name: Done
   run_status: succeeded
   meaning: |
-    Terminal. The record holds the history, and the run's output says what it read and what it could not.
+    Terminal. Origin's record holds the history, and the run's output says what it read and what it could not.
 - name: Refused
   run_status: failed
   meaning: |
-    Terminal. Nothing was written, and the reason is the run's last output.
+    Terminal. Nothing was saved, and the reason is the run's last output.
 - name: Failed
   run_status: failed
   meaning: Terminal. A tool could not run.
@@ -82,7 +85,7 @@ signals:
 - name: DocumentFound
   trigger: The document is found.
 - name: DocumentRefused
-  trigger: The document is none here.
+  trigger: The document is none here, or origin cannot be read.
 - name: ControlRead
   trigger: The control files are read, or none is found and this repository stands alone.
 - name: ControlRefused
@@ -95,10 +98,12 @@ signals:
   trigger: The history is read.
 - name: HistoryRefused
   trigger: The document or its record does not read.
-- name: RecordWritten
-  trigger: The record holds the history.
+- name: RecordSaved
+  trigger: Origin's record holds the history.
+- name: RecordMoved
+  trigger: Another push changed the record after this run read it.
 - name: RecordRefused
-  trigger: The record would not pass its schema.
+  trigger: The record would not pass its schema, or origin did not take it.
 - name: CommandError
   trigger: Infrastructure-level error (not a refusal).
 transitions:
@@ -111,10 +116,11 @@ transitions:
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: System, signal: SystemNamed, next: Registry, action: registry_read_system, label: registry}
 - {state: Registry, signal: RegistryRead, next: History, action: thread_history, label: history}
-- {state: History, signal: HistoryRead, next: Write, action: thread_record_write, summary: true}
+- {state: History, signal: HistoryRead, next: Save, action: thread_record_save, summary: true}
 - {state: History, signal: HistoryRefused, next: Refused}
-- {state: Write, signal: RecordWritten, next: Done}
-- {state: Write, signal: RecordRefused, next: Refused}
+- {state: Save, signal: RecordSaved, next: Done}
+- {state: Save, signal: RecordMoved, next: Request, action: thread_record_request, label: request}
+- {state: Save, signal: RecordRefused, next: Refused}
 - {state: Idle, signal: CommandError, next: Failed}
 - {state: Request, signal: CommandError, next: Failed}
 - {state: Document, signal: CommandError, next: Failed}
@@ -122,4 +128,4 @@ transitions:
 - {state: System, signal: CommandError, next: Failed}
 - {state: Registry, signal: CommandError, next: Failed}
 - {state: History, signal: CommandError, next: Failed}
-- {state: Write, signal: CommandError, next: Failed}
+- {state: Save, signal: CommandError, next: Failed}

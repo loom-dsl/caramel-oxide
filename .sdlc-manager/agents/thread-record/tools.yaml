@@ -10,4 +10,4 @@ tools:
   - thread_system
   - registry_read_system
   - thread_history
-  - thread_record_write
+  - thread_record_save

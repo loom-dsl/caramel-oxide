@@ -385,6 +385,11 @@ fn merge_steps() -> Vec<Scripted> {
             r#"{"project": "o/r", "issue_project": "o/r", "issue": "4", "branch": "4-count", "base": "main", "commit": "c4", "merged": true, "closes": [], "already_closed": [], "approved_by": []}"#,
         ),
         raised("close_delivered", "ToolDone", "{\"closed\": [\"o/r#4\"]}\n"),
+        exit(
+            "merge_skills_in",
+            0,
+            r#"{"worktree": "/r-4-count", "given": []}"#,
+        ),
         raised(
             "refresh_skills",
             "ToolDone",
@@ -417,7 +422,7 @@ fn merge_until(last: Scripted) -> Played {
 #[test]
 fn merge_ends_in_done_with_the_delivery() {
     let played = play(word("merge"), Some(TAKEN), &merge_steps());
-    assert_eq!(played.end(), "succeeded in Done after 41");
+    assert_eq!(played.end(), "succeeded in Done after 42");
     assert!(played.report().contains(r#""closed": ["o/r#4"]"#));
     insta::assert_snapshot!(played.record);
 }
@@ -455,7 +460,7 @@ fn merge_ends_in_failed_from_both_templates_and_from_its_own_states() {
         ),
         (
             exit("merge_report", 5, "jq: error\n"),
-            "failed in Failed after 41",
+            "failed in Failed after 42",
         ),
     ] {
         assert_eq!(merge_until(last).end(), end);

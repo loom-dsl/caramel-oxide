@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 //! The program that has the name `agent-kernel` while the canary is on. It starts
-//! caramel-oxide for a word over mesh-intelligence/tpm, and the Go engine for any
-//! other, and writes one line to a log (st030-tpm-starts-the-rust-engine).
+//! caramel-oxide for a word over a repository that is on its list, and the Go engine
+//! for any other, and writes one line to a log (st030-tpm-starts-the-rust-engine,
+//! st042-the-repositories-move).
 //!
 //! It has no arguments of its own: all it gets are the engine's.
 
@@ -68,7 +69,8 @@ fn start() -> Result<Exit> {
     let directory = flags::value(&arguments, flags::DIRECTORY).unwrap_or(OsStr::new("."));
     // Both variables come from the environment, because nothing else reaches what a
     // word starts in whatever directory.
-    let (engine, chosen_by) = canary::choose(|name| env::var_os(name), Path::new(directory))?;
+    let variable = |name: &str| env::var_os(name);
+    let (engine, chosen_by) = canary::choose(variable, Path::new(directory), &prefix)?;
     let begun = Begun {
         time: log::time(moment),
         engine,

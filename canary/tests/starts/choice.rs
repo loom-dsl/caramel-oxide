@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 //! Which engine a start is on, and what it starts
-//! (st030-tpm-starts-the-rust-engine R1.1, R1.2, R1.5).
+//! (st030-tpm-starts-the-rust-engine R1.1, R1.2, R1.5, st042-the-repositories-move).
 
+use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
@@ -65,6 +66,39 @@ fn the_engine_is_the_one_of_the_repository() {
         assert_eq!(Path::new(&profile), place.join("a/profile.yaml"));
     }
     assert_eq!(home.starts().len(), places.len());
+}
+
+#[test]
+fn the_list_is_read_at_each_start() {
+    use Engine::{AgentKernel, CaramelOxide};
+
+    let home = Home::new(SAYS_ITS_NAME);
+    let places = [
+        home.repository("tpm", TPM),
+        home.repository("tpm-reports", ANOTHER),
+        home.repository("elsewhere", "https://example.org/mesh-intelligence/tpm"),
+        home.directory("nowhere"),
+    ];
+    for (list, on_caramel_oxide) in [
+        (None, [true, false, false, false]),
+        (
+            Some(r#"["mesh-intelligence/tpm-reports"]"#),
+            [false, true, false, false],
+        ),
+        (
+            Some(r#"["mesh-intelligence/tpm", "Mesh-Intelligence/TPM-Reports"]"#),
+            [true, true, false, false],
+        ),
+        (Some("[]"), [false; 4]),
+    ] {
+        if let Some(list) = list {
+            fs::write(home.prefix.repositories(), list).expect("write the list");
+        }
+        for (place, is_on_it) in places.iter().zip(on_caramel_oxide) {
+            let engine = if is_on_it { CaramelOxide } else { AgentKernel };
+            starts_on(&home, &mut home.command(place), engine);
+        }
+    }
 }
 
 #[test]

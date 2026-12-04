@@ -3,7 +3,8 @@
 
 //! `cargo xtask canary`: the one command that puts the canary's program in place,
 //! the one that takes it away, and the one that says where it stands
-//! (st030-tpm-starts-the-rust-engine R1.4 to R1.6).
+//! (st030-tpm-starts-the-rust-engine R1.4 to R1.6), and the two that put a repository
+//! on the program's list and take it off ([`moves`], st042-the-repositories-move).
 //!
 //! The program has the name `agent-kernel` while the canary is on, and other chats
 //! use that name all day. So the name is never without an engine: each file comes
@@ -11,8 +12,10 @@
 //! is on is told by what the name stands for ([`held`]) and not by what this command
 //! wrote down, because an install of the Go engine takes the name as well.
 
+mod air_apparent;
 mod checkout;
 mod held;
+mod moves;
 mod place;
 mod starts;
 mod status;
@@ -24,11 +27,12 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ::canary::{CaramelOxide, Engine, GoEngine, ON_CARAMEL_OXIDE, Prefix, State};
-use anyhow::{Context, Result, bail};
+use ::canary::{CaramelOxide, Engine, GoEngine, Prefix, Repositories, State};
+use anyhow::{Context, Result, bail, ensure};
 
 use checkout::{Built, Commit};
 use held::Held;
+use moves::Done;
 use place::place;
 use starts::Since;
 
@@ -58,7 +62,33 @@ pub enum Command {
         place: Place,
     },
 
-    /// Say whether the canary is on and which engine answers, and sum up the log.
+    /// Put the repositories of these checkouts on the list, so that their words run
+    /// on caramel-oxide. One with a word that caramel-oxide does not load stays.
+    Move {
+        /// A checkout or a worktree.
+        #[arg(required = true, value_name = "CHECKOUT")]
+        checkouts: Vec<PathBuf>,
+
+        #[command(flatten)]
+        place: Place,
+    },
+
+    /// Take these repositories off the list, so that their words run on the Go engine.
+    Back {
+        /// A checkout, or a repository as `owner/name`.
+        #[arg(required_unless_present = "all", value_name = "CHECKOUT|OWNER/NAME")]
+        repositories: Vec<PathBuf>,
+
+        /// Take every repository off.
+        #[arg(long, conflicts_with = "repositories")]
+        all: bool,
+
+        #[command(flatten)]
+        place: Place,
+    },
+
+    /// Say whether the canary is on, which repositories are on the list, and which
+    /// engine answers, and sum up the log.
     Status {
         #[command(flatten)]
         place: Place,
@@ -88,14 +118,29 @@ impl Command {
     ///
     /// # Errors
     ///
-    /// Returns why it did not.
+    /// Returns why it did not, or what it did not do after it did the rest.
     pub fn run(self) -> Result<()> {
-        let said = match self {
+        let whole = |said| Done {
+            said,
+            left: Vec::new(),
+        };
+        let done = match self {
             Self::On { commit, place } => {
                 let checkout = crate::workspace_root();
-                on(&place.prefix()?, &checkout, &commit, checkout::build)
+                on(&place.prefix()?, &checkout, &commit, checkout::build).map(whole)
             }
-            Self::Off { place } => off(&place.prefix()?),
+            Self::Off { place } => off(&place.prefix()?).map(whole),
+            Self::Move { checkouts, place } => {
+                moves::to_caramel_oxide(&place.prefix()?, &checkouts)
+            }
+            Self::Back {
+                all: true, place, ..
+            } => moves::all_back(&place.prefix()?),
+            Self::Back {
+                repositories,
+                place,
+                ..
+            } => moves::back(&place.prefix()?, &repositories),
             Self::Status {
                 place,
                 directory,
@@ -103,10 +148,17 @@ impl Command {
             } => {
                 let directory = directory.map_or_else(env::current_dir, std::path::absolute)?;
                 let variable = |name: &str| env::var_os(name);
-                status::of(&place.prefix()?, &directory, since.as_ref(), variable)
+                status::of(&place.prefix()?, &directory, since.as_ref(), variable).map(whole)
             }
         };
-        println!("{}", said?.trim_end());
+        let Done { said, left } = done?;
+        println!("{}", said.trim_end());
+        ensure!(
+            left.is_empty(),
+            "not done for {}:\n- {}",
+            left.len(),
+            left.join("\n- ")
+        );
         Ok(())
     }
 }
@@ -130,7 +182,8 @@ impl Place {
 /// # Errors
 ///
 /// Returns why the name stands for what it did before: `checkout` is not as it has
-/// to be, the Go engine is not there, or a file could not be put in place.
+/// to be, the Go engine is not there, the list does not read, with which the program
+/// would start nothing, or a file could not be put in place.
 fn on(
     prefix: &Prefix,
     checkout: &Path,
@@ -139,12 +192,18 @@ fn on(
 ) -> Result<String> {
     let commit = checkout::at(checkout, commit.as_str())?;
     go_engine(prefix)?;
+    Repositories::read(&prefix.repositories())?;
     let made = build(checkout, &commit)?;
     checkout::at(checkout, &commit).context("the checkout changed during the build")?;
     let version = made.version(&commit)?;
-    let state = put_in_place(prefix, &made, CaramelOxide { version, commit })?;
+    // A repository can have moved during the build.
+    let list = Repositories::read(&prefix.repositories())?;
+    let (state, air_apparent) = put_in_place(prefix, &made, CaramelOxide { version, commit })?;
     Ok(format!(
-        "The canary is on: {} starts a word of {ON_CARAMEL_OXIDE} on {}, and any other on {}.\n\
+        "The canary is on: {} starts a word of the repositories on the list on {}, and any other \
+         on {}.\n\
+         On the list: {list}.\n\
+         {air_apparent}\n\
          `cargo xtask canary off` takes it back.",
         prefix.program().display(),
         state.caramel_oxide.version,
@@ -152,8 +211,13 @@ fn on(
     ))
 }
 
-/// Puts the two engines, the state, and at last the program in place.
-fn put_in_place(prefix: &Prefix, made: &Built, caramel_oxide: CaramelOxide) -> Result<State> {
+/// Puts the two engines, the state, the name `air-apparent`, and at last the program in
+/// place. Returns the state and what it says of the name.
+fn put_in_place(
+    prefix: &Prefix,
+    made: &Built,
+    caramel_oxide: CaramelOxide,
+) -> Result<(State, String)> {
     // The name can stand for another engine than before the build.
     let (engine, version) = go_engine(prefix)?;
     let share = prefix.share();
@@ -169,8 +233,9 @@ fn put_in_place(prefix: &Prefix, made: &Built, caramel_oxide: CaramelOxide) -> R
         caramel_oxide,
     };
     write(prefix, &state)?;
+    let air_apparent = air_apparent::put(prefix)?;
     place(&made.program, &prefix.program())?;
-    Ok(state)
+    Ok((state, air_apparent))
 }
 
 /// Returns the file of the Go engine, under its name or put aside, and its version.
@@ -191,11 +256,12 @@ fn go_engine(prefix: &Prefix) -> Result<(PathBuf, String)> {
 }
 
 /// Turns the canary off: the Go engine's file is under its name again, unless
-/// another one is there.
+/// another one is there, and the name `air-apparent` is gone.
 ///
 /// # Errors
 ///
-/// Returns an error when the Go engine's file is gone or cannot be put back.
+/// Returns an error when the Go engine's file is gone or cannot be put back, and when
+/// the other name cannot be taken away.
 fn off(prefix: &Prefix) -> Result<String> {
     let program = prefix.program();
     let name = program.display();
@@ -216,7 +282,7 @@ fn off(prefix: &Prefix) -> Result<String> {
             }
             format!("The canary is off: {name} is the Go engine again, as it was.")
         }
-        other if was_on => format!(
+        other if was_on || air_apparent::is_ours(prefix) => format!(
             "The canary is off: {name} was {other} already, which an install or a person put \
              there, and it stays."
         ),
@@ -226,10 +292,11 @@ fn off(prefix: &Prefix) -> Result<String> {
             ));
         }
     };
+    let air_apparent = air_apparent::take_away(prefix)?;
     if let Some(state) = state {
         write(prefix, &State { on: false, ..state })?;
     }
-    Ok(said)
+    Ok(format!("{said}\n{air_apparent}"))
 }
 
 fn write(prefix: &Prefix, state: &State) -> Result<()> {

@@ -6,7 +6,7 @@
 use std::fs;
 
 use canary::log::{Chooser, Exit};
-use canary::{Engine, NAMED, is_program};
+use canary::{Engine, INHERITED, NAMED, is_program};
 
 use super::home::{CANARY, Home, SAYS_ITS_NAME, TPM, facts, run, text};
 
@@ -65,6 +65,33 @@ fn a_state_that_cannot_be_read_leaves_the_result_as_it_is() {
     let start = home.only_start();
     assert_eq!(start.begun.version, None);
     assert_eq!(start.begun.engine, Engine::CaramelOxide);
+}
+
+#[test]
+fn a_list_that_does_not_read_starts_neither_engine() {
+    let home = Home::new(SAYS_ITS_NAME);
+    let tpm = home.repository("tpm", TPM);
+    let list = home.prefix.repositories();
+    let want = format!(
+        "{CANARY}cannot read the list of the repositories, {}: ",
+        list.display()
+    );
+    for spoilt in ["", "[\"mesh-intelligence/tpm\"", "[\"tpm\"]", "{}"] {
+        fs::write(&list, spoilt).expect("spoil the list");
+        for place in [&tpm, &home.path("")] {
+            let output = run(&mut home.command(place));
+            assert_eq!(output.status.code(), Some(125), "{spoilt}");
+            assert_eq!(text(&output.stdout), "", "no engine ran");
+            let said = text(&output.stderr);
+            assert!(said.starts_with(&want), "{said}");
+        }
+    }
+    assert_eq!(home.starts(), []);
+    // A word that runs goes on to its end, and a person has a way out.
+    for variable in [NAMED, INHERITED] {
+        let output = run(home.command(&tpm).env(variable, "agent-kernel"));
+        assert_eq!(text(&output.stdout), "agent-kernel\n");
+    }
 }
 
 #[test]

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! `cargo xtask canary` as a person starts it (st030-tpm-starts-the-rust-engine
-//! R1.4). What it does to the files is tested in xtask/src/canary.
+//! R1.4, st042-the-repositories-move). What it does to the files is tested in
+//! xtask/src/canary.
 
 #![warn(clippy::pedantic)]
 #![deny(unsafe_code)]
@@ -12,7 +13,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use canary::{INHERITED, NAMED, Prefix, is_program};
+use canary::{Engine, INHERITED, NAMED, Prefix, is_program};
 use tempfile::TempDir;
 
 const XTASK: &str = env!("CARGO_BIN_EXE_xtask");
@@ -70,6 +71,66 @@ fn canary_on_refuses_a_commit_that_this_checkout_does_not_have() {
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains(" has no commit 000000"), "{said}");
     assert!(!prefix.share().exists());
+}
+
+#[test]
+fn canary_move_and_back_say_by_their_exit_status_that_not_all_is_done() {
+    let (dir, prefix) = prefix();
+    let program = |path: &Path, text: &str| {
+        fs::write(path, format!("#!/bin/sh\n{text}\n")).expect("write a program");
+        let mode = fs::Permissions::from_mode(0o755);
+        fs::set_permissions(path, mode).expect("make it one");
+    };
+    program(&prefix.program(), "# the canary of caramel-oxide");
+    fs::create_dir_all(prefix.share()).expect("make share");
+    // It loads each word.
+    program(&prefix.engine(Engine::CaramelOxide), "echo caramel-oxide 1");
+    let checkout = |name: &str, words: &[&str]| {
+        let checkout = dir.path().join(name);
+        for word in words {
+            let word = checkout.join(".sdlc-manager/agents").join(word);
+            fs::create_dir_all(&word).expect("make a word");
+            fs::write(word.join("profile.yaml"), "").expect("write a profile");
+        }
+        let git = checkout.join(".git");
+        fs::create_dir_all(git.join("objects")).expect("make a repository");
+        fs::create_dir(git.join("refs")).expect("make its refs");
+        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").expect("write its HEAD");
+        let origin = format!("[remote \"origin\"]\n\turl = git@github.com:a/{name}.git\n");
+        fs::write(git.join("config"), origin).expect("write its configuration");
+        checkout.to_str().expect("a text").to_owned()
+    };
+    let (one, empty) = (checkout("one", &["pop"]), checkout("empty", &[]));
+    let left = format!("Error: not done for 1:\n- {empty}: a/empty has no word in ");
+    for (arguments, status, out, err) in [
+        (vec!["move", &empty, &one], 1, "a/one runs on ", &*left),
+        (vec!["move", &one], 0, "a/one was on the list already ", ""),
+        (vec!["back", "a/one"], 0, "a/one runs on the Go engine ", ""),
+        (
+            vec!["back", &one, "one"],
+            1,
+            "a/one was not on the list.\n",
+            "Error: not done for 1:\n- one is no checkout ",
+        ),
+        (
+            vec!["back", "--all"],
+            0,
+            "Every repository runs on the ",
+            "",
+        ),
+    ] {
+        let output = canary(dir.path(), &arguments);
+        assert_eq!(output.status.code(), Some(status), "{output:?}");
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(said.starts_with(out), "{said}");
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            said.starts_with(err) && said.is_empty() == err.is_empty(),
+            "{said}"
+        );
+    }
+    let list = fs::read_to_string(prefix.repositories()).expect("the list");
+    assert_eq!(list, "[]\n");
 }
 
 #[test]

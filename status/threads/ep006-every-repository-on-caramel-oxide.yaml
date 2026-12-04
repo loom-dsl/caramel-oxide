@@ -2,17 +2,14 @@
 # SPDX-License-Identifier: MIT
 
 document: ep006-every-repository-on-caramel-oxide
-phase: plan
-active: st037-native-tool-calls
-next: 'st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), once the owner agrees to the plan: it does not wait for the trial. Its engine code is written in a fresh chat. The other stories wait for the trial''s record (mesh-intelligence/caramel-oxide#244, about 2026-12-08)'
-waiting:
-  - text: 'Who moves first (eng05)? My advice: mesh-intelligence-defense, then the repositories with documents alone, then those with code, then sdlc-manager and air-apparent, and last the three with applications.'
-    date: "2026-12-04"
-  - text: 'How do the two engines live side by side in writing-manager, cohere-demo-private, and examples (eng05)? My advice: agent-kernel starts the words, and an application names its engine, air-apparent.'
-    date: "2026-12-04"
-  - text: 'Do you agree to the plan of the roll without Linux, with its five stories (21 points, to 2026-12-29)? The advice: yes, and in004 R3 then takes that day in place of 2026-12-15.'
-    date: "2026-12-04"
+phase: build
+active: st042-the-repositories-move
+next: 'st042-the-repositories-move: build the list of the choosing program (mesh-intelligence/caramel-oxide#282), turn it on, and move every member in the order of eng05. Then st041 in mesh-intelligence/examples'
 history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#284
+    text: The roll is agreed, and every repository moves today
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#280

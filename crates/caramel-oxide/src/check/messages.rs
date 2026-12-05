@@ -204,8 +204,7 @@ impl<'s> Messages<'s> {
         let step = self.transition(transition);
         let each = step.for_each.as_ref();
         let join = each.and_then(|each| each.value.join.as_ref());
-        let order = each.and_then(|each| each.value.order.as_ref());
-        let refused = order.and_then(|order| order.value.refused.as_ref());
+        let refused = each.and_then(|each| each.value.refused());
         let signals = join.map(|join| {
             let join = &join.value;
             [&join.all_success, &join.failed, &join.partial, &join.empty]

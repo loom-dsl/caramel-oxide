@@ -51,45 +51,65 @@ fn exhaustion_rules(facts: &Facts<'_>) -> Vec<Finding> {
             .or_default()
             .extend(working.map(|next| (index, next)));
     }
-    let mut done = BTreeSet::new();
-    for state in edges.keys().copied().collect::<Vec<_>>() {
-        let mut path = Vec::new();
-        close_cycles(facts, &edges, state, &mut path, &mut done, &mut findings);
-    }
+    let leaving = |state| edges.get(state).into_iter().flatten().copied();
+    cycles(edges.keys().copied(), leaving, |cycle, index| {
+        let message = format!(
+            "the `BudgetExhausted` transitions cycle through working states, {}, so a spent \
+             budget would never end the run",
+            cycle.join(" -> ")
+        );
+        let transition = &facts.machine.transitions[index];
+        findings.push(transition.finding(Statement::Mach013, message));
+    });
     findings
 }
 
-/// Walks the exhaustion edges from `state`, refusing each edge that returns
-/// to a state on the current path.
-fn close_cycles<'m>(
-    facts: &Facts<'m>,
-    edges: &Edges<'m>,
-    state: &'m str,
-    path: &mut Vec<&'m str>,
-    done: &mut BTreeSet<&'m str>,
-    findings: &mut Vec<Finding>,
-) {
-    if done.contains(state) {
+/// Searches a graph depth first from each of `starts` in turn, calling `close`
+/// with each cycle that an edge back onto the current path closes: the nodes
+/// on it in order, its first node last again, and that edge. `edges` gives
+/// the edges that leave a node, each with the node it leads to; a node is
+/// walked from once.
+pub(super) fn cycles<N, E, I>(
+    starts: impl IntoIterator<Item = N>,
+    edges: impl Fn(N) -> I,
+    mut close: impl FnMut(&[N], E),
+) where
+    N: Copy + Ord,
+    I: IntoIterator<Item = (E, N)>,
+{
+    let mut done = BTreeSet::new();
+    for start in starts {
+        walk(start, &edges, &mut Vec::new(), &mut done, &mut close);
+    }
+}
+
+/// Walks the edges from `node` depth first, closing each cycle an edge back
+/// onto the path makes.
+fn walk<N, E, I>(
+    node: N,
+    edges: &impl Fn(N) -> I,
+    path: &mut Vec<N>,
+    done: &mut BTreeSet<N>,
+    close: &mut impl FnMut(&[N], E),
+) where
+    N: Copy + Ord,
+    I: IntoIterator<Item = (E, N)>,
+{
+    if done.contains(&node) {
         return;
     }
-    path.push(state);
-    for &(index, next) in edges.get(state).map_or(&[][..], Vec::as_slice) {
-        let transition = &facts.machine.transitions[index];
+    path.push(node);
+    for (edge, next) in edges(node) {
         if let Some(start) = path.iter().position(|on_path| *on_path == next) {
-            let mut cycle: Vec<&str> = path[start..].to_vec();
+            let mut cycle = path[start..].to_vec();
             cycle.push(next);
-            let message = format!(
-                "the `BudgetExhausted` transitions cycle through working states, {}, so a spent \
-                 budget would never end the run",
-                cycle.join(" -> ")
-            );
-            findings.push(transition.finding(Statement::Mach013, message));
+            close(&cycle, edge);
         } else {
-            close_cycles(facts, edges, next, path, done, findings);
+            walk(next, edges, path, done, close);
         }
     }
     path.pop();
-    done.insert(state);
+    done.insert(node);
 }
 
 /// R-MACH-025's second sentence: a machine that sets `require_routes` routes
@@ -136,10 +156,7 @@ fn failure_policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
     for transition in &machine.transitions {
         let step = &transition.value;
         let joins_final = step
-            .for_each
-            .as_ref()
-            .and_then(|each| each.value.join.as_ref())
-            .and_then(|join| join.value.next.as_ref())
+            .joins_in()
             .is_some_and(|next| facts.is_final(&next.value));
         let acts_into_final = step.action.is_some() && facts.is_final(&step.next.value);
         if acts_into_final || joins_final {
@@ -176,10 +193,7 @@ pub(super) fn reachable<'m>(facts: &Facts<'m>) -> BTreeSet<&'m str> {
 /// Returns the states a transition leads to: its own `next`, and that of its join
 /// when it carries `for_each`.
 fn leads_to(step: &Transition) -> BTreeSet<&str> {
-    let each = step.for_each.as_ref();
-    let join = each.and_then(|each| each.value.join.as_ref());
-    let joined = join.and_then(|join| join.value.next.as_ref());
-    let next = [&step.next].into_iter().chain(joined);
+    let next = [&step.next].into_iter().chain(step.joins_in());
     next.map(|next| next.value.as_str()).collect()
 }
 

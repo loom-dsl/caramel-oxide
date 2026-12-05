@@ -20,6 +20,7 @@ use crate::check::{Agent, Checked};
 use crate::model::Target;
 
 use super::argv::{Fault, text};
+use super::config;
 use super::duration;
 use super::exec::StartError;
 use super::json::{self, Value};
@@ -27,9 +28,7 @@ use super::log::{Decided, StepLog};
 use super::program::EngineError;
 use super::run::Engine;
 use super::selector::{FROM, Selector};
-
-const TOOL_DONE: &str = "ToolDone";
-const TOOL_FAILED: &str = "ToolFailed";
+use super::signal::{TOOL_DONE, TOOL_FAILED};
 
 /// The fields a `config` may have, and the one its `seed` has.
 const FIELDS: [&str; 3] = ["profile", "seed", "request_from"];
@@ -159,12 +158,8 @@ impl ChildTool {
         config: &Value,
         profile: Option<&Target>,
     ) -> Result<Self, ChildConfigError> {
-        let mut fields = config.as_object().into_iter().flatten();
-        if let Some((field, _)) = fields.find(|(field, _)| !FIELDS.contains(&field.as_str())) {
-            return Err(ChildConfigError::Unknown(field.clone()));
-        }
-        let written = config.get("profile").and_then(Value::as_str);
-        let profile = match (written.filter(|path| !path.is_empty()), profile) {
+        config::known(config, &FIELDS).map_err(ChildConfigError::Unknown)?;
+        let profile = match (config::text(config, "profile"), profile) {
             (Some(_), Some(Target::Path(path))) => path.clone(),
             (Some(path), Some(nowhere)) => {
                 return Err(ChildConfigError::Nowhere(lost(path, nowhere)));
@@ -298,9 +293,8 @@ impl ChildTool {
 /// `$.path` among them.
 fn seed(seed: &Value) -> Result<BTreeMap<String, Parameter>, ChildConfigError> {
     let fields = seed.as_object().ok_or(ChildConfigError::Field("seed"))?;
-    if let Some(field) = fields.keys().find(|field| *field != PARAMETERS) {
-        return Err(ChildConfigError::Unknown(format!("seed.{field}")));
-    }
+    let unknown = |field| ChildConfigError::Unknown(format!("seed.{field}"));
+    config::known(seed, &[PARAMETERS]).map_err(unknown)?;
     let parameters = fields.get(PARAMETERS).and_then(Value::as_object);
     let parameters = parameters
         .filter(|parameters| !parameters.is_empty())

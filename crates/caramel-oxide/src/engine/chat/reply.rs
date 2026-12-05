@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use super::super::json;
+use super::super::{go, json};
 use super::scan::{self, Kind};
 
 /// What a model thinks before it answers, by the tags around it. The order
@@ -93,7 +93,7 @@ fn call(text: &str, state: &str, tools: &BTreeMap<String, Known>) -> Result<Repl
         return Ok(Reply::Done(summary(arguments)));
     }
     let arguments = parameters.map_or_else(|| others(text), json::compact);
-    let name = scan::quoted(&tool);
+    let name = go::quoted(&tool);
     let Some(known) = tools.get(&tool) else {
         // These are the tools of every state.
         let names = Names(tools.keys().map(String::as_str).collect());
@@ -102,7 +102,7 @@ fn call(text: &str, state: &str, tools: &BTreeMap<String, Known>) -> Result<Repl
     if !known.available {
         let names = tools.iter().filter(|(_, known)| known.available);
         let names = Names(names.map(|(name, _)| name.as_str()).collect());
-        let state = scan::quoted(state);
+        let state = go::quoted(state);
         return Err(format!(
             "tool {name} is not available in state {state}; available tools: {names}"
         ));

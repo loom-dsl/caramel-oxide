@@ -236,20 +236,62 @@ pub struct Otherwise {
     pub quarantine: Option<Located<bool>>,
 }
 
-/// Reads the machine's `transitions`, which are a sequence (R-MACH-001).
-pub(super) fn transitions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Transition>> {
-    let Some(field) = fields.get("transitions") else {
-        return Vec::new();
-    };
-    let what = "`transitions`";
-    let Some(items) = reader.items(field.value, &field.path, Statement::Mach001, what) else {
-        return Vec::new();
-    };
-    let mut transitions = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        transitions.extend(transition(reader, item, &field.path.index(index)));
+impl Transition {
+    /// Returns the state its fan-out joins in, `join.next`, when it names one.
+    #[must_use]
+    pub fn joins_in(&self) -> Option<&Located<String>> {
+        self.for_each.as_ref()?.value.joins_in()
     }
-    transitions
+
+    /// Returns the signal its expectation raises in place of the tool's,
+    /// `otherwise.signal`.
+    #[must_use]
+    pub fn otherwise(&self) -> Option<&Located<String>> {
+        let otherwise = self.expect.as_ref()?.value.otherwise.as_ref()?;
+        otherwise.value.signal.as_ref()
+    }
+
+    /// Reports whether `label` addresses its step: its `label`, or the name of
+    /// the tool it runs when it has none (R-MACH-009).
+    #[must_use]
+    pub fn is_addressed_by(&self, label: &str) -> bool {
+        match (&self.label, &self.action) {
+            (Some(own), _) => own.value == label,
+            (None, Some(action)) => matches!(&action.value, Action::Tool(name) if name == label),
+            (None, None) => false,
+        }
+    }
+}
+
+impl ForEach {
+    /// Returns the state the fan-out joins in, `join.next`, when it names one.
+    #[must_use]
+    pub fn joins_in(&self) -> Option<&Located<String>> {
+        self.join.as_ref()?.value.next.as_ref()
+    }
+
+    /// Returns the signals its failure policy names: `continue_on`, then
+    /// `abort_on`, then `fail_on`.
+    pub fn policy(&self) -> impl Iterator<Item = &Located<String>> {
+        let lists = [&self.continue_on, &self.abort_on, &self.fail_on];
+        lists.into_iter().flatten()
+    }
+
+    /// Returns the signal its order raises for an array that breaks it,
+    /// `order.refused`.
+    #[must_use]
+    pub fn refused(&self) -> Option<&Located<String>> {
+        self.order.as_ref()?.value.refused.as_ref()
+    }
+}
+
+impl Join {
+    /// Returns the signals it names: `all_success`, `failed`, `empty`, then
+    /// `partial`.
+    pub fn signals(&self) -> impl Iterator<Item = &Located<String>> {
+        let signals = [&self.all_success, &self.failed, &self.empty, &self.partial];
+        signals.into_iter().flatten()
+    }
 }
 
 /// Reads `action`: a tool's name, or `$tool`.
@@ -279,7 +321,13 @@ pub(super) fn label_at(reader: &mut Reader, fields: &Fields<'_>) -> Option<Locat
     Some(label)
 }
 
-fn transition(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Transition>> {
+/// Reads one entry of the machine's `transitions`, which are a sequence
+/// (R-MACH-001).
+pub(super) fn transition(
+    reader: &mut Reader,
+    node: &Node,
+    path: &NodePath,
+) -> Option<Located<Transition>> {
     const STATEMENT: Statement = Statement::Mach011;
     let entry = reader.fields(node, path, STATEMENT, "a transition")?;
     let state = reader.required_text(&entry, "state", STATEMENT, "a transition");
@@ -536,25 +584,16 @@ fn order(reader: &mut Reader, each: &Fields<'_>) -> Option<Located<Order>> {
     }
     let contract = reader.fields(field.value, &field.path, STATEMENT, "`order`")?;
     let refused = reader.required_text(&contract, "refused", STATEMENT, "`order`");
-    let mut precedes = Vec::new();
+    let what = "a precedence";
     let pairs = contract.get("precedes");
-    let items = pairs
-        .as_ref()
-        .and_then(|pairs| reader.items(pairs.value, &pairs.path, STATEMENT, "`precedes`"));
-    for (index, item) in items.unwrap_or_default().iter().enumerate() {
-        let path = pairs
-            .as_ref()
-            .map_or_else(NodePath::root, |pairs| pairs.path.index(index));
-        let Some(pair) = reader.fields(item, &path, STATEMENT, "a precedence") else {
-            continue;
-        };
-        let before = reader.required_text(&pair, "before", STATEMENT, "a precedence");
-        let after = reader.required_text(&pair, "after", STATEMENT, "a precedence");
-        if let (Some(before), Some(after)) = (before, after) {
-            let precedence = Precedence { before, after };
-            precedes.push(reader.located(item, &path, precedence));
-        }
-    }
+    let precedes = reader.entries(pairs, STATEMENT, what, |reader, pair| {
+        let before = reader.required_text(pair, "before", STATEMENT, what);
+        let after = reader.required_text(pair, "after", STATEMENT, what);
+        Some(Precedence {
+            before: before?,
+            after: after?,
+        })
+    });
     let order = Order { precedes, refused };
     Some(field.located(order))
 }

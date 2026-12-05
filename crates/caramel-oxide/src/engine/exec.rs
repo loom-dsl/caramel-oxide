@@ -20,9 +20,8 @@ use super::argv::{Argv, Fault, InputError, text};
 use super::json;
 use super::log::{Decided, StepLog};
 use super::selector::Selector;
+use super::signal::{TOOL_DONE, TOOL_FAILED};
 
-const TOOL_DONE: &str = "ToolDone";
-const TOOL_FAILED: &str = "ToolFailed";
 const GIT_REPO: &str = "git_repo";
 
 /// The most bytes a program is given on standard input by a tool without

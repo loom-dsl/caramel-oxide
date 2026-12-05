@@ -283,7 +283,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Declarations {
         unit: reader.required_text(fields, "unit", Statement::Tool005, "a declaration unit"),
         params: params(reader, fields),
         imports: imports(reader, fields),
-        tools: tools(reader, fields),
+        tools: reader.each_at(fields, "tools", Statement::Tool006, tool),
         types: types(reader, fields),
         expand: expansions(reader, fields),
         references,
@@ -324,46 +324,17 @@ fn import(path: &str) -> Option<Import> {
 /// declaration unit or a REST unit.
 pub(super) fn expansions(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Expansion>> {
     const STATEMENT: Statement = Statement::Model002;
-    let Some(field) = fields.get("expand") else {
-        return Vec::new();
-    };
-    let Some(items) = reader.items(field.value, &field.path, STATEMENT, "`expand`") else {
-        return Vec::new();
-    };
-    let mut expansions = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        let path = field.path.index(index);
-        let Some(entry) = reader.fields(item, &path, STATEMENT, "an expand entry") else {
-            continue;
-        };
-        let fragment = reader.required_text(&entry, "fragment", STATEMENT, "an expand entry");
-        let args = arguments(reader, &entry, "args", STATEMENT);
-        let prefix = reader.text_at(&entry, "as", STATEMENT);
-        if let Some(fragment) = fragment {
-            let expansion = Expansion {
-                fragment,
-                args,
-                prefix,
-            };
-            expansions.push(reader.located(item, &path, expansion));
-        }
-    }
-    expansions
-}
-
-fn tools(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Tool>> {
-    let Some(field) = fields.get("tools") else {
-        return Vec::new();
-    };
-    let what = "`tools`";
-    let Some(items) = reader.items(field.value, &field.path, Statement::Tool006, what) else {
-        return Vec::new();
-    };
-    let mut tools = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        tools.extend(tool(reader, item, &field.path.index(index)));
-    }
-    tools
+    let what = "an expand entry";
+    reader.entries(fields.get("expand"), STATEMENT, what, |reader, entry| {
+        let fragment = reader.required_text(entry, "fragment", STATEMENT, what);
+        let args = arguments(reader, entry, "args", STATEMENT);
+        let prefix = reader.text_at(entry, "as", STATEMENT);
+        Some(Expansion {
+            fragment: fragment?,
+            args,
+            prefix,
+        })
+    })
 }
 
 fn tool(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Tool>> {

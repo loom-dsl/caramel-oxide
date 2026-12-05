@@ -20,18 +20,23 @@ use crate::model::{
     Transition, TypeDecl,
 };
 
-use super::chat::{self, ChatConfigError, ChatTool, Choices};
-use super::child::{ChildConfigError, ChildTool};
-use super::compose::{Compose, ComposeConfigError};
+use super::chat::{self, ChatTool, Choices, Conversation};
+use super::child::ChildTool;
+use super::compose::Compose;
+use super::config::ConfigError;
 use super::duration;
-use super::exec::{ExecConfigError, ExecTool};
-use super::file::{FileConfigError, FileKind, FileTool};
+use super::effect::{Outcome, Request};
+use super::exec::ExecTool;
+use super::file::{FileKind, FileTool};
 use super::finished::Status;
+use super::go;
 use super::json;
 use super::lines;
-use super::predicate::{Predicate, PredicateConfigError};
-use super::rest::{RestConfigError, RestTool};
+use super::log::{Decided, StepLog};
+use super::predicate::Predicate;
+use super::rest::RestTool;
 use super::selector::Selector;
+use super::signal::COMMAND_ERROR;
 
 use EngineError::{Incomplete, Unsupported};
 
@@ -44,55 +49,13 @@ const REST_CLIENT_INVOKE: &str = "rest_client_invoke";
 /// with a finding is (srd023-the-run R2.5).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum EngineError {
-    /// A tool that runs a program is declared in a way no host can run.
+    /// A tool is declared in a way that its kind cannot run.
     #[error("tool {tool}: {error}")]
-    Exec {
+    Config {
         /// The tool.
         tool: String,
-        /// What is wrong with its declaration.
-        error: ExecConfigError,
-    },
-    /// A `value_predicate` has a `config` that decides nothing.
-    #[error("tool {tool}: {error}")]
-    Predicate {
-        /// The tool.
-        tool: String,
-        /// What is wrong with its `config`.
-        error: PredicateConfigError,
-    },
-    /// A `compose` has a `config` that gives no text.
-    #[error("tool {tool}: {error}")]
-    Compose {
-        /// The tool.
-        tool: String,
-        /// What is wrong with its `config`.
-        error: ComposeConfigError,
-    },
-    /// A `self_invoke` has a `config` that starts no child.
-    #[error("tool {tool}: {error}")]
-    Child {
-        /// The tool.
-        tool: String,
-        /// What is wrong with its `config`.
-        error: ChildConfigError,
-    },
-    /// A `rest_client_invoke` names an operation that cannot be sent as it is
-    /// declared.
-    #[error("tool {tool}: {error}")]
-    Rest {
-        /// The tool.
-        tool: String,
-        /// What is wrong with its `config` or with the operation.
-        error: RestConfigError,
-    },
-    /// A tool of a conversation with a model has a `config` or a model dialect
-    /// that it cannot be run with.
-    #[error("tool {tool}: {error}")]
-    Chat {
-        /// The tool.
-        tool: String,
-        /// What is wrong with its `config` or with the dialect.
-        error: ChatConfigError,
+        /// What is wrong with its declaration, in its kind's words.
+        error: ConfigError,
     },
     /// A model could choose the tool in no state (R-TOOL-010).
     #[error("a model can choose tool {0} in no state that a $tool transition leads to")]
@@ -124,14 +87,6 @@ pub enum EngineError {
     /// The `output_cap` of a tool is no number, or one above 64 bits.
     #[error("tool {0} has an output_cap that is no number of 64 bits")]
     OutputCap(String),
-    /// A tool that works on files has an `output_cap` that bounds nothing.
-    #[error("tool {tool}: {error}")]
-    File {
-        /// The tool.
-        tool: String,
-        /// What is wrong with its declaration.
-        error: FileConfigError,
-    },
     /// A tool that a transition runs has a limit of its own that does not end it
     /// before the machine's does (srd024-the-tool-kinds R4.6, R5.11).
     #[error("tool {tool} may take {own}, and the command_timeout of {limit} has to be longer")]
@@ -173,7 +128,9 @@ pub enum EngineError {
     Incomplete(&'static str),
 }
 
-/// What a tool does when its step runs.
+/// What a tool does when its step runs: the runner's table of kinds, with an
+/// entry for each kind of tool. An entry builds the kind's effect and decides
+/// its step, so a new kind is an entry here and no branch of the loop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Runner {
     /// A host runs its program.
@@ -193,6 +150,69 @@ pub(super) enum Runner {
 }
 
 impl Runner {
+    /// Builds the runner of a tool from its declaration: an exec tool, or the
+    /// builtin its `init` names.
+    fn new(tool: &Tool, agent: &Agent, choices: &Choices) -> Result<Self, EngineError> {
+        let name = &tool.name.value;
+        let refused = |error| EngineError::Config {
+            tool: name.clone(),
+            error,
+        };
+        let builtin = match &tool.kind {
+            Some(ToolKind::Exec(exec)) => {
+                let built = ExecTool::new(tool, exec, &agent.types).map(Self::Exec);
+                return built.map_err(|error| refused(error.into()));
+            }
+            Some(ToolKind::Builtin(builtin)) => builtin.as_ref(),
+            None => return Err(Incomplete("kind for one of its tools")),
+        };
+        let init = text(builtin.init.as_ref()).unwrap_or_default();
+        match Self::builtin(&init, tool, builtin, agent, choices) {
+            Ok(Some(runner)) => Ok(runner),
+            Ok(None) => Err(EngineError::Builtin {
+                tool: name.clone(),
+                init,
+            }),
+            Err(error) => Err(refused(error)),
+        }
+    }
+
+    /// Builds the runner of the builtin `init`, or returns `None` for one that
+    /// the engine does not have.
+    fn builtin(
+        init: &str,
+        tool: &Tool,
+        builtin: &Builtin,
+        agent: &Agent,
+        choices: &Choices,
+    ) -> Result<Option<Self>, ConfigError> {
+        let name = &tool.name.value;
+        let config = builtin.config.as_ref();
+        let config = config.map_or(json::Value::Null, |config| json::declared(&config.value));
+        Ok(Some(match init {
+            VALUE_PREDICATE => Self::Predicate(Predicate::new(name, &config)?),
+            COMPOSE => Self::Compose(Compose::new(&config)?),
+            SELF_INVOKE => Self::Child(ChildTool::new(name, &config, agent.children.get(name))?),
+            REST_CLIENT_INVOKE => Self::Rest(Box::new(RestTool::new(name, &config, &agent.rest)?)),
+            init => {
+                if let Some(kind) = FileKind::of(init) {
+                    return Ok(Some(Self::File(FileTool::new(
+                        kind,
+                        builtin.output_cap.as_ref(),
+                    )?)));
+                }
+                let budget = agent.machine.budget.as_ref();
+                let limit = budget.and_then(|at| at.value.max_consecutive_parse_errors.as_ref());
+                let limit = limit.map_or(0, |most| most.value);
+                let dialect = agent.dialects.get(name);
+                match ChatTool::new(init, tool, &config, dialect, choices, limit) {
+                    Some(chat) => Self::Chat(chat?),
+                    None => return Ok(None),
+                }
+            }
+        }))
+    }
+
     /// Returns how long the tool may take by itself, when it has such a limit
     /// beside the machine's.
     fn limit(&self) -> Option<Duration> {
@@ -202,6 +222,68 @@ impl Runner {
             Self::Chat(chat) => chat.limit(),
             Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) | Self::File(_) => None,
         }
+    }
+
+    /// Begins a step of the tool `name` over the steps of `log`. Returns the
+    /// request of the effect that a host performs, or how the step ended when
+    /// the core decides it, or when no request can be built. A model is told
+    /// at most `cap` lines of the output of the step before.
+    pub(super) fn begin(
+        &self,
+        name: &str,
+        log: &StepLog,
+        conversation: &mut Conversation,
+        cap: Option<usize>,
+    ) -> Result<Request, Decided> {
+        match self {
+            Self::Predicate(predicate) => Err(predicate.decide(log)),
+            Self::Compose(compose) => Err(compose.decide(log)),
+            Self::Exec(exec) => exec.request(log).map(Request::Exec),
+            Self::Child(child) => child.request(log).map(Request::Child),
+            Self::Rest(rest) => rest.request(log).map(Request::Rest),
+            Self::Chat(chat) => {
+                let request = chat.request(name, conversation, log.last(), cap);
+                request.map(Request::Chat)
+            }
+            Self::File(file) => file.request(log).map(Request::File),
+        }
+    }
+
+    /// Decides a step from what became of its effect, which took `limit` at the
+    /// most. `log` is the one its request was built from. Returns `None` for an
+    /// outcome of another kind than the request.
+    pub(super) fn end(
+        &self,
+        outcome: Outcome,
+        log: &StepLog,
+        conversation: &mut Conversation,
+        limit: Duration,
+    ) -> Option<Decided> {
+        Some(match (outcome, self) {
+            (Outcome::Exec(end), Self::Exec(exec)) => exec.decide(end, limit),
+            (Outcome::Child(end), Self::Child(child)) => child.decide(end),
+            (Outcome::Rest(end), Self::Rest(rest)) => rest.decide(log, end),
+            (Outcome::Chat(end), Self::Chat(chat)) => chat.decide(conversation, end),
+            (Outcome::File(end), Self::File(file)) => return file.decide(log, end, limit),
+            (
+                Outcome::Exec(_)
+                | Outcome::Child(_)
+                | Outcome::Rest(_)
+                | Outcome::Chat(_)
+                | Outcome::File(_),
+                _,
+            ) => return None,
+            (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {
+                let error = json::text(&output).into_owned();
+                Decided::broken(output, error)
+            }
+            (Outcome::Raised { signal, output }, runner) => {
+                if let Self::Chat(chat) = runner {
+                    chat.raised(conversation, &signal, &output);
+                }
+                Decided::raised(&signal, output)
+            }
+        })
     }
 }
 
@@ -311,7 +393,7 @@ impl Program {
         for (name, tool) in &agent.tools {
             named.insert(name.as_str(), ToolId(tools.len()));
             tools.push(Runnable {
-                runner: runner(&tool.value, &agent, &choices)?,
+                runner: Runner::new(&tool.value, &agent, &choices)?,
                 declared: tool.value.clone(),
                 cap: cap(&tool.value)?,
             });
@@ -409,7 +491,7 @@ impl Program {
         name: &str,
     ) -> Result<ToolId, String> {
         tools.get(name).copied().ok_or_else(|| {
-            let quoted = chat::quoted(name);
+            let quoted = go::quoted(name);
             if self.named(name).is_some() {
                 format!("tool {quoted} is not available for dynamic dispatch")
             } else {
@@ -464,82 +546,6 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
     match parts.into_iter().find(|(used, _)| *used) {
         Some((_, part)) => Err(Unsupported(part)),
         None => Ok(()),
-    }
-}
-
-fn runner(tool: &Tool, agent: &Agent, choices: &Choices) -> Result<Runner, EngineError> {
-    let name = || tool.name.value.clone();
-    let Builtin {
-        init,
-        config,
-        output_cap,
-    } = match &tool.kind {
-        Some(ToolKind::Exec(exec)) => {
-            let built = ExecTool::new(tool, exec, &agent.types);
-            let refused = |error| EngineError::Exec {
-                tool: name(),
-                error,
-            };
-            return built.map(Runner::Exec).map_err(refused);
-        }
-        Some(ToolKind::Builtin(builtin)) => builtin.as_ref(),
-        None => return Err(Incomplete("kind for one of its tools")),
-    };
-    let config = || {
-        let config = config.as_ref().map(|config| &config.value);
-        config.map_or(json::Value::Null, json::declared)
-    };
-    match text(init.as_ref()).unwrap_or_default().as_str() {
-        VALUE_PREDICATE => Predicate::new(&tool.name.value, &config())
-            .map(Runner::Predicate)
-            .map_err(|error| EngineError::Predicate {
-                tool: name(),
-                error,
-            }),
-        COMPOSE => Compose::new(&config())
-            .map(Runner::Compose)
-            .map_err(|error| EngineError::Compose {
-                tool: name(),
-                error,
-            }),
-        SELF_INVOKE => {
-            let name = &tool.name.value;
-            ChildTool::new(name, &config(), agent.children.get(name))
-                .map(Runner::Child)
-                .map_err(|error| EngineError::Child {
-                    tool: name.clone(),
-                    error,
-                })
-        }
-        REST_CLIENT_INVOKE => RestTool::new(&tool.name.value, &config(), &agent.rest)
-            .map(|rest| Runner::Rest(Box::new(rest)))
-            .map_err(|error| EngineError::Rest {
-                tool: name(),
-                error,
-            }),
-        init => {
-            if let Some(kind) = FileKind::of(init) {
-                let built = FileTool::new(kind, output_cap.as_ref()).map(Runner::File);
-                return built.map_err(|error| EngineError::File {
-                    tool: name(),
-                    error,
-                });
-            }
-            let budget = agent.machine.budget.as_ref();
-            let limit = budget.and_then(|at| at.value.max_consecutive_parse_errors.as_ref());
-            let limit = limit.map_or(0, |most| most.value);
-            let dialect = agent.dialects.get(&tool.name.value);
-            match ChatTool::new(init, tool, &config(), dialect, choices, limit) {
-                Some(chat) => chat.map(Runner::Chat).map_err(|error| EngineError::Chat {
-                    tool: name(),
-                    error,
-                }),
-                None => Err(EngineError::Builtin {
-                    tool: name(),
-                    init: init.to_owned(),
-                }),
-            }
-        }
     }
 }
 

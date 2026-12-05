@@ -26,6 +26,7 @@ use crate::model::{
     Application, Body, Channel, Document, DocumentSet, Kind, Located, Pattern, Service, Target,
 };
 
+use super::graph;
 use super::index::Index;
 
 /// The patterns whose listener keeps state one process holds (R-APP-017).
@@ -278,45 +279,11 @@ fn cycles<'s>(
         })
         .collect();
     let mut found = Vec::new();
-    let mut done = vec![false; services.len()];
-    for start in 0..services.len() {
-        walk(
-            start,
-            &edges,
-            &mut Vec::new(),
-            &mut done,
-            &mut |cycle: &[usize]| {
-                found.push(cycle.iter().map(|&index| services[index]).collect());
-            },
-        );
-    }
+    let leaving = |from: usize| edges[from].iter().map(|&to| ((), to));
+    graph::cycles(0..services.len(), leaving, |cycle: &[usize], ()| {
+        found.push(cycle.iter().map(|&index| services[index]).collect());
+    });
     found
-}
-
-/// Walks the edges from `node` depth first, calling `close` with each cycle
-/// an edge back onto the path closes.
-fn walk(
-    node: usize,
-    edges: &[Vec<usize>],
-    path: &mut Vec<usize>,
-    done: &mut [bool],
-    close: &mut impl FnMut(&[usize]),
-) {
-    if done[node] {
-        return;
-    }
-    path.push(node);
-    for &next in &edges[node] {
-        if let Some(start) = path.iter().position(|&on_path| on_path == next) {
-            let mut cycle = path[start..].to_vec();
-            cycle.push(next);
-            close(&cycle);
-        } else {
-            walk(next, edges, path, done, close);
-        }
-    }
-    path.pop();
-    done[node] = true;
 }
 
 /// R-APP-008: a service whose `instances.max` exceeds one consumes no

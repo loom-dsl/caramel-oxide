@@ -401,18 +401,9 @@ pub(super) fn failures(
     fields: &Fields<'_>,
     statement: Statement,
 ) -> Vec<Located<Answer>> {
-    let Some(field) = fields.get("failures") else {
-        return Vec::new();
-    };
-    let what = "`failures`";
-    let Some(items) = reader.items(field.value, &field.path, statement, what) else {
-        return Vec::new();
-    };
-    let mut failures = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        failures.extend(answer(reader, item, &field.path.index(index), statement));
-    }
-    failures
+    reader.each_at(fields, "failures", statement, |reader, item, path| {
+        answer(reader, item, path, statement)
+    })
 }
 
 /// Reads an answer: the statuses, or the stage, that map to a signal.

@@ -51,6 +51,7 @@ mod transport;
 mod tests_support;
 
 pub use application::{Application, Channel, Instances, Pattern, Reliability, Service};
+pub(crate) use bind::Values;
 pub(crate) use compose::MAX_DEPTH;
 pub use contract::{Classification, DefaultOutcome, Outcome, Outcomes, Parse, SideEffect, Undo};
 pub use dialect::{Dialect, NativeTools, Reply};

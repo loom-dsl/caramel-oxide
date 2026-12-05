@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use crate::finding::{Finding, Statement};
-use crate::model::{Body, Compose, Document, DocumentSet, Located, MAX_DEPTH, Machine};
+use crate::model::{Body, Compose, Document, DocumentSet, Located, MAX_DEPTH, Machine, Values};
 
 use super::index::Index;
 
@@ -50,43 +50,29 @@ fn template<'s>(set: &'s DocumentSet, entry: &Located<Compose>) -> Option<&'s Do
 }
 
 /// Refuses each argument naming no parameter of the template, and each
-/// parameter of the template the entry leaves unbound.
+/// parameter of the template the entry leaves unbound, as the model binds
+/// them.
 fn entry_binding(entry: &Located<Compose>, template: &Document) -> Vec<Finding> {
     let Body::Machine(included) = &template.body else {
         return Vec::new();
     };
-    let mut findings = Vec::new();
-    for argument in &entry.value.args {
-        let name = &argument.name;
-        if !included
-            .params
-            .iter()
-            .any(|param| param.value.name.value == name.value)
-        {
-            let message = format!(
-                "`{}` names no parameter of the template {}",
-                name.value, template.file
-            );
-            findings.push(name.finding(Statement::Model005, message));
-        }
-    }
-    for param in &included.params {
-        let name = &param.value.name.value;
-        let bound = entry
-            .value
-            .args
-            .iter()
-            .any(|argument| argument.name.value == *name);
-        if !bound && param.value.default.is_none() {
-            let message = format!(
-                "the template {} leaves its parameter `{name}` open: this entry binds it under no \
-                 `args`, it has no default, and a value bound higher up never reaches it by name",
-                template.file
-            );
-            findings.push(entry.finding(Statement::Model005, message));
-        }
-    }
-    findings
+    let values = Values::new(&included.params, &entry.value.args);
+    let unknown = values.unknown.iter().map(|name| {
+        let message = format!(
+            "`{}` names no parameter of the template {}",
+            name.value, template.file
+        );
+        name.finding(Statement::Model005, message)
+    });
+    let unbound = values.unbound.iter().map(|name| {
+        let message = format!(
+            "the template {} leaves its parameter `{}` open: this entry binds it under no \
+             `args`, it has no default, and a value bound higher up never reaches it by name",
+            template.file, name.value
+        );
+        entry.finding(Statement::Model005, message)
+    });
+    unknown.chain(unbound).collect()
 }
 
 /// Returns how many inclusion levels lie below `document`, or `None` when

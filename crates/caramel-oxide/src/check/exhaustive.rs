@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::finding::{Finding, Statement};
 use crate::model::Transition;
 
-use super::closure::{Closure, closures, emits};
+use super::closure::{Closure, emits};
 use super::facts::{AWAIT_APPROVAL, Facts, LOOP_SIGNALS, SEED};
 use super::index::Index;
 
@@ -41,16 +41,15 @@ struct Arrivals<'s> {
 /// Checks each profile's machine against its closure's tools.
 pub(super) fn exhaustiveness(index: &Index<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach015;
-    let set = index.set();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((document, _)) = closure.machine else {
             continue;
         };
         let Some(facts) = index.facts(document).filter(|facts| !facts.partial) else {
             continue;
         };
-        let arrivals = arrivals(&closure, facts);
+        let arrivals = arrivals(closure, facts);
         for transition in &facts.machine.transitions {
             let step = &transition.value;
             if !arrives(facts, &arrivals, &step.state.value, &step.signal.value) {
@@ -60,7 +59,7 @@ pub(super) fn exhaustiveness(index: &Index<'_>) -> Vec<Finding> {
                 );
                 findings.push(step.signal.finding(STATEMENT, message));
             }
-            findings.extend(unrouted(&closure, facts, step));
+            findings.extend(unrouted(closure, facts, step));
         }
     }
     findings
@@ -97,27 +96,13 @@ fn arrivals<'s>(closure: &Closure<'s>, facts: &Facts<'s>) -> BTreeMap<&'s str, A
         let step = &transition.value;
         if let Some(each) = &step.for_each {
             let each = &each.value;
-            let join = each.join.as_ref().map(|join| &join.value);
-            let next = join
-                .and_then(|join| join.next.as_ref())
-                .unwrap_or(&step.next);
+            let next = each.joins_in().unwrap_or(&step.next);
             let entry = arrivals.entry(next.value.as_str()).or_default();
-            if let Some(join) = join {
-                let signals = [&join.all_success, &join.failed, &join.empty, &join.partial];
-                entry.signals.extend(
-                    signals
-                        .into_iter()
-                        .flatten()
-                        .map(|signal| signal.value.as_str()),
-                );
-            }
-            let refused = each
-                .order
-                .as_ref()
-                .and_then(|order| order.value.refused.as_ref());
+            let joined = each.join.iter().flat_map(|join| join.value.signals());
+            let raised = joined.chain(each.refused());
             entry
                 .signals
-                .extend(refused.map(|signal| signal.value.as_str()));
+                .extend(raised.map(|signal| signal.value.as_str()));
             continue;
         }
         let entry = arrivals.entry(step.next.value.as_str()).or_default();
@@ -127,11 +112,7 @@ fn arrivals<'s>(closure: &Closure<'s>, facts: &Facts<'s>) -> BTreeMap<&'s str, A
                 None => entry.open = true,
             }
         }
-        let otherwise = step
-            .expect
-            .as_ref()
-            .and_then(|expect| expect.value.otherwise.as_ref());
-        if let Some(signal) = otherwise.and_then(|otherwise| otherwise.value.signal.as_ref()) {
+        if let Some(signal) = step.otherwise() {
             entry.signals.insert(&signal.value);
         }
     }

@@ -13,12 +13,10 @@ use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
 use crate::model::{
-    Action, Builtin, Dispatch, ForEach, Located, Machine, Selector, ToolKind, Transition, is_open,
+    Builtin, Dispatch, ForEach, Located, Machine, Selector, ToolKind, Transition, is_open,
 };
 
-use super::closure::{
-    Closure, Lookup, Types, closures, emits, read_message, scalars, through_message,
-};
+use super::closure::{Closure, Lookup, Types, emits, read_message, scalars, through_message};
 use super::facts::{Facts, judge};
 use super::index::Index;
 use super::names::undeclared;
@@ -51,8 +49,7 @@ fn join_rules(facts: &Facts<'_>) -> Vec<Finding> {
         let join = &join.value;
         let Some(next) = &join.next else { continue };
         findings.extend(undeclared(facts, next, "state", STATEMENT));
-        let signals = [&join.all_success, &join.failed, &join.empty, &join.partial];
-        for signal in signals.into_iter().flatten() {
+        for signal in join.signals() {
             findings.extend(undeclared(facts, signal, "signal", STATEMENT));
             findings.extend(unrouted(facts, &next.value, signal, STATEMENT));
         }
@@ -105,8 +102,7 @@ fn order_rules(facts: &Facts<'_>) -> Vec<Finding> {
             continue;
         };
         findings.extend(undeclared(facts, refused, "signal", STATEMENT));
-        let next = each.join.as_ref().and_then(|join| join.value.next.as_ref());
-        if let Some(next) = next {
+        if let Some(next) = each.joins_in() {
             findings.extend(unrouted(facts, &next.value, refused, STATEMENT));
         }
     }
@@ -118,10 +114,9 @@ fn order_rules(facts: &Facts<'_>) -> Vec<Finding> {
 /// profile selects, and each dispatched tool's every signal in the fan-out's
 /// failure policy.
 pub(super) fn dispatches(index: &Index<'_>) -> Vec<Finding> {
-    let set = index.set();
-    let types = Types::new(set);
+    let types = index.types();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((_, machine)) = closure.machine else {
             continue;
         };
@@ -129,11 +124,11 @@ pub(super) fn dispatches(index: &Index<'_>) -> Vec<Finding> {
             let Some(table) = &each.value.dispatch else {
                 continue;
             };
-            findings.extend(selected_rows(&closure, table));
-            findings.extend(policy_covers(&closure, &each.value, table));
-            let element = element(&closure, &types, machine, transition, &each.value);
+            findings.extend(selected_rows(closure, table));
+            findings.extend(policy_covers(closure, &each.value, table));
+            let element = element(closure, types, machine, transition, &each.value);
             if let Some(field) = &table.value.field {
-                findings.extend(enum_matches_keys(&types, element, field, table));
+                findings.extend(enum_matches_keys(types, element, field, table));
             }
         }
     }
@@ -145,16 +140,15 @@ pub(super) fn dispatches(index: &Index<'_>) -> Vec<Finding> {
 /// each row runs the tool its key names.
 pub(super) fn call_dispatches(index: &Index<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach019;
-    let set = index.set();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((_, machine)) = closure.machine else {
             continue;
         };
         for (_, each) in fan_outs(machine) {
             let each = &each.value;
             let Some(items) = &each.items else { continue };
-            let Some(word) = parse_calls_tools(&closure, machine, &items.value) else {
+            let Some(word) = parse_calls_tools(closure, machine, &items.value) else {
                 continue;
             };
             let Some(table) = &each.dispatch else {
@@ -255,13 +249,7 @@ fn selected_rows(closure: &Closure<'_>, table: &Located<Dispatch>) -> Vec<Findin
 /// Refuses each signal a dispatched tool emits that the failure policy does
 /// not name, checked per tool.
 fn policy_covers(closure: &Closure<'_>, each: &ForEach, table: &Located<Dispatch>) -> Vec<Finding> {
-    let policy: BTreeSet<&str> = each
-        .continue_on
-        .iter()
-        .chain(&each.abort_on)
-        .chain(&each.fail_on)
-        .map(|signal| signal.value.as_str())
-        .collect();
+    let policy: BTreeSet<&str> = each.policy().map(|signal| signal.value.as_str()).collect();
     let mut findings = Vec::new();
     for row in &table.value.actions {
         let Some(tool) = closure.tools.get(row.tool.value.as_str()) else {
@@ -377,15 +365,8 @@ fn parse_calls_tools<'s>(
     machine: &'s Machine,
     selector: &Selector,
 ) -> Option<Vec<&'s str>> {
-    let step = machine.transitions.iter().find(|transition| {
-        match (&transition.value.label, &transition.value.action) {
-            (Some(label), _) => label.value == selector.label,
-            (None, Some(action)) => {
-                matches!(&action.value, Action::Tool(name) if *name == selector.label)
-            }
-            (None, None) => false,
-        }
-    })?;
+    let mut steps = machine.transitions.iter();
+    let step = steps.find(|transition| transition.value.is_addressed_by(&selector.label))?;
     let tool = closure.tool(step.value.action.as_ref())?;
     let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
         return None;

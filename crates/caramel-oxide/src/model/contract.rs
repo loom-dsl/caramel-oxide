@@ -167,28 +167,15 @@ pub(super) fn side_effects(
     tool: &Fields<'_>,
     statement: Statement,
 ) -> Vec<Located<SideEffect>> {
-    let Some(field) = tool.get("side_effects") else {
-        return Vec::new();
-    };
-    let what = "`side_effects`";
-    let Some(items) = reader.items(field.value, &field.path, statement, what) else {
-        return Vec::new();
-    };
-    let mut effects = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        let path = field.path.index(index);
-        let Some(entry) = reader.fields(item, &path, statement, "a side effect") else {
-            continue;
-        };
-        let effect = SideEffect {
-            kind: reader.text_at(&entry, "kind", statement),
-            target: reader.text_at(&entry, "target", statement),
-            state: reader.text_at(&entry, "state", statement),
-            description: prose_at(&entry, "description"),
-        };
-        effects.push(reader.located(item, &path, effect));
-    }
-    effects
+    let field = tool.get("side_effects");
+    reader.entries(field, statement, "a side effect", |reader, entry| {
+        Some(SideEffect {
+            kind: reader.text_at(entry, "kind", statement),
+            target: reader.text_at(entry, "target", statement),
+            state: reader.text_at(entry, "state", statement),
+            description: prose_at(entry, "description"),
+        })
+    })
 }
 
 /// Reads a tool's `reversibility`, by its classification.

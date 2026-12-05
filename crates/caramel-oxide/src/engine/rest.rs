@@ -19,17 +19,17 @@ use std::time::Duration;
 
 use crate::model::RestDefinition;
 
+use super::go;
 use super::json::{self, Value};
 use super::log::{Decided, StepLog};
 use super::selector::at;
+use super::signal::COMMAND_ERROR;
 
 pub use config::RestConfigError;
 pub use limits::{Denied, Network, Redirects};
 
 use config::{Given, Operation};
-use template::shown;
 
-const COMMAND_ERROR: &str = "CommandError";
 const CONTENT_TYPE: (&str, &str) = ("Content-Type", "application/json");
 /// The path that names a whole answer.
 const WHOLE: &str = "$";
@@ -239,7 +239,7 @@ impl RestTool {
         let mut path = self.operation.path.clone();
         for name in &self.operation.params.path {
             let value = values.get(name.as_str()).filter(|value| !value.is_null());
-            let value = value.map(shown).unwrap_or_default();
+            let value = value.map(go::bare).unwrap_or_default();
             if value.trim().is_empty() {
                 return Err(format!("path param {name:?} is required"));
             }
@@ -257,7 +257,7 @@ impl RestTool {
         }
         for (name, held) in &params.types {
             if let (Some(held), Some(value)) = (held, values.get(name.as_str()))
-                && !is_type(value, held)
+                && !json::is_schema_type(value, held)
             {
                 return Err(format!("body field {name:?} must be {held}"));
             }
@@ -273,7 +273,7 @@ impl RestTool {
         let mut names: Vec<&String> = self.operation.params.path.iter().collect();
         names.sort_by_key(|name| self.operation.path.find(&format!("{{{name}}}")));
         for name in names {
-            let value = values.get(name.as_str()).map(shown).unwrap_or_default();
+            let value = values.get(name.as_str()).map(go::bare).unwrap_or_default();
             if url::is_dots(&value) {
                 return Err(format!(
                     "path param {name:?} must not hold the path segment {value:?}"
@@ -288,7 +288,7 @@ impl RestTool {
         let mut query = String::new();
         for (name, literal) in &self.operation.params.query {
             query.push(if query.is_empty() { '?' } else { '&' });
-            let read = || shown(values.get(name.as_str()).unwrap_or(&Value::Null));
+            let read = || go::bare(values.get(name.as_str()).unwrap_or(&Value::Null));
             let value = literal.clone().unwrap_or_else(read);
             query.push_str(&url::query(name));
             query.push('=');
@@ -388,19 +388,6 @@ fn headers(headers: Vec<(String, Vec<u8>)>) -> Value {
             _ => (name, values.into()),
         });
     named.collect()
-}
-
-fn is_type(value: &Value, held: &str) -> bool {
-    match value {
-        Value::Null => held == "null",
-        Value::Bool(_) => held == "boolean",
-        Value::Number(number) => {
-            held == "number" || (held == "integer" && json::float(number).fract() == 0.0)
-        }
-        Value::String(_) => held == "string",
-        Value::Array(_) => held == "array",
-        Value::Object(_) => held == "object",
-    }
 }
 
 /// Returns a method as a word, as `PATCH` is `Patch`.

@@ -1,20 +1,19 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! A finding written for a reader, through miette, or for a program, as one
-//! JSON object (srd018-the-verdict R3.1, R3.2). Neither form adds anything
-//! the finding does not carry.
+//! A finding written for a reader, through miette (srd018-the-verdict
+//! R3.1). The JSON object a program reads (R3.2) is the core's
+//! [`caramel_oxide::check::json_line`]. Neither form adds anything the
+//! finding does not carry.
 
 use std::error::Error;
 use std::fmt;
 
-use caramel_oxide::syntax::Position;
-use caramel_oxide::{Finding, Step};
+use caramel_oxide::Finding;
 use miette::{
     Diagnostic, GraphicalReportHandler, GraphicalTheme, LabeledSpan, MietteError,
     MietteSpanContents, SourceCode, SourceSpan, SpanContents,
 };
-use serde::Serialize;
 
 /// How a finding's text is themed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,67 +22,6 @@ pub(crate) enum Theme {
     Colour,
     /// Plain, for a file or a pipe.
     Plain,
-}
-
-/// A finding as R3.2's JSON object, its fields in R3.2's order.
-#[derive(Serialize)]
-struct Record<'f> {
-    statement: &'static str,
-    file: &'f str,
-    start: At,
-    end: At,
-    node: Vec<NodeStep<'f>>,
-    message: &'f str,
-}
-
-/// A position as R3.2 writes it.
-#[derive(Serialize)]
-struct At {
-    line: usize,
-    column: usize,
-}
-
-/// A node path step: a keyname as a string, an index as an integer.
-#[derive(Serialize)]
-#[serde(untagged)]
-enum NodeStep<'f> {
-    Key(&'f str),
-    Index(usize),
-}
-
-impl From<Position> for At {
-    fn from(position: Position) -> Self {
-        Self {
-            line: position.line(),
-            column: position.column(),
-        }
-    }
-}
-
-/// Returns the finding as one line of JSON, with no line feed.
-///
-/// # Errors
-///
-/// Returns `serde_json`'s error, which a record of strings and integers does
-/// not meet.
-pub(crate) fn json(finding: &Finding) -> serde_json::Result<String> {
-    let node = finding
-        .node()
-        .steps()
-        .iter()
-        .map(|step| match step {
-            Step::Key(key) => NodeStep::Key(key),
-            Step::Index(index) => NodeStep::Index(*index),
-        })
-        .collect();
-    serde_json::to_string(&Record {
-        statement: finding.statement().id(),
-        file: finding.file(),
-        start: finding.span().start().into(),
-        end: finding.span().end().into(),
-        node,
-        message: finding.message(),
-    })
 }
 
 /// Returns the finding rendered through miette: its statement id, its file,
@@ -202,8 +140,6 @@ impl SourceCode for Source<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Write;
-
     use caramel_oxide::check;
     use caramel_oxide::model::{Loading, Need};
 
@@ -228,41 +164,6 @@ mod tests {
             .into_iter()
             .find(|finding| finding.statement().id() == "R-MACH-011")
             .expect("the transition's next is found")
-    }
-
-    #[test]
-    fn the_json_record_holds_the_fields_in_order() {
-        let line = json(&finding()).expect("a record serializes");
-        assert!(
-            line.starts_with(r#"{"statement":"R-MACH-011","file":"m.yaml","start":{"line":9,"#),
-            "{line}"
-        );
-        assert!(
-            line.contains(r#""node":["transitions",0,"next"],"message":"#),
-            "{line}"
-        );
-        assert!(!line.contains('\n'));
-    }
-
-    #[test]
-    fn the_json_record_is_the_core_s_record_byte_for_byte() {
-        // A state named with every control character, a quotation mark, a
-        // reverse solidus, a solidus, DEL, and a letter beyond ASCII.
-        let controls = (0..0x20_u8).fold(String::new(), |mut controls, byte| {
-            // Writing to a String cannot fail.
-            let _ = write!(controls, "\\x{byte:02x}");
-            controls
-        });
-        let name = format!("{controls}\\\"\\\\/\\x7fé");
-        let text = MACHINE.replace("next: Gone", &format!("next: \"{name}\""));
-        let refusal = check::check_texts(&[("m.yaml", &text)]).expect_err("refused");
-        let escaped = |finding: &Finding| finding.message().contains("\u{1f}\"\\/\u{7f}é");
-        let reached = refusal.findings().iter().any(escaped);
-        assert!(reached, "the name reaches a message");
-        for finding in refusal.findings() {
-            let line = json(finding).expect("a record serializes");
-            assert_eq!(line, check::json_line(finding));
-        }
     }
 
     #[test]

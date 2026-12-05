@@ -42,7 +42,6 @@ compose:
 - template: ../../units/plan-candidates-machine.yaml
   as: Candidates
   args: {next_action: plan_report, next_label: report}
-  enter: {from: Idle, on: Seed, action: plan_request, label: request}
   exit: {Ranked: Report, Refused: Refused, Failed: Failed}
 states:
 - name: Idle
@@ -76,5 +75,7 @@ signals:
 - name: CommandError
   trigger: Infrastructure-level error.
 transitions:
+# enter takes no summary, so the step into the template is written out.
+- {state: Idle, signal: Seed, next: CandidatesRequest, action: plan_request, label: request, summary: true}
 - {state: Report, signal: Reported, next: Done}
 - {state: Report, signal: CommandError, next: Failed}

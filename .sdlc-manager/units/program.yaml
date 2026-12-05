@@ -188,10 +188,11 @@ tools:
              known: ([$system] + [$members[].project] + [$system_srds[].components[].repository | project_path] | map(select(. != "")) | unique),
              declared: [(($program[0].non_program_repositories // [])[], ($program[0].checkout_repositories // [])[]) | tostring | project_path | select(. != "")],
              held: [($program[0].held_repositories // [])[] | {project: (.repository // "" | tostring | project_path), release: (.release // "" | tostring), reason: (.reason // "" | tostring)} | select(.project != "")],
+             other_programs: ([($program[0].other_programs // [])[] | tostring | {project: project_path, dest: ($registry_root + "/" + project_path)} | select(.project != "")] | unique_by(.project)),
              sweep_declared: (($program[0] | has("non_program_repositories")) // false)}' > "$work/registry.json" || exit 1
         # Where each is checked out: the checkout at its group path, else one
         # beside the system checkout, whose origin names it.
-        jq -r '.repositories[] | [.project, .dest] | @tsv' "$work/registry.json" > "$work/repos"
+        jq -r '(.repositories + .other_programs)[] | [.project, .dest] | @tsv' "$work/registry.json" > "$work/repos"
         tab=$(printf '\t')
         : > "$work/located"
         while IFS="$tab" read -r project dest; do
@@ -205,7 +206,7 @@ tools:
           printf '%s\t%s\n' "$project" "$found" >> "$work/located"
         done < "$work/repos"
         jq -R 'split("\t") | {key: .[0], value: (.[1] // "")}' "$work/located" | jq -s 'from_entries' > "$work/located.json" || exit 1
-        jq -c --slurpfile located "$work/located.json" '.repositories |= map(. + {checkout: ($located[0][.project] // "")})' "$work/registry.json"
+        jq -c --slurpfile located "$work/located.json" '(.repositories, .other_programs) |= map(. + {checkout: ($located[0][.project] // "")})' "$work/registry.json"
       - registry_read
     visibility: internal
     category: word
@@ -319,10 +320,11 @@ tools:
              known: ([$system] + [$members[].project] + [$system_srds[].components[].repository | project_path] | map(select(. != "")) | unique),
              declared: [(($program[0].non_program_repositories // [])[], ($program[0].checkout_repositories // [])[]) | tostring | project_path | select(. != "")],
              held: [($program[0].held_repositories // [])[] | {project: (.repository // "" | tostring | project_path), release: (.release // "" | tostring), reason: (.reason // "" | tostring)} | select(.project != "")],
+             other_programs: ([($program[0].other_programs // [])[] | tostring | {project: project_path, dest: ($registry_root + "/" + project_path)} | select(.project != "")] | unique_by(.project)),
              sweep_declared: (($program[0] | has("non_program_repositories")) // false)}' > "$work/registry.json" || exit 1
         # Where each is checked out: the checkout at its group path, else one
         # beside the system checkout, whose origin names it.
-        jq -r '.repositories[] | [.project, .dest] | @tsv' "$work/registry.json" > "$work/repos"
+        jq -r '(.repositories + .other_programs)[] | [.project, .dest] | @tsv' "$work/registry.json" > "$work/repos"
         tab=$(printf '\t')
         : > "$work/located"
         while IFS="$tab" read -r project dest; do
@@ -336,7 +338,7 @@ tools:
           printf '%s\t%s\n' "$project" "$found" >> "$work/located"
         done < "$work/repos"
         jq -R 'split("\t") | {key: .[0], value: (.[1] // "")}' "$work/located" | jq -s 'from_entries' > "$work/located.json" || exit 1
-        jq -c --slurpfile located "$work/located.json" '.repositories |= map(. + {checkout: ($located[0][.project] // "")})' "$work/registry.json"
+        jq -c --slurpfile located "$work/located.json" '(.repositories, .other_programs) |= map(. + {checkout: ($located[0][.project] // "")})' "$work/registry.json"
       - registry_read_system
     argv:
       - {field: dir, positional: true, position: 1, source: $from(system).dir, optional: true, default: "-"}

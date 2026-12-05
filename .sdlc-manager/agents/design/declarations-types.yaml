@@ -11,7 +11,7 @@ types:
   - name: IssueFileInput
     schema:
       type: object
-      required: [project, title, body_file, path, kind, milestone, system, control]
+      required: [project, title, body_file, path, document, unplanned, kind, milestone, system, control]
       properties:
         project:
           description: 'The repository, owner/name.'
@@ -27,6 +27,12 @@ types:
           type: array
           items:
             type: string
+        document:
+          description: 'The story, the epic, or the initiative the design is for, as issue_documents lists it or as the request names it; empty with unplanned.'
+          type: string
+        unplanned:
+          description: 'Why the design belongs to no document; empty with document.'
+          type: string
         kind:
           description: 'The kind, on data issues, when no path decides it; empty lets the paths decide.'
           type: string
@@ -60,4 +66,18 @@ types:
       properties:
         dir:
           description: 'The repository''s checkout; empty is the run''s directory.'
+          type: string
+  - name: IssueDocumentsInput
+    schema:
+      type: object
+      required: [project, title, body_file]
+      properties:
+        project:
+          description: 'The repository, owner/name.'
+          type: string
+        title:
+          description: 'The issue''s title.'
+          type: string
+        body_file:
+          description: 'The file holding the body, such as issue.md.'
           type: string

@@ -12,22 +12,31 @@ types:
         control:
           description: The checkout of the program's system repository holding control/; empty finds it in or beside the run's checkout.
           type: string
+        document:
+          description: The story, the epic, or the initiative, by its id, its number, such as ep005, or its URL, looked for in the issue's repository, then in the system repository, then in the others; give this or one of the fields below.
+          type: string
         epic:
-          description: The epic, by same-repository id or pinned URL; give this or story.
+          description: The epic, by same-repository id or pinned URL.
           type: string
         force:
-          description: Replace the story or epic the issue already names.
+          description: Replace the document the issue already names.
           type: boolean
+        initiative:
+          description: The initiative, named and looked for as document is.
+          type: string
         issue:
           description: 'The issue: its number, or project#number.'
         project:
           description: The issue's repository, owner/name.
           type: string
         story:
-          description: The story, by same-repository id or pinned URL; give this or epic.
+          description: The story, by same-repository id or pinned URL.
           type: string
         tag:
-          description: The tag to pin a document of the team's scrum repository at, when the issue is in another repository; empty is the newest tag holding it.
+          description: The tag to pin another repository's document at; empty is the newest tag holding it.
+          type: string
+        unplanned:
+          description: Why the issue belongs to no document, in place of one.
           type: string
         parameters:
           description: The same fields, when a runner wraps them.
@@ -63,11 +72,11 @@ types:
       required: [request, resolved, issue]
       properties:
         request: {description: "The request as read_request read it.", type: string}
-        resolved: {description: "The target as link_resolve resolved it.", type: string}
+        resolved: {description: "The target as link_resolve or document_pick resolved it.", type: string}
         issue: {description: "GitHub's answer to the issue's read.", type: string}
   - name: LinkBody
     schema:
-      description: The issue's body with its one Implements line naming the target.
+      description: The issue's body with its one Implements line naming the target, or its Unplanned line.
       type: object
       required: [text, action, change_count]
       properties:
@@ -87,9 +96,10 @@ types:
     schema:
       description: What issue link reports, as the Go word's --json did.
       type: object
-      required: [ref, implements, action, lint]
+      required: [ref, action, lint]
       properties:
         ref: {type: string}
-        implements: {type: string}
+        implements: {type: string, description: The document the issue names; absent when it belongs to none.}
+        unplanned: {type: string, description: Why it belongs to none; absent when it names a document.}
         action: {type: string}
         lint: {type: object}

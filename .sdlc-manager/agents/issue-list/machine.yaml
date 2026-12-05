@@ -60,8 +60,8 @@ signals:
 - {name: ListRefused, trigger: 'No such epic, no repository, or unreadable issues.'}
 - {name: CommandError, trigger: Infrastructure-level error.}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: list_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Idle, signal: Seed, next: Request, action: list_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
 - {state: Control, signal: ControlRead, next: List, action: issue_list, label: listed, summary: true}

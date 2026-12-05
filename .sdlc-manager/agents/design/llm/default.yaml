@@ -75,6 +75,10 @@ tools:
           hierarchy document, an SRD, or code
         - In the system repository, design subsystem boundaries; in a team's
           repository, a component's shape
+        - Pass as document the story, the epic, or the initiative the design
+          is for; where the request names none, run issue_documents, which
+          lists the ones under way, best fit first, and let the person pick
+          one or say why it belongs to none, which you pass as unplanned
         - Ask the person only for a choice the request leaves open; ask nothing
           else and no confirmation
         - When admission did not admit it, fix the body from the reasons and

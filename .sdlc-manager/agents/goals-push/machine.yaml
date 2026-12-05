@@ -38,6 +38,8 @@ lifecycle: |-
   8. Events → Posted (EventsNamed): the planned events are posted
   9. Posted → Report (Applied): goals_report reports each outcome
   10. Report → Done (Reported)
+  11. Filed → FilingRefusal, or Posted → PostingRefusal (NotApplied): writes_refused says which write was refused and why
+  12. FilingRefusal → Unfiled, PostingRefusal → Unposted (Reported)
 external_labels:
 - seed
 initial_state: Idle
@@ -55,6 +57,8 @@ states:
 - {name: Events, meaning: goals_events names each planned event.}
 - {name: Posted, meaning: The planned events' writes ran in order.}
 - {name: Report, meaning: goals_report reports each outcome.}
+- {name: FilingRefusal, meaning: writes_refused says which Sprint Goal's write was refused and why.}
+- {name: PostingRefusal, meaning: writes_refused says which planned event was refused and why.}
 - name: Done
   run_status: succeeded
   meaning: |
@@ -108,17 +112,17 @@ signals:
 - {name: Reported, trigger: Each outcome is reported.}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: plan_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Idle, signal: Seed, next: Request, action: plan_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Sources, action: goals_sources, label: sources}
+- {state: Control, signal: ControlRead, next: Sources, action: goals_sources, label: sources, summary: true}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
-- {state: Sources, signal: SourcesRead, next: Forge, action: goals_forge, label: forge}
+- {state: Sources, signal: SourcesRead, next: Forge, action: goals_forge, label: forge, summary: true}
 - {state: Sources, signal: SourcesRefused, next: Refused}
 - {state: Sources, signal: CommandError, next: Failed}
-- {state: Forge, signal: ForgeRead, next: Push, action: goals_push, label: goals}
+- {state: Forge, signal: ForgeRead, next: Push, action: goals_push, label: goals, summary: true}
 - {state: Forge, signal: ForgeRefused, next: Refused}
 - {state: Forge, signal: CommandError, next: Failed}
 - state: Push
@@ -141,12 +145,14 @@ transitions:
     abort_on: [GitHubMissing, GitHubUnauthorized, GitHubForbidden, GitHubRejected, GitHubUnavailable, GitHubRefused, ToolFailed, CommandError]
     join:
       next: Filed
-      label: filed
+      label: writes
       signals: {all_success: Applied, failed: NotApplied, empty: Applied}
 - {state: Push, signal: PushRefused, next: Refused}
 - {state: Push, signal: CommandError, next: Failed}
-- {state: Filed, signal: Applied, next: Events, action: goals_events, label: events}
-- {state: Filed, signal: NotApplied, next: Unfiled}
+- {state: Filed, signal: Applied, next: Events, action: goals_events, label: events, summary: true}
+- {state: Filed, signal: NotApplied, next: FilingRefusal, action: writes_refused, summary: true}
+- {state: FilingRefusal, signal: Reported, next: Unfiled}
+- {state: FilingRefusal, signal: CommandError, next: Failed}
 - {state: Filed, signal: CommandError, next: Failed}
 - state: Events
   signal: EventsNamed
@@ -168,11 +174,13 @@ transitions:
     abort_on: [GitHubMissing, GitHubUnauthorized, GitHubForbidden, GitHubRejected, GitHubUnavailable, GitHubRefused, ToolFailed, CommandError]
     join:
       next: Posted
-      label: posted
+      label: writes
       signals: {all_success: Applied, failed: NotApplied, empty: Applied}
 - {state: Events, signal: CommandError, next: Failed}
 - {state: Posted, signal: Applied, next: Report, action: goals_report, label: report, summary: true}
-- {state: Posted, signal: NotApplied, next: Unposted}
+- {state: Posted, signal: NotApplied, next: PostingRefusal, action: writes_refused, summary: true}
+- {state: PostingRefusal, signal: Reported, next: Unposted}
+- {state: PostingRefusal, signal: CommandError, next: Failed}
 - {state: Posted, signal: CommandError, next: Failed}
 - {state: Report, signal: Reported, next: Done}
 - {state: Report, signal: CommandError, next: Failed}

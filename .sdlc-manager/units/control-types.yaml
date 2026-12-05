@@ -102,3 +102,7 @@ types:
           type: array
           description: The subsystem SRDs that declare an owner and components, each as the Subsystem type reads it.
           items: {type: object}
+        other_programs:
+          type: array
+          description: The system repositories of the other programs control/program.yaml lists, each owner/name; their issues may implement this program's documents (srd007 R6.5).
+          items: {type: string}

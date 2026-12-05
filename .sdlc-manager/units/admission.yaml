@@ -4,14 +4,14 @@
 # label schema, the admission policy, and its link lines, as the Go words'
 # program.Lint checked it, now jq over the issue and the control files
 # control.yaml's read_control reads. The named rules are the ones the policy
-# lists, all of them when it lists none; the Cites and link-line checks always
-# apply. Every reason reads as the Go word wrote it, so an issue linted by
-# either reads the same.
+# lists, and when it lists none all of them but names-document, which a program
+# turns on (st024); the Cites and link-line checks always apply. A reason reads
+# as the Go word wrote it, so an issue linted by either reads the same.
 #
 # It reads the steps a machine labels subject, the issue as admission reads it
 # ({title, text, labels, milestone, author}), and control, and no corpus
-# document: a link line names a story or an epic by its folder and prefix, in
-# Markdown or in YAML alike (st006). Its verdict is one
+# document: a link line names a story, an epic, or an initiative by its folder
+# and prefix, in Markdown or in YAML alike (st006). Its verdict is one
 # message, which value predicates branch on: admitted, the reasons, the
 # labels the issue carries after it, and the admission comment a refusal
 # leaves.
@@ -71,12 +71,13 @@ tools:
                 else {raw: $raw, project: "\($seg[0])/\($seg[1])", tag: $r.tag, path: $r.path, anchor: ($m.anchor // "")} end
               end
             end;
-        # links.CheckPinned, and CheckPinnedDocument when $document: the
-        # reason a reference is not pinned, or null.
+        # The reason a reference is not pinned, or null. An Implements line,
+        # $document, names a whole document and no version of it, so it needs
+        # no anchor, and the default branch will do, as for one named by its id.
         def check_pinned($raw; $document):
           parse_ref($raw) as $r
           | if $r.error then $r.error
-            elif (["main", "master", "develop", "HEAD", "trunk"] | holds($r.tag)) then "\($r.raw) is pinned to branch \($r.tag | quote), not a release tag"
+            elif ($document | not) and (["main", "master", "develop", "HEAD", "trunk"] | holds($r.tag)) then "\($r.raw) is pinned to branch \($r.tag | quote), not a release tag"
             elif ($r.tag | test("^[0-9a-f]{7,40}$")) then "\($r.raw) is pinned to commit \($r.tag | quote), not a release tag"
             elif $r.anchor == "" and ($document | not) then "\($r.raw) has no requirement or interface anchor"
             else null end;
@@ -88,6 +89,8 @@ tools:
           | if $x == null then ""
             elif ($x.id | startswith("st")) and ($x.dir == "" or $x.dir == "docs/specs/stories") then "story"
             elif ($x.id | startswith("ep")) and ($x.dir == "" or $x.dir == "docs/specs/epics") then "epic"
+            elif ($x.id | test("^in[0-9]")) and ($x.dir == "" or $x.dir == "docs/specs/initiatives") then "initiative"
+            elif ($x.id | test("^obj[0-9]")) and ($x.dir == "" or $x.dir == "docs/specs/objectives") then "initiative"
             else "" end;
         # links.CheckTarget: why a link line's target is malformed, or null.
         def check_target($l):
@@ -96,12 +99,12 @@ tools:
             elif ($t | test("://")) then
               check_pinned($t; $l.kind == "Implements") as $e
               | if $e != null then $e
-                elif $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story or an epic"
+                elif $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story, an epic, or an initiative"
                 else null end
             elif ($t | doc_id) then
-              if $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story or an epic" else null end
+              if $l.kind == "Implements" and implements_kind($t) == "" then "Implements names \($t), not a story, an epic, or an initiative" else null end
             elif ($t | test("^[A-Za-z0-9._/-]+#[0-9]+$")) and $l.kind != "Implements" then null
-            elif $l.kind == "Implements" then "Implements target \($t | quote) is not a story or epic id, or a pinned URL to one"
+            elif $l.kind == "Implements" then "Implements target \($t | quote) is not the id of a story, an epic, or an initiative, or a URL to one"
             else "\($l.kind) target \($t | quote) is not PROJECT#IID, a document id, or a pinned URL" end;
         $ARGS.positional[0] as $s | $ARGS.positional[1] as $c
         | [$s.labels[]? | tostring] as $labels
@@ -119,6 +122,7 @@ tools:
         | cites($body) as $cites
         | links($body) as $links
         | (($cites | length) > 0 or any($kinds[]; . as $k | $c.require_ac | holds($k))) as $need_ac
+        | [lines($body) | select(startswith("Unplanned:")) | ltrimstr("Unplanned:") | trim | select(. != "")] as $unplanned
         | section($body; "Requirements") as $req
         | section($body; "Acceptance Criteria") as $ac
         | {
@@ -139,9 +143,15 @@ tools:
               + [$ac.entries[] | select(test("\\(test:\\s*[^;)]+;\\s*environment:\\s*[^)]+\\)") | not) | "criterion \(shorten | quote) names no (test: T; environment: E)"]),
             "management-filers": (if (($planes | holds("management")) or ($planes | holds("control")))
                 and ($c.management_filers | length) > 0 and $c.management_filers[0] != "leads" and ($c.management_filers | holds($author) | not)
-                then ["\($author) may not file a \($planes[0]) issue"] else [] end)
+                then ["\($author) may not file a \($planes[0]) issue"] else [] end),
+            # An issue of a type, a release, and one that a word files on its own,
+            # which op:: names, are the process's. op::file is a person's or a
+            # skill's, and an issue filed on GitHub itself has no op.
+            "names-document": (if ($types | length) > 0 or ($kinds | holds("release")) or any($ops[]; . != "file")
+                or any($links[]; .kind == "Implements" and .target != "") or ($unplanned | length) > 0 then []
+                else ["names no document: add a line \"Implements: \" with the story, the epic, or the initiative it belongs to, or a line \"Unplanned: \" with why it belongs to none; the issue-link profile writes either"] end)
           } as $checks
-        | ($c.rules // ($checks | keys_unsorted)) as $names
+        | ($c.rules // ($checks | keys_unsorted - ["names-document"])) as $names
         | ([$names[] | . as $n | if ($checks | has($n)) then $checks[$n][] else "admission rule \($n | quote) is not one sdlc-manager implements, so it cannot apply (config format policy)" end]
            + [$cites[] | check_pinned(.url; false) | select(. != null) | "Cites line is not pinned: " + .]
            + [$links[] | . as $l | check_target($l) | select(. != null) | $l.kind + " line: " + .]
@@ -155,6 +165,7 @@ tools:
         | {
             admitted: $admitted,
             reasons: $reasons,
+            document: (if ($names | holds("names-document")) and ($checks["names-document"] | length) > 0 then "missing" else "" end),
             notes: (if $bootstrapping then ["one-component waived: the control project's subsystem SRDs declare no component yet"]
                     elif $upgrade then ["one-component waived: an upgrade in a repository the registry gives no component"]
                     else [] end),
@@ -206,11 +217,11 @@ tools:
       - |-
         # Whether the repository an issue's Implements line points into holds
         # the document it names (srd007 R6.5, GH-278): a bare id at the issue's
-        # repository's default branch, as docs/specs/stories/ or
-        # docs/specs/epics/ ID.md or ID.yaml, and a pinned URL in its
-        # repository at its tag. It prints {"missing": reason} for one that is
-        # not there, else {"missing": ""}; a malformed line is admission_lint's
-        # to name, and an issue with no Implements line reads nothing.
+        # repository's default branch, as ID.md or ID.yaml in its kind's folder,
+        # and a URL in its repository at its tag or branch. It prints
+        # {"missing": reason} for one that is not there, else {"missing": ""}; a
+        # malformed line is admission_lint's to name, and an issue with no
+        # Implements line reads nothing.
         project=$1
         target=$(printf '%s' "$2" | jq -r '.text // "" | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("Implements:")) | ltrimstr("Implements:") | gsub("^\\s+|\\s+$"; "")' | head -1)
         say() { jq -nc --arg m "$1" '{missing: $m}'; exit 0; }
@@ -232,10 +243,10 @@ tools:
             [ -n "$repo" ] && [ -n "$tag" ] && [ -n "$path" ] || say ""
             held "$repo" "$path" "?ref=$tag" || say "$target names $path, which $repo does not hold at $tag"
             ;;
-          st[0-9][0-9][0-9]-*|ep[0-9][0-9][0-9]-*)
-            case "$target" in st*) d=docs/specs/stories ;; *) d=docs/specs/epics ;; esac
+          st[0-9][0-9][0-9]-*|ep[0-9][0-9][0-9]-*|in[0-9][0-9][0-9]-*|obj[0-9][0-9][0-9]-*)
+            case "$target" in st*) d=docs/specs/stories ;; ep*) d=docs/specs/epics ;; in*) d=docs/specs/initiatives ;; *) d=docs/specs/objectives ;; esac
             held "$project" "$d/$target.md" "" || held "$project" "$d/$target.yaml" "" \
-              || say "$target is no story or epic $project holds: neither $d/$target.md nor $d/$target.yaml is at its default branch"
+              || say "$target is no story, epic, or initiative $project holds: neither $d/$target.md nor $d/$target.yaml is at its default branch"
             ;;
         esac
         say ""
@@ -245,7 +256,7 @@ tools:
       - {field: subject, positional: true, position: 2, source: $from(subject).$}
     visibility: internal
     category: word
-    description: Whether the repository an issue's Implements line points into holds the story or epic it names, a bare id at the issue's repository's default branch and a pinned URL at its tag, so admission refuses one that is not there (srd007 R6.5, GH-278).
+    description: Whether the repository an issue's Implements line points into holds the story, the epic, or the initiative it names, a bare id at the issue's repository's default branch and a URL at its tag or branch, so admission refuses one that is not there (srd007 R6.5, GH-278).
     signature:
       input: builtin.Message<sdlc-manager-admission-types.HeldInput>
       emits:

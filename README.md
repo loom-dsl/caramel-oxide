@@ -194,7 +194,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-Every kind of tool that a word uses is built, so each of the 93 words of the release sdlc-manager/v0.20261204.1 runs. Nine of them have a model: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks. Such a word asks the model that its binding names, in `.sdlc-manager/agents/<word>/llm/default.yaml`, at the Ollama server of the same file, which is the one on this machine until you change it. The dialect of Ollama is the only one that the program has, and it sends no credential there.
+Every kind of tool that a word uses is built, so each of the 96 words of the release sdlc-manager/v0.20261205.1 runs. Nine of them have a model: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks. Such a word asks the model that its binding names, in `.sdlc-manager/agents/<word>/llm/default.yaml`, at the Ollama server of the same file, which is the one on this machine until you change it. The dialect of Ollama is the only one that the program has, and it sends no credential there.
 
 Such a word tells its model to write each call of a tool as a text. With `native_tools: true` in the `config` of the binding, and a dialect that has `native_tools`, the request declares the tools and the model makes native calls. No word's binding has it on.
 

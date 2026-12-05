@@ -48,7 +48,8 @@ tools:
         if [ -n "$ref" ]; then
           git -C "$dir" rev-parse --verify -q "$ref^{commit}" > /dev/null || refuse "$dir has no ref $ref"
         fi
-        work=$(mktemp -d)
+        # By its resolved name, as the parser names what it reads there (GH-513).
+        work=$(cd "$(mktemp -d)" && pwd -P)
         trap 'rm -rf "$work"' EXIT
         # The cache: each tree by the version of the command that parsed it, its
         # blob, and its path, under the checkout's common git directory; a
@@ -108,7 +109,7 @@ tools:
           done
         }
         show() {
-          if [ -n "$ref" ]; then git -C "$dir" show "$ref:$1"; else cat "$dir/$1"; fi
+          if [ -n "$ref" ]; then git -C "$dir" cat-file --filters "$ref:$1"; else cat "$dir/$1"; fi
         }
         blob() {
           if [ -n "$ref" ]; then git -C "$dir" rev-parse "$ref:$1"; else git hash-object "$dir/$1"; fi
@@ -124,6 +125,11 @@ tools:
         : > "$work/refused"
         : > "$work/todo"
         : > "$work/docs"
+        # A document with a filter is stored encrypted, so its tree is no file of
+        # the cache: it is parsed each time, in this run's own directory.
+        mkdir -p "$work/own"
+        cut -f2 "$work/files" | git -C "$dir" check-attr --stdin filter 2> /dev/null \
+          | awk '!/: filter: (unspecified|unset)$/ { sub(/: filter: [^:]*$/, ""); print }' > "$work/filtered" || true
         cut -f1 "$work/files" | sort | uniq -d | while IFS= read -r stem; do
           printf '%s\n' "$stem.md and $stem.yaml both hold the document; keep one of the two" >> "$work/refused"
         done
@@ -133,18 +139,26 @@ tools:
           key=$(printf '%s\n%s\n%s\n' "$parser" "$b" "$f" | git hash-object --stdin)
           form=yaml
           case "$f" in *.md) form=md ;; esac
-          printf '%s\t%s\t%s\t%s\n' "$stem" "$f" "$form" "$key" >> "$work/docs"
-          [ -f "$cache/$key.json" ] || printf '%s\t%s\t%s\t%s\n' "$f" "$stem" "$key" "$(kind "$stem")" >> "$work/todo"
+          at=cache
+          if [ -s "$work/filtered" ] && grep -qxF "$f" "$work/filtered"; then at=own; fi
+          printf '%s\t%s\t%s\t%s\t%s\n' "$stem" "$f" "$form" "$key" "$at" >> "$work/docs"
+          [ "$at" = cache ] && [ -f "$cache/$key.json" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$stem" "$key" "$(kind "$stem")" "$at" >> "$work/todo"
         done
 
         # one reads one document into the cache, in a stage of its own.
         cat > "$work/one.sh" << 'ONE'
         set -eu
         f=$1 stem=$2 key=$3 how=$4
+        [ "$5" = cache ] || CACHE=$WORK/own
         stage=$(mktemp -d "$WORK/stage.XXXXXX")
-        fail() { printf '%s\t%s\n' "$f" "$*" >> "$WORK/failed"; exit 0; }
+        fail() { printf '%s: %s\n' "$f" "$*" > "$WORK/failed/$key"; exit 0; }
         src=$stage/.src
-        if [ -n "$REF" ]; then git -C "$DIR" show "$REF:$f" > "$src"; else cat "$DIR/$f" > "$src"; fi
+        if [ -z "$REF" ]; then cat "$DIR/$f" > "$src"
+        elif ! git -C "$DIR" cat-file --filters "$REF:$f" > "$src" 2> "$stage/.err"; then
+          if grep -q 'smudge filter' "$stage/.err"; then fail "is encrypted, and this checkout has no key to read it"; fi
+          fail "does not read at $REF: $(head -c 300 "$stage/.err")"
+        fi
+        [ "$(head -c 9 "$src" | tail -c 8)" != GITCRYPT ] || fail "is encrypted, and this checkout has no key to read it"
         case "$f" in
           *.yaml)
             yq -o=json -I=0 '.' "$src" > "$stage/.tree" 2> "$stage/.err" || fail "does not parse as YAML: $(head -c 300 "$stage/.err")"
@@ -184,7 +198,7 @@ tools:
             esac
             jq -n -c --arg path "$at" '{path: $path}' > "$stage/.req"
             agent-kernel --profile "$READER" --directory "$stage" --request "$stage/.req" > "$stage/.out" 2> "$stage/.err" || true
-            jq -e -c '.parsed // empty' "$stage/.out" > "$stage/.parsed" 2> /dev/null || fail "$(head -c 600 "$stage/.out" | sed "s#$stage/##g")"
+            jq -e -c '.parsed // empty' "$stage/.out" > "$stage/.parsed" 2> /dev/null || fail "$(head -c 600 "$stage/.out" | sed "s#$stage/##g; s#$at#$f#g")"
             if [ "$at" != "$f" ]; then
               jq -c --arg id "$(basename "$stem")" '.id = $id' "$stage/.parsed" > "$stage/.tree"
             else
@@ -195,20 +209,25 @@ tools:
         mv "$stage/.tree" "$CACHE/$key.json"
         rm -rf "$stage"
         ONE
-        : > "$work/failed"
+        mkdir "$work/failed"
         if [ -s "$work/todo" ]; then
           WORK=$work DIR=$dir REF=$ref READER=$reader CACHE=$cache \
             xargs -P 8 -L 1 sh "$work/one.sh" < "$work/todo"
         fi
-        cat "$work/failed" | while IFS="$(printf '\t')" read -r f why; do printf '%s: %s\n' "$f" "$why" >> "$work/refused"; done
+        # In the order of the documents, and not in that of eight readers.
+        while IFS="$(printf '\t')" read -r f stem key how at; do
+          if [ -f "$work/failed/$key" ]; then cat "$work/failed/$key" >> "$work/refused"; fi
+        done < "$work/todo"
 
         # The view: each tree at its path as .yaml, and its schema checked.
         : > "$work/written"
         : > "$work/schema"
-        while IFS="$(printf '\t')" read -r stem f form key; do
-          [ -f "$cache/$key.json" ] || continue
+        while IFS="$(printf '\t')" read -r stem f form key at; do
+          tree=$cache/$key.json
+          [ "$at" = cache ] || tree=$work/own/$key.json
+          [ -f "$tree" ] || continue
           mkdir -p "$out/$(dirname "$stem")"
-          cp "$cache/$key.json" "$out/$stem.yaml"
+          cp "$tree" "$out/$stem.yaml"
           jq -n -c --arg path "$f" --arg view "$stem.yaml" --arg form "$form" '{path: $path, view: $view, form: $form}' >> "$work/written"
           if [ "$check" = true ]; then
             s=$(schema "$stem")
@@ -247,7 +266,7 @@ tools:
     output:
       description: The view's directory, each document's path, its view, and its form, and the documents refused, as JSON.
     side_effects:
-      - {kind: filesystem_write, target: the view and the corpus cache, description: 'Writes the view under out and each tree under the checkout''s git directory; the corpus is not written.'}
+      - {kind: filesystem_write, target: the view and the corpus cache, description: 'Writes the view under out and, but for a document with a filter, each tree under the checkout''s git directory; the corpus is not written.'}
     reversibility:
       classification: irreversible
       requires_confirmation: false

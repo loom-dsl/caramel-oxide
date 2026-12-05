@@ -18,6 +18,13 @@ def trim: sub("^[\\s]+"; "") | sub("[\\s]+$"; "");
 # str: a scalar as the Markdown reader read it, a string; null is empty.
 def str: if . == null then "" elif type == "string" then . else tostring end;
 
+# state_text: a state as a page says it, "on hold" for on_hold.
+def state_text: gsub("_"; " ");
+
+# over: whether an item is neither to be done nor being done, as closed means
+# in a list: done, or retired.
+def over: .status == "done" or .status == "retired";
+
 # names: a frontmatter or config list of people, a list or one string
 # separated by commas (corpus.FrontNames, people.Names).
 def names: if . == null then [] elif type == "array" then map(str | trim) | map(select(. != "")) else (str | split(",") | map(trim) | map(select(. != ""))) end;

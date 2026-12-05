@@ -12,16 +12,20 @@ types:
         format: {description: 'text, the default, or json.'}
         today: {description: 'The day the plate is made for, YYYY-MM-DD; today when absent.'}
         others: {description: '"false" leaves the other programs out.'}
-        view: {description: 'open, the default, what is outstanding, or sprints, each theme and initiative by sprint.'}
+        view: {description: 'open, the default, what is outstanding, short, the decisions and the threads of the sprint with the rest counted, or sprints, each theme and initiative by sprint.'}
+        abroad: {description: 'A file with issues of another program, a JSON line each, as this plate''s own abroad gives them, which a run for another program hands over.'}
+        issues: {description: 'With format json, the issues whose place it also gives, as owner/name#12, with commas between.'}
   - name: Request
     schema:
       type: object
-      required: [format, today, others, view]
+      required: [format, today, others, view, issues, abroad]
       properties:
         format: {description: 'text, the list a person reads, or json, the facts behind it.', type: string}
         today: {description: 'The day the plate is made for, YYYY-MM-DD; empty is today.', type: string}
         others: {description: '"false" leaves the other programs out, as a run for one of them does.', type: string}
-        view: {description: 'open, what is outstanding, or sprints, each theme and initiative by sprint.', type: string}
+        view: {description: 'open, what is outstanding, short, its short form, or sprints, each theme and initiative by sprint.', type: string}
+        issues: {description: 'The issues whose place it also gives, each owner/name#12; empty for none.', type: array, items: {type: string}}
+        abroad: {description: 'The file with the issues of another program that may implement a document here; empty for none.', type: string}
   - name: ReadInput
     schema:
       type: object
@@ -32,14 +36,14 @@ types:
     schema:
       description: One program's plate.
       type: object
-      required: [system, today, sprint, decisions, threads, done, on_hold, last_end, waiting, queued, idle, finished, documents, blind, debt, notes]
+      required: [system, today, sprint, decisions, threads, done, on_hold, last_end, waiting, queued, idle, finished, documents, blind, unplaced, old_records, issues, debt, notes]
       properties:
         system: {description: 'The system repository, owner/name.', type: string}
         today: {type: string}
         sprint: {description: 'The running sprint''s name, its last day, and its length in days; its name is empty when the road map has none.', type: object}
         decisions: {description: 'The decisions that wait on the owner in the threads'' records, oldest first, each its date, text, document, and repository.', type: array, items: {type: object}}
         threads:
-          description: 'Each thread with work under way: its id, kind, title, repository, parent, whether it is agreed, in the sprint, and has a record, its phase, its slice, its next step, and the decisions that wait.'
+          description: 'Each thread with work under way: its id, kind, title, repository, parent, whether it is agreed, in the sprint, and has a record, its phase, its slice, its next step, which of these two its record lacks once a pass has ended, next_of, the repository and the id of the thread below it whose step this is, or null for a step of its own, the decisions that wait, and the goals of the running sprint that are met, each its id, its title, and the day.'
           type: array
           items: {type: object}
         done: {description: 'The documents marked done since the last sprint ended, each with its mark: its day and its reason.', type: array, items: {type: object}}
@@ -48,10 +52,64 @@ types:
         documents: {description: 'Every theme, initiative, and epic that is not retired, each with its mark and the open issues under it.', type: array, items: {type: object}}
         axis: {description: 'For the view sprints, the sprints, past, running, and next, and each theme with its initiatives, what each did, holds, and has in them; null for another view.'}
         blind: {description: The repositories whose open issues are not read., type: array, items: {type: string}}
+        unplaced:
+          description: 'Each repository with an issue closed in the running sprint that no document holds: how many that should name one were closed, how many of them are under none, the newest of those, and how many more say that they are unplanned. One whose closed issues do not all read is left out, and noted.'
+          type: array
+          items:
+            type: object
+            required: [repository, closed, unplaced, unplanned, newest]
+            properties:
+              repository: {type: string}
+              closed: {type: integer, description: 'The issues closed in the running sprint, without those that need no document.'}
+              unplaced: {type: integer}
+              unplanned: {type: integer}
+              newest: {description: 'Its reference, its title, and the day it was closed, or null.'}
+        old_records: {description: 'Each document whose record was saved before the last issue under it was closed, with both days, saved and worked.', type: array, items: {type: object}}
+        abroad: {description: 'The issues that name a document of a repository which is not this program''s, for the plate of the program that has it. The whole plate leaves them out.', type: array, items: {type: object}}
+        issues:
+          description: 'Each issue the request names, in its order, and the documents it is under.'
+          type: array
+          items:
+            type: object
+            required: [ref, state, title, closed, planned, unplanned, retired, implements, documents]
+            properties:
+              ref: {type: string, description: owner/name#12.}
+              state: {type: string, description: 'open or closed, or empty for one that does not read.'}
+              title: {type: string}
+              closed: {type: string, description: The day it was closed; empty while it is open.}
+              planned: {type: boolean, description: 'False for one closed as not planned, or as a duplicate, which is under nothing.'}
+              unplanned: {type: boolean, description: 'Whether it says that it is unplanned.'}
+              retired: {type: boolean, description: 'Whether what it is under is retired, so that documents is empty.'}
+              implements: {type: array, items: {type: string}, description: 'The planning documents its Implements lines name, as it names them, found or not.'}
+              documents:
+                description: 'The document it is under and each one above that, up to its theme, the lowest first; empty for an issue with no place.'
+                type: array
+                items:
+                  type: object
+                  required: [id, kind, title, repository, checkout, open, mark, finished, steps]
+                  properties:
+                    id: {type: string}
+                    kind: {type: string, description: 'story, feature, epic, initiative, or theme.'}
+                    title: {type: string}
+                    repository: {type: string, description: owner/name.}
+                    checkout: {type: string, description: 'Its checkout on this computer, or empty.'}
+                    open: {type: array, items: {type: string}, description: 'The open issues under it and below it.'}
+                    mark: {description: 'Its mark, whose state is done or on_hold, or null.'}
+                    finished: {type: boolean, description: 'Whether all the work under it is done, and no requirement of an initiative is due later.'}
+                    steps:
+                      description: 'The active slice and the next step its record holds, each its field, its text, and the issues and documents it names.'
+                      type: array
+                      items:
+                        type: object
+                        required: [field, text, names]
+                        properties:
+                          field: {type: string, enum: [active, next]}
+                          text: {type: string}
+                          names: {type: array, items: {type: object}, description: 'Each its name, owner/name#12 or the repository and the id of a document, and whether it is over: closed, finished, or retired. One that does not read is not.'}
         waiting: {description: The documents not yet agreed and not under way., type: array, items: {type: object}}
         queued: {description: 'The documents whose issues are filed and none is begun: none is closed, taken, or in the sprint.', type: array, items: {type: object}}
-        idle: {description: The agreed documents no issue names., type: array, items: {type: object}}
-        finished: {description: The documents whose every slice is done and which nobody closed., type: array, items: {type: object}}
+        idle: {description: 'The agreed documents with no work filed or done. An issue that plans an epic is none of its work.', type: array, items: {type: object}}
+        finished: {description: 'The documents whose every slice is done and which have no mark, under way or not. An initiative with a requirement that is due later, and not met, is none of them.', type: array, items: {type: object}}
         debt:
           description: 'Each repository''s open issues under no thread, and its defects and untriaged issues older than one sprint, with the oldest.'
           type: array

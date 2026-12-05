@@ -117,13 +117,13 @@ signals:
 - {name: GitHubRefused, trigger: 'The request''s target is outside the client''s allowlist.'}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: read_request, label: request}
-- {state: Request, signal: RequestRead, next: Body, action: lint_body, label: body}
-- {state: Body, signal: BodyGiven, next: Edit, action: github_update_issue_body, label: edited}
-- {state: Body, signal: NoBody, next: Control, action: read_control, label: control}
+- {state: Idle, signal: Seed, next: Request, action: read_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Body, action: lint_body, label: body, summary: true}
+- {state: Body, signal: BodyGiven, next: Edit, action: github_update_issue_body, label: edited, summary: true}
+- {state: Body, signal: NoBody, next: Control, action: read_control, label: control, summary: true}
 - {state: Body, signal: BodyRefused, next: Refused}
 - {state: Body, signal: CommandError, next: Failed}
-- {state: Edit, signal: GitHubWritten, next: Control, action: read_control, label: control}
+- {state: Edit, signal: GitHubWritten, next: Control, action: read_control, label: control, summary: true}
 - {state: Edit, signal: GitHubMissing, next: Refused}
 - {state: Edit, signal: GitHubUnauthorized, next: Refused}
 - {state: Edit, signal: GitHubForbidden, next: Refused}
@@ -133,10 +133,10 @@ transitions:
 - {state: Edit, signal: CommandError, next: Failed}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Issue, action: github_get_issue, label: issue}
+- {state: Control, signal: ControlRead, next: Issue, action: github_get_issue, label: issue, summary: true}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
-- {state: Issue, signal: GitHubRead, next: Subject, action: lint_subject, label: subject}
+- {state: Issue, signal: GitHubRead, next: Subject, action: lint_subject, label: subject, summary: true}
 - {state: Issue, signal: GitHubMissing, next: Refused}
 - {state: Issue, signal: GitHubUnauthorized, next: Refused}
 - {state: Issue, signal: GitHubForbidden, next: Refused}
@@ -144,25 +144,25 @@ transitions:
 - {state: Issue, signal: GitHubRefused, next: Failed}
 - {state: Issue, signal: CommandError, next: Failed}
 - {state: Subject, signal: SubjectRead, next: Held, action: implements_held, label: held, summary: true}
-- {state: Held, signal: HeldRead, next: Lint, action: admission_lint, label: lint}
+- {state: Held, signal: HeldRead, next: Lint, action: admission_lint, label: lint, summary: true}
 - {state: Held, signal: HeldUnread, next: Refused}
 - {state: Held, signal: CommandError, next: Failed}
 - {state: Subject, signal: CommandError, next: Failed}
-- {state: Lint, signal: Linted, next: Comments, action: github_list_comments, label: comments}
+- {state: Lint, signal: Linted, next: Comments, action: github_list_comments, label: comments, summary: true}
 - {state: Lint, signal: CommandError, next: Failed}
-- {state: Comments, signal: GitHubRead, next: Plan, action: lint_plan, label: plan}
+- {state: Comments, signal: GitHubRead, next: Plan, action: lint_plan, label: plan, summary: true}
 - {state: Comments, signal: GitHubMissing, next: Refused}
 - {state: Comments, signal: GitHubUnauthorized, next: Refused}
 - {state: Comments, signal: GitHubForbidden, next: Refused}
 - {state: Comments, signal: GitHubUnavailable, next: Failed}
 - {state: Comments, signal: GitHubRefused, next: Failed}
 - {state: Comments, signal: CommandError, next: Failed}
-- {state: Plan, signal: Planned, next: Adding, action: lint_adds}
+- {state: Plan, signal: Planned, next: Adding, action: lint_adds, summary: true}
 - {state: Plan, signal: CommandError, next: Failed}
-- {state: Adding, signal: AddNeeded, next: Add, action: github_add_labels, label: added}
-- {state: Adding, signal: AddNotNeeded, next: Removing, action: lint_removes}
+- {state: Adding, signal: AddNeeded, next: Add, action: github_add_labels, label: added, summary: true}
+- {state: Adding, signal: AddNotNeeded, next: Removing, action: lint_removes, summary: true}
 - {state: Adding, signal: CommandError, next: Failed}
-- {state: Add, signal: GitHubWritten, next: Removing, action: lint_removes}
+- {state: Add, signal: GitHubWritten, next: Removing, action: lint_removes, summary: true}
 - {state: Add, signal: GitHubMissing, next: Refused}
 - {state: Add, signal: GitHubUnauthorized, next: Refused}
 - {state: Add, signal: GitHubForbidden, next: Refused}
@@ -170,17 +170,17 @@ transitions:
 - {state: Add, signal: GitHubUnavailable, next: Failed}
 - {state: Add, signal: GitHubRefused, next: Failed}
 - {state: Add, signal: CommandError, next: Failed}
-- {state: Removing, signal: RemoveNeeded, next: Remove, action: github_remove_label, label: removed}
-- {state: Removing, signal: RemoveNotNeeded, next: Noting, action: lint_notes}
+- {state: Removing, signal: RemoveNeeded, next: Remove, action: github_remove_label, label: removed, summary: true}
+- {state: Removing, signal: RemoveNotNeeded, next: Noting, action: lint_notes, summary: true}
 - {state: Removing, signal: CommandError, next: Failed}
-- {state: Remove, signal: GitHubWritten, next: Noting, action: lint_notes}
+- {state: Remove, signal: GitHubWritten, next: Noting, action: lint_notes, summary: true}
 - {state: Remove, signal: GitHubMissing, next: Refused}
 - {state: Remove, signal: GitHubUnauthorized, next: Refused}
 - {state: Remove, signal: GitHubForbidden, next: Refused}
 - {state: Remove, signal: GitHubUnavailable, next: Failed}
 - {state: Remove, signal: GitHubRefused, next: Failed}
 - {state: Remove, signal: CommandError, next: Failed}
-- {state: Noting, signal: NoteNeeded, next: Note, action: github_create_comment, label: note}
+- {state: Noting, signal: NoteNeeded, next: Note, action: github_create_comment, label: note, summary: true}
 - {state: Noting, signal: NoteNotNeeded, next: Report, action: lint_report, label: report, summary: true}
 - {state: Noting, signal: CommandError, next: Failed}
 - {state: Note, signal: GitHubCreated, next: Report, action: lint_report, label: report, summary: true}

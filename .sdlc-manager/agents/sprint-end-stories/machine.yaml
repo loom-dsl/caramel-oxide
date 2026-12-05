@@ -61,7 +61,7 @@ signals:
 - {name: StoriesRefused, trigger: 'The record was refused, with its reason.'}
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 transitions:
-- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
+- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields, summary: true}
 - {state: Fields, signal: FieldsRead, next: Stories, action: sprint_end_stories, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
 - {state: Stories, signal: StoriesRecorded, next: Done}

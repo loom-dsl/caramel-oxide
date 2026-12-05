@@ -240,7 +240,7 @@ tools:
               # A tag that only published the plan holds a road map whose record of
               # the release names the tag and does not mark it released (GH-117).
               if git cat-file -e "$t:docs/road-map.yaml" 2>/dev/null; then
-                at=$(git show "$t:docs/road-map.yaml" | yq -r ".releases[]? | select(.release.publication.tag == \"$t\") | .status" 2>/dev/null | head -n 1)
+                at=$(git cat-file --filters "$t:docs/road-map.yaml" | yq -r ".releases[]? | select(.release.publication.tag == \"$t\") | .status" 2>/dev/null | head -n 1)
                 if [ -n "$at" ] && [ "$at" != released ]; then continue; fi
               fi
               tag=$(jq -cn --arg t "$t" '$t')

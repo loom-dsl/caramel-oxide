@@ -15,6 +15,7 @@ tools:
   - reports_facts
   - reports_aggregate
   - sprint_end_goals
+  - sprint_end_plate
   - local_tags
   - remote_tags
   - release_latest

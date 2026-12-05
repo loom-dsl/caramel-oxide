@@ -11,6 +11,7 @@ tools:
   - goals_push
   - goals_events
   - goals_report
+  - writes_refused
   - github_create_milestone
   - github_update_milestone
   - plan_file

@@ -68,11 +68,20 @@ tools:
 
   - name: pull_head
     type: exec
-    binary: gh
-    args: [pr, view, --json, 'number,headRefOid', --jq, '{number: (.number | tostring), head: .headRefOid}']
+    binary: sh
+    args:
+      - -c
+      - |-
+        # gh gives a coding agent hints on stderr beside the answer, and
+        # agent-kernel reads both as one, so only a failure prints stderr
+        # (sdlc-manager#457).
+        err=$(mktemp)
+        trap 'rm -f "$err"' EXIT
+        gh pr view "$1" --repo "$2" --json number,headRefOid --jq '{number: (.number | tostring), head: .headRefOid}' 2> "$err" || { status=$?; cat "$err"; exit "$status"; }
+      - pull_head
     argv:
       - {field: branch, positional: true, position: 1, source: $from(branch).branch}
-      - {field: repo, flag: --repo, position: 2, source: $from(request).branch_project}
+      - {field: repo, positional: true, position: 2, source: $from(request).branch_project}
     visibility: internal
     category: boundary
     description: The branch's pull request and its head, the commit the reviewer read.
@@ -136,11 +145,18 @@ tools:
 
   - name: approved_already
     type: exec
-    binary: gh
-    args: [api]
+    binary: sh
+    args:
+      - -c
+      - |-
+        # The answer alone, as pull_head reads it (sdlc-manager#457).
+        err=$(mktemp)
+        trap 'rm -f "$err"' EXIT
+        gh api "$1" --jq "$2" 2> "$err" || { status=$?; cat "$err"; exit "$status"; }
+      - approved_already
     argv:
       - {field: reviews, positional: true, position: 1, source: $from(plan).reviews}
-      - {field: reviewed_filter, flag: --jq, position: 2, source: $from(plan).reviewed_filter}
+      - {field: reviewed_filter, positional: true, position: 2, source: $from(plan).reviewed_filter}
     visibility: internal
     category: boundary
     description: Whether the caller approved the pull request's head already, from its reviews.

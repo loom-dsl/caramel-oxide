@@ -35,6 +35,7 @@ lifecycle: |-
   5. Facts → Apply (BacklogRead): the writes run in order
   6. Apply → Report (Applied): backlog_report reports the Sprint Goal
   7. Report → Done (Reported)
+  8. Apply → Refusal (NotApplied): writes_refused says which write GitHub refused and why; Refusal → Unwritten (Reported)
 external_labels:
 - seed
 initial_state: Idle
@@ -49,6 +50,7 @@ states:
 - {name: Facts, meaning: backlog_facts reads the Sprint Goal and names the writes.}
 - {name: Apply, meaning: The writes ran in order.}
 - {name: Report, meaning: backlog_report reports the Sprint Goal.}
+- {name: Refusal, meaning: writes_refused says which write was refused and why.}
 - name: Done
   run_status: succeeded
   meaning: |
@@ -94,14 +96,14 @@ signals:
 - {name: Reported, trigger: The Sprint Goal is reported.}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: plan_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
+- {state: Idle, signal: Seed, next: Request, action: plan_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
 - {state: Request, signal: RequestRefused, next: Refused}
 - {state: Request, signal: CommandError, next: Failed}
-- {state: Control, signal: ControlRead, next: Corpus, action: plan_corpus, label: corpus}
+- {state: Control, signal: ControlRead, next: Corpus, action: plan_corpus, label: corpus, summary: true}
 - {state: Control, signal: ControlRefused, next: Refused}
 - {state: Control, signal: CommandError, next: Failed}
-- {state: Corpus, signal: CorpusRead, next: Facts, action: backlog_facts, label: backlog}
+- {state: Corpus, signal: CorpusRead, next: Facts, action: backlog_facts, label: backlog, summary: true}
 - {state: Corpus, signal: CorpusRefused, next: Refused}
 - {state: Corpus, signal: CommandError, next: Failed}
 - state: Facts
@@ -124,12 +126,14 @@ transitions:
     abort_on: [GitHubMissing, GitHubUnauthorized, GitHubForbidden, GitHubRejected, GitHubUnavailable, GitHubRefused, ToolFailed, CommandError]
     join:
       next: Apply
-      label: applied
+      label: writes
       signals: {all_success: Applied, failed: NotApplied, empty: Applied}
 - {state: Facts, signal: BacklogRefused, next: Refused}
 - {state: Facts, signal: CommandError, next: Failed}
 - {state: Apply, signal: Applied, next: Report, action: backlog_report, label: report, summary: true}
-- {state: Apply, signal: NotApplied, next: Unwritten}
+- {state: Apply, signal: NotApplied, next: Refusal, action: writes_refused, summary: true}
+- {state: Refusal, signal: Reported, next: Unwritten}
+- {state: Refusal, signal: CommandError, next: Failed}
 - {state: Apply, signal: CommandError, next: Failed}
 - {state: Report, signal: Reported, next: Done}
 - {state: Report, signal: CommandError, next: Failed}

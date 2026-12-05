@@ -6,10 +6,16 @@ schema_version: 1
 tools:
   - file_request
   - read_control
+  - document_asked
+  - documents_read
+  - document_pick
   - sprint_facts
   - file_derive
   - implements_held
   - admission_lint
+  - document_missing
+  - documents_offer
+  - file_unnamed
   - admission_refused
   - github_create_issue
   - github_create_comment

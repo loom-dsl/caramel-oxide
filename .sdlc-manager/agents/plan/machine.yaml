@@ -176,6 +176,9 @@ transitions:
 - state: Plan
   signal: BudgetExhausted
   next: BudgetExceeded
+- state: Parse
+  signal: BudgetExhausted
+  next: BudgetExceeded
 - state: Plan
   signal: CommandError
   next: Failed

@@ -35,7 +35,11 @@ def doc:
       architecture: ($c.architecture | list),
       due: ([($d.requirements // {}) | to_entries[] | select((.value.applicability.due // "") | str | . != "") | {group: .key, date: (.value.applicability.due | str)}]
             | sort_by((.group | ltrimstr("R") | tonumber? // 0), .group)),
-      issues: ($d.issues // {}),
+      # The days by which its requirements that are not met are due: a group is met
+      # when it is marked, or when each of its requirements is (srd049 R13.3).
+      unmet: [($d.requirements // {}) | to_entries[] | ([.key] + [.value | .items?[]? | objects | keys[]] | map($src.met[.]? // null)) as $met
+              | select(($met[0] != null or ($met[1:] != [] and all($met[1:][]; . != null))) | not) | .value.applicability.due // "" | str | select(. != "")],
+      issues: ($d.issues // {}), mark: $src.mark,
       path: $src.path, rel: $src.rel, root: ($src.root // ""), origin: ($src.origin // "")
     };
 
@@ -64,8 +68,9 @@ def deps:
 # span text helpers
 def span_obj: if . == null then null else {start: .start} + opt("end"; .end) end;
 
-# make: the timeline (timeline.Make) from {as_of, today, docs, releases,
-# done, landed, goals, issues, sprint}, the sprint as program_sprint reads it.
+# make: the timeline (timeline.Make) from {as_of, today, docs, releases, done,
+# worked, open, landed, goals, issues, sprint}, the sprint as program_sprint
+# reads it, and open the documents that an open issue implements.
 def make:
   . as $in
   | ($in.sprint // ({} | program_sprint)) as $sprint
@@ -94,6 +99,7 @@ def make:
           .points = ($d | points_value)
           | ($selected[$d.id] // "") as $release0
           | ($in.done[$d.id] // null) as $v
+          | ($in.worked[$d.id] // null) as $days
           | (if $v != null then
                .status = "done" | .points_done = .points
                | (if $release0 == "" then $v else $release0 end) as $release
@@ -102,28 +108,39 @@ def make:
                   elif $end != "" then .actual = {start: $end, end: $end}
                   else . end)
                | .release_pick = $release
-             else .release_pick = $release0 end)
+             else
+               (if $days != null then .status = "done" | .points_done = .points | .actual = (if $days == {} then null else $days end) else . end)
+               | .release_pick = $release0 end)
           | (if $by_version[.release_pick] != null then .release = $by_version[.release_pick].version | .tag = ($by_version[.release_pick].tag // "") | .planned = $by_version[.release_pick].sprint else . end)
           | del(.release_pick)
           | (if .planned == null then .planned = horizon($d.id) else . end)
         else
           ($d.horizon | week_range($sprint)) as $own
           | ($children[$d.id] // []) as $kids
-          | reduce $kids[] as $k ({it: ., under: null, done: 0, agreed: 0};
+          | reduce $kids[] as $k ({it: ., under: null, done: 0, left: 0};
               item($k; $seen + {($id): true}) as $c
-              | .it.points += $c.points | .it.points_done += $c.points_done
-              | (if $by_id[$k].status == "agreed" then .agreed += 1 | (if $c.status == "done" then .done += 1 else . end) else . end)
+              # A retired document has no work left for the one above it.
+              | (if $c.status != "retired" then .it.points += $c.points | .it.points_done += $c.points_done | (if $c.status == "done" then .done += 1 else .left += 1 end) else . end)
               | (if $c.planned != null then .under = widen(.under; $c.planned) else . end)
               | (if $c.actual != null then .it.actual = widen(.it.actual; $c.actual) else . end))
           | . as $r
           | $r.it
           | .planned = (if $own != null then $own elif $r.under != null then $r.under else horizon($d.id) end)
-          | (if $r.agreed > 0 and $r.done == $r.agreed then .status = "done"
-             elif .actual != null then .actual = {start: .actual.start} else . end)
+          # It is done when all below it is, no open issue implements it, and, for an
+          # initiative, no requirement is due later, as the plate has it (srd049 R1.5).
+          | (if $r.done > 0 and $r.left == 0 and ($in.open[$d.id] | not) and ($d.kind != "initiative" or all($d.unmet[]; . <= $in.today)) then .status = "done"
+             elif .actual != null and $d.status != "retired" then .actual = {start: .actual.start} + opt("end"; $d.mark.date) else . end)
           | (if .planned != null then (lands_in(.planned.end)) as $rel | (if $rel != null then .release = $rel.version | .tag = ($rel.tag // "") else . end) else . end)
         end
       | (($d.kind != "story") or (.release != "")) as $placed
-      | if .status != "done" and $d.status == "agreed" and $placed and .planned != null and .planned.start <= $in.today then .status = "active" else . end;
+      # A retired document is that, and one that is marked is what its mark
+      # says (srd049 R10). What is retired or on hold has nothing to come, so it
+      # has no horizon, no planned days, no due dates, and no release.
+      | if $d.status == "retired" then .status = "retired"
+        elif $d.mark != null then .status = $d.mark.state | .mark = $d.mark
+        elif .status != "done" and $d.status == "agreed" and $placed and .planned != null and .planned.start <= $in.today then .status = "active"
+        else . end
+      | if .status == "retired" or .status == "on_hold" then .planned = null | .horizon = "" | .due = [] | .release = "" | .tag = "" else . end;
     [$in.docs[] | item(.id; {})]
     + [($in.goals // [])[] as $g
        | {id: $g.ref, kind: "sprint_goal", title: $g.title, release: $g.release, status: "future", url: $g.url, selects: $g.stories,
@@ -150,7 +167,7 @@ def item_out:
   + opt("statement"; .statement) + opt("source"; .source) + opt("path"; .path) + opt("selects"; .selects)
   + opt("depends_on"; .depends_on) + opt("ledger"; .ledger) + opt("issue"; .issue)
   + opt("issue_url"; .issue_url) + opt("authors"; .authors) + opt("reviewer"; .reviewer)
-  + opt("approved_by"; .approved_by) + opt("approved_at"; .approved_at) + opt("due"; .due);
+  + opt("approved_by"; .approved_by) + opt("approved_at"; .approved_at) + opt("due"; .due) + opt("mark"; .mark);
 
 def release_out: {version, status} + opt("tag"; .tag) + opt("milestone"; .milestone) + opt("items"; .items) + opt("sprint"; .sprint | span_obj);
 
@@ -167,7 +184,7 @@ def releases($milestones; $sprint):
 # implemented(target; own; system; name): the story an issue's Implements
 # line names, as the facts name it (implemented).
 def implemented($target; $own; $system; $name):
-  ($target | sub("#.*$"; "") | base | sub("\\.md$"; "")) as $id
+  ($target | linked_id) as $id
   | ($target | url_ref) as $ref
   | if $ref == null or $ref.project == $own then (if $name == "" then $id else $name + "/" + $id end)
     elif $ref.project == $system then $id
@@ -194,16 +211,72 @@ def tracker:
                             url: ($i.html_url // ""), stories: ($body | sprint_backlog | map(story))}]
               else
                 ($body | links) as $links
+                | [$links[] | select(.kind == "Implements") | .target | split(" ")[0] | select(. != "")] as $implements
                 # The component its work lands in: its component:: label, else
                 # the one component the registry places in its project (GH-2928).
                 | (first(($i.labels // [])[] | .name // "" | select(startswith("component::")) | ltrimstr("component::") | select(. != "")) //
                    ([($t.scrums // [])[] | .components[] | select((.repository | project_path) == $project) | .name] | uniq | if length == 1 then .[0] else "" end)) as $component
                 | .issues += [{ref: "\($project)#\($i.number)", title: ($i.title // ""), milestone: ($i.milestone.title // ""), component: $component,
-                    story: (reduce $links[] as $l (""; if $l.kind == "Implements" then implemented($l.target; $project; $t.projects[0]; $name) else . end)),
+                    story: ($implements | if . == [] then "" else last | implemented(.; $project; $t.projects[0]; $name) end),
+                    # What worked reads: whether its close did no work, whether it
+                    # is one that plans, and the stories whose own files its text names.
+                    project: $project, implements: $implements, unplanned: ($i.state_reason // "" | IN("not_planned", "duplicate")),
+                    plans: any(($i.labels // [])[].name; . == "plane::management" or . == "kind::spec"),
+                    writes: [$body | gsub("(?m)^[ \t]*Implements:[^\n]*"; "") | scan("(?<![A-Za-z0-9/])docs/specs/stories/(st[0-9]{3}-[a-z0-9-]*[a-z0-9])[.](?:md|yaml)") | .[0]],
                     created: $created, closed: $closed, url: ($i.html_url // ""),
                     depends_on: [$links[] | select(.kind == "Depends-on" or .kind == "Blocked-by") | .target | trim | if startswith("#") then $project + . else . end]}]
               end)
       end);
+
+# plan_index(docs; teams; system): the documents that are not retired, by
+# where they are and by their own ids, for named. A document of a team is in the
+# team's repository, and one whose team names none is under the team's name.
+def plan_index($docs; $teams; $system):
+  ($teams | map(.name as $n | {key: $n, value: (.repository // "" | project_path | if . == "" then $n else . end)}) | from_entries) as $project
+  | ($docs | map(select(.status != "retired"))) as $live
+  | {system: $system, project: $project,
+     at: ($live | map({key: "\(if .team == "" then $system else $project[.team] // .team end) \(.own_id)", value: .id}) | from_entries),
+     ids: ($live | group_by(.own_id) | map({key: .[0].own_id, value: map(.id)}) | from_entries)};
+
+# named(index; own): the document a text in the repository own names, by a bare
+# id, by owner/name#id, or by a pinned URL, as the plate finds it: in the
+# repository it names, else in the system repository, else the only one of that
+# id, since a repository that moved keeps its ids. Null when there is none.
+def named($index; $own):
+  (if test("://") then {p: (sub("[?#].*$"; "") | sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/")), id: linked_id}
+   elif test("^[^#]+/[^#]+#") then {p: split("#")[0], id: split("#")[1]}
+   else {p: $own, id: linked_id} end) as $at
+  | $index.at["\($at.p) \($at.id)"] // $index.at["\($index.system) \($at.id)"] // ($index.ids[$at.id] // [] | if length == 1 then .[0] else null end);
+
+# done(ends; team_ends; index): each story a sprint-end summary names, the
+# system's, which may name a team's story too, or a team's, mapped to the release
+# whose summary records it, the latest release's last (sprintgoal.StoriesDone).
+def done($ends; $team_ends; $index):
+  def stories($own): sort_by(.release | version_key) | reduce .[] as $e ({}; reduce (($e.stories_done // [])[] | str | named($index; $own) // empty) as $id (.; .[$id] = $e.release));
+  ($ends | stories($index.system))
+  + ($team_ends | group_by(.team) | map(.[0].team as $team | stories($index.project[$team] // $team)) | add // {});
+
+# worked(docs; issues; index): the stories their issues finished, each with the
+# days from the first one's opening to the last one's close. It is the plate's
+# rule (srd049 R1.2): an issue that implements the story is closed, other than as
+# not planned or as a duplicate, and none is open. One of plane::management or of
+# kind::spec is work of the story too, since that may be a document, unless its
+# text names the story's own file, which it then wrote. The issues of the story's
+# issues record are among them: one that was read is as GitHub has it, and any
+# other as the record does.
+def worked($docs; $issues; $index):
+  ($issues | map({key: .ref, value: .}) | from_entries) as $read
+  | (reduce ($issues[] | . as $i | [.implements[] | named($index; $i.project) // empty] | unique[] | {story: ., issue: $i}) as $u ({}; .[$u.story] += [$u.issue])) as $of
+  | [$docs[] | select(.kind == "story" and .status != "retired") | . as $story
+     | (.issues | objects | to_entries | map((.value // {}) + {ref: .key})) as $record
+     | (($of[.id] // [])
+        + [$record[] | select(.state == "closed") | $read[.ref] // empty | select(.closed != "")]
+        + [$record[] | select($read[.ref] | not) | {created: (.opened | str), closed: (if .state == "closed" then .closed | str | if . == "" then "closed" else . end else "" end)}]) as $all
+     | [$all[] | select(.closed != "" and (.unplanned | not) and ((.plans and (.writes | index([$story.own_id]) != null)) | not))] as $done
+     | select($done != [] and all($all[]; .closed != ""))
+     | ([$done[] | .created, .closed | .[:10] | select(is_day)]) as $days
+     | {key: $story.id, value: (if $days == [] then {} else {start: ($days | min), end: ($days | max)} end)}]
+  | from_entries;
 
 # team_graph(teams; ours): the team sources' documents that serve this
 # plan, each a copy named <team>/<id> with its parent named the same way
@@ -226,14 +299,6 @@ def team_graph($teams; $ours):
         elif $ours[$copies[.id].parent] then .serves = true
         else .seen[.id] = true | .id = $copies[.id].parent end) | .serves == true));
 
-# done(ends; team_ends): each done story, the system's by its id and a
-# team's as <team>/<id>, mapped to the release whose sprint-end summary
-# records it, the latest release's last (sprintgoal.StoriesDone).
-def done($ends; $team_ends):
-  def story: if contains("#") then split("#")[1:] | join("#") else . end;
-  ($ends | sort_by(.release | version_key) | reduce .[] as $e ({}; reduce ($e.stories_done // [])[] as $s (.; .[$s | story] = $e.release)))
-  + ($team_ends | group_by(.team) | map(sort_by(.release | version_key) | reduce .[] as $e ({}; reduce ($e.stories_done // [])[] as $s (.; .[$e.team + "/" + ($s | story)] = $e.release))) | add // {});
-
 # facts(s): the timeline facts of the corpus the sources read, the working
 # tree's, with its team repositories' documents, or a tag's (Facts).
 def facts($s):
@@ -251,15 +316,19 @@ def facts($s):
      else null end) as $view
   | ($own + $team) as $docs
   | ($s.issues | {issues: ., group: ($reg.group // ""), projects: ($reg.projects // [""]), scrums: ($reg.teams // [])} | tracker) as $t
+  | plan_index($docs; $s.teams; $reg.system // "") as $index
+  | ($t.issues | map(. as $i | .story = (last(.implements[] | named($index; $i.project) // empty) // .story))) as $issues
   | ($s.policy | program_sprint) as $sprint
   | ($s.road_map // {} | releases($s.milestones // {}; $sprint)) as $releases
   | (reduce $docs[] as $d ({sources: {}, paths: {}};
        if $d.root == "" then .
        else .paths[$d.id] = $d.rel | ($d.origin | blob_base($s.web_base)) as $b | if $b != "" then .sources[$d.id] = $b + $d.rel else . end end)) as $where
   | {as_of: $s.as_of, today: $s.today, docs: $docs, releases: $releases,
-     done: (if $s.as_of == "" then done($s.ends; $s.team_ends) else done($s.ends; []) end),
+     done: done($s.ends; if $s.as_of == "" then $s.team_ends else [] end; $index),
      landed: ($s.ends | map({key: .release, value: .landed}) | map(select(.value != "")) | from_entries),
-     goals: $t.goals, issues: $t.issues, sources: $where.sources, paths: $where.paths, sprint: $sprint}
+     worked: worked($docs; $issues; $index),
+     open: ([$issues[] | select(.closed == "") | . as $i | .implements[] | named($index; $i.project) // empty | {key: ., value: true}] | from_entries),
+     goals: $t.goals, issues: $issues, sources: $where.sources, paths: $where.paths, sprint: $sprint}
   | make as $items
   | ($docs | map(select(.kind == "story" or .kind == "epic") | {key: .id, value: .issues}) | from_entries) as $records
   | ($items | map(. + (if ($records[.id] // {}) | length > 0 then {ledger: ($records[.id] | to_entries | sort_by(.key) | map(
@@ -395,4 +464,4 @@ def timeline_index($tags):
   + ". The [gantt views](gantt/program.md) draw them.\n\n"
   + "<iframe class=\"timeline\" src=\"timeline/gantt/program.html?embed=1&view=timeline\" title=\"The program's interactive timeline\"></iframe>\n\n"
   + "| item | kind | state | release | planned | actual | points |\n| --- | --- | --- | --- | --- | --- | --- |\n"
-  + ([.items[] | "| \(.id) | \(.kind) | \(.status) | \(.release // "") | \(.planned | span) | \(.actual | span) | \(.points_done) of \(.points) |\n"] | join(""));
+  + ([.items[] | "| \(.id) | \(.kind) | \(.status | state_text) | \(.release // "") | \(.planned | span) | \(.actual | span) | \(.points_done) of \(.points) |\n"] | join(""));

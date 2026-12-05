@@ -11,7 +11,8 @@ purpose: |-
   phase is the phase the thread is in, plan, design, trial, build, or test, and
   ended says it is done, which moves it on, or failed, which takes a trial back
   to design and a test back to build. decided takes out the decisions that were
-  decided, one to a line.
+  decided, one to a line. Name the step's issue or document in next, as in "Merge
+  the plate, #454", so that the merge that finishes it takes it out.
 
   The run saves the record in one step: one commit of that file alone on origin's
   default branch, pushed, so the plate and the next brief show it at once. It

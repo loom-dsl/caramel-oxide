@@ -8,16 +8,18 @@ purpose: |-
   aggregate of the reports written in place, each Sprint Goal of the
   sprint-end issue's repository, and of every team's when it is the
   system repository, with its ledger, reported status, and outcome, met
-  only when its ledger says so, and the version release next recommends
-  from the commits since the artifact's latest tag. Use when a sprint-end
-  skill drafts the period's summary.
+  only when its ledger says so, what the plate says of the program's
+  finished work that no document holds and of its old records (srd049
+  R12), and the version release next recommends from the commits since
+  the artifact's latest tag. Use when a sprint-end skill drafts the
+  period's summary.
 
   This machine has no model state and no sdlc-manager binary (st016,
   sdlc-manager#42; tpm ARCHITECTURE decisions 8 and 9): the reports unit
   collects and aggregates the period, the sprint-end unit reads the
-  ledgers with gh, the release unit recommends the version with git, and
-  one jq declaration composes the facts. The run starts in the artifact's
-  checkout; the request names the project, the artifact, the weeks (from,
+  ledgers with gh and runs the plate profile, the release unit
+  recommends the version with git, and one jq declaration composes the
+  facts. The run starts in the artifact's checkout; the request names the project, the artifact, the weeks (from,
   to), and the system checkout (control) and its ref.
 configuration:
   machine: plugin/agents/sprint-end-facts/machine.yaml
@@ -25,6 +27,7 @@ configuration:
 invariants:
 - Every step is a word; no model acts anywhere in this machine
 - A refusal ends the run in Refused, on the signal that names it
+- A plate that does not read is a fact with its reason, and the run goes on
 lifecycle: |-
   1. Idle → Fields (Seed): reports_fields
   2. Fields → Request (FieldsRead): reports_request
@@ -37,20 +40,21 @@ lifecycle: |-
   9. Collect → Facts (Collected): reports_facts
   10. Facts → Aggregate (FactsRead): reports_aggregate
   11. Aggregate → Goals (Aggregated): sprint_end_goals
-  12. Goals → Local (GoalsRead): local_tags
-  13. Local → Remote (TagsRead): remote_tags
-  14. Remote → Latest (ToolDone): release_latest
-  15. Latest → Commits (LatestRead): release_commits
-  16. Commits → Recommend (CommitsRead): release_recommend
-  17. Recommend → Compose (Recommended): sprint_end_compose
-  18. Recommend → Compose (NothingToRelease): sprint_end_compose
-  19. Compose → Done (FactsComposed)
+  12. Goals → Plate (GoalsRead): sprint_end_plate
+  13. Plate → Local (PlateAsked): local_tags
+  14. Local → Remote (TagsRead): remote_tags
+  15. Remote → Latest (ToolDone): release_latest
+  16. Latest → Commits (LatestRead): release_commits
+  17. Commits → Recommend (CommitsRead): release_recommend
+  18. Recommend → Compose (Recommended): sprint_end_compose
+  19. Recommend → Compose (NothingToRelease): sprint_end_compose
+  20. Compose → Done (FactsComposed)
 external_labels:
 - seed
 initial_state: Idle
 budget:
   command_timeout: 16m
-  max_iterations: 23
+  max_iterations: 24
 states:
 - {name: Idle, meaning: Initial state before the first word.}
 - {name: Fields, meaning: 'reports_fields reads the parameters this profile takes.'}
@@ -64,6 +68,7 @@ states:
 - {name: Facts, meaning: 'reports_facts reads the ledgers, issues, and merges the signals need.'}
 - {name: Aggregate, meaning: 'reports_aggregate computes the period''s aggregate.'}
 - {name: Goals, meaning: 'sprint_end_goals reads each Sprint Goal with its ledger.'}
+- {name: Plate, meaning: 'sprint_end_plate runs the plate over the program.'}
 - {name: Local, meaning: 'local_tags reads the checkout''s tags.'}
 - {name: Remote, meaning: 'remote_tags reads origin''s tags.'}
 - {name: Latest, meaning: 'release_latest names the latest version and the candidates.'}
@@ -107,6 +112,7 @@ signals:
 - {name: Aggregated, trigger: 'The aggregate is computed.'}
 - {name: GoalsRead, trigger: 'The Sprint Goals are read.'}
 - {name: GoalsRefused, trigger: 'The request names no project.'}
+- {name: PlateAsked, trigger: 'The plate is read, or the reason it is not.'}
 - {name: TagsRead, trigger: 'The checkout''s tags are read.'}
 - {name: ToolDone, trigger: 'origin''s tags are read.'}
 - {name: LatestRead, trigger: 'The latest version and the candidates are named.'}
@@ -118,22 +124,23 @@ signals:
 - {name: ToolFailed, trigger: 'A read failed, with its reason.'}
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 transitions:
-- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
-- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
-- {state: Request, signal: RequestRead, next: Release, action: release_request, label: release}
-- {state: Release, signal: ReleaseRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
-- {state: Weeks, signal: WeeksRead, next: Policy, action: release_policy, label: policy}
-- {state: Policy, signal: PolicyRead, next: Program, action: reports_program, label: program}
-- {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection}
-- {state: Collect, signal: Collected, next: Facts, action: reports_facts, label: facts}
-- {state: Facts, signal: FactsRead, next: Aggregate, action: reports_aggregate, label: aggregation}
-- {state: Aggregate, signal: Aggregated, next: Goals, action: sprint_end_goals, label: goals}
-- {state: Goals, signal: GoalsRead, next: Local, action: local_tags, label: local}
-- {state: Local, signal: TagsRead, next: Remote, action: remote_tags, label: remote}
-- {state: Remote, signal: ToolDone, next: Latest, action: release_latest, label: latest}
-- {state: Latest, signal: LatestRead, next: Commits, action: release_commits, label: commits}
-- {state: Commits, signal: CommitsRead, next: Recommend, action: release_recommend, label: candidate}
+- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields, summary: true}
+- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Release, action: release_request, label: release, summary: true}
+- {state: Release, signal: ReleaseRead, next: Control, action: read_control, label: control, summary: true}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request, summary: true}
+- {state: Weeks, signal: WeeksRead, next: Policy, action: release_policy, label: policy, summary: true}
+- {state: Policy, signal: PolicyRead, next: Program, action: reports_program, label: program, summary: true}
+- {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection, summary: true}
+- {state: Collect, signal: Collected, next: Facts, action: reports_facts, label: facts, summary: true}
+- {state: Facts, signal: FactsRead, next: Aggregate, action: reports_aggregate, label: aggregation, summary: true}
+- {state: Aggregate, signal: Aggregated, next: Goals, action: sprint_end_goals, label: goals, summary: true}
+- {state: Goals, signal: GoalsRead, next: Plate, action: sprint_end_plate, label: plate, summary: true}
+- {state: Plate, signal: PlateAsked, next: Local, action: local_tags, label: local, summary: true}
+- {state: Local, signal: TagsRead, next: Remote, action: remote_tags, label: remote, summary: true}
+- {state: Remote, signal: ToolDone, next: Latest, action: release_latest, label: latest, summary: true}
+- {state: Latest, signal: LatestRead, next: Commits, action: release_commits, label: commits, summary: true}
+- {state: Commits, signal: CommitsRead, next: Recommend, action: release_recommend, label: candidate, summary: true}
 - {state: Recommend, signal: Recommended, next: Compose, action: sprint_end_compose, summary: true}
 - {state: Recommend, signal: NothingToRelease, next: Compose, action: sprint_end_compose, summary: true}
 - {state: Fields, signal: CommandError, next: Failed}
@@ -158,6 +165,7 @@ transitions:
 - {state: Goals, signal: GoalsRefused, next: Refused}
 - {state: Goals, signal: ToolFailed, next: Failed}
 - {state: Goals, signal: CommandError, next: Failed}
+- {state: Plate, signal: CommandError, next: Local, action: local_tags, label: local, summary: true}
 - {state: Local, signal: ToolFailed, next: Refused}
 - {state: Local, signal: CommandError, next: Failed}
 - {state: Remote, signal: ToolFailed, next: Failed}

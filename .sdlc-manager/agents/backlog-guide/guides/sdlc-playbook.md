@@ -73,6 +73,47 @@ The first two are cheap and build on what exists, so we take them first.
 They also address the weakest part of our design, which checks the work
 thoroughly but not the agents doing it.
 
+## A chat that coordinates other sessions
+
+The playbook describes a session that works one issue. A program also has
+chats that coordinate: one starts sessions, answers the owner across many
+issues, and has no issue of its own to hand off on. Its state survives a change
+of chat only when it is written down, and its context is most of what it costs
+(measured in mesh-intelligence/tpm#200).
+
+A coordinating chat hands off to a new one:
+
+- at the sprint's end, or when its subject changes;
+- where automatic compaction is off, also past the context-size hook's
+  mid-issue limit, 400k tokens, and on waking after an hour idle with more than
+  150k;
+- in each case only when no session it started is working, no background job of
+  its own is running, and no approval waits to be used.
+
+When a stage of the work ends, the outgoing chat writes one comment, with the
+comment word, on the open sprint's issue in the system repository. The comment
+takes about 3,000 tokens and holds:
+
+1. decisions put to the owner and not yet answered, numbered, so a short reply
+   works. Those of a thread are in its record too, which the pass-end profile
+   saves;
+2. approvals the owner gave, what each was for, and whether it was used;
+3. the sessions that are running: the id, the issue, and what to do when each
+   reports;
+4. background jobs that outlive the chat: the command, its output file, and the
+   next step;
+5. the next three steps, and why they come in that order.
+
+The incoming chat reads AGENTS.md, the sprint's issue, and the latest hand-off
+comment there, and lists the running sessions. An approval does not carry from
+one session to another, so it asks again for each unused one, in one numbered
+list.
+
+The old chat stops, and is archived once the new one has read the comment. A
+new chat that the old one started detaches itself first, so that its turns do
+not wake the old one. A session that has to outlive the old chat is detached,
+and its result is read from its issue.
+
 ## The production gate
 
 The playbook's rule for deployment is that the agent "may act up to the

@@ -104,14 +104,14 @@ signals:
 - {name: ToolFailed, trigger: 'A read or a filing failed, with its reason.'}
 - {name: CommandError, trigger: 'Infrastructure-level error (not a tool failure).'}
 transitions:
-- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields}
-- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request}
-- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control}
-- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request}
-- {state: Weeks, signal: WeeksRead, next: Program, action: reports_program, label: program}
-- {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection}
-- {state: Collect, signal: Collected, next: Facts, action: reports_facts, label: facts}
-- {state: Facts, signal: FactsRead, next: Ask, action: reports_push_asked}
+- {state: Idle, signal: Seed, next: Fields, action: reports_fields, label: fields, summary: true}
+- {state: Fields, signal: FieldsRead, next: Request, action: reports_request, label: request, summary: true}
+- {state: Request, signal: RequestRead, next: Control, action: read_control, label: control, summary: true}
+- {state: Control, signal: ControlRead, next: Weeks, action: reports_weeks, label: request, summary: true}
+- {state: Weeks, signal: WeeksRead, next: Program, action: reports_program, label: program, summary: true}
+- {state: Program, signal: ProgramRead, next: Collect, action: reports_collect, label: collection, summary: true}
+- {state: Collect, signal: Collected, next: Facts, action: reports_facts, label: facts, summary: true}
+- {state: Facts, signal: FactsRead, next: Ask, action: reports_push_asked, summary: true}
 - {state: Ask, signal: PushAsked, next: AggregateToPush, action: reports_aggregate, label: aggregation, summary: true}
 - {state: Ask, signal: NoPush, next: Aggregate, action: reports_aggregate, label: aggregation, summary: true}
 - {state: AggregateToPush, signal: Aggregated, next: Push, action: reports_push, label: filing, summary: true}

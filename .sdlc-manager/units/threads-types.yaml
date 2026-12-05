@@ -11,6 +11,7 @@ types:
       type: object
       properties:
         document: {description: 'The theme, initiative, or epic, by its id, its number such as ep005, or its path.'}
+        finished: {description: 'The steps that are over, one to a line; the active slice or the next step of the record that is one of them is taken out.'}
         control: {description: "The checkout of the program's system repository; found as every word finds it when absent."}
   - name: ThreadRequest
     schema:
@@ -23,7 +24,8 @@ types:
         control: {type: string, description: "The checkout of the program's system repository; empty finds it as read_control does."}
         ref: {type: string, description: Always empty; the control files are read as the checkout holds them.}
         system: {type: string, description: Always empty; read_control names the system repository.}
-        set: {type: object, description: 'The fields of the record a pass sets, phase, active, next, and waiting, or the one a mark does, null for one it takes out; absent where neither is set.'}
+        finished: {type: array, items: {type: string}, description: 'The texts an active slice or a next step is taken out for; absent where the word takes none out.'}
+        set: {type: object, description: 'The fields of the record a pass sets, phase, active, next, and waiting, or the one a mark does, mark or met, null for one it takes out; absent where neither is set.'}
   - name: ControlInput
     schema:
       type: object
@@ -87,7 +89,7 @@ types:
     schema:
       description: The record saved.
       type: object
-      required: [document, record, action, lines, branch, merged, own_record, apart, notes]
+      required: [document, record, action, lines, branch, merged, own_record, apart, notes, taken_out]
       properties:
         document: {type: string}
         record: {type: string, description: The record's path in the checkout.}
@@ -100,6 +102,7 @@ types:
         own_record: {type: boolean, description: 'Whether the checkout changed the record itself.'}
         apart: {type: array, items: {type: object}, description: 'The decisions waiting in that copy alone.'}
         notes: {description: 'What could not be read, and why.', type: array, items: {type: string}}
+        taken_out: {type: object, description: 'The active slice and the next step that were finished and have left the record, each by its field; empty when none.'}
   - name: PassInput
     schema:
       type: object
@@ -195,6 +198,116 @@ types:
         system: {type: string}
         set: {type: object, description: 'The record''s mark, null where it is taken off.'}
         was: {description: 'The mark the record held, null when none.'}
+  - name: MetInput
+    schema:
+      type: object
+      properties:
+        document: {description: 'The initiative, by its id, its number such as in015, or its path.'}
+        requirement: {description: 'One requirement, such as R4.1, or a group, such as R4.'}
+        state: {description: '"met", or "none", which takes the mark off.'}
+        shown_by: {description: 'What shows that it is met, in one line, dated today or with the day it begins with.'}
+        control: {description: "The checkout of the program's system repository; found as every word finds it when absent."}
+  - name: MetRequest
+    schema:
+      description: The request, every field a string, empty when it names none.
+      type: object
+      required: [document, requirement, state, shown_by, save, control, ref, system]
+      properties:
+        document: {type: string}
+        requirement: {type: string}
+        state: {type: string, enum: [met, none]}
+        shown_by: {type: string}
+        save: {type: boolean}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+  - name: MetWordInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'The request, or what the mark sets, as JSON.', type: string}
+        document: {description: "thread_document's output, as JSON.", type: string}
+        record: {description: "thread_record_save's output, as JSON.", type: string}
+  - name: RequirementMarks
+    schema:
+      description: A request of the record's words, with the requirements that are met.
+      type: object
+      required: [document, control, ref, system, set, requirement, title, was, note]
+      properties:
+        document: {type: string, description: The document's id.}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+        set: {type: object, description: 'The record''s met, null where none is marked.'}
+        requirement: {type: string, description: The one the request names.}
+        title: {type: string, description: 'Its first sentence, or a group''s title.'}
+        was: {description: 'The mark it had, null when none.'}
+        note: {type: string, description: 'What the mark makes of its group, in a sentence, or empty.'}
+  - name: UpdateInput
+    schema:
+      type: object
+      properties:
+        issues: {description: 'The closed issues, each owner/name#12, with commas between.'}
+        control: {description: "The checkout of the program's system repository; found as every word finds it when absent."}
+        limit: {description: 'How many seconds the run may take, as a merge sets it; none when absent.'}
+        request: {description: 'The request, as JSON.', type: string}
+  - name: UpdateRequest
+    schema:
+      description: The request, every field a string but the issues.
+      type: object
+      required: [issues, limit, control, ref, system]
+      properties:
+        issues: {type: array, items: {type: string}}
+        limit: {type: string, description: 'Seconds; 0 is none.'}
+        control: {type: string}
+        ref: {type: string}
+        system: {type: string}
+  - name: RecordsUpdated
+    schema:
+      description: The records above the issues.
+      type: object
+      required: [issues, saved, not_saved, ask, notes]
+      properties:
+        issues: {type: array, items: {type: string}}
+        saved:
+          description: 'Each record that origin holds now: its document, the title, the repository, whether it was created, updated, or unchanged, the finished slice and step that were taken out, and what its history could not read.'
+          type: array
+          items:
+            type: object
+            required: [document, title, repository, action]
+            properties:
+              document: {type: string}
+              title: {type: string}
+              repository: {type: string}
+              action: {type: string, enum: [created, updated, unchanged]}
+              taken_out: {type: object, description: 'By its field, active or next; absent when none.'}
+              notes: {type: array, items: {type: string}, description: Absent when all was read.}
+        not_saved:
+          description: 'Each record that is not saved, by its document, or each issue that could not be placed, with why and what to run; one entry with neither where nothing could be read.'
+          type: array
+          items:
+            type: object
+            required: [why, run]
+            properties:
+              document: {type: string}
+              title: {type: string}
+              repository: {type: string}
+              issue: {type: string}
+              why: {type: string}
+              run: {type: string}
+        ask:
+          description: 'Each document whose last work this was and that has no mark, with the question for the owner, and what to run where the answer is yes.'
+          type: array
+          items:
+            type: object
+            required: [document, title, repository, question, run]
+            properties:
+              document: {type: string}
+              title: {type: string}
+              repository: {type: string}
+              question: {type: string}
+              run: {type: string}
+        notes: {description: What was not known., type: array, items: {type: string}}
   - name: BriefRequest
     schema:
       description: The document.

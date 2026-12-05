@@ -608,6 +608,44 @@ tools:
           ref: $from(op).ref
           system: $from(op).system
 
+  - name: writes_refused
+    type: exec
+    binary: jq
+    args:
+      - --raw-output
+      - |-
+        # The last write of a join that stopped at the one that failed, and
+        # why: what GitHub answered, or what the issue-file child printed.
+        # A machine labels the join writes.
+        (.items | length - 1) as $made
+        | .items[-1] as $w
+        | ($w.result.output // "") as $out
+        | ($out | fromjson? // null) as $a
+        | "\($w.command_name) was refused after \($made) writes that were made; a re-run makes the rest: "
+          + (if ($a | type) == "object" and ($a | has("status"))
+             then "GitHub answered \($a.status): \($a.body.message? // "no reason")" + ($a.body.errors? | if . then " " + tojson else "" end)
+             else $out end)
+    stdin_source: $from(writes).$
+    visibility: internal
+    category: word
+    description: Say which write of the loop before it was refused and why, since a loop's own steps report nothing of it (GH-484).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Reported, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Reported}
+      - {default: CommandError}
+    output:
+      description: The write that was refused, how many were made before it, and the reason.
+    side_effects:
+      - {kind: none, target: command_state, description: "Reads the loop's join."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or no join is labelled writes', message_shape: 'writes_refused: <error>', state_after_failure: the writes before the refused one are made}
+
   - name: push_report
     type: exec
     binary: jq

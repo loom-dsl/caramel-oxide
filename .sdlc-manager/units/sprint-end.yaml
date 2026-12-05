@@ -11,8 +11,9 @@
 #
 # A machine labels the steps request (reports_request), program
 # (reports_program), aggregation (reports_aggregate), goals
-# (sprint_end_goals), latest (release_latest), and candidate
-# (release_recommend); sprint_end_compose reads them.
+# (sprint_end_goals), plate (sprint_end_plate), latest (release_latest), and
+# candidate (release_recommend); sprint_end_compose reads them. sprint_end_plate
+# reads control (read_control).
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-sprint-end
@@ -135,6 +136,67 @@ tools:
       - {signal: ToolFailed, condition: GitHub cannot list an issue or its comments, message_shape: '<what> could not be read, and gh''s error', state_after_failure: nothing was written}
       - {signal: CommandError, condition: 'sh, gh, or jq cannot run', message_shape: 'sprint_end_goals: <error>', state_after_failure: nothing was written}
 
+  - name: sprint_end_plate
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The finished work under no document and the records older than the work
+        # under them (srd049 R12), as the plate reads them for the whole program:
+        # $1 is read_control's output. The end of a sprint waits for neither, so a
+        # plate that does not read is a reason among the facts, and no refusal.
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        unread() { jq -n -c --arg why "$1" '{read: false, why: $why}'; exit 0; }
+        here=$(git rev-parse --show-toplevel 2> /dev/null || pwd -P)
+        system=$(printf '%s' "$1" | jq -r '.control // ""')
+        [ -n "$system" ] || unread "no checkout of the program's system repository is known here"
+        agents=$(printenv SDLC_MANAGER_AGENTS || true)
+        if [ -z "$agents" ]; then
+          for a in "$here/.sdlc-manager/agents" "$here/plugin/agents"; do
+            if [ -f "$a/plate/profile.yaml" ]; then agents=$a; break; fi
+          done
+        fi
+        [ -n "$agents" ] && [ -f "$agents/plate/profile.yaml" ] || unread "no plate profile is vendored in $here; take the release with the upgrade"
+        echo '{"format": "json", "others": "false"}' > "$work/request.json"
+        SDLC_MANAGER_AGENTS=$agents agent-kernel --profile "$agents/plate/profile.yaml" --directory "$system" --request "$work/request.json" < /dev/null > "$work/out" 2>&1 || true
+        grep '^{"programs":' "$work/out" | tail -n 1 | jq -c '.programs[0] | {read: true, sprint: .sprint.name, unplaced, old_records, not_read: .notes}' > "$work/facts" || true
+        if [ ! -s "$work/facts" ]; then
+          # What the engine says of the state it ended in, and a predicate's
+          # reason within it.
+          why=$(sed -n -E 's/^.* run failed at [^:]*: [^:]*: //p' "$work/out" | head -n 1 | jq -rR '. as $l | (fromjson? | .left? // empty) // $l' | head -c 300)
+          [ -n "$why" ] || why="its run failed: $(grep -v '^$' "$work/out" | tail -n 1 | head -c 300)"
+          unread "the plate did not read: $why"
+        fi
+        cat "$work/facts"
+      - sprint-end-plate
+    argv:
+      - {field: control, positional: true, position: 1, source: $from(control).$}
+    visibility: internal
+    category: word
+    description: "What the plate says of the program at the sprint's end (srd049 R12): by repository, the issues closed in the running sprint that no document holds, and the threads' records older than the work under them. It runs the plate profile in the system repository's checkout with agent-kernel from PATH, and gives the reason where the plate does not read."
+    signature:
+      input: builtin.Message<sdlc-manager-sprint-end-types.PlateInput>
+      emits:
+        - {signal: PlateAsked, message: builtin.Message<sdlc-manager-sprint-end-types.PlateFacts>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: PlateAsked, parse: json}
+      - {default: CommandError}
+    output:
+      description: Whether the plate read, and then both lists, else why it did not.
+    side_effects:
+      - {kind: external_api, target: github.issues, state: read_only, description: 'The plate reads each repository''s issues.'}
+      - {kind: filesystem_write, target: 'each checkout''s git directory', description: 'The plate fetches origin.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
+    errors:
+      - {signal: CommandError, condition: 'sh or jq cannot run', message_shape: 'sprint_end_plate: <error>', state_after_failure: nothing was written}
+
   - name: sprint_end_compose
     type: exec
     binary: jq
@@ -149,6 +211,7 @@ tools:
         | ($ARGS.positional[3] | fromjson) as $l
         | ($ARGS.positional[4] | try fromjson catch null) as $c
         | ($ARGS.positional[4]) as $text
+        | ($ARGS.positional[5] // "" | try fromjson catch {read: false, why: "the plate did not run: \(.[:300])"}) as $plate
         | ([$a.progress[] | {key: .sprint_goal, value: .}] | from_entries) as $progress
         | [$goals[] | . as $g | ($progress[$g.issue] // null) as $p
             | ($g.ledger_complete or ($p != null and ($p.reported_complete or $p.reported == "done"))) as $complete
@@ -175,6 +238,7 @@ tools:
             project: $q.project,
             aggregate: $a,
             sprint_goals: $sprint_goals,
+            plate: $plate,
             next: $next,
             recommended_version: ([$next.candidates[]? | select(.bump == ($next.recommended // "")) | .version] | first // "")
           }
@@ -185,9 +249,10 @@ tools:
       - {field: goals, positional: true, position: 3, source: $from(goals).$}
       - {field: latest, positional: true, position: 4, source: $from(latest).$}
       - {field: candidate, positional: true, position: 5, source: $from(candidate).$}
+      - {field: plate, positional: true, position: 6, source: $from(plate).$}
     visibility: internal
     category: word
-    description: The period's facts (srd038 R1) — its aggregate, each Sprint Goal with its ledger, reported status, and outcome, met only when its ledger says so (srd038 R2.2), and the version release next recommends — as sdlc-manager sprint-end facts gave them.
+    description: The period's facts (srd038 R1) — its aggregate, each Sprint Goal with its ledger, reported status, and outcome, met only when its ledger says so (srd038 R2.2), and the version release next recommends — as sdlc-manager sprint-end facts gave them, with what the plate says of the program (srd049 R12).
     signature:
       input: builtin.Message<sdlc-manager-sprint-end-types.ComposeInput>
       emits:
@@ -197,7 +262,7 @@ tools:
       - {exit: 0, signal: FactsComposed, parse: json}
       - {default: CommandError}
     output:
-      description: The project, the aggregate, the Sprint Goals, release next's report, and the recommended version, empty when there is nothing to release.
+      description: The project, the aggregate, the Sprint Goals, what the plate says, release next's report, and the recommended version, empty when there is nothing to release.
     side_effects:
       - {kind: none, target: the facts, description: Computes from the steps' outputs; reads and writes nothing.}
     reversibility: {classification: reversible}

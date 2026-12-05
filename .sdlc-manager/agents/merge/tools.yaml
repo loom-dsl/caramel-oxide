@@ -43,10 +43,12 @@ tools:
   - deliver_push
   - deliver_found
   - deliver_report
-  # The closes, the record, and the clean-up, each a child.
+  # The closes, the issues record, the threads' records, and the clean-up, each
+  # a child.
   - close_delivered
   - merge_partial
   - backlog_record
+  - thread_update
   - merge_clean_up_wanted
   - clean_up
   - merge_skills_wanted

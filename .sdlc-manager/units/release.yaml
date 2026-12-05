@@ -100,7 +100,7 @@ tools:
         if [ -n "$control" ]; then
           if [ -n "$ref" ]; then
             if git -C "$control" cat-file -e "$ref:control/policy.yaml" 2> /dev/null; then
-              policy=$(git -C "$control" show "$ref:control/policy.yaml" | yq -o=json -I=0 '.') || refuse "control/policy.yaml in $control at $ref does not parse as YAML"
+              policy=$(git -C "$control" cat-file --filters "$ref:control/policy.yaml" | yq -o=json -I=0 '.') || refuse "control/policy.yaml in $control at $ref does not parse as YAML"
             fi
           elif [ -f "$control/control/policy.yaml" ]; then
             policy=$(yq -o=json -I=0 '.' "$control/control/policy.yaml") || refuse "control/policy.yaml in $control does not parse as YAML"

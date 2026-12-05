@@ -33,7 +33,7 @@ states:
 - {name: Needed, meaning: deliver_needed asks whether the base already holds the branch.}
 - {name: Base, meaning: 'deliver_base puts the main checkout on the default branch, level with origin''s.'}
 - {name: Merge, meaning: deliver_merge makes the --no-ff merge.}
-- {name: Push, meaning: deliver_push pushes it.}
+- {name: Push, meaning: 'deliver_push pushes it, over a record that landed first (GH-474).'}
 - {name: Found, meaning: deliver_found takes the merge the gates found.}
 - {name: Report, meaning: deliver_report says what merged and what to close.}
 - name: Merged
@@ -46,8 +46,8 @@ states:
   meaning: |
     Final. The merge did not land, and the run's report says why: the main
     checkout would not take the default branch, the merge did not apply and
-    was aborted, or origin refused the push, the merge then on the main
-    checkout only, which a re-run pushes.
+    was aborted, or origin did not take the push and the main checkout went back
+    to where it was before the merge, so the merge is run again (GH-474).
 - {name: Failed, run_status: failed, meaning: Final. The run failed outside the merge's refusals.}
 terminal_states:
 - Merged

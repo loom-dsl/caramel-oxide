@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The issue-documents workflow (st024, srd007 R6.8): a model-free machine over
+# sh, git, yq, and jq, which a person or the specify and design skills run.
+kind: agent-profile
+schema_version: 1
+name: issue-documents
+machine: machine.yaml
+tools:
+  - tools.yaml
+tool_declarations:
+  - declarations.yaml

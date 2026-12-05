@@ -210,7 +210,12 @@ tools:
             '{dir: $dir, ref: $ref, out: $out, profiles: $agents, paths: (split("\n") | map(select(. != "")))}' > "$v_out.json"
           agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$v_out.json" < /dev/null > "$v_out.out" 2> "$v_out.err"
         }
-        why() { jq -rR 'fromjson? | .refused // [] | join("; ")' "$1.out" 2> /dev/null | grep . || head -c 300 "$1.out"; }
+        # Why a view does not hold a document. The encrypted ones are counted, as
+        # a checkout without the key refuses them all.
+        why() {
+          jq -rR 'fromjson? | .refused // [] | map(select(endswith(": is encrypted, and this checkout has no key to read it"))) as $l
+            | (. - $l) + (if $l | length > 1 then ["\($l | length) of its documents are encrypted, and this checkout has no key to read them"] else $l end) | join("; ")' "$1.out" 2> /dev/null | grep . || head -c 300 "$1.out"
+        }
         # The document as origin holds it, or in the working tree while only this
         # branch does, so a thread can have a record before it is merged.
         view "$root" "$at_ref" "$work/own" "$stem" || refuse "$(why "$work/own")"
@@ -271,21 +276,31 @@ tools:
         # tags, and closed issues, each a file of JSON lines in OUT. What cannot
         # be read is a note, and the repository is named in unread, so that the
         # lines an earlier run wrote from it stay, and in blind when its documents
-        # are not read, since they place the other repositories' issues too.
+        # are not read, since they place the other repositories' issues too. Of
+        # another program's repository, with theirs, it reads the merges and the
+        # issues that name a document of this program by its URL (srd049 R2.3).
         read_one() {
-          p=$1 dir=$2 out=$3
+          p=$1 dir=$2 out=$3 theirs=$4
           for f in docs since arch merges tags issues records road notes unread blind line; do : > "$out/$f"; done
           unread() { printf '%s\n' "$1" >> "$out/notes"; printf '%s\n' "$p" > "$out/unread"; }
           blind() { unread "$1"; printf '%s\n' "$p" > "$out/blind"; }
           ref=
-          if [ -z "$dir" ]; then
+          if [ -z "$dir" ] && [ -n "$theirs" ]; then
+            unread "$p, another program, is not checked out, so what was merged there under a document of this one is not read"
+          elif [ -z "$dir" ]; then
             blind "$p is not checked out, so nothing merged or released there is read; the checkouts profile lays it down"
           else
             git -C "$dir" fetch -q --tags origin 2> "$out/err" || { sleep 1; git -C "$dir" fetch -q --tags origin 2> "$out/err"; } || unread "$p was not fetched, so it is as its checkout last had it: $(head -n 1 "$out/err")"
             ref=$(ref_of "$dir") || blind "$p's checkout holds no commit"
           fi
           printf '%s\n' "$ref" > "$out/ref"
+          # The default branch's own commits, oldest first, each by its place, with
+          # what each delivers.
           if [ -n "$ref" ]; then
+            git -C "$dir" log --first-parent --reverse --format='%H%x1f%ct%x1f%s' "$ref" | awk '{ print NR "\037" $0 }' > "$out/line"
+            jq -c -R -L "$work" --arg p "$p" --slurpfile known "$work/known.json" 'include "threads"; split("\u001f") as [$i, $h, $t, $s] | {p: $p, at: ($i | tonumber), time: ($t | tonumber), refs: ($s | delivers($p; $known[0]))} | select(.refs != [])' "$out/line" > "$out/merges"
+          fi
+          if [ -n "$ref" ] && [ -z "$theirs" ]; then
             if ! view "$dir" "$ref" "$out/view" docs/ARCHITECTURE docs/specs/themes docs/specs/initiatives docs/specs/objectives docs/specs/epics docs/specs/features docs/specs/stories; then
               blind "$p: a document does not read: $(why "$out/view")"
             fi
@@ -296,10 +311,7 @@ tools:
               | awk '/^@/ { t = substr($0, 2); next } /[.](md|yaml)$/ { f = $0; sub(/^.*\//, "", f); sub(/[.](md|yaml)$/, "", f); at[f] = t } END { for (f in at) print f "\037" at[f] }' \
               | jq -R 'split("\u001f") | {key: .[0], value: (.[1] | tonumber)}' | jq -s --arg p "$p" 'from_entries | {p: $p, since: .}' > "$out/since"
             if [ -f "$out/view/docs/ARCHITECTURE.yaml" ]; then jq -c -L "$work" --arg p "$p" 'include "threads"; decisions[] | . + {p: $p}' "$out/view/docs/ARCHITECTURE.yaml" > "$out/arch"; fi
-            # The default branch's own commits, oldest first, each by its place,
-            # and each release tag at the place of the last of them it holds.
-            git -C "$dir" log --first-parent --reverse --format='%H%x1f%ct%x1f%s' "$ref" | awk '{ print NR "\037" $0 }' > "$out/line"
-            jq -c -R -L "$work" --arg p "$p" --slurpfile known "$work/known.json" 'include "threads"; split("\u001f") as [$i, $h, $t, $s] | {p: $p, at: ($i | tonumber), time: ($t | tonumber), refs: ($s | delivers($p; $known[0]))} | select(.refs != [])' "$out/line" > "$out/merges"
+            # Each release tag at the place of the last of those commits it holds.
             git -C "$dir" for-each-ref --format='%(refname:short)%1f%(creatordate:unix)%1f%(*objectname)%1f%(objectname)' refs/tags \
               | awk -F '\037' '$1 ~ /(^|\/)v?[0-9]+([.][0-9]+)+$/ { print $1 "\037" $2 "\037" ($3 == "" ? $4 : $3) }' > "$out/release-tags"
             cut -d "$sep" -f 3 "$out/release-tags" | sort -u | while IFS= read -r c; do
@@ -309,20 +321,25 @@ tools:
             awk -F '\037' 'NR == FNR { at[$1] = $2; next } $3 in at { print $1 "\037" $2 "\037" at[$3] }' "$out/places" "$out/release-tags" \
               | jq -c -R --arg p "$p" 'split("\u001f") as [$n, $t, $i] | {p: $p, name: $n, time: ($t | tonumber), at: ($i | tonumber)}' > "$out/tags"
             git -C "$dir" ls-tree -r --name-only "$ref" -- status/issues | grep '[.]yaml$' | while IFS= read -r f; do
-              git -C "$dir" cat-file --textconv "$ref:$f" | yq -o=json -I=0 '.' > "$out/record" || { unread "$p: $f does not read as YAML"; break; }
+              git -C "$dir" cat-file --filters "$ref:$f" | yq -o=json -I=0 '.' > "$out/record" || { unread "$p: $f does not read as YAML"; break; }
               jq -c --arg p "$p" '(.id // "" | tostring) as $id | (.issues // {}) | to_entries[] | select(.value.state == "closed")
                 | {p: $p, ref: .key, title: (.value.title // .key), opened: (.value.opened // ""), implements: [$id], titled: [], named: []}' "$out/record" >> "$out/records"
             done
             if git -C "$dir" cat-file -e "$ref:docs/road-map.yaml" 2> /dev/null; then
-              git -C "$dir" cat-file --textconv "$ref:docs/road-map.yaml" | yq -o=json -I=0 '.' > "$out/record" || unread "$p: docs/road-map.yaml does not read as YAML"
+              git -C "$dir" cat-file --filters "$ref:docs/road-map.yaml" | yq -o=json -I=0 '.' > "$out/record" || unread "$p: docs/road-map.yaml does not read as YAML"
               jq -c --arg p "$p" '(.releases // [])[] | select(.status == "released") | {p: $p, version: (.version | tostring), tag: (.release.publication.tag // "" | tostring), deliverables: [(.deliverables // [])[] | tostring]} | select(.tag != "" and .deliverables != [])' "$out/record" > "$out/road" || : > "$out/road"
             fi
           fi
           # One that was not planned did nothing. As backlog-record, it reads the
           # newest thousand, and the issues records hold the older ones.
-          if gh issue list -R "$p" --state closed --limit 1000 --json number,title,body,createdAt,stateReason > "$out/gh" 2> "$out/err"; then
+          if [ -n "$theirs" ]; then set -- --label plane::data; else set --; fi
+          if gh issue list -R "$p" --state closed --limit 1000 "$@" --json number,title,body,createdAt,stateReason > "$out/gh" 2> "$out/err"; then
             jq -c -L "$work" --arg p "$p" 'include "threads"; .[] | select((.stateReason // "" | ascii_upcase) | IN("NOT_PLANNED", "DUPLICATE") | not)
               | {p: $p, ref: "\($p)#\(.number)", title, opened: (.createdAt // "")} + links(.title; .body // "")' "$out/gh" > "$out/issues"
+            if [ -n "$theirs" ]; then
+              jq -c --slurpfile own "$work/own.json" '.implements |= map(select(test("://") and ((sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/")) as $of | $own[0] | index([$of]) != null))) | select(.implements != []) | .titled = [] | .named = []' "$out/issues" > "$out/ours"
+              mv "$out/ours" "$out/issues"
+            fi
           else
             unread "$p: its closed issues are not read: $(head -n 1 "$out/err")"
           fi
@@ -332,15 +349,16 @@ tools:
         # for its own repository, and alone where there is no registry.
         sep=$(printf '\037')
         jq -r --arg own "$own" --arg root "$root" '[{project: $own, checkout: $root}]
-          + (if (.refusal // "") == "" then [{project: .system, checkout: .root}] + [.repositories[] | select(.role != "checkout")] else [] end | map(select(.project != $own)))
-          | .[] | [.project, .checkout] | join("\u001f")' "$work/registry.json" > "$work/repos"
+          + (if (.refusal // "") == "" then [{project: .system, checkout: .root}] + [.repositories[] | select(.role != "checkout")] + [(.other_programs // [])[] | . + {theirs: "theirs"}] else [] end | map(select(.project != $own)))
+          | .[] | [.project, .checkout, .theirs // ""] | join("\u001f")' "$work/registry.json" > "$work/repos"
         jq -R 'split("\u001f")[0]' "$work/repos" | jq -s . > "$work/known.json"
+        jq -R 'split("\u001f") | select(.[2] == "") | .[0]' "$work/repos" | jq -s . > "$work/own.json"
         system=$(jq -r --arg own "$own" 'if (.refusal // "") == "" then .system else $own end' "$work/registry.json")
         n=0
-        while IFS="$sep" read -r project dir; do
+        while IFS="$sep" read -r project dir theirs; do
           n=$((n + 1))
           mkdir -p "$work/r$n"
-          (read_one "$project" "$dir" "$work/r$n" || { echo "read_one $project failed"; : > "$work/broken"; }) < /dev/null >&2 &
+          (read_one "$project" "$dir" "$work/r$n" "$theirs" || { echo "read_one $project failed"; : > "$work/broken"; }) < /dev/null >&2 &
           [ $((n % 6)) -ne 0 ] || wait
         done < "$work/repos"
         wait
@@ -350,7 +368,7 @@ tools:
           while [ "$i" -lt "$n" ]; do i=$((i + 1)); cat "$work/r$i/$f"; done > "$work/$f"
         done
         note() { printf '%s\n' "$1" >> "$work/notes"; }
-        if [ "$system" = "$own" ] && [ "$n" -eq 1 ]; then note "no registry names the program's other repositories, so only $own is read: $(jq -r '.refusal // "" | if . == "" then "the system repository registers none" else . end' "$work/registry.json")"; fi
+        if [ "$system" = "$own" ] && [ "$(jq length "$work/own.json")" -eq 1 ]; then note "no registry names the program's other repositories, so only $own is read: $(jq -r '.refusal // "" | if . == "" then "the system repository registers none" else . end' "$work/registry.json")"; fi
         # The document's own tree is the one viewed above.
         jq -c -L "$work" --arg p "$own" 'include "threads"; document($p)' "$work/own/$stem.yaml" > "$work/self"
         jq -c --slurpfile self "$work/self" 'select(.p != $self[0].p or .id != $self[0].id)' "$work/docs" > "$work/others"
@@ -525,7 +543,7 @@ tools:
         # The ideas that ended, where idea-end wrote them.
         ideas=status/ideas/$name.yaml
         if git cat-file -e "$record_ref:$ideas" 2> /dev/null; then
-          git cat-file --textconv "$record_ref:$ideas" | yq -o=json -I=0 '.ideas // []' > "$work/ideas" || refuse "$ideas does not read as YAML"
+          git cat-file --filters "$record_ref:$ideas" | yq -o=json -I=0 '.ideas // []' > "$work/ideas" || refuse "$ideas does not read as YAML"
           jq -c --arg ref "$own:$ideas" '.[] | {date: ("\(.ended)T23:59:59Z" | fromdateiso8601), source: "idea", ref: $ref,
             text: ((if .end == "promoted" then "Idea promoted to \(.requirement): " else "Idea dropped, \(.reason | sub("[.]$"; "")): " end) + .text | gsub("\\s+"; " "))}' "$work/ideas" >> "$work/lines"
         fi
@@ -537,7 +555,7 @@ tools:
         # repository, so it is always read.
         echo '{}' > "$work/held"
         record=status/threads/$name.yaml
-        if git cat-file -e "$record_ref:$record" 2> /dev/null; then git cat-file --textconv "$record_ref:$record" | yq -o=json -I=0 '.' > "$work/held" || refuse "$record does not read as YAML"; fi
+        if git cat-file -e "$record_ref:$record" 2> /dev/null; then git cat-file --filters "$record_ref:$record" | yq -o=json -I=0 '.' > "$work/held" || refuse "$record does not read as YAML"; fi
         for f in unread blind notes; do jq -R . "$work/$f" | jq -s . > "$work/$f.json"; done
         jq -n -c --arg id "$name" --arg path "$path" --arg kind "$kind" --slurpfile facts "$work/facts" --slurpfile lines "$work/lines" --slurpfile held "$work/held" \
           --slurpfile unread "$work/unread.json" --slurpfile blind "$work/blind.json" --slurpfile notes "$work/notes.json" '
@@ -595,8 +613,9 @@ tools:
         # Put the history read into status/threads/<id>.yaml, and that file alone
         # into one commit on origin's default branch, which is pushed (srd049 R6,
         # R8, GH-466): $1 is the request, whose set holds the fields a pass
-        # or a mark sets, $2 is thread_document's output, and thread_history's is
-        # stdin. Only document, threads, history, and those fields are written;
+        # or a mark sets (and requirement the one that is marked met), and whose
+        # finished the steps that are over, $2 is thread_document's output, and
+        # thread_history's is stdin. Only document, threads, history, and those fields are written;
         # the rest of the record origin holds, and its comments, stay as they are.
         #
         # The commit is made with an index of its own on origin's commit, so no
@@ -610,6 +629,7 @@ tools:
         exec 2> "$work/log"
         export LC_ALL=C GIT_TERMINAL_PROMPT=0
         cat > "$work/read.json"
+        printf '%s' "$1" > "$work/request.json"
         printf '%s' "$2" > "$work/document.json"
         d() { jq -r --arg f "$1" '.[$f]' "$work/document.json"; }
         root=$(d root) rec=$(d record) start=$(d record_ref) branch=$(d default) id=$(d document)
@@ -626,12 +646,17 @@ tools:
         blob() { git rev-parse -q --verify "$1:$rec" || echo none; }
         echo '{}' > "$work/before.json"
         if [ "$(blob "$start")" != none ]; then
-          git cat-file --textconv "$start:$rec" > "$work/held.yaml"
+          git cat-file --filters "$start:$rec" > "$work/held.yaml"
           yq -o=json -I=0 '.' "$work/held.yaml" > "$work/before.json" || refuse "$rec does not read as YAML"
         fi
         # An epic has no thread under it, so a list in its record is not the
-        # documents' to write.
-        printf '%s' "$1" | jq -c '.set // {}' > "$work/set.json"
+        # documents' to write. The active slice and the next step are taken out
+        # where the request names their text as finished (srd049 R14.3), so one
+        # that another pass saved meanwhile is another text, and stays.
+        jq -c --slurpfile r "$work/request.json" 'def plain: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+          ($r[0].set // {}) as $set | [$r[0].finished // [] | .[] | plain] as $over
+          | . // {} | {active, next} | with_entries(select(.value != null and (.key as $k | $set | has($k) | not) and (.value | plain | IN($over[]))))' "$work/before.json" > "$work/taken.json"
+        jq -c --slurpfile taken "$work/taken.json" '($taken[0] | map_values(null)) + (.set // {})' "$work/request.json" > "$work/set.json"
         jq -c --slurpfile r "$work/read.json" --slurpfile set "$work/set.json" '((. // {}) + $set[0] | with_entries(select(.value != null))) + ($r[0] | {document, threads, history} | if .threads == [] then del(.threads) else . end)
           | if $r[0].kind != "epic" and $r[0].threads == [] then del(.threads) else . end' "$work/before.json" > "$work/after.json"
         # What this checkout's own change of the record has waiting and the saved
@@ -643,9 +668,9 @@ tools:
         fi
         # report ACTION COMMIT CHECKOUT
         report() {
-          jq -c --arg record "$rec" --arg action "$1" --arg commit "$2" --arg checkout "$3" --arg branch "$branch" --slurpfile d "$work/document.json" --slurpfile apart "$work/apart.json" '{document, record: $record, action: $action,
+          jq -c --slurpfile taken "$work/taken.json" --arg record "$rec" --arg action "$1" --arg commit "$2" --arg checkout "$3" --arg branch "$branch" --slurpfile d "$work/document.json" --slurpfile apart "$work/apart.json" '{document, record: $record, action: $action,
             lines: (reduce .history[] as $l ({issue: 0, decision: 0, release: 0, requirement: 0, idea: 0}; .[$l.source] += 1)),
-            branch: $branch, commit: $commit, checkout: $checkout, merged: ($d[0].ref != ""), own_record: $d[0].own_record, apart: $apart[0], notes} | if .commit == "" then del(.commit, .checkout) else . end' "$work/read.json"
+            branch: $branch, commit: $commit, checkout: $checkout, merged: ($d[0].ref != ""), own_record: $d[0].own_record, apart: $apart[0], notes, taken_out: $taken[0]} | if .commit == "" then del(.commit, .checkout) else . end' "$work/read.json"
         }
         if jq -e -n --slurpfile a "$work/before.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null; then report unchanged "" ""; exit 0; fi
         if ! jv "$schema" "$work/after.json" > "$work/jv" 2>&1; then
@@ -656,7 +681,7 @@ tools:
           action=created
           # Headed by its document's license comments, as an issues record is.
           path=$(d path) ref=$(d ref)
-          if [ -n "$ref" ]; then git cat-file --textconv "$ref:$path"; else cat "$path"; fi > "$work/source"
+          if [ -n "$ref" ]; then git cat-file --filters "$ref:$path"; else cat "$path"; fi > "$work/source"
           case "$path" in
             *.md) sed -n -E 's/^<!-- ((Copyright |SPDX-License-Identifier:).*) -->[[:space:]]*$/# \1/p' "$work/source" ;;
             *) grep -E '^# (Copyright |SPDX-License-Identifier:)' "$work/source" || true ;;
@@ -679,13 +704,14 @@ tools:
           | (.threads | ..) style = "" | (.history | ..) style = "" | (.history[] | .date) style = "double"
           | (.threads | .. | select(tag == "!!map") | .[] | key) style = "" | (.history | .. | select(tag == "!!map") | .[] | key) style = ""
           | del(.threads | select(. == null))
-          | pick((["document", "session", "mark", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "mark", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
+          | pick((["document", "session", "mark", "met", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "mark", "met", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
         yq -o=json -I=0 '.' "$work/record.yaml" > "$work/written.json"
         jq -e -n --slurpfile a "$work/written.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null || { echo "$rec does not read back as it was meant" >&2; exit 2; }
 
         # The content as git stores the file here, its filters applied.
         content=$(git hash-object -w --path="$rec" "$work/record.yaml")
         message=$(printf '%s' "$1" | jq -r --arg id "$id" 'if .set and (.set | has("mark")) then "\($id): " + (if .set.mark == null then "its mark is taken off" elif .set.mark.state == "done" then "it is done" else "it is on hold" end) + " (the thread-mark profile)"
+          elif .set and (.set | has("met")) then .requirement as $r | "\($id): \($r) is " + (if any(.set.met[]?; .requirement == $r) then "met" else "no longer marked met" end) + " (the requirement-met profile)"
           elif .set then "\($id): a pass ended, and the thread is in \(.set.phase) (the pass-end profile)" else "\($id): its thread record (the thread-record profile)" end')
         sign=
         if [ "$(git config --type=bool commit.gpgSign || true)" = true ]; then sign=-S; fi
@@ -731,11 +757,21 @@ tools:
 
         # The checkout on the default branch follows where git can move it without
         # touching what the person changed there, a file git ignores among it.
+        # Another run that saves a record of this repository may hold its lock.
+        forward() {
+          for again in 1 2 3 4 5; do
+            git -C "$dir" -c merge.autoStash=false merge -q --ff-only --no-overwrite-ignore "$commit" > "$work/forward" 2>&1 && return 0
+            if git -C "$dir" merge-base --is-ancestor "$commit" HEAD; then return 0; fi
+            grep -Eiq '[.]lock|cannot lock ref' "$work/forward" || return 1
+            sleep 1
+          done
+          return 1
+        }
         dir=$(git worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree / { d = substr($0, 10) } $0 == b { print d; exit }')
         if [ -z "$dir" ] || [ ! -d "$dir" ]; then checkout="No checkout here is on $branch, so none was moved."
         elif git -C "$dir" merge-base --is-ancestor "$commit" HEAD; then checkout="$dir holds it too."
         elif ! git -C "$dir" merge-base --is-ancestor HEAD "$commit"; then checkout="$dir was left as it is, since its $branch has commits origin does not."
-        elif git -C "$dir" -c merge.autoStash=false merge -q --ff-only --no-overwrite-ignore "$commit" > "$work/forward" 2>&1; then checkout="$dir holds it too."
+        elif forward; then checkout="$dir holds it too."
         else checkout="$dir was left as it is, since what came in touches what is changed there; git pull brings it once that is committed or put away."; fi
         report "$action" "$commit" "$checkout"
       - thread-record-save
@@ -745,7 +781,7 @@ tools:
       - {field: document, positional: true, position: 2, source: $from(document).$}
     visibility: internal
     category: word
-    description: "Save a thread's record, status/threads/<id>.yaml (srd049 R6, R8), in one commit of that file alone on origin's default branch, and push it: the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and its mark where one is set or taken off, and stay as origin's record holds them where none is, as its session always does. A push another one beat is made again on what origin holds then, and where that push changed the record the run starts over. Nothing else of the person's is committed, pushed, or changed. A record that already holds what was read is not written."
+    description: "Save a thread's record, status/threads/<id>.yaml (srd049 R6, R8), in one commit of that file alone on origin's default branch, and push it: the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and its mark and the requirements that are met where one is set or taken off, and stay as origin's record holds them where none is, as its session always does. Its active slice and its next step are taken out where the request names their text as finished. A push another one beat is made again on what origin holds then, and where that push changed the record the run starts over. Nothing else of the person's is committed, pushed, or changed. A record that already holds what was read is not written."
     signature:
       input: builtin.Message<sdlc-manager-threads-types.HistoryInput>
       emits:
@@ -759,7 +795,7 @@ tools:
       - {exit: 3, signal: RecordMoved}
       - {default: CommandError}
     output:
-      description: The record, whether it was created, updated, or unchanged, how many lines came from each source, the commit and its branch, what became of the checkout on that branch, whether this checkout changed the record itself and what waits in that copy alone, and what could not be read.
+      description: The record, whether it was created, updated, or unchanged, how many lines came from each source, the commit and its branch, what became of the checkout on that branch, whether this checkout changed the record itself and what waits in that copy alone, what could not be read, and the finished slice and step that were taken out.
     side_effects:
       - {kind: filesystem_write, target: the checkout's git directory, description: 'Writes the commit and origin''s refs, and fast-forwards the checkout on the default branch where git can without touching a change of the person''s.'}
       - {kind: external_api, target: origin, state: mutating, description: "Pushes one commit of the one record to origin's default branch."}

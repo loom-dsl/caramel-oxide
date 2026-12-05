@@ -10,6 +10,8 @@
 #   - a merge word just ended Done, with the context over the boundary threshold;
 #   - a pop word just ended Done, with the context over the boundary threshold;
 #   - the context passed the mid-issue threshold, and each further 100k after.
+# A session that started others and has no pop still open coordinates them, and
+# is told a coordinator's rule, since it has no issue to hand off (GH-381).
 # It only reports. It never ends, clears or compacts a session, never blocks a
 # tool call, and exits 0 whatever happens.
 #
@@ -55,9 +57,25 @@ ctx=$(tail -c 4000000 "$transcript" | jq -R -r 'fromjson?
 case $ctx in '' | *[!0-9]*) exit 0 ;; esac
 size=$((ctx / 1000))k
 
+# coordinates: whether the transcript shows that the session started others,
+# and no worktree that a pop of its own reported is still there. It reads the
+# whole transcript, so it runs only before a report.
+coordinates() {
+  grep -Eq '"name": ?"[A-Za-z0-9_]*(start_session|hand_off_to_session)"' "$transcript" || return 1
+  grep -oE '\\"worktree\\": ?\\"[^"\\]+' "$transcript" | sed 's/^.*"//' | sort -u | {
+    while IFS= read -r w; do if [ -d "$w" ]; then exit 1; fi; done
+    exit 0
+  }
+}
+# coordinator WHEN: what a coordinator is told, in place of an issue's advice.
+coordinator() {
+  printf '%s' "sdlc-manager: this session's context is $size tokens $1, and it coordinates other sessions, with no issue of its own. It hands off at the sprint's end or when its subject changes, and where automatic compaction is off also past $((mid / 1000))k. It does so only when no session it started is working, no background job of its own is running, and no approval waits to be used. The hand-off is one comment, with the comment word, on the open sprint's issue of the system repository: decisions not answered, approvals and whether each was used, sessions running, jobs that outlive the chat, and the next three steps. The guide sdlc-playbook, which the backlog-guide profile prints, has its form."
+}
+
 message=
 if [ "$done" = merge ] && [ "$ctx" -gt "$boundary" ]; then
   message="sdlc-manager: this session's context is $size tokens after the merge, over the $((boundary / 1000))k past which GH-200 measured a fresh session as cheaper. End this issue's session here: tell the person to start the next issue in a fresh session, from that issue, its story and AGENTS.md."
+  if coordinates; then message=$(coordinator "after the merge"); fi
 elif [ "$done" = pop ] && [ "$ctx" -gt "$boundary" ]; then
   where="the worktree pop reported"
   [ "$worktree" = - ] || where=$worktree
@@ -76,6 +94,7 @@ elif [ "$done" = - ]; then
   [ "$step" -gt "$last" ] || exit 0
   mkdir -p "$state" && printf '%s\n' "$step" > "$file"
   message="sdlc-manager: this session's context is $size tokens mid-issue, past the $((mid / 1000))k at which GH-200's rule starts over. Comment a hand-off on the issue with the comment word (what was done and tried, what is left, the next step, the branch and anything uncommitted), then tell the person to continue in a fresh session from the issue."
+  if coordinates; then message=$(coordinator "now"); fi
 fi
 [ -n "$message" ] || exit 0
 jq -cn --arg m "$message" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}'

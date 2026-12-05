@@ -21,7 +21,7 @@ tools:
         def refuse($why): ($why + "\n") | halt_error(1);
         # "-" is a field the request does not set.
         def field($i): ($ARGS.positional[$i] // "-") | gsub("^\\s+|\\s+$"; "") | if . == "-" then "" else . end;
-        {document: field(0), save: true, control: field(1), ref: "", system: ""}
+        {document: field(0), save: true, control: field(1), ref: "", system: "", finished: [field(2) | splits("\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")]}
         | if .document == "" then refuse("name the document, a theme, an initiative, or an epic, by its id or its number, such as ep005")
           else . end
       - --args
@@ -29,9 +29,10 @@ tools:
     argv:
       - {field: document, positional: true, position: 1, source: $from(seed).document, optional: true, default: "-"}
       - {field: control, positional: true, position: 2, source: $from(seed).control, optional: true, default: "-"}
+      - {field: finished, positional: true, position: 3, source: $from(seed).finished, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read thread-record's request: the document, and the system repository's checkout when the request names it."
+    description: "Read thread-record's request: the document, the steps that are over, and the system repository's checkout when the request names it."
     signature:
       input: builtin.Message<sdlc-manager-threads-types.RequestInput>
       emits:

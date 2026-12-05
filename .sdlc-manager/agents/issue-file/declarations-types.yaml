@@ -26,6 +26,9 @@ types:
         control:
           description: The checkout of the program's system repository holding control/; empty finds it in or beside the run's checkout.
           type: string
+        document:
+          description: The story, the epic, or the initiative the issue belongs to, by its id, its number, such as ep005, or its URL; the run writes the body's Implements line from it (srd007 R6.5). The issue-documents profile lists the ones that fit.
+          type: string
         due:
           description: Due date, YYYY-MM-DD; a recurring issue's first instance.
           type: string
@@ -61,6 +64,9 @@ types:
         type:
           description: Issue type, such as recurring (srd001 R8).
           type: string
+        unplanned:
+          description: Why the issue belongs to no document, in place of document; the run writes the body's Unplanned line from it.
+          type: string
         parameters:
           description: The same fields, when a runner wraps them; file_request reads them from here first.
           type: object
@@ -69,7 +75,7 @@ types:
     schema:
       description: The request as file_request reads it, with the body's text.
       type: object
-      required: [project, owner, name, title, text, labels, paths, plane, kind, component, type, milestone, due, control, ref, system, take]
+      required: [project, owner, name, title, text, labels, paths, plane, kind, component, type, milestone, due, control, ref, system, document, unplanned, take]
       properties:
         project: {type: string}
         owner: {type: string}
@@ -96,12 +102,14 @@ types:
         control: {type: string}
         ref: {type: string}
         system: {type: string}
+        document: {type: string}
+        unplanned: {type: string}
         take: {type: string}
   - name: FileSubject
     schema:
       description: The issue to file, as admission reads it, and how its labels and milestone were decided.
       type: object
-      required: [title, text, labels, milestone, author, milestone_number, plane, kind, component, milestone_reason]
+      required: [title, text, labels, milestone, author, milestone_number, plane, kind, component, milestone_reason, belongs]
       properties:
         title: {type: string}
         text: {type: string}
@@ -118,6 +126,9 @@ types:
           type: object
         milestone_reason:
           description: Why a data issue filed without a milestone carries none; empty otherwise.
+          type: string
+        belongs:
+          description: The line that says what the issue belongs to, Implements or Unplanned, where the request gives it; empty where the body is left as it is.
           type: string
   - name: FileReport
     schema:
@@ -137,6 +148,9 @@ types:
         derived: {type: object}
         milestone: {type: string}
         milestone_reason: {type: string}
+        belongs:
+          description: The line the run wrote that says what the issue belongs to; absent where the request gives neither document nor unplanned.
+          type: string
         fixes:
           description: Each fix the run made to the body before its lint, the request settling it exactly (GH-247).
           type: array
@@ -151,6 +165,13 @@ types:
         request: {description: The request as file_request read it., type: string}
         control: {description: The control files as read_control read them., type: string}
         facts: {description: GitHub's facts as sprint_facts read them., type: string}
+        document: {description: "The line that says what the issue belongs to, as document_pick worked it out; absent where the request says nothing of it.", type: string}
+  - name: UnnamedInput
+    schema:
+      type: object
+      properties:
+        offer: {description: The documents under way that fit the issue., type: string}
+        lint: {description: "Admission's verdict, as JSON.", type: string}
   - name: ReportInput
     schema:
       description: The steps the report reads, each as its whole JSON output.

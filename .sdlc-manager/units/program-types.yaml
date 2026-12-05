@@ -46,6 +46,7 @@ types:
         known: {type: array, items: {type: string}, description: The repositories the program declares as its own.}
         declared: {type: array, items: {type: string}, description: The group's repositories control/program.yaml lists as not the program's.}
         held: {type: array, items: {type: object}, description: 'The repositories control/program.yaml holds at a release, which roll leaves there: each one''s project, release, and reason.'}
+        other_programs: {type: array, items: {type: object}, description: 'The system repositories of the other programs control/program.yaml names (srd049 R2): each one''s project, checkout place, and checkout. None is the program''s own.'}
         sweep_declared: {type: boolean, description: Whether control/program.yaml accounts for the group's other repositories.}
   - name: ApplyInput
     schema:

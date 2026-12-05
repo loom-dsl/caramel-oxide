@@ -183,6 +183,9 @@ transitions:
 - state: Report
   signal: BudgetExhausted
   next: BudgetExceeded
+- state: Parse
+  signal: BudgetExhausted
+  next: BudgetExceeded
 - state: Pop
   signal: CommandError
   next: Failed

@@ -38,9 +38,9 @@ def road_map_page($releases):
 
 # roll_up(docs; done; copies; team_done): each theme, initiative, epic, and
 # feature's points done over total from its agreed stories, the team
-# repositories' agreed stories that serve it, and the stories the
-# sprint-end summaries record done (hierarchy.RollUp, backlog.TeamProgress),
-# and the stories whose parent is in another repository.
+# repositories' agreed stories that serve it, and the stories that are done
+# (hierarchy.RollUp, backlog.TeamProgress), and the stories whose parent is in
+# another repository.
 def roll_up($docs; $done; $copies; $team_done; $by_project):
   ($docs | map({key: .id, value: .}) | from_entries) as $by
   | def pts: (.points | tonumber? // 0) | if . == floor then . else 0 end;
@@ -74,7 +74,7 @@ def roll_up($docs; $done; $copies; $team_done; $by_project):
 
 def roll_up_page($docs; $r):
   ($docs | map({key: .id, value: .title}) | from_entries) as $titles
-  | generated("status"; "the hierarchy documents and the sprint-end summaries") + "# Story-point roll-up\n\nPoints done over total for each theme, initiative, epic, and feature, from its agreed stories, the team checkouts' agreed stories that serve it, and the stories the sprint-end summaries record done.\n\n"
+  | generated("status"; "the hierarchy documents, the sprint-end summaries, and the issues") + "# Story-point roll-up\n\nPoints done over total for each theme, initiative, epic, and feature, from its agreed stories, the team checkouts' agreed stories that serve it, and the stories that are done: a sprint-end summary names the story, or the issues that implement it are closed.\n\n"
   + (if ($r.progress | length) == 0 then "No document to roll up yet.\n"
      else "| document | kind | title | done | total |\n| --- | --- | --- | --- | --- |\n" + ([$r.progress[] | "| \(.id) | \(.kind) | \($titles[.id] // "") | \(.done) | \(.total) |\n"] | join("")) end)
   + (if ($r.external | length) > 0 then "\nStories whose parent is in another repository, rolled up there: \($r.external | join(", ")).\n" else "" end);
@@ -180,9 +180,13 @@ def status_pages($s):
   | period($releases; $s.today; $sprint) as $period
   | ($s.docs | map(doc)) as $docs
   | ([$s.ends[] | .stories_done[]? | if contains("#") then split("#")[1:] | join("#") else . end] | map({key: ., value: true}) | from_entries) as $done
-  | def team_done($ends): reduce $ends[] as $e ({}; reduce ($e.stories_done // [])[] as $x (.; .[$e.team][$x | if contains("#") then split("#")[1:] | join("#") else . end] = true));
-    def by_project($sources): $sources | map(select((.repository // "") != "") | {key: (.repository | project_path), value: .name}) | from_entries;
-  roll_up($docs; $done; ($s.team_docs | map(doc | .raw_parent = .parent)); team_done($s.team_ends); by_project($s.teams)) as $roll
+  | def by_project($sources): $sources | map(select((.repository // "") != "") | {key: (.repository | project_path), value: .name}) | from_entries;
+  ($s.team_docs | map(doc | .raw_parent = .parent)) as $copies
+  # The stories that are done, as the timeline has them (srd048 R3.2).
+  | plan_index($docs + $copies; $s.teams; $s.registry.system // "") as $index
+  | ($s.issues | {issues: ., group: ($s.registry.group // ""), projects: ($s.registry.projects // [""]), scrums: []} | tracker | .issues) as $issues
+  | (done($s.ends; $s.team_ends; $index) + worked($docs + $copies; $issues; $index)) as $finished
+  | roll_up($docs; $finished; $copies; reduce ($copies[] | select($finished[.id])) as $c ({}; .[$c.team][$c.own_id] = true); by_project($s.teams)) as $roll
   | (if $s.arch_now != null then
        architecture_view({sprint: $sprint, now: $s.arch_now, shipped: $s.arch_shipped, tag: $s.arch_tag, docs: $docs, done: ($done | keys),
          releases: ($s.road_map.releases // []), copies: ($s.sibling_docs | map(doc | .raw_parent = .parent)),

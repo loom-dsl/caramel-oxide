@@ -60,9 +60,13 @@ states:
     that exist with backlog_components first, so the design names what it
     adds and what it changes. Save the body to issue.md and file it with
     issue_file, its path naming each document it changes, only
-    docs/ARCHITECTURE.md and files under docs/engineering/. Write no
-    hierarchy document, SRD, or code. When admission did not admit it, fix
-    the body from the reasons and run issue_lint, then call done.
+    docs/ARCHITECTURE.md and files under docs/engineering/, and document the
+    story, the epic, or the initiative the design is for. Where the request
+    names none, issue_documents lists the ones under way, best fit first, and
+    the person picks one, or says why it belongs to none, which is
+    unplanned. Write no hierarchy document, SRD, or code. When admission did
+    not admit it, fix the body from the reasons and run issue_lint, then call
+    done.
 - name: Parse
   meaning: |
     The model's response is parsed into one tool call. A parse failure is
@@ -152,6 +156,9 @@ transitions:
   next: Design
   action: nudge_reread
 - state: Design
+  signal: BudgetExhausted
+  next: BudgetExceeded
+- state: Parse
   signal: BudgetExhausted
   next: BudgetExceeded
 - state: Design

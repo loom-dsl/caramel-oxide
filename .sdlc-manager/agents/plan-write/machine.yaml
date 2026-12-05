@@ -47,7 +47,6 @@ compose:
 - template: ../../units/plan-candidates-machine.yaml
   as: Candidates
   args: {next_action: plan_gaps, next_label: gaps}
-  enter: {from: Idle, on: Seed, action: plan_request, label: request}
   exit: {Ranked: Gaps, Refused: Refused, Failed: Failed}
 states:
 - name: Idle
@@ -105,13 +104,15 @@ signals:
 - {name: Reported, trigger: The release written is reported.}
 - {name: CommandError, trigger: 'Infrastructure-level error, a missing GH_TOKEN among them.'}
 transitions:
-- {state: Gaps, signal: NoGaps, next: Put, action: plan_put, label: written}
+# enter takes no summary, so the step into the template is written out.
+- {state: Idle, signal: Seed, next: CandidatesRequest, action: plan_request, label: request, summary: true}
+- {state: Gaps, signal: NoGaps, next: Put, action: plan_put, label: written, summary: true}
 - {state: Gaps, signal: GapsFound, next: Refused}
 - {state: Gaps, signal: CommandError, next: Failed}
-- {state: Put, signal: Written, next: Triage, action: plan_returned}
+- {state: Put, signal: Written, next: Triage, action: plan_returned, summary: true}
 - {state: Put, signal: WriteRefused, next: Refused}
 - {state: Put, signal: CommandError, next: Failed}
-- {state: Triage, signal: NoteNeeded, next: Note, action: github_create_comment, label: note}
+- {state: Triage, signal: NoteNeeded, next: Note, action: github_create_comment, label: note, summary: true}
 - {state: Triage, signal: NoteNotNeeded, next: Report, action: plan_written, label: report, summary: true}
 - {state: Triage, signal: CommandError, next: Failed}
 - {state: Note, signal: GitHubCreated, next: Report, action: plan_written, label: report, summary: true}

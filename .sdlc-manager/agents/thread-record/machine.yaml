@@ -15,7 +15,9 @@ purpose: |-
   The run starts in any checkout of the repository holding the document, and
   reads the program's other repositories beside it, at the default branch
   origin holds. The phase, the active slice, the next step, and the decisions
-  waiting stay as the record holds them. The record is saved as pass-end saves
+  waiting stay as the record holds them, but for a slice or a step whose text
+  finished names, one to a line, which thread-update sets after a merge and is
+  taken out (srd049 R14). The record is saved as pass-end saves
   it: one commit of that file alone on origin's default branch, pushed, with
   no issue and no merge, and nothing else of the person's touched.
 configuration:
@@ -24,7 +26,7 @@ configuration:
 invariants:
 - Every step is a word; no model acts anywhere in this machine
 - A refusal ends the run in Refused, with the word's reason, and nothing is saved
-- The record's document, threads, and history are the only fields written, and a second run over the same tracker saves nothing
+- The record's document, threads, and history are the only fields written, and a slice or a step the request names as finished the only one taken out; a second run over the same tracker saves nothing
 - The commit changes no other file, and no edit, commit, or branch of the person's is committed, pushed, or lost
 - A repository that cannot be read is named, and the lines an earlier run wrote from it stay
 lifecycle: |-

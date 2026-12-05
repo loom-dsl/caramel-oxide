@@ -12,8 +12,8 @@
 #
 # A machine labels the steps request (plan_request), control
 # (read_control), sources (goals_sources), forge (goals_forge), goals
-# (goals_push), filed (the join of its writes), events (goals_events), and
-# posted (the join of the events).
+# (goals_push), events (goals_events), and writes (the join of goals_push's
+# writes, then of the events).
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-manager-goals
@@ -45,7 +45,7 @@ tools:
         # The road map on ref, else as the checkout holds it; every other fact
         # at the release tag, so each is the one the Cites lines pin.
         if [ -n "$ref" ]; then
-          git -C "$dir" show "$ref:docs/road-map.yaml" > "$work/road.yaml" 2> /dev/null || refuse "$dir holds no docs/road-map.yaml at $ref"
+          git -C "$dir" cat-file --filters "$ref:docs/road-map.yaml" > "$work/road.yaml" 2> /dev/null || refuse "$dir holds no docs/road-map.yaml at $ref"
         else
           [ -f "$dir/docs/road-map.yaml" ] || refuse "$dir holds no docs/road-map.yaml; convert its road map with mage convert"
           cp "$dir/docs/road-map.yaml" "$work/road.yaml"
@@ -70,7 +70,7 @@ tools:
         # decision 17). When one of them is Markdown there, all are read at the
         # tag through the corpus unit's view, the engine's format parser, which
         # mirrors the checkout with each document's tree at its path as .yaml;
-        # else with git show, as they are.
+        # else through the filter, as they are.
         jq -r '.objectives[] | split("#")[0]' "$work/release.json" | awk '!seen[$0]++' > "$work/docs"
         : > "$work/stems"
         : > "$work/found.tsv"
@@ -105,7 +105,7 @@ tools:
         # show prints a document at the tag: its tree in the view, else its
         # YAML as git holds it.
         show() {
-          if [ -n "$at" ]; then cat "$at/$(printf '%s' "$1" | sed -E 's/[.](md|yaml)$//').yaml"; else git -C "$dir" show "$tag:$1"; fi
+          if [ -n "$at" ]; then cat "$at/$(printf '%s' "$1" | sed -E 's/[.](md|yaml)$//').yaml"; else git -C "$dir" cat-file --filters "$tag:$1"; fi
         }
         : > "$work/documents.ndjson"
         while IFS="$(printf '\t')" read -r doc stem path; do
@@ -685,7 +685,7 @@ tools:
     stdin_source: $from(sources).$
     argv:
       - {field: goals, positional: true, position: 1, source: $from(goals).$}
-      - {field: filed, positional: true, position: 2, source: $from(filed).$}
+      - {field: filed, positional: true, position: 2, source: $from(writes).$}
       - {field: forge, positional: true, position: 3, source: $from(forge).$}
     visibility: internal
     category: word

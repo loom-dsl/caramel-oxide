@@ -6,8 +6,9 @@
 # at status/threads/<id>.yaml in the repository that holds the document. The
 # thread-record profile writes it and generates threads and history; the other
 # fields are the thread's, and a new record has none of them. The thread-mark
-# profile writes mark, and pass-end the rest. A record's keys follow the order of
-# properties here.
+# profile writes mark, requirement-met writes met, and pass-end the rest, and a
+# merge takes an active slice or a next step out that it finished. A record's keys
+# follow the order of properties here.
 $schema: https://json-schema.org/draft/2020-12/schema
 title: Thread record
 description: The phase, the active slice, the next step, and the decisions waiting of a theme, an initiative, or an epic, with the threads under it and its history.
@@ -43,6 +44,28 @@ properties:
     if: {properties: {state: {const: on_hold}}}
     then: {required: [waits_for]}
     else: {properties: {waits_for: false}}
+  met:
+    description: >-
+      The requirements of an initiative that are met (st026), by their numbers.
+      Absent while none is marked. A group is met when it is marked, or when each
+      of its requirements is.
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [requirement, date, shown_by]
+      properties:
+        requirement:
+          description: One requirement, such as R4.1, or a group, such as R4.
+          type: string
+          pattern: '^R[0-9]+([.][0-9]+)?$'
+        date:
+          description: The day it was met.
+          $ref: common.schema.yaml#/$defs/date
+        shown_by:
+          description: What shows it, in one line, such as a release, a report, or an issue.
+          $ref: common.schema.yaml#/$defs/name
+      additionalProperties: false
   phase:
     description: The phase the thread is in. Absent until a pass sets it.
     enum: [plan, design, trial, build, test]
@@ -103,3 +126,7 @@ properties:
         text: {$ref: common.schema.yaml#/$defs/name}
       additionalProperties: false
 additionalProperties: false
+# An epic's requirements are shown by its stories, and a theme's by its
+# initiatives.
+if: {properties: {document: {pattern: '^(th|ep)'}}}
+then: {properties: {met: false}}

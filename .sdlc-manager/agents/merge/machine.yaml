@@ -30,10 +30,10 @@ purpose: |-
   design.md D10, D14; st011, ARCHITECTURE decision 8): the gates and merge-branch are
   machine templates it composes, declarations over git, gh, and the GitHub
   rest unit, GH_TOKEN holding gh's credential, and the stock agent-kernel
-  runs close-delivered, backlog-record, and clean-up as its children. The
-  run starts in the issue's worktree; the issue parameter names the issue,
-  by default the one its branch is named for, and the project parameter the
-  repository, the one the checkout's origin names by default. closes names
+  runs close-delivered, backlog-record, thread-update, and clean-up as its
+  children. The run starts in the issue's worktree; the issue parameter names
+  the issue, by default the one its branch is named for, and the project
+  parameter the repository, the one the checkout's origin names by default. closes names
   the other issues the merge closes, each project#number; dry_run true runs
   the gates alone and writes nothing; and clean_up false leaves the worktree
   and the branch for a skill that runs words in the worktree after its
@@ -42,6 +42,16 @@ purpose: |-
   Refused with the reason, and a merge whose closes did not land ends in
   PartiallyDelivered, naming the commit a re-run of close-delivered finishes
   on.
+
+  After the closes the merge brings the record of each epic, initiative, and
+  theme above the issues up to date, each in its own repository (srd049 R14),
+  so nobody has to save them by hand. Its report has them under threads. When
+  not_saved there is not empty, the merge has landed all the same: tell the
+  person which record is not saved and why, and run what run says once that is
+  put right. ask is each document whose last work this was. Put its question to
+  the person by the document's title, and run what run says only when they say
+  that it is done. A document that is not done gets its next slice, in its plan
+  or as a story. Where the report has no threads and no ask, say nothing of them.
 configuration:
   machine: plugin/agents/merge/machine.yaml
   tools: plugin/agents/merge/tools.yaml
@@ -78,7 +88,10 @@ lifecycle: |-
   7. Skills → Record: backlog-record, a child, reads the control the gates
      read and writes the close into the story's issues record and pushes it
      (srd045 R4.4; GH-176); a record that fails never blocks the delivery
-  7a. Record → Cleanup: clean-up, a child, removes the issue's worktree and its
+  7a. Record → Threads: thread-update, a child, saves the record of each epic,
+     initiative, and theme above the issues (srd049 R14); one that is not saved
+     never blocks the delivery
+  7b. Threads → Cleanup: clean-up, a child, removes the issue's worktree and its
      branch, here and on origin (GH-2796), unless clean_up is false
   8. Cleanup → Report → Done: merge_report writes the delivery's report
   9. Close → PartiallyDelivered (ToolFailed): merged but not closed; re-run
@@ -88,8 +101,9 @@ external_labels:
 initial_state: Idle
 budget:
   # The policy's merge checks may run a repository's whole test suite in the
-  # trial merge (sdlc-manager#87).
-  command_timeout: 45m
+  # trial merge (sdlc-manager#87). merge_code_checks gives them 230 minutes
+  # together and ends one that hangs itself, so this is longer (sdlc-manager#443).
+  command_timeout: 4h
   max_iterations: 80
 compose:
 - template: ../../units/merge-gate-machine.yaml
@@ -137,6 +151,13 @@ states:
     each issue and when into its issues record, on the default branch of the
     main checkout, and pushes it. A failure never blocks the delivery
     (srd045 R4.4; GH-176).
+- name: Threads
+  meaning: |
+    The merge reaches the threads: thread-update, run as a child with the
+    issues and the control the gates read, writes the history of each epic,
+    initiative, and theme above them into its record, creates one where there is
+    none, and takes a saved next step out that the merge finished (srd049 R14).
+    A failure never blocks the delivery, and the report says what to run.
 - name: CleanUpAsked
   meaning: merge_clean_up_wanted asks whether the run removes what pop opened.
 - name: Cleanup
@@ -153,9 +174,9 @@ states:
 - name: Done
   run_status: succeeded
   meaning: |
-    Terminal. The merge commit, the issues it closed, and what clean-up
-    removed are the run's report (srd013 R5); on a dry run, the gates'
-    report of what would merge and close, nothing written. When the
+    Terminal. The merge commit, the issues it closed, what clean-up
+    removed, and the threads' records are the run's report (srd013 R5); on a
+    dry run, the gates' report of what would merge and close, nothing written. When the
     context-size hook reports the session over 300k tokens after the merge,
     the issue's session ends here, and the next issue starts in a fresh
     session (GH-225).
@@ -164,9 +185,9 @@ states:
   meaning: |
     Terminal. A gate or the merge refused — a failed check, a missing or
     stale approval, a branch with nothing over the base, a merge that does not
-    apply — and the reason is the run's last output. Nothing merged, or, when
-    origin refused the push, the merge is on the main checkout only, which a
-    re-run pushes.
+    apply, a default branch that another change reached while the checks ran —
+    and the reason is the run's last output. Nothing merged, and the main
+    checkout is where it was.
 - name: PartiallyDelivered
   run_status: failed
   meaning: |
@@ -216,9 +237,12 @@ transitions:
 - {state: RefreshSkills, signal: CommandError, next: Skills, action: merge_skills_back, label: refreshed}
 - {state: Skills, signal: SkillsRefreshed, next: Record, action: backlog_record, label: recorded}
 - {state: Skills, signal: CommandError, next: Record, action: backlog_record, label: recorded}
-- {state: Record, signal: ToolDone, next: CleanUpAsked, action: merge_clean_up_wanted}
-- {state: Record, signal: ToolFailed, next: CleanUpAsked, action: merge_clean_up_wanted}
-- {state: Record, signal: CommandError, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Record, signal: ToolDone, next: Threads, action: thread_update, label: threads}
+- {state: Record, signal: ToolFailed, next: Threads, action: thread_update, label: threads}
+- {state: Record, signal: CommandError, next: Threads, action: thread_update, label: threads}
+- {state: Threads, signal: ToolDone, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Threads, signal: ToolFailed, next: CleanUpAsked, action: merge_clean_up_wanted}
+- {state: Threads, signal: CommandError, next: CleanUpAsked, action: merge_clean_up_wanted}
 - {state: CleanUpAsked, signal: CleanUp, next: Cleanup, action: clean_up, label: cleaned}
 - {state: CleanUpAsked, signal: KeepWorktree, next: Kept, action: merge_kept, label: cleaned}
 - {state: CleanUpAsked, signal: CommandError, next: Failed}

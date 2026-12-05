@@ -182,6 +182,9 @@ transitions:
 - state: Converse
   signal: BudgetExhausted
   next: BudgetExceeded
+- state: Parse
+  signal: BudgetExhausted
+  next: BudgetExceeded
 - state: Converse
   signal: CommandError
   next: Failed

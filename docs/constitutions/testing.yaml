@@ -9,82 +9,184 @@
 
 articles:
   - id: T1
-    title: Hierarchical test naming
+    title: Tests named for what they prove
     rule: |
-      Encode the release and use case into every test function name using a
-      fixed prefix: rel{NN}_{N}_uc{NNN}_descriptive_name.
+      An integration test target is named for the feature it proves: the
+      feature's id with its hyphens written as underscores. ft001-the-verdict
+      is proved by ft001_the_verdict, ft002-the-scripted-run by
+      ft002_the_scripted_run, ft003-the-first-real-tool by
+      ft003_the_first_real_tool, and ft004-the-declared-wire by
+      ft004_the_declared_wire, in each crate that has a part of the feature:
+      ft001_the_verdict and ft002_the_scripted_run are in caramel-oxide,
+      caramel-oxide-cli, and caramel-oxide-wasm-smoke.
 
-      rel{NN}_{N} identifies the release with the dot replaced by an
-      underscore (rel00.1 becomes rel00_1), because Rust identifiers and
-      cargo target names cannot contain dots.
-      uc{NNN} is the zero-padded use case number from the spec.
-      descriptive_name is snake_case and describes the behavior under test
-      in action-outcome form (e.g., create_returns_id,
-      start_fails_when_locked).
+      A target that proves no one feature is named for what it proves:
+      fixture_sweep, the sweep over Loom 2.0.0's fixtures (T4); load_scaling,
+      how loading grows (T6); vendored_words, every word of the vendored
+      sprint-weaver release; rest_client and file_tools, the core's REST
+      client and the file tools beside agent-kernel's; caramel-oxide-host's
+      child, exec, file, and rest, one for each adapter; and xtask's canary
+      and compare, one for each of those tasks.
 
-      The prefix hierarchy enables filtering at any granularity, because
-      cargo test matches its filter as a substring of the full test path:
-
-        cargo test rel00_1                        # entire release suite
-        cargo test rel00_1_uc001                  # one use case
-        cargo test rel00_1_uc001_reaches_terminal # one test
+      A test function's name says in snake_case the behaviour it proves,
+      most often as a sentence: a_run_that_succeeds_prints_its_report_and_exits_0,
+      a_check_alone_runs_nothing. The fixture sweep's functions carry the
+      prefix fixture_sweep_ and the id of the statement whose fixtures they
+      sweep: fixture_sweep_r_model_001 sweeps R-MODEL-001's.
 
   - id: T2
-    title: One file per use case
+    title: Where tests live
     rule: |
-      Group tests into one file per use case under a per-release directory:
-      tests/rel{NN}_{N}/uc{NNN}.rs (e.g., tests/rel00_1/uc001.rs). Cargo
-      compiles each tests/ subdirectory that contains a main.rs into one
-      integration test target, so each release directory carries a main.rs
-      that declares its use case modules and nothing else:
+      Unit tests are in src/ with the code they cover. Integration tests are
+      under each crate's tests/: crates/<crate>/tests/, and xtask/tests/ for
+      xtask. A target is one file, such as tests/load_scaling.rs, or a
+      directory whose main.rs declares its modules, one for each part of what
+      it proves:
 
-        // tests/rel00_1/main.rs
+        // crates/caramel-oxide/tests/ft001_the_verdict/main.rs
+        mod check;
         mod helpers;
-        mod uc001;
+        mod model;
+        mod syntax;
 
-      Shared test infrastructure (fixtures, builders, setup) lives in
-      tests/rel{NN}_{N}/helpers.rs. Do not mix tests from different use cases
-      in the same file.
+      What a target reads lies in its directory beside its modules: the
+      declarations it runs (ft002_the_scripted_run/desk/), the scripts of tool
+      results (caramel-oxide-cli's ft002_the_scripted_run/scripts/), and the
+      snapshots insta keeps (snapshots/). The vendored Loom specification
+      lies under crates/caramel-oxide/tests/loom-specification/, held to its
+      pin.yaml, and the tests that need it read it there.
 
-      Release directories use an underscore where the release number has a
-      dot: release rel00.1 maps to tests/rel00_1/. The cargo target name is
-      the directory name, so the whole suite runs with
-      cargo test --test rel00_1.
+      Setup that the modules of one target share is a module of that target,
+      such as helpers.rs of ft001_the_verdict or desk.rs of
+      ft003_the_first_real_tool. caramel-oxide-host's tests/support/ is the
+      one that its child, exec, and file targets each take as mod support. A
+      module that both the core's tests and the CLI's use lies in the core's
+      tests/, and the CLI's targets take it with #[path]: go_engine (T7), and
+      rest_client's cases, documents, and program.
+
+      What the tests of more than one crate share is the crate
+      crates/caramel-oxide-test-support: the loading exchange a test drives
+      for the core (loading), a server on this host that stands in for one a
+      request goes to (http), and the model and the word that asks it, for
+      the tests of cargo xtask compare (model). Each crate whose tests use it
+      has it as a dev-dependency only, so no program and no normal build of
+      the core has it. The wasm32 smoke test builds it for wasm32-wasip1, so
+      it uses nothing but the standard library and the core.
 
   - id: T3
     title: Spec-to-code traceability
     rule: |
-      Every test case entry in the test suite spec must reference the test
-      function that implements it. Every test function must appear in the
-      spec. No orphans in either direction.
+      Each test file's module documentation names what it proves: the
+      feature, and the requirement items and acceptance criteria of the SRD
+      or the story it answers to. caramel-oxide-cli's
+      ft001_the_verdict/main.rs proves how the command exits (st008 R1.1,
+      srd018-the-verdict R4); load_scaling.rs proves srd018-the-verdict R7.1
+      and AC7. From the other side, each acceptance criterion's tests field
+      names the tests that prove it (docs/constitutions/design.md D8).
 
-      When one test function covers multiple spec entries, each entry
-      references the same function. The entry with the closest name match
-      is the primary; others note the shared coverage.
+      The fixture sweep's suite, docs/specs/test-suites/test-rel99.0-fixture-sweep.md,
+      names for each of its cases the function that runs it, and the sweep
+      has a test function for each case and no other (T4).
 
   - id: T4
-    title: Test count invariant
+    title: The fixture sweep
     rule: |
-      The number of test functions in a suite must be greater than or equal
-      to the number of test case entries in the corresponding spec. Tests
-      may exceed the spec count (edge cases, performance tests) but must
-      never fall below it. Reorganizing tests must not reduce the total.
+      crates/caramel-oxide/tests/fixture_sweep.rs sweeps every fixture of an
+      active static statement of Loom 2.0.0, as its suite,
+      docs/specs/test-suites/test-rel99.0-fixture-sweep.md, specifies. It
+      reads each fixture from the vendored copy of v2.0/, never from a
+      loom-specification checkout or the network, and gathers it and every
+      file its references reach through the loading exchange.
+
+      It has a test function for each of the 51 statements, which sweeps that
+      statement's fixtures, and fixture_sweep_summary, which sweeps all 203
+      and prints the counts by statement group; the suite has a case for each
+      of the 52. The summary holds the set to the counts the suite states, 51
+      statements and 203 fixtures, 60 of them valid, and to a function for
+      each statement, so a statement or a fixture that joins or leaves the
+      set fails it. vendored_words holds the words it finds to the vendored
+      release's count in the same way, so a listing that finds none is no
+      pass.
 
   - id: T5
     title: Cargo invocations per scope
     rule: |
-      Cargo needs no per-use-case build targets; the naming convention in T1
-      and the directory layout in T2 give every scope a command:
+      Cargo selects tests by crate, by target, and by a substring of the
+      test's path, so the names in T1 give every scope a command. From the
+      whole workspace down to one test:
 
-        cargo test                          # everything
-        cargo test --lib                    # unit tests only
-        cargo test --test rel00_1           # one release suite
-        cargo test rel00_1_uc001            # one use case, any suite
-        cargo test --test rel00_1 uc001     # one use case within one suite
+        cargo test
+        cargo test -p caramel-oxide
+        cargo test -p caramel-oxide --test ft002_the_scripted_run
+        cargo test -p caramel-oxide --test fixture_sweep fixture_sweep_r_model_001
 
-      Document the release-suite commands in the README build-and-test
-      section as releases land, so a reader does not have to derive them from
-      the directory listing.
+      The fixture sweep prints each fixture's line when it is run with
+      -- --nocapture.
+
+      cargo xtask ci runs cargo test among its stages, and after it the
+      smoke crate's tests built for wasm32-wasip1 under wasmtime:
+
+        cargo test --package caramel-oxide-wasm-smoke --target wasm32-wasip1
+
+      A test marked #[ignore] runs the Go engine, and runs only when asked
+      with -- --ignored: caramel-oxide-cli's file_tools holds another release
+      of agent-kernel to its cases, and the core's rest_client writes
+      recorded.json again. README.md's Build and test section gives the
+      commands a reader needs.
+
+  - id: T6
+    title: Behaviour, not time
+    rule: |
+      A test checks what the code does, not how fast a host does it.
+      load_scaling, crates/caramel-oxide/tests/load_scaling.rs, proves how
+      loading grows (srd018-the-verdict R7.1, AC7). It loads and checks a
+      generated chain machine of 1,000 states and one of 5,000, each three
+      times and held in memory, and fails when the fastest run of the longer
+      takes more than ten times the fastest of the shorter. It compares the
+      two times with each other and never with a clock, so a slow host or the
+      debug build that cargo test makes passes as a fast one does. Ten lies
+      far enough above the five of loading in proportion to the states that a
+      noisy host does not fail it, and far enough below the twenty-five of the
+      search that caramel-oxide#298 found that such a search could not pass.
+
+      Where a test waits, its deadline only ends a test that hangs:
+      caramel-oxide-test-support's HANG_GUARD bounds every wait for a client,
+      and xtask's tests of compare give up on a wait after a minute. The
+      host's tests of a REST request's time limit stop tokio's clock and move
+      it themselves (tokio's test-util), so nothing there depends on how fast
+      the machine is.
+
+  - id: T7
+    title: Two engines compared
+    rule: |
+      Some tests go through the same cases on caramel-oxide and on the Go
+      engine, air-apparent, when that is on the PATH, and say so when it is
+      not; the module go_engine finds it (T2). The cases with native tool
+      calls need a Go engine that has them, and name the one they leave out.
+
+      cargo xtask compare runs sprint-weaver's own suite on two engines and
+      says for each word of the release whether its runs do the same on
+      both: the transitions, the report, the exit, and what a run sends to
+      its model. It needs the sprint-weaver checkout beside this repository,
+      the release installed in ~/.local/share/sprint-weaver, Go with the
+      suite's modules fetched, and the tools the words call, so it is no part
+      of cargo xtask ci. Without --engine it compares the agent-kernel on the
+      PATH with the caramel-oxide that cargo built, and its exit status is 0
+      when nothing differs. README.md's Build and test section says the rest.
+      The command's own tests are xtask/tests/compare.rs and the unit tests
+      of xtask/src/compare, over caramel-oxide-test-support's model and word.
+
+  - id: T8
+    title: The folders a test needs
+    rule: |
+      A test makes the folders it needs and assumes nothing of where the
+      build folder lies (docs/ARCHITECTURE.md, technology choices, tests). A
+      test that needs a directory makes one of its own, with tempfile or
+      under CARGO_TARGET_TMPDIR, the folder Cargo gives integration tests, as
+      xtask's tests of compare do. It finds a program Cargo built through
+      CARGO_BIN_EXE_<name>, and the files of the repository through
+      CARGO_MANIFEST_DIR or a path from its own source, never through a path
+      into the build folder.
 
 assertions: |
   Use the standard library assertion macros: assert!, assert_eq!, and
@@ -93,32 +195,41 @@ assertions: |
 
   Assert on error variants with matches!:
 
-    assert!(matches!(err, MachineError::UnknownTool { .. }));
+    assert!(matches!(refused, EngineError::Limit { .. }), "{refused}");
 
-  Prefer a test that returns Result and uses `?` for fallible setup over a
-  chain of unwrap() calls; reserve unwrap() and expect() for values whose
-  failure means the test itself is broken. When expect() is used, its message
-  states what was expected, not that something failed.
+  A fallible step in a test calls expect(), and its message states what was
+  expected, not that something failed:
 
-  Do not add an external assertion crate. The built-in macros plus matches!
-  cover every case the specifications assert on, and each added test
-  dependency is one more thing a differential run has to reproduce.
+    let repository = tempfile::tempdir().expect("a directory");
+
+  No test calls unwrap(), and none returns Result.
+
+  Beside the standard macros, the tests use the crates that
+  docs/ARCHITECTURE.md's technology row for tests names: insta, which holds
+  a record to its snapshot; proptest, which generates sets for the
+  checker's invariants; and assert_cmd, for the CLI's process tests. No
+  crate stands in for the standard macros in a plain assertion.
 
 sections:
   - tag: articles
     title: Testing Principles
     content: |
-      Five principles govern the testing phase: hierarchical test naming
-      (rel{NN}_{N}_uc{NNN}_descriptive_name), one file per use case under a
-      per-release directory with a main.rs declaring the modules,
-      bidirectional spec-to-code traceability, a test count invariant that
-      never allows fewer tests than spec entries, and cargo invocations that
-      select any scope from the whole workspace down to a single test.
+      Eight principles describe the tests: integration test targets named
+      for the feature or other thing they prove; those targets under each
+      crate's tests/, with what the tests of more than one crate share in
+      caramel-oxide-test-support; module documentation that names the
+      requirement items each test proves; the fixture sweep, held to its
+      suite's cases and counts; cargo invocations that select any scope from
+      the whole workspace down to a single test; checks of behaviour rather
+      than time, load_scaling's ratio among them; the comparison of the two
+      engines, in tests and in cargo xtask compare; and tests that make the
+      folders they need and assume nothing of where the build folder lies.
 
   - tag: assertions
     title: Assertion Library
     content: |
       Tests use the standard library macros assert!, assert_eq!, and
-      assert_ne!, with matches! for error variants. Tests that need fallible
-      setup return Result and use the question mark operator. No external
-      assertion crate is used.
+      assert_ne!, with matches! for error variants. A fallible step calls
+      expect() with a message that states what was expected. insta,
+      proptest, and assert_cmd serve snapshots, generated sets, and the
+      CLI's processes; no crate stands in for the standard macros.

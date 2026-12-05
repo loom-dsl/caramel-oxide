@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who watches the agents of examples and cohere-demo-private
+- as_a: person who watches the agents of loom-examples and cohere-demo-private
 - i_want: "the monitor's views, the static pages, and the observers to work on caramel-oxide as on air-apparent"
 - so_that: "a person or an observer sees the same run from either engine"
 - points: 5

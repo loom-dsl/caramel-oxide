@@ -52,7 +52,7 @@ This slice's differential portion is the example's trace: caramel-oxide writes t
 <!-- field: non_goals -->
 ## Non-goals
 
-- The other examples, which follow in the examples repository.
+- The other examples, which follow in the loom-examples repository.
 - Matching the Go engine's internals; the engines compare on transition records.
 - Running the comparison with air-apparent, which the differential suite does once in020 R5.3 creates it; this feature closes on its own acceptance criteria, not on the suite's run.
 

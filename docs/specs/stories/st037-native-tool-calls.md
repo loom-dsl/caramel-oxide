@@ -26,7 +26,7 @@ authors: petar-djukic
 
 Since mesh-intelligence/air-apparent#1080 the Ollama dialect of agent-core has a `tools` entry in its body and a `native_tools` block, and a model's binding may set `native_tools`. caramel-oxide refuses an entry it does not know, so it refuses the dialect, and with it all nine words with a model. The work is filed as mesh-intelligence/caramel-oxide#273.
 
-The behaviour is stated by st089-the-engine-reads-native-tool-calls in mesh-intelligence/examples and by srd058-provider-libraries in mesh-intelligence/air-apparent. A session here reads those and runs `agent-kernel`, and it does not read the Go engine's source (ep005-words-with-a-model R1.2).
+The behaviour is stated by st089-the-engine-reads-native-tool-calls in mesh-intelligence/loom-examples and by srd058-provider-libraries in mesh-intelligence/air-apparent. A session here reads those and runs `agent-kernel`, and it does not read the Go engine's source (ep005-words-with-a-model R1.2).
 
 <!-- field: goals -->
 ## Goals

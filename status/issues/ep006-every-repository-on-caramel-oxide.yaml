@@ -38,3 +38,10 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-05"
     state: closed
+  mesh-intelligence/caramel-oxide#300:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/300
+    title: Take sdlc-manager release sdlc-manager/v0.20261205.2
+    who: mesh-intelligence-owner
+    opened: "2026-12-05"
+    closed: "2026-12-05"
+    state: closed

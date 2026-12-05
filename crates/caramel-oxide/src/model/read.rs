@@ -286,6 +286,58 @@ impl Reader {
         }
     }
 
+    /// Reads each item of the sequence at `key` with `read`, at the item's
+    /// node and path; empty when the mapping has none, and refusing a node
+    /// that is not a sequence under `statement`.
+    pub(super) fn each_at<T>(
+        &mut self,
+        fields: &Fields<'_>,
+        key: &str,
+        statement: Statement,
+        read: impl FnMut(&mut Self, &Node, &NodePath) -> Option<T>,
+    ) -> Vec<T> {
+        self.each(fields.get(key), statement, read)
+    }
+
+    /// Reads each item of the sequence `field` holds, as
+    /// [`Reader::each_at`] does; empty when there is no field.
+    pub(super) fn each<T>(
+        &mut self,
+        field: Option<Field<'_>>,
+        statement: Statement,
+        mut read: impl FnMut(&mut Self, &Node, &NodePath) -> Option<T>,
+    ) -> Vec<T> {
+        let Some(field) = field else {
+            return Vec::new();
+        };
+        let what = format!("`{}`", key_text(field.key).unwrap_or_default());
+        let Some(items) = self.items(field.value, &field.path, statement, &what) else {
+            return Vec::new();
+        };
+        let mut read_items = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            read_items.extend(read(self, item, &field.path.index(index)));
+        }
+        read_items
+    }
+
+    /// Reads each item of the sequence `field` holds as a mapping, refusing
+    /// one that is none as `what`, with `read`, and locates what it reads at
+    /// the item.
+    pub(super) fn entries<T>(
+        &mut self,
+        field: Option<Field<'_>>,
+        statement: Statement,
+        what: &str,
+        mut read: impl FnMut(&mut Self, &Fields<'_>) -> Option<T>,
+    ) -> Vec<Located<T>> {
+        self.each(field, statement, |reader, item, path| {
+            let entry = reader.fields(item, path, statement, what)?;
+            let value = read(reader, &entry)?;
+            Some(reader.located(item, path, value))
+        })
+    }
+
     /// Reads the sequence of names at `key`, empty when the mapping has none.
     pub(super) fn texts_at(
         &mut self,
@@ -293,19 +345,10 @@ impl Reader {
         key: &str,
         statement: Statement,
     ) -> Vec<Located<String>> {
-        let Some(field) = fields.get(key) else {
-            return Vec::new();
-        };
-        let what = format!("`{key}`");
-        let Some(items) = self.items(field.value, &field.path, statement, &what) else {
-            return Vec::new();
-        };
-        let mut names = Vec::new();
-        for (index, item) in items.iter().enumerate() {
-            let path = field.path.index(index);
-            names.extend(self.text(item, &path, statement, &format!("an entry of {what}")));
-        }
-        names
+        let what = format!("an entry of `{key}`");
+        self.each_at(fields, key, statement, |reader, item, path| {
+            reader.text(item, path, statement, &what)
+        })
     }
 
     /// Reads the value at `key` as one of a closed set of words.
@@ -391,24 +434,14 @@ impl Reader {
         key: &str,
         statement: Statement,
     ) -> Vec<Located<u64>> {
-        let Some(field) = fields.get(key) else {
-            return Vec::new();
-        };
-        let what = format!("`{key}`");
-        let Some(items) = self.items(field.value, &field.path, statement, &what) else {
-            return Vec::new();
-        };
-        let mut numbers = Vec::new();
-        for (index, item) in items.iter().enumerate() {
-            let path = field.path.index(index);
-            if let Some(number) = plain(item).and_then(plain_integer) {
-                numbers.push(self.located(item, &path, number));
-            } else {
-                let message = format!("an entry of {what} is not a non-negative integer");
-                self.refuse(statement, item.span(), &path, message);
+        let what = format!("an entry of `{key}` is not a non-negative integer");
+        self.each_at(fields, key, statement, |reader, item, path| {
+            let number = plain(item).and_then(plain_integer);
+            if number.is_none() {
+                reader.refuse(statement, item.span(), path, what.clone());
             }
-        }
-        numbers
+            number.map(|number| reader.located(item, path, number))
+        })
     }
 
     /// Reads the text at `key` as a lowercase-kebab name, refusing any other.

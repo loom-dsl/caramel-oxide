@@ -13,10 +13,12 @@ use thiserror::Error;
 
 use crate::model::{self, Client, Located, RestDefinition, RestProfile, ScalarKind};
 
+use super::super::config;
+use super::super::go;
 use super::super::json::{self, Value};
 use super::super::selector::Selector;
 use super::limits::Limits;
-use super::template::{Part, float};
+use super::template::Part;
 use super::url::{Base, is_path};
 
 const COMMAND_STATE: &str = "command_state";
@@ -228,14 +230,8 @@ pub(super) fn known(
     place: &'static str,
     fields: &[&str],
 ) -> Result<(), RestConfigError> {
-    let names = names(Some(value)).ok_or(RestConfigError::Field(place))?;
-    match names
-        .into_keys()
-        .find(|name| !fields.contains(&name.as_str()))
-    {
-        None => Ok(()),
-        Some(field) => Err(unknown(place, field)),
-    }
+    names(Some(value)).ok_or(RestConfigError::Field(place))?;
+    config::known(value, fields).map_err(|field| unknown(place, &field))
 }
 
 fn unknown(place: &'static str, field: &str) -> RestConfigError {
@@ -377,11 +373,10 @@ fn credential(
     };
     let auth = profile(&definition.auth, name, "auth_ref")?;
     known(&auth, "auth", &["type", "token_ref"])?;
-    let field = |name| auth.get(name).and_then(Value::as_str);
-    if field("type") != Some(BEARER) {
+    if auth.get("type").and_then(Value::as_str) != Some(BEARER) {
         return Err(RestConfigError::Field("auth.type"));
     }
-    let variable = field("token_ref").filter(|variable| !variable.is_empty());
+    let variable = config::text(&auth, "token_ref");
     let variable = variable.ok_or(RestConfigError::Field("auth.token_ref"))?;
     Ok(Some(variable.to_owned()))
 }
@@ -392,7 +387,7 @@ fn literal(value: &Value) -> Option<String> {
     match value {
         Value::String(text) => Some(text.clone()),
         Value::Bool(held) => Some(held.to_string()),
-        Value::Number(number) if number.is_f64() => Some(float(json::float(number))),
+        Value::Number(number) if number.is_f64() => Some(go::float(json::float(number))),
         Value::Number(number) => Some(number.to_string()),
         Value::Null | Value::Array(_) | Value::Object(_) => None,
     }

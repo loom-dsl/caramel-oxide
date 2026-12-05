@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::super::go;
 use super::super::json::{self, Value};
 
 const OPEN: &str = "{{ params.";
@@ -89,7 +90,7 @@ impl Part {
             Self::Text(pieces) => {
                 let pieces = pieces.iter().map(|piece| match piece {
                     Piece::Literal(text) => text.clone(),
-                    Piece::Param(name) => shown(value(name)),
+                    Piece::Param(name) => go::bare(value(name)),
                 });
                 json::quoted(&pieces.collect::<String>())
             }
@@ -107,51 +108,12 @@ impl Part {
     }
 }
 
-/// Writes a value as it stands in a path, in a query, and inside a text, which
-/// is how Go's `%v` writes it: a string as itself, null as `<nil>`, a list as
-/// `[a b]`, and an object as `map[a:1 b:2]`.
-pub(super) fn shown(value: &Value) -> String {
-    match value {
-        Value::Null => "<nil>".to_owned(),
-        Value::Bool(held) => held.to_string(),
-        Value::Number(number) => float(json::float(number)),
-        Value::String(text) => text.clone(),
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(shown).collect();
-            format!("[{}]", items.join(" "))
-        }
-        Value::Object(fields) => {
-            let fields: BTreeMap<_, _> = fields.iter().collect();
-            let fields = fields
-                .into_iter()
-                .map(|(name, field)| format!("{name}:{}", shown(field)));
-            format!("map[{}]", fields.collect::<Vec<_>>().join(" "))
-        }
-    }
-}
-
-/// Writes a number with an exponent of two digits or more below 1e-4 and from
-/// 1e6 on (srd024-the-tool-kinds R5.3).
-pub(super) fn float(value: f64) -> String {
-    let text = format!("{value:e}");
-    match text.split_once('e') {
-        Some((digits, exponent)) => match exponent.parse::<i32>() {
-            Ok(exponent) if !(-4..6).contains(&exponent) => {
-                let sign = if exponent < 0 { '-' } else { '+' };
-                format!("{digits}e{sign}{:02}", exponent.abs())
-            }
-            _ => value.to_string(),
-        },
-        None => text,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use super::super::super::json::{self, Value};
-    use super::{Part, shown};
+    use super::Part;
 
     fn value(text: &str) -> Value {
         json::parse(text).expect("JSON")
@@ -211,30 +173,5 @@ mod tests {
         }
         assert_eq!(filled(r#"{"a":"{{ params.q }}"}"#), Err("q".to_owned()));
         assert_eq!(filled(r#"["{{ params.n.x }}"]"#), Err("n.x".to_owned()));
-    }
-
-    #[test]
-    fn a_value_inside_a_text_is_written_as_agent_kernel_writes_it() {
-        for (json, text) in [
-            ("12", "12"),
-            ("-3", "-3"),
-            ("-0.0", "-0"),
-            ("1.5", "1.5"),
-            ("999999", "999999"),
-            ("1000000", "1e+06"),
-            ("1234567890", "1.23456789e+09"),
-            ("1e21", "1e+21"),
-            ("1e300", "1e+300"),
-            ("0.0001", "0.0001"),
-            ("0.00001", "1e-05"),
-            ("true", "true"),
-            ("null", "<nil>"),
-            (r#"["a","b",1,null]"#, "[a b 1 <nil>]"),
-            ("[]", "[]"),
-            (r#"{"b":1,"a":"x y"}"#, "map[a:x y b:1]"),
-            ("{}", "map[]"),
-        ] {
-            assert_eq!(shown(&value(json)), text, "{json}");
-        }
     }
 }

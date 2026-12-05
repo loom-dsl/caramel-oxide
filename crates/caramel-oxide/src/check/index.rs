@@ -5,12 +5,14 @@
 //! srd018-the-verdict R7.1): each machine's states with the transitions that
 //! leave them and the signals they route, built in one pass over its
 //! transitions before any check runs, so that no check searches the
-//! transitions again for each state or transition it looks at.
+//! transitions again for each state or transition it looks at, and the
+//! closures of the set's profiles and its types, each built once.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{Body, Document, DocumentSet, Machine, is_open};
 
+use super::closure::{Closure, Types, closures};
 use super::facts::Facts;
 
 /// One index of a document set, built before any check runs, which each
@@ -19,13 +21,18 @@ use super::facts::Facts;
 /// It holds each machine as the checks judge it: every machine document as it
 /// is used, composed, and, where it differs, as a profile runs it, with its
 /// parameters at their defaults. Each comes with its states, the transitions
-/// that leave each one, and the signals they route.
+/// that leave each one, and the signals they route. Beside them it holds the
+/// closure of each agent-profile and the types the set's units declare.
 pub struct Index<'s> {
     set: &'s DocumentSet,
     /// Each machine, in the set's order: as it is used, then as it runs.
     machines: Vec<Facts<'s>>,
     /// Where each machine's document is in `machines`, by its file.
     by_file: BTreeMap<&'s str, Vec<usize>>,
+    /// The closure of each agent-profile, in the set's order.
+    closures: Vec<Closure<'s>>,
+    /// The types every declaration unit of the set declares.
+    types: Types<'s>,
 }
 
 impl<'s> Index<'s> {
@@ -52,6 +59,8 @@ impl<'s> Index<'s> {
             set,
             machines,
             by_file,
+            closures: closures(set),
+            types: Types::new(set),
         }
     }
 
@@ -64,6 +73,16 @@ impl<'s> Index<'s> {
     /// Returns each machine as the checks judge it, in the set's order.
     pub(super) fn machines(&self) -> &[Facts<'s>] {
         &self.machines
+    }
+
+    /// Returns the closure of every agent-profile in the set, in its order.
+    pub(super) fn closures(&self) -> &[Closure<'s>] {
+        &self.closures
+    }
+
+    /// Returns the types every declaration unit of the set declares.
+    pub(super) fn types(&self) -> &Types<'s> {
+        &self.types
     }
 
     /// Returns the machine that `document` holds, one of the set's machine

@@ -9,7 +9,7 @@
 //! none tells a name's value as it was written. The scanner holds its place in
 //! a list of its own and not on the stack, since a model writes the text.
 
-use std::fmt::Write as _;
+use super::super::go::{is_shown, quoted, quoted_char};
 
 /// The most values that may stand inside each other.
 const DEPTH: usize = 10_000;
@@ -366,69 +366,9 @@ fn invalid_escape(what: &[u8]) -> String {
     }
 }
 
-/// Writes `text` in quotes as Go's `%q` does.
-pub(in super::super) fn quoted(text: impl AsRef<[u8]>) -> String {
-    let mut out = String::from('"');
-    for chunk in text.as_ref().utf8_chunks() {
-        for c in chunk.valid().chars() {
-            push(&mut out, c, '"');
-        }
-        for byte in chunk.invalid() {
-            // Writing to a String cannot fail.
-            let _ = write!(out, "\\x{byte:02x}");
-        }
-    }
-    out.push('"');
-    out
-}
-
-/// Writes `c` in single quotes as Go's `%q` does.
-fn quoted_char(c: char) -> String {
-    let mut out = String::from('\'');
-    push(&mut out, c, '\'');
-    out.push('\'');
-    out
-}
-
-fn push(out: &mut String, c: char, quote: char) {
-    let escape = match c {
-        '\\' => "\\\\",
-        '\u{7}' => "\\a",
-        '\u{8}' => "\\b",
-        '\u{c}' => "\\f",
-        '\n' => "\\n",
-        '\r' => "\\r",
-        '\t' => "\\t",
-        '\u{b}' => "\\v",
-        c if c == quote => {
-            out.push('\\');
-            return out.push(c);
-        }
-        c if is_shown(c) => return out.push(c),
-        c => {
-            let code = u32::from(c);
-            // Writing to a String cannot fail.
-            let _ = match code {
-                0..=0x7f => write!(out, "\\x{code:02x}"),
-                0x80..=0xffff => write!(out, "\\u{code:04x}"),
-                _ => write!(out, "\\U{code:08x}"),
-            };
-            return;
-        }
-    };
-    out.push_str(escape);
-}
-
-/// Says whether a character is one a reader sees. It is asked after a letter,
-/// since the standard library escapes a mark that follows none.
-fn is_shown(c: char) -> bool {
-    let text: String = ['a', c].into_iter().collect();
-    matches!(c, '"' | '\'' | '\\') || text.escape_debug().eq(text.chars())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{DEPTH, fault, items, members, quoted, unquoted};
+    use super::{DEPTH, fault, items, members, unquoted};
 
     /// agent-kernel's word for each, which is the standard library's of its
     /// language (v0.20261203.0). `talk/replies.json` has more of them.
@@ -543,21 +483,6 @@ mod tests {
             (r#""\ude00\u0041""#, "\u{fffd}A"),
         ] {
             assert_eq!(unquoted(text), want, "{text}");
-        }
-    }
-
-    #[test]
-    fn a_name_is_quoted_with_what_a_reader_does_not_see_escaped() {
-        for (text, want) in [
-            (&b"a 'b'"[..], r#""a 'b'""#),
-            (b"\"\\\n\x07\x0b\x01\x7f", r#""\"\\\n\a\v\x01\x7f""#),
-            (b"\xff\xc3", r#""\xff\xc3""#),
-            (
-                "é中\u{301}\u{1f600}\u{a0}\u{200b}\u{e0001}".as_bytes(),
-                "\"é中\u{301}\u{1f600}\\u00a0\\u200b\\U000e0001\"",
-            ),
-        ] {
-            assert_eq!(quoted(text), want);
         }
     }
 }

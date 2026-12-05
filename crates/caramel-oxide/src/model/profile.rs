@@ -104,7 +104,12 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Profile {
         directory: reader.text_at(fields, "directory", Statement::Prof007),
         libraries: libraries(reader, fields),
         packages: packages(fields),
-        action_channels: action_channels(reader, fields),
+        action_channels: reader.each_at(
+            fields,
+            "action_channels",
+            Statement::Prof005,
+            action_channel,
+        ),
         assurance: reader.pick_at(fields, "assurance", Statement::Prof009, &ASSURANCES),
     }
 }
@@ -187,24 +192,9 @@ fn libraries(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Library> {
     libraries
 }
 
-/// Reads `action_channels`, a sequence of entries (R-PROF-005).
-fn action_channels(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<ActionChannel>> {
-    let Some(field) = fields.get("action_channels") else {
-        return Vec::new();
-    };
-    let what = "`action_channels`";
-    let Some(items) = reader.items(field.value, &field.path, Statement::Prof005, what) else {
-        return Vec::new();
-    };
-    let mut entries = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        entries.extend(action_channel(reader, item, &field.path.index(index)));
-    }
-    entries
-}
-
-/// Reads one entry: an action and its transport, a network entry naming its
-/// channel and a local entry naming none.
+/// Reads one entry of `action_channels`, a sequence of entries (R-PROF-005):
+/// an action and its transport, a network entry naming its channel and a
+/// local entry naming none.
 fn action_channel(
     reader: &mut Reader,
     node: &crate::syntax::Node,

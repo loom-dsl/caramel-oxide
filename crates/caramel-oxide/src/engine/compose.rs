@@ -8,12 +8,12 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
+use super::config;
 use super::json::Value;
 use super::log::{Decided, StepLog};
 use super::selector::Selector;
+use super::signal::COMPOSED;
 
-/// The signal of a composed text whose `config` names none.
-const COMPOSED: &str = "Composed";
 /// The fields a `config` may have.
 const FIELDS: [&str; 4] = ["template", "inputs", "fallbacks", "signal"];
 const OPEN: &str = "{{";
@@ -52,10 +52,7 @@ impl Compose {
     ///
     /// Returns what is wrong with the `config`, which refuses the profile.
     pub fn new(config: &Value) -> Result<Self, ComposeConfigError> {
-        let mut fields = config.as_object().into_iter().flatten();
-        if let Some((field, _)) = fields.find(|(field, _)| !FIELDS.contains(&field.as_str())) {
-            return Err(ComposeConfigError::Unknown(field.clone()));
-        }
+        config::known(config, &FIELDS).map_err(ComposeConfigError::Unknown)?;
         let template = config
             .get("template")
             .and_then(Value::as_str)

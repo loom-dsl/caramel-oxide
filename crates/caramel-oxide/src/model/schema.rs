@@ -162,35 +162,19 @@ pub(super) fn types(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Typ
         statement: STATEMENT,
         unions: true,
     };
-    let Some(field) = fields.get("types") else {
-        return Vec::new();
-    };
-    let Some(items) = reader.items(field.value, &field.path, STATEMENT, "`types`") else {
-        return Vec::new();
-    };
-    let mut types = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        let path = field.path.index(index);
-        let Some(entry) = reader.fields(item, &path, STATEMENT, "a type") else {
-            continue;
-        };
-        let name = reader.required_text(&entry, "name", STATEMENT, "a type");
+    reader.entries(fields.get("types"), STATEMENT, "a type", |reader, entry| {
+        let name = reader.required_text(entry, "name", STATEMENT, "a type");
         let schema = reader
-            .require(&entry, "schema", STATEMENT, "a type")
+            .require(entry, "schema", STATEMENT, "a type")
             .and_then(|field| schema(reader, field.value, &field.path, context, true));
-        let declared = TypeDecl {
-            params: reader.texts_at(&entry, "params", STATEMENT),
+        Some(TypeDecl {
+            params: reader.texts_at(entry, "params", STATEMENT),
             written: entry.written_at("schema"),
-            description: prose_at(&entry, "description"),
+            description: prose_at(entry, "description"),
             schema,
-            name: match name {
-                Some(name) => name,
-                None => continue,
-            },
-        };
-        types.push(reader.located(item, &path, declared));
-    }
-    types
+            name: name?,
+        })
+    })
 }
 
 /// Reads a channel-schema document's body from its root mapping: an object
@@ -362,17 +346,9 @@ fn shape(reader: &mut Reader, fields: &Fields<'_>, context: Context, header: &[&
 
 /// Reads `enum`, a sequence of values.
 fn values(reader: &mut Reader, fields: &Fields<'_>, statement: Statement) -> Vec<Located<Value>> {
-    let Some(field) = fields.get("enum") else {
-        return Vec::new();
-    };
-    let Some(items) = reader.items(field.value, &field.path, statement, "`enum`") else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .enumerate()
-        .map(|(index, item)| reader.written(item, &field.path.index(index)))
-        .collect()
+    reader.each_at(fields, "enum", statement, |reader, item, path| {
+        Some(reader.written(item, path))
+    })
 }
 
 fn is_union(fields: &Fields<'_>) -> bool {

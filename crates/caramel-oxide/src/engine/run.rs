@@ -16,16 +16,13 @@ use super::chat::{self, Chosen, Conversation};
 use super::effect::{Effect, EffectId, Outcome, Request};
 use super::fan_out::FanOut;
 use super::finished::{Finished, LastStep, Note, Status};
+use super::go;
 use super::json::{self, Value};
 use super::log::{Decided, LogStep, StepLog};
 use super::message;
-use super::program::{Each, EngineError, Program, Route, RouteId, Runner, Runs, ToolId};
+use super::program::{Each, EngineError, Program, Route, RouteId, Runs, ToolId};
 use super::record::{Entry, Record};
-
-/// The signals the loop raises itself (R-MACH-005).
-const SEED: &str = "Seed";
-const COMMAND_ERROR: &str = "CommandError";
-const BUDGET_EXHAUSTED: &str = "BudgetExhausted";
+use super::signal::{BUDGET_EXHAUSTED, COMMAND_ERROR, SEED};
 
 /// The names that the steps of a `for_each` have in place of a tool's.
 const JOIN: &str = "for_each.join";
@@ -278,10 +275,7 @@ impl Run {
                 self.enter(route, tool, next);
                 match items {
                     Ok(items) => self.fan_out = Some(FanOut::new(id, &items)),
-                    Err(reason) => {
-                        let signal = self.step(program, route, Ended::reason(ITEMS, route, reason));
-                        self.signal = self.arriving(program, signal);
-                    }
+                    Err(reason) => self.settle(program, route, Ended::reason(ITEMS, route, reason)),
                 }
             }
         }
@@ -313,9 +307,7 @@ impl Run {
             Ok(chosen) => chosen,
             Err(reason) => {
                 let route = program.route(id);
-                let signal = self.step(program, route, Ended::reason(CHOSEN, route, reason));
-                self.signal = self.arriving(program, signal);
-                return;
+                return self.settle(program, route, Ended::reason(CHOSEN, route, reason));
             }
         };
         let (route, index) = (id, None);
@@ -367,9 +359,7 @@ impl Run {
                 decided: Decided::raised(&signal, output),
             };
             self.state.clone_from(&each.join.next);
-            let signal = self.step(program, route, ended);
-            self.signal = self.arriving(program, signal);
-            return;
+            return self.settle(program, route, ended);
         };
         self.log.bind(Some(LogStep {
             tool: each.binding.clone(),
@@ -407,37 +397,18 @@ impl Run {
             }
             _ => None,
         };
-        let decided = match (&tool.runner, misfit) {
-            (_, Some(reason)) => Decided::failed(reason),
-            (Runner::Predicate(predicate), None) => predicate.decide(&self.log),
-            (Runner::Compose(compose), None) => compose.decide(&self.log),
-            (Runner::Exec(exec), None) => match exec.request(&self.log) {
-                Ok(request) => return self.ask(program, at, Request::Exec(request)),
-                Err(decided) => decided,
-            },
-            (Runner::Child(child), None) => match child.request(&self.log) {
-                Ok(request) => return self.ask(program, at, Request::Child(request)),
-                Err(decided) => decided,
-            },
-            (Runner::Rest(rest), None) => match rest.request(&self.log) {
-                Ok(request) => return self.ask(program, at, Request::Rest(request)),
-                Err(decided) => decided,
-            },
-            (Runner::Chat(chat), None) => {
-                let arrived = self.log.last();
-                let cap = arrived.and_then(|step| program.cap(&step.tool));
-                let name = program.name(at.tool);
-                match chat.request(name, &mut self.conversation, arrived, cap) {
-                    Ok(request) => return self.ask(program, at, Request::Chat(request)),
-                    Err(decided) => decided,
-                }
-            }
-            (Runner::File(file), None) => match file.request(&self.log) {
-                Ok(request) => return self.ask(program, at, Request::File(request)),
-                Err(decided) => decided,
-            },
-        };
-        self.finish(program, at, decided, Duration::ZERO);
+        if let Some(reason) = misfit {
+            return self.finish(program, at, Decided::failed(reason), Duration::ZERO);
+        }
+        let cap = self.log.last().and_then(|step| program.cap(&step.tool));
+        let name = program.name(at.tool);
+        match tool
+            .runner
+            .begin(name, &self.log, &mut self.conversation, cap)
+        {
+            Ok(request) => self.ask(program, at, request),
+            Err(decided) => self.finish(program, at, decided, Duration::ZERO),
+        }
     }
 
     fn ask(&mut self, program: &Program, at: At, request: Request) {
@@ -464,35 +435,10 @@ impl Run {
             Phase::Waiting(waiting) if waiting.effect.id == id => waiting.step,
             _ => return Err(ResumeError::NotWaiting(id)),
         };
-        let decided = match (outcome, &program.tool(at.tool).runner) {
-            (Outcome::Exec(end), Runner::Exec(exec)) => exec.decide(end, program.command_timeout),
-            (Outcome::Child(end), Runner::Child(child)) => child.decide(end),
-            (Outcome::Rest(end), Runner::Rest(rest)) => rest.decide(&self.log, end),
-            (Outcome::Chat(end), Runner::Chat(chat)) => chat.decide(&mut self.conversation, end),
-            (Outcome::File(end), Runner::File(file)) => file
-                .decide(&self.log, end, program.command_timeout)
-                .ok_or(ResumeError::Kind(id))?,
-            (
-                Outcome::Exec(_)
-                | Outcome::Child(_)
-                | Outcome::Rest(_)
-                | Outcome::Chat(_)
-                | Outcome::File(_),
-                _,
-            ) => {
-                return Err(ResumeError::Kind(id));
-            }
-            (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {
-                let error = json::text(&output).into_owned();
-                Decided::broken(output, error)
-            }
-            (Outcome::Raised { signal, output }, runner) => {
-                if let Runner::Chat(chat) = runner {
-                    chat.raised(&mut self.conversation, &signal, &output);
-                }
-                Decided::raised(&signal, output)
-            }
-        };
+        let runner = &program.tool(at.tool).runner;
+        let limit = program.command_timeout;
+        let ended = runner.end(outcome, &self.log, &mut self.conversation, limit);
+        let decided = ended.ok_or(ResumeError::Kind(id))?;
         self.phase = Phase::Going;
         self.finish(program, at, decided, took);
         Ok(())
@@ -518,8 +464,7 @@ impl Run {
         if at.index.is_some() {
             self.element(program, route, ended, took);
         } else {
-            let signal = self.step(program, route, ended);
-            self.signal = self.arriving(program, signal);
+            self.settle(program, route, ended);
         }
     }
 
@@ -596,20 +541,21 @@ impl Run {
             self.notes.push(Note::Reported {
                 label: route.label.clone(),
                 path: path.clone(),
-                value: json::bare(&value),
+                value: go::bare(&value),
             });
         }
     }
 
-    /// Returns the signal that arrives after a step: its own, or
-    /// `BudgetExhausted` once the iterations or the tokens are used up
+    /// Adds a step that has ended, and the signal that arrives after it: its
+    /// own, or `BudgetExhausted` once the iterations or the tokens are used up
     /// (srd023-the-run R4.4, R9.6).
-    fn arriving(&self, program: &Program, signal: String) -> String {
-        if self.is_spent(program) {
+    fn settle(&mut self, program: &Program, route: &Route, ended: Ended<'_>) {
+        let signal = self.step(program, route, ended);
+        self.signal = if self.is_spent(program) {
             BUDGET_EXHAUSTED.to_owned()
         } else {
             signal
-        }
+        };
     }
 
     fn is_spent(&self, program: &Program) -> bool {

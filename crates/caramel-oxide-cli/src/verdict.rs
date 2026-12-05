@@ -137,7 +137,7 @@ fn write_findings(
     let mut out = io::BufWriter::new(out);
     for finding in findings {
         match format {
-            Format::Json => writeln!(out, "{}", render::json(finding)?),
+            Format::Json => writeln!(out, "{}", check::json_line(finding)),
             Format::Text => {
                 let text = texts.get(finding.file()).map(String::as_str);
                 writeln!(out, "{}", render::text(finding, text, theme))

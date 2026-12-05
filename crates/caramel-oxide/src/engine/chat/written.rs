@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use crate::model;
 
-use super::super::json;
+use super::super::{go, json};
 use super::scan::{self, Kind};
 
 const NULL: &str = "null";
@@ -76,21 +76,15 @@ impl Written {
     }
 
     /// Writes it as agent-kernel's language prints a value (R6.2): a text as
-    /// itself, and `[a 1 <nil>]` and `map[key:value]`.
+    /// itself, a number as it was written, and `[a 1 <nil>]` and
+    /// `map[key:value]`.
     pub(super) fn bare(&self) -> String {
         match self {
-            Self::Literal(_) if self.is_null() => "<nil>".to_owned(),
+            Self::Literal(_) if self.is_null() => go::NIL.to_owned(),
             Self::Literal(text) | Self::Text(text) => text.clone(),
-            Self::List(items) => {
-                let items: Vec<String> = items.iter().map(Self::bare).collect();
-                format!("[{}]", items.join(" "))
-            }
+            Self::List(items) => go::list(items.iter().map(Self::bare)),
             Self::Object(fields) => {
-                let fields = fields.iter();
-                let fields: Vec<String> = fields
-                    .map(|(name, value)| format!("{name}:{}", value.bare()))
-                    .collect();
-                format!("map[{}]", fields.join(" "))
+                go::map(fields.iter().map(|(name, value)| (name, value.bare())))
             }
         }
     }

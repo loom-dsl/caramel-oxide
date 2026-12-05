@@ -290,17 +290,17 @@ fn a_dialect_that_no_native_call_can_be_made_with_is_refused() {
             field("native_tools.result_message"),
         ),
     ] {
-        let error = EngineError::Chat {
+        let error = EngineError::Config {
             tool: "ask".to_owned(),
-            error: want,
+            error: want.into(),
         };
         // It is refused whether the binding has native calls on or not.
         assert_eq!(refused(native(&[(from, to)])), error, "{to}");
         assert_eq!(refused(talk(&[DIALECT, (from, to)])), error, "{to}");
     }
-    let error = EngineError::Chat {
+    let error = EngineError::Config {
         tool: "ask".to_owned(),
-        error: ChatConfigError::NativeTools,
+        error: ChatConfigError::NativeTools.into(),
     };
     assert_eq!(refused(talk(&[ON])), error);
 }

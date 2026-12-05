@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::model::{self, Dialect, Located};
 
+use super::super::go;
 use super::super::json::{self, Value};
 use super::super::selector::at;
 use super::config::ChatConfigError;
@@ -136,7 +137,7 @@ impl Provider {
                 Some(Value::Number(number)) => Ok(json::whole(json::float(number))),
                 Some(other) => Err(format!(
                     "{name} usage at {ANSWER}{path} is {}, not a number",
-                    json::kind(other)
+                    go::kind(other)
                 )),
             }
         };

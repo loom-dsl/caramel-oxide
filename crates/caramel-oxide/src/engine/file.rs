@@ -21,10 +21,7 @@ use super::exec::{ExecEnd, HELD, without_newlines};
 use super::json::{self, Value};
 use super::lines;
 use super::log::{Decided, StepLog};
-
-const TOOL_DONE: &str = "ToolDone";
-const TOOL_FAILED: &str = "ToolFailed";
-const EDIT_DONE: &str = "EditDone";
+use super::signal::{EDIT_DONE, TOOL_DONE, TOOL_FAILED};
 
 /// The fields of the messages.
 const PATH: &str = "path";

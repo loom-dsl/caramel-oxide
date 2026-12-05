@@ -11,9 +11,9 @@
 //! parameter. A field path is a `where` key, its steps joined by dots.
 
 use crate::finding::{Finding, Statement};
-use crate::model::{Condition, DocumentSet, Expect, Located, Value, is_open};
+use crate::model::{Condition, Located, Value, is_open};
 
-use super::closure::{Closure, Lookup, Types, closures, output, scalars};
+use super::closure::{Closure, Lookup, Types, output, scalars};
 use super::facts::{Facts, is_engine_signal, judge};
 use super::fanout::unrouted;
 use super::index::Index;
@@ -29,10 +29,9 @@ const SELECTOR: &str = "$from(";
 /// output type is decided, every field path `where` names exists in it and
 /// every `enum` value is one the type allows.
 pub(super) fn paths(index: &Index<'_>) -> Vec<Finding> {
-    let set = index.set();
-    let types = Types::new(set);
+    let types = index.types();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((_, machine)) = closure.machine else {
             continue;
         };
@@ -49,7 +48,7 @@ pub(super) fn paths(index: &Index<'_>) -> Vec<Finding> {
             };
             for condition in &expect.value.conditions {
                 findings.extend(condition_fits(
-                    &types,
+                    types,
                     shape,
                     condition,
                     Statement::Mach021,
@@ -76,7 +75,7 @@ fn routing_rules(facts: &Facts<'_>) -> Vec<Finding> {
         if step.for_each.is_some() {
             continue;
         }
-        let Some(signal) = otherwise(step.expect.as_ref()) else {
+        let Some(signal) = step.otherwise() else {
             continue;
         };
         findings.extend(undeclared(facts, signal, "signal", STATEMENT));
@@ -94,7 +93,7 @@ fn routing_rules(facts: &Facts<'_>) -> Vec<Finding> {
 /// names exists in each row's decided output type.
 pub(super) fn fan_out_expectations(index: &Index<'_>) -> Vec<Finding> {
     let mut findings = judge(index, policy_rules);
-    findings.extend(row_paths(index.set()));
+    findings.extend(row_paths(index));
     findings
 }
 
@@ -103,16 +102,11 @@ fn policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
     let mut findings = Vec::new();
     for transition in &facts.machine.transitions {
         let step = &transition.value;
-        let (Some(each), Some(signal)) = (&step.for_each, otherwise(step.expect.as_ref())) else {
+        let (Some(each), Some(signal)) = (&step.for_each, step.otherwise()) else {
             continue;
         };
-        let each = &each.value;
-        let named = each
-            .continue_on
-            .iter()
-            .chain(&each.abort_on)
-            .chain(&each.fail_on)
-            .any(|policy| policy.value == signal.value || is_open(&policy.value));
+        let mut policy = each.value.policy();
+        let named = policy.any(|policy| policy.value == signal.value || is_open(&policy.value));
         if !named && !is_open(&signal.value) {
             let message = format!(
                 "`{}` is named in neither `continue_on`, `abort_on`, nor `fail_on`",
@@ -125,10 +119,10 @@ fn policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
 }
 
 /// Refuses each `where` path some dispatched row's decided output lacks.
-fn row_paths(set: &DocumentSet) -> Vec<Finding> {
-    let types = Types::new(set);
+fn row_paths(index: &Index<'_>) -> Vec<Finding> {
+    let types = index.types();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((_, machine)) = closure.machine else {
             continue;
         };
@@ -141,13 +135,13 @@ fn row_paths(set: &DocumentSet) -> Vec<Finding> {
                 continue;
             };
             for row in &table.value.actions {
-                let Some(shape) = row_output(&closure, &types, &row.tool.value) else {
+                let Some(shape) = row_output(closure, types, &row.tool.value) else {
                     continue;
                 };
                 for condition in &expect.value.conditions {
                     let tool = Some(row.tool.value.as_str());
                     findings.extend(condition_fits(
-                        &types,
+                        types,
                         shape,
                         condition,
                         Statement::Mach024,
@@ -216,8 +210,4 @@ fn refined_values(refinement: &Located<Value>) -> Vec<&str> {
         .into_iter()
         .filter(|value| !value.contains(SELECTOR))
         .collect()
-}
-
-fn otherwise(expect: Option<&Located<Expect>>) -> Option<&Located<String>> {
-    expect?.value.otherwise.as_ref()?.value.signal.as_ref()
 }

@@ -422,9 +422,7 @@ impl<'s> Reach<'s> {
             }
             after
         };
-        let raised = step.expect.as_ref();
-        let raised = raised.and_then(|expect| expect.value.otherwise.as_ref());
-        let raised = raised.and_then(|otherwise| otherwise.value.signal.as_ref());
+        let raised = step.otherwise();
         let mut ends = Vec::new();
         for tool in tools(self.closure, self.facts, step) {
             let mut signals = self.signals(tool, &step.next.value);
@@ -469,15 +467,13 @@ impl<'s> Reach<'s> {
         before: &Published<'s>,
     ) {
         let join = each.join.as_ref().map(|join| &join.value);
-        let next = join.and_then(|join| join.next.as_ref());
-        let next = next.unwrap_or(&step.next).value.as_str();
+        let next = each.joins_in().unwrap_or(&step.next).value.as_str();
         let ran = elements(index, step, each, before);
         // The array is empty or its order is refused, and the join follows no
         // element. It ends with no `CommandError`.
         let mut joined = before.clone();
         publish_join(&mut joined, index, each);
-        let order = each.order.as_ref();
-        let refused = order.and_then(|order| order.value.refused.as_ref());
+        let refused = each.refused();
         let empty = join.and_then(|join| join.empty.as_ref());
         self.arrive_on(next, &joined, |outside, signal| {
             let mut unrun = [empty, refused].into_iter().flatten().map(text);

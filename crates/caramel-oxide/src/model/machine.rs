@@ -20,7 +20,7 @@ use crate::syntax::{Content, Node};
 use super::located::{Located, Value};
 use super::parameter::{Argument, Param, arguments, params, references};
 use super::read::{Fields, Reader, prose_at};
-use super::transition::{Action, Transition, action_at, label_at, transitions};
+use super::transition::{Action, Transition, action_at, label_at, transition};
 
 /// The keynames a machine is read for; every other is kept as written.
 const KEYS: [&str; 17] = [
@@ -204,12 +204,12 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Machine {
         terminal_states: reader.texts_at(fields, "terminal_states", Statement::Mach012),
         states: states(reader, fields),
         signals: signals(reader, fields),
-        transitions: transitions(reader, fields),
+        transitions: reader.each_at(fields, "transitions", Statement::Mach001, transition),
         summary_signal: reader.text_at(fields, "summary_signal", Statement::Mach014),
         resume_signal: reader.text_at(fields, "resume_signal", Statement::Mach014),
         budget: budget(reader, fields),
         on_failure: failure_policy(reader, fields),
-        compose: compose(reader, fields),
+        compose: reader.each_at(fields, "compose", Statement::Model004, compose_entry),
         references,
         other: fields.others(&KEYS),
     }
@@ -305,30 +305,19 @@ fn declared<T>(
     mut build: impl FnMut(&mut Reader, Located<String>, Option<&Fields<'_>>) -> T,
 ) -> Vec<Located<T>> {
     const STATEMENT: Statement = Statement::Mach012;
-    let Some(field) = fields.get(key) else {
-        return Vec::new();
-    };
-    let what = format!("`{key}`");
-    let Some(items) = reader.items(field.value, &field.path, list, &what) else {
-        return Vec::new();
-    };
-    let mut declared = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        let path = field.path.index(index);
+    let what = format!("an entry of `{key}`");
+    reader.each_at(fields, key, list, |reader, item, path| {
         let entry = match item.content() {
-            Content::Mapping(_) => reader.fields(item, &path, STATEMENT, "an entry"),
+            Content::Mapping(_) => reader.fields(item, path, STATEMENT, "an entry"),
             _ => None,
         };
         let name = match &entry {
             Some(entry) => reader.required_text(entry, "name", STATEMENT, "an entry"),
-            None => reader.text(item, &path, STATEMENT, &format!("an entry of {what}")),
+            None => reader.text(item, path, STATEMENT, &what),
         };
-        if let Some(name) = name {
-            let value = build(reader, name, entry.as_ref());
-            declared.push(reader.located(item, &path, value));
-        }
-    }
-    declared
+        let value = build(reader, name?, entry.as_ref());
+        Some(reader.located(item, path, value))
+    })
 }
 
 fn budget(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Budget>> {
@@ -360,21 +349,6 @@ fn failure_policy(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<Fa
         rollback: reader.boolean_at(&policy, "rollback", STATEMENT),
     };
     Some(field.located(policy))
-}
-
-fn compose(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Compose>> {
-    let Some(field) = fields.get("compose") else {
-        return Vec::new();
-    };
-    let what = "`compose`";
-    let Some(items) = reader.items(field.value, &field.path, Statement::Model004, what) else {
-        return Vec::new();
-    };
-    let mut entries = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        entries.extend(compose_entry(reader, item, &field.path.index(index)));
-    }
-    entries
 }
 
 fn compose_entry(

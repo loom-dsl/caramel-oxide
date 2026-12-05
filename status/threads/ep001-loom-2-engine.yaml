@@ -5,6 +5,10 @@ document: ep001-loom-2-engine
 history:
   - date: "2026-12-05"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#309
+    text: 'The core shares what it repeats: one check index, one sequence reader, one Go formatter, one tool error'
+  - date: "2026-12-05"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#298
     text: 'Loading a machine grows faster than its number of states: about 9 s for 5000'
   - date: "2026-12-05"

@@ -438,12 +438,7 @@ pub(super) fn read_message<'s>(
 ) -> Option<&'s TypeRef> {
     let mut messages = machine.transitions.iter().filter_map(|transition| {
         let step = &transition.value;
-        let named = match (&step.label, &step.action) {
-            (Some(own), _) => own.value == label,
-            (None, Some(action)) => matches!(&action.value, Action::Tool(name) if name == label),
-            (None, None) => false,
-        };
-        if !named {
+        if !step.is_addressed_by(label) {
             return None;
         }
         Some(

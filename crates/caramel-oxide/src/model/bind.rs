@@ -32,14 +32,16 @@ const SCALAR_TYPES: [(&str, &[ScalarKind]); 3] = [
     ("boolean", &[ScalarKind::Boolean]),
 ];
 
-/// The values a document's parameters take at one place it is used.
+/// The values a document's parameters take at one place it is used: what
+/// R-MODEL-005 says an entry binds, decided here once for the model's
+/// composition and the check of it.
 #[derive(Debug, Default)]
-pub(super) struct Values {
+pub(crate) struct Values {
     bound: BTreeMap<String, Scalar>,
     /// Each argument that names no parameter of the document.
-    pub(super) unknown: Vec<Located<String>>,
+    pub(crate) unknown: Vec<Located<String>>,
     /// Each parameter nothing binds.
-    pub(super) unbound: Vec<Located<String>>,
+    pub(crate) unbound: Vec<Located<String>>,
     /// Each value its parameter cannot take.
     pub(super) findings: Vec<Finding>,
 }
@@ -48,7 +50,7 @@ impl Values {
     /// Binds each parameter to the argument that names it, or else to its
     /// default. An argument may itself reference a parameter of the document
     /// that passes it (R-MODEL-005).
-    pub(super) fn new(params: &[Located<Param>], args: &[Argument]) -> Self {
+    pub(crate) fn new(params: &[Located<Param>], args: &[Argument]) -> Self {
         let mut values = Self::default();
         for param in params {
             let param = &param.value;

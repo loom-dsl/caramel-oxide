@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::finding::{Finding, Statement};
 use crate::model::{Body, Document, DocumentSet, Import, Located, STANDARD_LIBRARY, Tool};
 
-use super::closure::{closures, reached_units};
+use super::closure::reached_units;
 use super::index::Index;
 
 /// R-PROF-005's last rule: an action appears in at most one entry.
@@ -46,9 +46,8 @@ pub(super) fn action_channels(index: &Index<'_>) -> Vec<Finding> {
 /// declaration units declare. A closure that lacks a document is not held to
 /// it, since the document may declare the name.
 pub(super) fn selections(index: &Index<'_>) -> Vec<Finding> {
-    let set = index.set();
     let mut findings = Vec::new();
-    for closure in closures(set).iter().filter(|closure| !closure.partial) {
+    for closure in index.closures().iter().filter(|closure| !closure.partial) {
         for selection in &closure.selections {
             let Body::Selection(listed) = &selection.body else {
                 continue;
@@ -76,7 +75,7 @@ pub(super) fn selections(index: &Index<'_>) -> Vec<Finding> {
 pub(super) fn libraries(index: &Index<'_>) -> Vec<Finding> {
     let set = index.set();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Body::Profile(profile) = &closure.profile.body else {
             continue;
         };
@@ -163,7 +162,7 @@ pub(super) fn tool_names(index: &Index<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Tool005;
     let set = index.set();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let mut declared: BTreeMap<&str, &str> = BTreeMap::new();
         for unit in &closure.units {
             let Body::Declarations(declarations) = &unit.body else {

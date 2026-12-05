@@ -24,7 +24,7 @@ use crate::model::{
     Body, DocumentSet, ForEach, Located, Machine, Part, Selector, Transition, join, parent,
 };
 
-use super::closure::{Closure, Types, closures};
+use super::closure::{Closure, Types};
 use super::index::Index;
 use super::messages::{Messages, REQUEST};
 use super::reach::{Published, Reach, Source, fan_out_tools, tools};
@@ -50,7 +50,7 @@ pub(super) fn reads(index: &Index<'_>) -> Vec<Finding> {
     let set = index.set();
     let mut findings = Vec::new();
     let mut seen = BTreeSet::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((document, machine)) = closure.machine else {
             continue;
         };
@@ -61,10 +61,10 @@ pub(super) fn reads(index: &Index<'_>) -> Vec<Finding> {
             continue;
         }
         let types = Types::of(&closure.units);
-        let seeds = seeds(set, &closure, machine);
-        let reach = Reach::new(&closure, facts, &seeds);
+        let seeds = seeds(set, closure, machine);
+        let reach = Reach::new(closure, facts, &seeds);
         let messages = Messages {
-            closure: &closure,
+            closure,
             facts,
             types: &types,
             reach: &reach,

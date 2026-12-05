@@ -643,9 +643,9 @@ fn a_model_dialect_that_is_not_there_refuses_the_profile() {
         "dialect.yaml" => (path, TALK[1].1),
         _ => (path, text),
     });
-    let error = EngineError::Chat {
+    let error = EngineError::Config {
         tool: "ask".to_owned(),
-        error: ChatConfigError::NoDialect,
+        error: ChatConfigError::NoDialect.into(),
     };
     assert_eq!(refused(texts(&files)), error);
 }
@@ -695,17 +695,17 @@ fn a_profile_that_no_conversation_fits_is_refused() {
         (
             "nudge_text: Look at it again.",
             "nudge_text: ''",
-            EngineError::Chat {
+            EngineError::Config {
                 tool: "nudge_reread".to_owned(),
-                error: ChatConfigError::Field("nudge_text"),
+                error: ChatConfigError::Field("nudge_text").into(),
             },
         ),
         (
             "auth: {type: none}",
             "auth: {type: bearer, credential_env: KEY}",
-            EngineError::Chat {
+            EngineError::Config {
                 tool: "ask".to_owned(),
-                error: ChatConfigError::Auth("bearer".to_owned()),
+                error: ChatConfigError::Auth("bearer".to_owned()).into(),
             },
         ),
     ] {

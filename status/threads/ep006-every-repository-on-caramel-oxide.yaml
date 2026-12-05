@@ -8,6 +8,10 @@ next: 'st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), in a clean
 history:
   - date: "2026-12-05"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#300
+    text: Take sdlc-manager release sdlc-manager/v0.20261205.2
+  - date: "2026-12-05"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#291
     text: Take sdlc-manager release sdlc-manager/v0.20261205.1
   - date: "2026-12-04"

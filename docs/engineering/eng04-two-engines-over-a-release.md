@@ -18,12 +18,14 @@ The word `draft` ran once on caramel-oxide against a live model and ended in its
 
 | what | version |
 | --- | --- |
-| sdlc-manager | sdlc-manager/v0.20261204.2, commit 4ca1822, as installed in `~/.local/share/sdlc-manager` and vendored in .sdlc-manager |
+| sdlc-manager | sdlc-manager/v0.20261204.2, commit 4ca1822 |
 | agent-kernel | v0.20261203.0, commit e0345dbf6577 |
 | caramel-oxide | 0.1.0, built from commit 256e0e8 of this repository |
 | machine | macOS 27.2.1, arm64 |
 
 These are the versions of the comparison. The targets and the live run are older by a release or more, and their sections name theirs.
+
+.sdlc-manager holds the release after it, sdlc-manager/v0.20261205.0, which the table does not show. The agent-core of that release has another dialect for Ollama, with entries for native tool calls. All nine words with a model use the dialect, though none turns these calls on. So they need a build of caramel-oxide that has mesh-intelligence/caramel-oxide#273, and an older build refuses them. agent-kernel v0.20261203.0 does not run them with this dialect either: it ends before the first step, because it does not know the entry `native_tools`.
 
 <!-- section: how-it-was-run -->
 ## How it was run
@@ -33,7 +35,7 @@ cargo build
 cargo xtask compare --jobs 3
 ```
 
-This is the command over the installed release. The comparison recorded here ran before the release was tagged, over the commit that its tag names, 4ca1822, in a scratch clone of sdlc-manager that had the placeholder tag sdlc-manager/v0.20261204.9, and `--home` named a copy made of the release's own files. These files are the ones that are installed now.
+This is the command over the installed release. The comparison recorded here ran before the release was tagged, over the commit that its tag names, 4ca1822, in a scratch clone of sdlc-manager that had the placeholder tag sdlc-manager/v0.20261204.9, and `--home` named a copy made of the release's own files. These files are the ones that were then published as v0.20261204.2.
 
 No word was named, and the exit status was 0. The two programs of this repository were built from a clone of it into a directory of their own, so that no later build changed them. The command runs the tests of sdlc-manager's own suite, at the tag of the release, first on one engine and then on the other. It records each run of a word, child runs too, and holds the two records against each other (README, Build and test; xtask/src/compare). All that a word started in the second run was on caramel-oxide. Only the comparison's own recorder stood before an engine, the same one before both. The engine was started without a switch for a word with a model, because it has none any more.
 

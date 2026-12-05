@@ -1,7 +1,7 @@
 ---
 id: st010-the-agent-step
 title: "A workflow's step sends an agent one item and waits for its answer"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -24,6 +24,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 The design rests on one registered function that stays open while an agent works, which can be minutes. The operator's intake answers a posted item with 202 and an id, and the agent's result leaves later on the agent's own output channel, so the function must match a reply to the item it sent.
 

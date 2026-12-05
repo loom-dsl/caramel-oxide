@@ -1,7 +1,7 @@
 ---
 id: st018-the-workflow-tool-spec
 title: "Running a workflow is specified as a kind of tool"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -24,6 +24,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 The owner's position is that calling a workflow through the runner also becomes a tool. An agent's machine then has one more kind of tool beside the ones it runs today, and no SRD says how it is declared, which signals it gives the machine, or when an author should use it and not the outer workflow.
 

@@ -8,6 +8,3 @@ members = [
     "crates/caramel-oxide-wasm-smoke",
     "xtask",
 ]
-# The ows-rs trial builds outside code, only in a container and never in the
-# gate (st009-the-runner-on-one-host R1.1).
-exclude = ["trials/ows-rs"]

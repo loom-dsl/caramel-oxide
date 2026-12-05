@@ -247,10 +247,6 @@ releases:
       - srd001-subsystem
       - srd002-tool-contract
       - srd009-checkpoint-port
-      - srd019-the-workflow-runner
-      - srd020-the-agent-step
-      - srd021-an-agents-lifecycle
-      - srd022-a-workflow-as-a-tool
       - srd023-the-run
       - srd024-the-tool-kinds
     use_cases:

@@ -24,7 +24,7 @@ authors: petar-djukic
 
 sdlc-manager is a set of Loom 2.0 declarations, and the Go binary `agent-kernel` runs them. caramel-oxide is to run them in its place (in004-loom-2-rust R3). Today caramel-oxide has a checker and nothing that runs a machine: the engine and the host of docs/ARCHITECTURE.md are not built.
 
-A tool runs as Loom 2.0 declares it: as a process, a predicate, a child run, or an HTTP request. The workflow runner of decision 13 is the binary's other role and has no part here.
+A tool runs as Loom 2.0 declares it: as a process, a predicate, a child run, or an HTTP request.
 
 These facts were measured on 2026-12-03 over sdlc-manager/v0.20261203.1, the release vendored in .sdlc-manager. It has 84 words, each a profile with one machine. 75 of them use no model.
 
@@ -168,7 +168,6 @@ The nine words with a model come after this epic, with the model's replies repla
 <!-- field: non_goals -->
 ## Non-goals
 
-- A tool or a word as a workflow document, and any use of ows-rs.
 - The application and population families of Loom 2.0, which in004 leaves out.
 - The words with a model, which ep005-words-with-a-model takes.
 - Changing a declaration of sdlc-manager only so that caramel-oxide accepts it. A change there needs a Loom statement that the declaration breaks, or R1.2.

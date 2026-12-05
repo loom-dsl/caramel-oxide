@@ -1,7 +1,7 @@
 ---
 id: st017-the-agent-lifecycle-spec
 title: "An agent's lifecycle from a workflow is specified, on a cluster and on one host"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -25,6 +25,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 The owner's position is that an agent's definition goes in a function call to the Kubernetes operator. The operator keeps the agent running, and a later step deletes it. No SRD says which calls those are, when an agent counts as ready, or what stands in for the operator where there is no cluster.
 

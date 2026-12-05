@@ -1,7 +1,7 @@
 ---
 id: st014-the-architecture-names-the-runner
 title: "The architecture names the workflow runner beside the agent's engine"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -22,6 +22,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 docs/ARCHITECTURE.md describes one role: a pipeline that checks a Loom machine and runs it. The owner settled a second one on 2026-12-03. The same binary runs a workflow document of the Open Workflow Specification across agents, and the workflow is around the agents, not under them. It does so in two ways: as a command on one host, and as a service in the cluster where the agents are. No component of today's document holds that role.
 

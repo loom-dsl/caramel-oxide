@@ -96,8 +96,6 @@ crates/
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 canary/                  the program that has the name `agent-kernel` while the canary is on, and chooses the engine; it goes away when no repository is left on an old release of sdlc-manager
 xtask/                   build automation: test-release, ci, advisories, vendor-spec, spec-pin, compare, canary
-trials/
-  ows-rs/                the trial of ows-rs, outside code: a workspace of its own, built only in a container
 ```
 
 ## Technology choices

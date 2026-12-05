@@ -1,7 +1,7 @@
 ---
 id: st019-amended-from-the-trial
 title: "The architecture and the four SRDs are amended from the trial's report"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -30,6 +30,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 st014 to st018 are written from reading alone, and each document lists what it assumes that nothing has tested. The trial that tpm's ep003-ows-rs-trial plans runs ows-rs and two agents on a cluster, and ends in a report, docs/engineering/eng03-the-ows-rs-trial.md.
 

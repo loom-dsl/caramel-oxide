@@ -1,7 +1,7 @@
 ---
 id: st012-two-agents-on-kind
 title: "On kind, the runner is a service that moves each request through two agents, and undoes the first when the second fails"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -26,6 +26,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 st010 and st011 prove the agent step and the lifecycle apart. This story puts them on a cluster with real agents, where the answer depends on the operator as much as on the runner. The runner is there as a service: started once, on the same cluster as the agents, and given its requests over HTTP (ep003 R4.1).
 

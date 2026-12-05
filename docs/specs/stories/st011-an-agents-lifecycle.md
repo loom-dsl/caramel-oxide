@@ -1,7 +1,7 @@
 ---
 id: st011-an-agents-lifecycle
 title: "A workflow creates an agent, waits until it is ready, and deletes it"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -25,6 +25,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 An agent's definition is the body of a call to the Kubernetes API, and the agent operator keeps the agent running. The call is the specification's `http` call, which ows-rs implements with a client the embedding program cannot configure.
 

@@ -180,6 +180,14 @@ The slice covers the 69 static statements of Loom 2.0.0: the active statements o
 
 The conformance run writes the results file from the same findings, in loom-specification's results format, its st005-the-results-format. That story is to_be_agreed at the tag and ships no schema or validator there, so until it does the file follows its R1.1: the specification release, 2.0.0 at loom-specification/v2.0.0; the engine and its release; and for each active statement a verdict, pass, fail, not implemented, or pending in the specification, with the fixtures behind it. Each of the 51 takes pass or fail by R6.2, or not implemented while check has no function for it; each of the 18 takes pending in the specification; and the 11 runtime and 4 population statements take not implemented until the engine's features bring them (decision 6).
 
+<!-- req: R7 -->
+## R7 - How loading grows
+
+<!-- req: R7.1 -->
+### R7.1
+
+Loading and checking a set grows about in proportion to the number of its states and transitions. The checker builds one index of the set before any check runs (ARCHITECTURE decision 5), and no check searches every transition again for each state or transition it looks at. (caramel-oxide#298: on 2026-12-04 a generated chain of 1,000 states loaded with the release build in about 364 ms, and one of 5,000 states in about 9 s, 25 times the time for 5 times the states.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -346,6 +354,26 @@ The coverage R6 states matches v2.0/language.yaml at loom-specification/v2.0.0, 
 - yq over v2.0/language.yaml at loom-specification/v2.0.0 against R6's counts and ids (R6.1, R6.2, R6.3)
 - the fixture sweep over the 203 fixtures (R6.2)
 - validation of the results file against st005-the-results-format's R1.1 fields (R6.4)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC7 -->
+### AC7
+
+A generated chain machine of 5,000 states loads and checks in about five times the time of one of 1,000 states.
+
+<!-- field: traces -->
+#### Traces
+
+- [R7.1](#r71)
+
+<!-- field: tests -->
+#### Tests
+
+- a test that generates chain machines of 1,000 and 5,000 states, loads and checks each with the release build, and fails when the second takes far more than five times the first: a check of behaviour, not a deadline (R7.1)
 
 <!-- field: applicability -->
 #### Applicability

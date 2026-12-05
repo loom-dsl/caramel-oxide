@@ -102,11 +102,12 @@ The typed Loom kinds, machine, profile, tools, types, and application, and the h
 <!-- component: check -->
 ### check
 
-The processor: every static Loom 2.0 statement as a pure function over the model, returning findings that cite the statement id. The graph questions, reachability of terminals, orphan states, cycles in the profile closure, are small searches written against the model's own names and spans; no graph crate until an analysis of strongly-connected-component grade earns one. check consumes a document set and returns `Checked<DocumentSet>` or its findings, never both; the `Checked<Machine>` the engine accepts is projected from a checked set, by way of the `Checked<Agent>` of a profile, which also holds its tools and rest-definitions (srd018-the-verdict R5.3). The fixture harness and the results file writer sit on this component.
+The processor: every static Loom 2.0 statement as a pure function over the model, returning findings that cite the statement id. Before any check runs, check builds one index of the set, `Index`: each machine's states with the transitions that leave them and the signals they route, the closures of its profiles, and its types. Each check takes the index and reads it, and none searches the transitions again. The graph questions, reachability of terminals, orphan states, cycles in the profile closure, are small searches over the index, written against the model's own names and spans; no graph crate until an analysis of strongly-connected-component grade earns one (decision 5). check consumes a document set and returns `Checked<DocumentSet>` or its findings, never both; the `Checked<Machine>` the engine accepts is projected from a checked set, by way of the `Checked<Agent>` of a profile, which also holds its tools and rest-definitions (srd018-the-verdict R5.3). The fixture harness and the results file writer sit on this component.
 
 <!-- field: capabilities -->
 #### Capabilities
 
+- index: one index of the set, built before the checks, which each check takes
 - check: every static statement, as a pure function citing its statement id
 - gate: produce the Checked types the engine's constructors require
 - report: run the specification's fixtures and write the results file
@@ -119,7 +120,7 @@ The processor: every static Loom 2.0 statement as a pure function over the model
 <!-- component: engine -->
 ### engine
 
-The sans-io dispatch loop. It is built from a `Checked<Agent>`, which is the checked machine with the tools and types of the same verdict, tracks the current state and the last signal, builds each dispatch effect from the declaration, and records every (state, tool, signal) transition. It performs no I/O and names no async runtime: `next_step()` and `resume()` are its whole surface, and budgets are checked between resumes. A run's record is complete at every pause, so a host may stop by not calling again, or end the run as cancelled with `cancel()`, which gives it the report of srd023-the-run R4.9. The record is the input the trace fixtures, the differential runner, and any later classification read. srd023-the-run states the loop, how a step reads an earlier one, and the record, and srd024-the-tool-kinds the effect of each kind of tool and the two kinds the core decides by itself, `value_predicate` and `compose`. Of the builtins of a conversation with a model only `invoke_llm` has an effect: the conversation is in the run, and the core reads each reply and runs the tool that it chose (srd023-the-run R9, srd024-the-tool-kinds R7 to R9).
+The sans-io dispatch loop. It is built from a `Checked<Agent>`, which is the checked machine with the tools and types of the same verdict, tracks the current state and the last signal, builds each dispatch effect from the declaration, and records every (state, tool, signal) transition. It performs no I/O and names no async runtime: `next_step()` and `resume()` are its whole surface, and budgets are checked between resumes. A run's record is complete at every pause, so a host may stop by not calling again, or end the run as cancelled with `cancel()`, which gives it the report of srd023-the-run R4.9. The record is the input the trace fixtures, the differential runner, and any later classification read. srd023-the-run states the loop, how a step reads an earlier one, and the record, and srd024-the-tool-kinds the effect of each kind of tool and the two kinds the core decides by itself, `value_predicate` and `compose`. Of the builtins of a conversation with a model only `invoke_llm` has an effect: the conversation is in the run, and the core reads each reply and runs the tool that it chose (srd023-the-run R9, srd024-the-tool-kinds R7 to R9). Each kind of tool is one entry of the runner's table of kinds, which builds the kind's effect and decides its step, so a new kind, such as the serving tools of ep008-the-applications-run, adds an entry and not a branch of the loop. The engine has one writer of Go's value formats, one quoter, one check of a tool's configuration fields, and one error for a tool's configuration, and every kind uses them.
 
 <!-- field: capabilities -->
 #### Capabilities
@@ -223,12 +224,13 @@ check consumes parsed documents and returns `Checked<DocumentSet>`, and a `Check
 <!-- decision: 4 -->
 ### 4 - The crate split enforces the I/O boundary
 
-caramel-oxide (core), caramel-oxide-host, and caramel-oxide-cli are separate crates, and the core's manifest simply has no tokio, reqwest, or filesystem dependency, so the boundary is enforced by Cargo rather than review.
+caramel-oxide (core), caramel-oxide-host, and caramel-oxide-cli are separate crates, and the core's manifest simply has no tokio, reqwest, or filesystem dependency, so the boundary is enforced by Cargo rather than review. The lints are the workspace's: Cargo.toml's `[workspace.lints]` sets them once, with unsafe code forbidden, and every crate takes them, so no crate keeps a copy of its own.
 
 <!-- field: benefits -->
 #### Benefits
 
 - A dependency that would break the wasm32 build cannot enter the core unnoticed
+- Every crate is held to the same lints, and none can allow unsafe code
 - The host and CLI evolve without touching the crate the conformance claim rests on
 
 <!-- field: alternatives_rejected -->
@@ -237,20 +239,24 @@ caramel-oxide (core), caramel-oxide-host, and caramel-oxide-cli are separate cra
 - One crate with feature flags: flags invite accidental coupling and every consumer carries the flag matrix
 
 <!-- decision: 5 -->
-### 5 - No graph crate in the core
+### 5 - No graph crate in the core, and one index of a set
 
-Reachability, orphan states, and closure cycles are a BFS, a reverse pass, and a DFS over graphs of tens of nodes, written against the model's own state names and spans. petgraph would charge a NodeIndex translation layer for algorithms this size, and the translation layer would be bigger than the algorithms.
+Before any check runs, the checker builds one index of a document set: each machine's states with the transitions that leave them and the signals they route, the closures of its profiles, and its types. Every check reads that index instead of searching the transitions again, so loading and checking a set grows about in proportion to its states and transitions (srd018-the-verdict R7). A check stays a pure function that cites its statement (decision 6). Reachability, orphan states, and closure cycles are a BFS, a reverse pass, and a DFS over the index, written against the model's own state names and spans. petgraph would charge a NodeIndex translation layer for questions this small, and the translation layer would be bigger than the searches.
+
+Amended 2026-12-05 (caramel-oxide#308). The decision first rested on graphs of tens of nodes. A generated chain of 5,000 states then took about 9 s to load, against about 364 ms for 1,000, because the checks searched every transition again for each transition (caramel-oxide#298). The index built once removes those scans, and the questions stay small searches over the model's names and spans.
 
 <!-- field: benefits -->
 #### Benefits
 
 - Findings cite state names and spans directly, with no index translation
 - The core's dependency list stays short enough to audit by reading
+- Loading grows with the size of a set, and a check added later reads the same index
 
 <!-- field: alternatives_rejected -->
 #### Alternatives rejected
 
 - petgraph now: adopted in the component that first needs strongly-connected components or dominators, and not before
+- Each check searching the transitions for itself: the load grows with the square of a machine's size
 
 <!-- decision: 6 -->
 ### 6 - Findings are data
@@ -299,7 +305,7 @@ This decision follows decision 6, and the numbers 7 to 15 are not used here. Old
 | language | Rust (edition 2024, toolchain pinned by rust-toolchain.toml) | exhaustive sum types for signals and verdicts, ownership against aliasing bugs, no runtime imposed on consumers |
 | YAML parsing | saphyr-parser, the saphyr family's event parser, in the core | the maintained pure-Rust YAML family with source spans; the syntax component builds its tree from the parser's events because the saphyr loader expands aliases and keeps one value per key, which would erase the duplicate keys and aliases the component must surface (decision 2); serde_yaml is archived and its forks are worse |
 | the vendored specification | loom-specification's v2.0/ at loom-specification/v2.0.0, vendored by `cargo xtask vendor-spec` under crates/caramel-oxide/tests/loom-specification/, with each file's SHA-256 in its pin.yaml, computed with sha2 in xtask | the frozen specification the tests read, byte for byte, with no checkout beside the repository, so CI and the merge gate's trial worktree see the same bytes; ci's spec-pin stage holds the copy to its pin, and a later release is taken by re-vendoring in its own issue |
-| the vendored pin | serde_yaml, in xtask | cargo xtask vendor-spec writes the vendored specification's pin.yaml and ci's spec-pin stage reads it. serde_yaml is archived, so it stays confined to xtask and never parses a Loom document. xtask reads no corpus document: sprint-weaver's check gates docs/ (GH-141) |
+| the vendored pin | xtask's own code, without serde_yaml | cargo xtask vendor-spec writes the vendored specification's pin.yaml and ci's spec-pin stage reads it, without serde_yaml, which is archived, so that the crate leaves the workspace's lock. xtask reads no corpus document: sprint-weaver's check gates docs/ (GH-141) |
 | emitted artifacts | serde with serde_json | the transition record and the results file; serde never parses Loom documents |
 | error types | thiserror in the crates, anyhow in binaries | typed variants callers route on, a context chain where a human reads it |
 | diagnostics rendering | miette, in the CLI only, with its fancy-no-syscall feature | pretty spanned output from findings that are already data |
@@ -309,7 +315,9 @@ This decision follows decision 6, and the numbers 7 to 15 are not used here. Old
 | HTTP | reqwest, in caramel-oxide-host only | REST tools and the model dialect natively; a WASM host brings its own. The host takes it without its default features and with `rustls` alone: TLS in Rust, over the cryptography of aws-lc-rs, with the certificates the system trusts and no library of the system, so that a build needs a C compiler and nothing else. hyper under it has about half of its tree, and the code that chooses a proxy, makes a tunnel, and opens TLS would be ours; ureq has a third, and blocks a thread that no interrupt reaches. The network policy, the redirects, the credential, the proxies, and every limit are the host's own code (srd024-the-tool-kinds R5), because a checked declaration decides them: the client follows no redirect, sends nothing twice, looks for no proxy, decompresses nothing, and keeps no connection. It adds `Accept: */*` to a request without an `Accept`, which means the same (RFC 9110, section 12.5.1) |
 | gzip | flate2, over miniz_oxide, in caramel-oxide-host only | undoes the compression of an answer as it comes, so that the limit on the answer holds for what comes out of it (srd024-the-tool-kinds R5.11), which the client's own decompression does not let the host do |
 | CLI | clap (derive API) | argument parsing in caramel-oxide-cli |
-| tests | insta for record snapshots, proptest for checker invariants, assert_cmd for the CLI's process tests | the specification's fixtures stay the normative evidence |
+| tests | insta for record snapshots, proptest for checker invariants, assert_cmd for the CLI's process tests | the specification's fixtures stay the normative evidence; a test makes the folders it needs and assumes nothing of where the build folder lies |
+| lints | rustc's and clippy's, set once in Cargo.toml's `[workspace.lints]` | every crate takes them, with unsafe code forbidden (decision 4); the gate runs clippy's pedantic lints with warnings as errors |
+| advisories | cargo-audit, a host tool | cargo xtask ci's advisories stage checks the dependency tree against the RustSec database, and fails rather than skips without the tool, as wasm32-smoke fails without wasmtime |
 | wasm32 smoke test | wasmtime, a host tool, as Cargo's target runner for wasm32-wasip1 | runs the core's checker inside a 32-bit wasm build in cargo xtask ci's wasm32-smoke stage; it is a prerequisite on every machine that runs the gate (README, Build and test), and the stage fails rather than skips without it; wasm-bindgen-test under Node was rejected for its crates and toolchain |
 | signals around an engine | signal-hook, in xtask and canary only | cargo xtask compare and the canary each put a program before an engine, which passes signals on to it; the standard library has no handler for a signal, and a handler without this crate needs unsafe code |
 | build system | cargo, with composite gates in the xtask workspace crate | plain cargo builds and tests; xtask chains gates, and sprint-weaver's check gates the docs tree (GH-141) |

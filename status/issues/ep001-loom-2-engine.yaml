@@ -43,6 +43,13 @@ issues:
     opened: "2026-12-05"
     closed: "2026-12-05"
     state: closed
+  mesh-intelligence/caramel-oxide#321:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/321
+    title: testing.yaml describes the tests as they are, without the release suites
+    who: mesh-intelligence-owner
+    opened: "2026-12-05"
+    closed: "2026-12-05"
+    state: closed
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
     title: st004, st005, and st006 are agreed for caramel-oxide's first sprint

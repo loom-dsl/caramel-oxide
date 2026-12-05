@@ -24,6 +24,7 @@ use crate::model::{
 };
 
 use super::closure::{Types, body, closures, message, reached_units, scalars};
+use super::index::Index;
 
 /// The namespace of the engine's own types.
 const BUILTIN: &str = "builtin.";
@@ -51,13 +52,13 @@ const NO_RECEIPT: &str = "noop";
 /// it has parameters. R-TOOL-002's relational rules ride the same walk: a
 /// type references only parameters it declares, and a union's variants,
 /// written as references, are object types tagged by distinct values.
-pub(super) fn named_types(set: &DocumentSet) -> Vec<Finding> {
-    citing(types(set), Statement::Tool001)
+pub(super) fn named_types(index: &Index<'_>) -> Vec<Finding> {
+    citing(types(index.set()), Statement::Tool001)
 }
 
 /// R-TOOL-002's relational rules, from the same walk as [`named_types`].
-pub(super) fn schema_relations(set: &DocumentSet) -> Vec<Finding> {
-    citing(types(set), Statement::Tool002)
+pub(super) fn schema_relations(index: &Index<'_>) -> Vec<Finding> {
+    citing(types(index.set()), Statement::Tool002)
 }
 
 fn citing(findings: Vec<Finding>, statement: Statement) -> Vec<Finding> {
@@ -264,7 +265,8 @@ fn arities(units: &[&Document]) -> BTreeMap<String, usize> {
 /// R-TOOL-008's first clause, read as the sweep reads loom-specification#44:
 /// a reversible tool with a `filesystem_write` effect declares an undo, and
 /// `noop` consumes no receipt.
-pub(super) fn receipts(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn receipts(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for tool in tools(set) {
         let reversible = tool
@@ -307,7 +309,8 @@ pub(super) fn receipts(set: &DocumentSet) -> Vec<Finding> {
 /// cannot meet, and a `precondition` on a tool that does not emit
 /// `ToolFailed`. Text meets a message whose body is `builtin.Text`, and a
 /// bare `builtin.Message`, which carries nothing, takes any output.
-pub(super) fn outcomes(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn outcomes(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for tool in tools(set) {
         let Some(ToolKind::Exec(exec)) = &tool.value.kind else {
@@ -391,7 +394,8 @@ fn exec_rules(tool: &Tool, exec: &Exec) -> Vec<Finding> {
 /// `builtin.Approved<T>` conforms only to an approval whose type conforms to
 /// `T`, read as naming the same type, checked over each profile's machine for
 /// the actions whose transitions enter the state it leaves.
-pub(super) fn approvals(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn approvals(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for closure in closures(set) {
         let Some((_, machine)) = closure.machine else {

@@ -16,8 +16,14 @@
 //! when a run starts (R-MACH-005), so they are taken with what is published by
 //! then. A signal from outside, `<Id>Received` or `AwaitApproval` where no tool
 //! emits it, arrives the same way.
+//!
+//! What a path publishes is a record of links, each step's link pointing at the
+//! record before it, so a chain of steps shares what came before and copies
+//! nothing, and only where paths meet is a record written out
+//! (srd018-the-verdict R7.1). A state's transitions are read from the index.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use crate::model::{Action, ForEach, Located, Tool, Transition};
 
@@ -44,7 +50,7 @@ pub(super) const ARGUMENTS_REJECTED: &str = "ArgumentsRejected";
 const RECEIVED: &str = "Received";
 
 /// What published a label.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Source<'s> {
     /// Whoever started the run, before its first step.
     Outside,
@@ -65,8 +71,32 @@ pub(super) enum Source<'s> {
 }
 
 /// The labels published at one place.
-#[derive(Clone, Default, PartialEq, Eq)]
+///
+/// A step publishes by adding one link to the record it was given, which it
+/// shares with every other place that record reached, so following a chain of
+/// steps copies no record. Where paths meet, what they publish is written out
+/// in one link.
+#[derive(Clone, Default)]
 pub(super) struct Published<'s> {
+    /// The newest link, or `None` where nothing is published.
+    last: Option<Rc<Link<'s>>>,
+}
+
+/// One link of a record of what is published.
+enum Link<'s> {
+    /// `label`, published from `source` after what `before` publishes.
+    Step {
+        before: Option<Rc<Link<'s>>>,
+        label: &'s str,
+        source: Source<'s>,
+    },
+    /// What the paths that met at one place publish, written out.
+    Met(Labels<'s>),
+}
+
+/// The labels published at one place, written out.
+#[derive(Clone, Default)]
+struct Labels<'s> {
     /// The labels every path here publishes.
     always: BTreeSet<&'s str>,
     /// The steps some path here publishes a label with, and whether one of
@@ -77,17 +107,133 @@ pub(super) struct Published<'s> {
 impl<'s> Published<'s> {
     /// Reports whether every path here publishes `label`.
     pub(super) fn always(&self, label: &str) -> bool {
-        self.always.contains(label)
+        for link in self.links() {
+            match link {
+                Link::Step { label: step, .. } if *step == label => return true,
+                Link::Step { .. } => {}
+                Link::Met(labels) => return labels.always.contains(label),
+            }
+        }
+        false
     }
 
     /// Returns the steps that publish `label` on some path here, and whether
     /// each may be the newest of that label.
-    pub(super) fn sources(&self, label: &str) -> Option<&BTreeMap<Source<'s>, bool>> {
-        self.sources.get(label)
+    pub(super) fn sources(&self, label: &str) -> Option<BTreeMap<Source<'s>, bool>> {
+        let mut sources: Option<BTreeMap<Source<'s>, bool>> = None;
+        // Whether no newer link than the one read published `label`.
+        let mut newest = true;
+        for link in self.links() {
+            match link {
+                Link::Step {
+                    label: step,
+                    source,
+                    ..
+                } if *step == label => {
+                    let found = sources.get_or_insert_default();
+                    found.entry(*source).or_insert(newest);
+                    newest = false;
+                }
+                Link::Step { .. } => {}
+                Link::Met(labels) => {
+                    if let Some(met) = labels.sources.get(label) {
+                        let found = sources.get_or_insert_default();
+                        for (source, was) in met {
+                            found.entry(*source).or_insert(*was && newest);
+                        }
+                    }
+                }
+            }
+        }
+        sources
     }
 
     /// Publishes `label` from `source`, which is then the newest there.
     pub(super) fn publish(&mut self, label: &'s str, source: Source<'s>) {
+        let before = self.last.take();
+        self.last = Some(Rc::new(Link::Step {
+            before,
+            label,
+            source,
+        }));
+    }
+
+    /// Adds what another path here publishes, and reports whether that changed
+    /// anything.
+    fn meet(&mut self, other: &Self) -> bool {
+        let same = match (&self.last, &other.last) {
+            (Some(mine), Some(theirs)) => Rc::ptr_eq(mine, theirs),
+            (None, None) => true,
+            _ => false,
+        };
+        if same {
+            return false;
+        }
+        let mut met = self.written();
+        let changed = met.meet(&other.written());
+        if changed {
+            self.last = Some(Rc::new(Link::Met(met)));
+        }
+        changed
+    }
+
+    /// Returns what is published where exactly one of `paths` led.
+    fn any(paths: impl IntoIterator<Item = Self>) -> Option<Self> {
+        paths.into_iter().reduce(|mut met, path| {
+            met.meet(&path);
+            met
+        })
+    }
+
+    /// Returns the links of the record, the newest first.
+    fn links(&self) -> impl Iterator<Item = &Link<'s>> {
+        std::iter::successors(self.last.as_deref(), |link| match link {
+            Link::Step { before, .. } => before.as_deref(),
+            Link::Met(_) => None,
+        })
+    }
+
+    /// Returns what is published here, written out.
+    fn written(&self) -> Labels<'s> {
+        let mut steps = Vec::new();
+        let mut written = Labels::default();
+        for link in self.links() {
+            match link {
+                Link::Step { label, source, .. } => steps.push((*label, *source)),
+                Link::Met(labels) => written = labels.clone(),
+            }
+        }
+        for (label, source) in steps.into_iter().rev() {
+            written.publish(label, source);
+        }
+        written
+    }
+}
+
+impl Drop for Link<'_> {
+    /// Unlinks a chain of steps one link at a time: dropping each link within
+    /// the one after it would take the stack as deep as the chain is long.
+    fn drop(&mut self) {
+        let mut next = match self {
+            Link::Step { before, .. } => before.take(),
+            Link::Met(_) => None,
+        };
+        while let Some(link) = next {
+            next = match Rc::try_unwrap(link) {
+                Ok(mut link) => match &mut link {
+                    Link::Step { before, .. } => before.take(),
+                    Link::Met(_) => None,
+                },
+                // Another record shares the rest of the chain.
+                Err(_) => None,
+            };
+        }
+    }
+}
+
+impl<'s> Labels<'s> {
+    /// Publishes `label` from `source`, which is then the newest there.
+    fn publish(&mut self, label: &'s str, source: Source<'s>) {
         self.always.insert(label);
         let sources = self.sources.entry(label).or_default();
         for newest in sources.values_mut() {
@@ -112,14 +258,6 @@ impl<'s> Published<'s> {
             }
         }
         changed
-    }
-
-    /// Returns what is published where exactly one of `paths` led.
-    fn any(paths: impl IntoIterator<Item = Self>) -> Option<Self> {
-        paths.into_iter().reduce(|mut met, path| {
-            met.meet(&path);
-            met
-        })
     }
 }
 
@@ -165,28 +303,49 @@ impl<'s> Reach<'s> {
         self.before.get(transition)?.as_ref()
     }
 
-    /// Returns what the whole machine publishes anywhere.
+    /// Returns what the whole machine publishes anywhere: the labels of
+    /// `seeds` on every path, and each label any step publishes, from each
+    /// step that publishes it, every one of which may be the newest.
     pub(super) fn anywhere(&self, seeds: &[&'s str]) -> Published<'s> {
-        let mut all = Published::default();
+        let mut all = Labels::default();
         for label in seeds {
             all.publish(label, Source::Outside);
         }
+        let mut publish = |label: &'s str, source: Source<'s>| {
+            all.sources.entry(label).or_default().insert(source, true);
+        };
         for (index, transition) in self.facts.machine.transitions.iter().enumerate() {
             let step = &transition.value;
-            let after: Vec<Published<'_>> = if let Some(each) = &step.for_each {
-                let mut joined = all.clone();
-                publish_join(&mut joined, index, &each.value);
-                let ran = elements(index, step, &each.value, &all);
-                ran.into_iter().chain([joined]).collect()
+            let label = step.label.as_ref().map(text);
+            let ran = if let Some(each) = &step.for_each {
+                let each = &each.value;
+                let join = each.join.as_ref();
+                let joined = join.and_then(|join| join.value.label.as_ref());
+                if let Some(joined) = joined {
+                    publish(&joined.value, Source::Join { transition: index });
+                }
+                let tools = fan_out_tools(step, each).into_iter();
+                tools.map(|(_, tool)| tool).collect()
             } else {
-                let ends = self.ended(index, step, &all).into_iter();
-                ends.map(|(_, after)| after).collect()
+                let chosen = step.action.as_ref().map(|at| &at.value);
+                if let (Some(Action::Chosen), Some(label)) = (chosen, label) {
+                    publish(label, Source::Unrun { transition: index });
+                }
+                tools(self.closure, self.facts, step)
             };
-            for after in &after {
-                all.meet(after);
+            for tool in ran {
+                let source = Source::Step {
+                    transition: index,
+                    tool,
+                };
+                for name in [Some(tool), label].into_iter().flatten() {
+                    publish(name, source);
+                }
             }
         }
-        all
+        Published {
+            last: Some(Rc::new(Link::Met(all))),
+        }
     }
 
     /// Brings what is published to a state on each of `signals`, and on every
@@ -205,9 +364,10 @@ impl<'s> Reach<'s> {
         published: &Published<'s>,
         raised: impl Fn(&[&str], &str) -> bool,
     ) {
-        for (index, transition) in self.facts.machine.transitions.iter().enumerate() {
-            let step = &transition.value;
-            if step.state.value != state || !raised(&self.outside, &step.signal.value) {
+        let facts = self.facts;
+        for &index in facts.leaving(state) {
+            let step = &facts.machine.transitions[index].value;
+            if !raised(&self.outside, &step.signal.value) {
                 continue;
             }
             let changed = match &mut self.before[index] {
@@ -293,11 +453,10 @@ impl<'s> Reach<'s> {
         }
         // A tool whose signals nothing declares may leave any of them.
         declared.unwrap_or_else(|| {
-            let transitions = self.facts.machine.transitions.iter();
-            transitions
-                .filter(|transition| transition.value.state.value == next)
-                .map(|transition| transition.value.signal.value.as_str())
-                .collect()
+            let facts = self.facts;
+            let leaving = facts.leaving(next).iter();
+            let leaving = leaving.map(|index| &facts.machine.transitions[*index].value);
+            leaving.map(|step| step.signal.value.as_str()).collect()
         })
     }
 
@@ -464,4 +623,68 @@ fn outside<'s>(closure: &Closure<'s>, facts: &Facts<'s>) -> Vec<&'s str> {
     let taken = taken.map(|transition| transition.value.signal.value.as_str());
     let arriving: BTreeSet<&str> = taken.filter(|signal| arrives(signal)).collect();
     LOOP_SIGNALS.into_iter().chain(arriving).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The step of transition `transition` that ran the tool `t`.
+    fn step(transition: usize) -> Source<'static> {
+        Source::Step {
+            transition,
+            tool: "t",
+        }
+    }
+
+    /// Asserts that `published` reads as its record written out does.
+    fn reads_as_written(published: &Published<'_>, case: &str) {
+        let written = published.written();
+        for label in ["a", "b", "c"] {
+            let sources = written.sources.get(label).cloned();
+            assert_eq!(published.sources(label), sources, "{case}: {label}");
+            let always = written.always.contains(label);
+            assert_eq!(published.always(label), always, "{case}: {label}");
+        }
+    }
+
+    #[test]
+    fn a_record_of_links_reads_as_it_does_written_out() {
+        let mut first = Published::default();
+        reads_as_written(&first, "nothing");
+        first.publish("a", Source::Outside);
+        first.publish("b", step(0));
+        first.publish("a", step(1));
+        reads_as_written(&first, "a chain");
+        let mut other = first.clone();
+        other.publish("c", step(2));
+        other.publish("b", step(3));
+        assert!(!first.clone().meet(&first), "a record met with itself");
+        let mut met = first.clone();
+        assert!(met.meet(&other), "another path publishes more");
+        reads_as_written(&met, "two paths met");
+        met.publish("a", step(1));
+        met.publish("b", step(4));
+        reads_as_written(&met, "a chain after the paths met");
+        assert_eq!(
+            met.sources("a"),
+            Some(BTreeMap::from([(Source::Outside, false), (step(1), true)])),
+            "a step published again is the newest"
+        );
+        assert!(!met.always("c"), "one path does not publish c");
+    }
+
+    #[test]
+    fn a_long_chain_of_steps_is_dropped_link_by_link() {
+        let mut published = Published::default();
+        for transition in 0..200_000 {
+            published.publish("a", step(transition));
+        }
+        let shared = published.clone();
+        drop(published);
+        assert_eq!(
+            shared.sources("a").map(|sources| sources.len()),
+            Some(200_000)
+        );
+    }
 }

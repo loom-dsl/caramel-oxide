@@ -25,7 +25,7 @@ use crate::model::{
 };
 
 use super::closure::{Closure, Types, closures};
-use super::facts::Facts;
+use super::index::Index;
 use super::messages::{Messages, REQUEST};
 use super::reach::{Published, Reach, Source, fan_out_tools, tools};
 use super::reads::{ToolRead, reads as tool_reads};
@@ -46,23 +46,26 @@ enum Fault {
 }
 
 /// Checks the selectors of each profile's machine and of the tools it runs.
-pub(super) fn reads(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn reads(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     let mut seen = BTreeSet::new();
     for closure in closures(set) {
         let Some((document, machine)) = closure.machine else {
             continue;
         };
-        let facts = Facts::new(set, document, machine);
+        let Some(facts) = index.facts(document) else {
+            continue;
+        };
         if facts.partial || closure.partial {
             continue;
         }
         let types = Types::of(&closure.units);
         let seeds = seeds(set, &closure, machine);
-        let reach = Reach::new(&closure, &facts, &seeds);
+        let reach = Reach::new(&closure, facts, &seeds);
         let messages = Messages {
             closure: &closure,
-            facts: &facts,
+            facts,
             types: &types,
             reach: &reach,
         };
@@ -287,6 +290,7 @@ fn bound<'s>(
 
 #[cfg(test)]
 mod tests {
+    use super::Index;
     use crate::finding::{Finding, Statement};
     use crate::model::gather;
 
@@ -376,7 +380,7 @@ mod tests {
         ];
         let set = gather("p.yaml", &files);
         assert_eq!(set.unresolved(), Vec::<&crate::model::Reference>::new());
-        super::reads(&set)
+        super::reads(&Index::new(&set))
     }
 
     /// A program with one `argv` entry, which holds `entry` too.
@@ -646,7 +650,7 @@ mod tests {
                 ("serve/r.yaml", &rest),
             ];
             assert_eq!(
-                super::reads(&gather("p.yaml", &files)).len(),
+                super::reads(&Index::new(&gather("p.yaml", &files))).len(),
                 count,
                 "{profile}"
             );
@@ -943,7 +947,7 @@ mod tests {
                 ("r.yaml", &rest),
             ];
             assert_eq!(
-                super::reads(&gather("p.yaml", &files)).len(),
+                super::reads(&Index::new(&gather("p.yaml", &files))).len(),
                 count,
                 "{source}"
             );
@@ -952,7 +956,7 @@ mod tests {
                 .into_iter()
                 .filter(|(name, _)| *name != "look.yaml")
                 .collect();
-            assert_eq!(super::reads(&gather("p.yaml", &lacking)), []);
+            assert_eq!(super::reads(&Index::new(&gather("p.yaml", &lacking))), []);
         }
     }
 }

@@ -158,18 +158,16 @@ fn collect_references(
 }
 
 /// Reports whether `text` references a parameter, so that only the place a
-/// template or fragment is used decides it.
+/// template or fragment is used decides it. It allocates nothing, so a check
+/// may ask it of every name it meets.
 pub(crate) fn is_open(text: &str) -> bool {
-    pieces(text)
-        .iter()
-        .any(|piece| matches!(piece, Piece::Reference(_)))
+    pieces(text).any(|piece| matches!(piece, Piece::Reference(_)))
 }
 
 /// Returns `text` with a letter in each reference's place, for judging what
 /// stands around the references.
 pub(super) fn filled(text: &str) -> String {
     pieces(text)
-        .into_iter()
         .map(|piece| match piece {
             Piece::Text(text) => text,
             Piece::Reference(_) => STAND_IN,
@@ -182,25 +180,48 @@ pub(super) fn reference(name: &str) -> String {
     format!("{REFERENCE}{name}{REFERENCE_END}")
 }
 
-/// Splits `text` into what is written out and the references in it; a
-/// reference that never closes is text.
-pub(super) fn pieces(text: &str) -> Vec<Piece<'_>> {
-    let mut found = Vec::new();
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once(REFERENCE) {
-        let Some((name, after)) = after.split_once(REFERENCE_END) else {
-            break;
-        };
-        if !before.is_empty() {
-            found.push(Piece::Text(before));
+/// Splits `text` into what is written out and the references in it, in
+/// order; a reference that never closes is text.
+pub(super) fn pieces(text: &str) -> Pieces<'_> {
+    Pieces {
+        rest: text,
+        reference: None,
+    }
+}
+
+/// The pieces of a scalar's text, split as they are taken, so that reading
+/// them allocates nothing.
+pub(super) struct Pieces<'t> {
+    /// The text not split yet.
+    rest: &'t str,
+    /// The reference that follows the text piece just taken.
+    reference: Option<&'t str>,
+}
+
+impl<'t> Iterator for Pieces<'t> {
+    type Item = Piece<'t>;
+
+    fn next(&mut self) -> Option<Piece<'t>> {
+        if let Some(name) = self.reference.take() {
+            return Some(Piece::Reference(name));
         }
-        found.push(Piece::Reference(name));
-        rest = after;
+        if self.rest.is_empty() {
+            return None;
+        }
+        if let Some((before, after)) = self.rest.split_once(REFERENCE)
+            && let Some((name, after)) = after.split_once(REFERENCE_END)
+        {
+            self.rest = after;
+            if before.is_empty() {
+                return Some(Piece::Reference(name));
+            }
+            self.reference = Some(name);
+            return Some(Piece::Text(before));
+        }
+        let text = self.rest;
+        self.rest = "";
+        Some(Piece::Text(text))
     }
-    if !rest.is_empty() {
-        found.push(Piece::Text(rest));
-    }
-    found
 }
 
 #[cfg(test)]
@@ -209,7 +230,8 @@ mod tests {
 
     #[test]
     fn a_text_splits_at_its_references() {
-        let cases: [(&str, &[Piece<'_>]); 4] = [
+        let cases: [(&str, &[Piece<'_>]); 7] = [
+            ("", &[]),
             ("go", &[Piece::Text("go")]),
             ("$param(a)", &[Piece::Reference("a")]),
             (
@@ -222,9 +244,19 @@ mod tests {
                 ],
             ),
             ("$param(a", &[Piece::Text("$param(a")]),
+            (
+                "$param(a)$param(b",
+                &[Piece::Reference("a"), Piece::Text("$param(b")],
+            ),
+            ("$param()x", &[Piece::Reference(""), Piece::Text("x")]),
         ];
         for (text, want) in cases {
-            assert_eq!(pieces(text), want, "case: {text}");
+            let found: Vec<Piece<'_>> = pieces(text).collect();
+            assert_eq!(found, want, "case: {text}");
+            let open = want
+                .iter()
+                .any(|piece| matches!(piece, Piece::Reference(_)));
+            assert_eq!(is_open(text), open, "case: {text}");
         }
         assert_eq!(filled("a.$param(b)"), "a.x");
         assert!(is_open("$param(a)") && !is_open("$from(a).b"));

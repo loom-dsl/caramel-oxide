@@ -13,14 +13,14 @@ use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
 use crate::model::{
-    Action, Builtin, Dispatch, DocumentSet, ForEach, Located, Machine, Selector, ToolKind,
-    Transition, is_open,
+    Action, Builtin, Dispatch, ForEach, Located, Machine, Selector, ToolKind, Transition, is_open,
 };
 
 use super::closure::{
     Closure, Lookup, Types, closures, emits, read_message, scalars, through_message,
 };
 use super::facts::{Facts, judge};
+use super::index::Index;
 use super::names::undeclared;
 
 /// What a row writes to let the model choose, which the model refuses.
@@ -37,8 +37,8 @@ const CALL_TOOLS: &str = "tools";
 
 /// R-MACH-016: each join signal is declared and routed from `join.next`
 /// unless that state is final; `join.next` is a declared state.
-pub(super) fn joins(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, join_rules)
+pub(super) fn joins(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, join_rules)
 }
 
 fn join_rules(facts: &Facts<'_>) -> Vec<Finding> {
@@ -63,8 +63,8 @@ fn join_rules(facts: &Facts<'_>) -> Vec<Finding> {
 /// R-MACH-020: each precedence names two distinct `dispatch.actions` keys,
 /// and `refused` is declared and routed from the join's state unless it is
 /// terminal.
-pub(super) fn orders(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, order_rules)
+pub(super) fn orders(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, order_rules)
 }
 
 fn order_rules(facts: &Facts<'_>) -> Vec<Finding> {
@@ -117,7 +117,8 @@ fn order_rules(facts: &Facts<'_>) -> Vec<Finding> {
 /// field an enum equal to the table's keys both ways, each row a tool the
 /// profile selects, and each dispatched tool's every signal in the fan-out's
 /// failure policy.
-pub(super) fn dispatches(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn dispatches(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let types = Types::new(set);
     let mut findings = Vec::new();
     for closure in closures(set) {
@@ -142,8 +143,9 @@ pub(super) fn dispatches(set: &DocumentSet) -> Vec<Finding> {
 /// R-MACH-019's first sentence: a fan-out over the calls a `parse_calls`
 /// step lists dispatches on `tool`, its keys equal the word's `tools`, and
 /// each row runs the tool its key names.
-pub(super) fn call_dispatches(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn call_dispatches(index: &Index<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach019;
+    let set = index.set();
     let mut findings = Vec::new();
     for closure in closures(set) {
         let Some((_, machine)) = closure.machine else {

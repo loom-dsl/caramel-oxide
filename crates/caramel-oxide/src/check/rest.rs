@@ -13,14 +13,17 @@
 use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
-use crate::model::{Body, DocumentSet, Located, Operation, RestDefinition, RestProfile, is_open};
+use crate::model::{Body, Located, Operation, RestDefinition, RestProfile, is_open};
+
+use super::index::Index;
 
 /// The `params` key a path's parameters are declared under.
 const PATH_PARAMS: &str = "path";
 
 /// R-REST-001: each profile a client names is declared, and each operation
 /// declares under `params.path` every parameter its path uses.
-pub(super) fn clients(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn clients(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for document in set.documents() {
         let Body::Rest(rest) = &set.assembled(document).body else {
@@ -63,7 +66,8 @@ pub(super) fn clients(set: &DocumentSet) -> Vec<Finding> {
 
 /// R-REST-002's last rule: two endpoints of one server answer different
 /// methods or paths.
-pub(super) fn endpoints(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn endpoints(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for document in set.documents() {
         let Body::Rest(rest) = &set.assembled(document).body else {

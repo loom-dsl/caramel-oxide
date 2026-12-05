@@ -17,8 +17,11 @@ use std::collections::BTreeMap;
 use crate::finding::{Finding, Statement};
 use crate::model::{Body, Compose, Document, DocumentSet, Located, MAX_DEPTH, Machine};
 
+use super::index::Index;
+
 /// Checks every compose entry of every machine in the set.
-pub(super) fn binding(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn binding(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     let mut depths = BTreeMap::new();
     for document in set.documents() {
@@ -150,7 +153,7 @@ mod tests {
     }
 
     fn written(set: &DocumentSet) -> Vec<String> {
-        let mut findings = binding(set);
+        let mut findings = binding(&Index::new(set));
         findings.sort();
         findings
             .iter()

@@ -123,7 +123,7 @@ impl Values {
         if !is_open(scalar.text()) {
             return None;
         }
-        let pieces = pieces(scalar.text());
+        let pieces: Vec<Piece<'_>> = pieces(scalar.text()).collect();
         if let [Piece::Reference(name)] = pieces.as_slice() {
             return self.bound.get(*name).cloned();
         }

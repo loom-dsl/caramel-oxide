@@ -7,16 +7,17 @@
 use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
-use crate::model::{DocumentSet, Located};
+use crate::model::Located;
 
 use super::facts::{AWAIT_APPROVAL, Facts, judge};
+use super::index::Index;
 
 /// R-MACH-011: each transition names declared states and signals, no two
 /// leave one state on one signal, and one without an action moves to a final
 /// state unless it fans out or leaves on `AwaitApproval`. A compose `enter`
 /// is a transition of the composed machine, and is held as any other.
-pub(super) fn transitions(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, transition_rules)
+pub(super) fn transitions(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, transition_rules)
 }
 
 fn transition_rules(facts: &Facts<'_>) -> Vec<Finding> {
@@ -55,8 +56,8 @@ fn transition_rules(facts: &Facts<'_>) -> Vec<Finding> {
 
 /// R-MACH-012: names unique, the initial and terminal states declared, each
 /// terminal state once, and `run_status` exactly on the terminal states.
-pub(super) fn states(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, state_rules)
+pub(super) fn states(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, state_rules)
 }
 
 fn state_rules(facts: &Facts<'_>) -> Vec<Finding> {
@@ -91,8 +92,8 @@ fn state_rules(facts: &Facts<'_>) -> Vec<Finding> {
 
 /// R-MACH-014: `summary_signal` and `resume_signal` name declared signals,
 /// and a machine that declares `AwaitApproval` declares `resume_signal`.
-pub(super) fn run_signals(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, run_signal_rules)
+pub(super) fn run_signals(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, run_signal_rules)
 }
 
 fn run_signal_rules(facts: &Facts<'_>) -> Vec<Finding> {

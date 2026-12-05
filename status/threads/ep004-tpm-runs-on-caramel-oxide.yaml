@@ -6,6 +6,10 @@ phase: test
 active: st031-tpms-daily-work
 next: Look at the canary's log each working day until ten tpm issues and one corpus release went through (mesh-intelligence/caramel-oxide#244)
 history:
+  - date: "2026-12-05"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#244
+    text: 'tpm works on caramel-oxide: the log each day, and the record'
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#233

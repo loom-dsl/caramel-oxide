@@ -8,6 +8,11 @@ issues:
     title: The spindle-era corpus cites ARCHITECTURE decisions 7 to 12, which the current ARCHITECTURE lacks
     opened: "2026-11-27"
     state: open
+  mesh-intelligence/caramel-oxide#298:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/298
+    title: 'Loading a machine grows faster than its number of states: about 9 s for 5000'
+    opened: "2026-12-05"
+    state: open
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
     title: st004, st005, and st006 are agreed for caramel-oxide's first sprint

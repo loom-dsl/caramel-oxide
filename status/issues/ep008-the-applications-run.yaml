@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: ep008-the-applications-run
+issues:
+  mesh-intelligence/caramel-oxide#296:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/296
+    title: ep008 plans the applications' agents on caramel-oxide, with nine stories
+    who: mesh-intelligence-owner
+    opened: "2026-12-05"
+    closed: "2026-12-05"
+    state: closed

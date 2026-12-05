@@ -17,3 +17,8 @@ issues:
     opened: "2026-12-04"
     closed: "2026-12-04"
     state: closed
+  mesh-intelligence/caramel-oxide#299:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/299
+    title: compare takes out the time of a child run's run failed line, as of run complete
+    opened: "2026-12-05"
+    state: open

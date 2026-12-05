@@ -50,4 +50,5 @@ issues:
     title: Take sprint-weaver/v0.20261205.0, and read the vendored tree under .sprint-weaver
     who: mesh-intelligence-owner
     opened: "2026-12-05"
-    state: open
+    closed: "2026-12-05"
+    state: closed

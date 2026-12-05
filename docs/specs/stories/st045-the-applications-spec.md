@@ -140,7 +140,7 @@ The SRDs state what part one needs and no document states, each requirement name
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.1, R1.2, R1.3, R1.4, R1.5, R1.6)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.1, R1.2, R1.3, R1.4, R1.5, R1.6)
 - a review of each requirement for the statement or the run that it names (R3.1)
 - owner review (R1.1, R1.5)
 
@@ -165,7 +165,7 @@ srd025-an-agent-that-serves states what part two needs and no document states, e
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R2.1, R2.3, R2.4)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R2.1, R2.3, R2.4)
 - owner review (R2.2)
 
 <!-- field: applicability -->
@@ -188,7 +188,7 @@ AGENTS.md says what a session of the epic may read and run, and the list of the 
 #### Tests
 
 - owner review (R3.2)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R3.3)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R3.3)
 
 <!-- field: applicability -->
 #### Applicability

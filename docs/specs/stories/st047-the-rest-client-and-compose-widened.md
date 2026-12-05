@@ -111,7 +111,7 @@ The client and compose do what R1 says, for a success and for each refusal.
 #### Tests
 
 - core and host tests with a case for each requirement of the SRD (R1.1, R1.2, R1.3, R1.4, R1.5)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.6)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.6)
 
 <!-- field: applicability -->
 #### Applicability

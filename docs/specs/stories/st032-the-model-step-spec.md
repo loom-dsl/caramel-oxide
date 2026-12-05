@@ -95,7 +95,7 @@ The SRDs state the model step and the file tools, and each requirement names its
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.1, R1.2, R1.3, R1.4)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.1, R1.2, R1.3, R1.4)
 - a review of each requirement for the statement or the run that it names (R1.5)
 
 <!-- field: applicability -->

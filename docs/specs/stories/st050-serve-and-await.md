@@ -116,7 +116,7 @@ The server's words, its queue, its shutdown, and the loader's rows do what R1 sa
 #### Tests
 
 - core and host tests with a case for each requirement of the SRD, against a local client (R1.1, R1.2, R1.3, R1.4, R1.5)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.6)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.6)
 
 <!-- field: applicability -->
 #### Applicability

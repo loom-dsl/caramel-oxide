@@ -162,7 +162,7 @@ The record of the canary is in docs/engineering: the issues and the release that
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R3.1, R3.2, R4.1)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R3.1, R3.2, R4.1)
 - owner review (R3.1, R4.2)
 
 <!-- field: applicability -->

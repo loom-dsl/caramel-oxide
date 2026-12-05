@@ -559,7 +559,7 @@ A REST operation sends what agent-kernel sends and answers as R5 says.
 <!-- field: tests -->
 #### Tests
 
-- a test that sends each operation of .sdlc-manager/units/github.yaml from both programs to a local server and compares the requests (R5.1 to R5.4)
+- a test that sends each operation of .sprint-weaver/units/github.yaml from both programs to a local server and compares the requests (R5.1 to R5.4)
 - host tests against a local server for the credential, the policy, the redirects, each kind of answer, and the limits (R5.5 to R5.12)
 
 <!-- field: applicability -->

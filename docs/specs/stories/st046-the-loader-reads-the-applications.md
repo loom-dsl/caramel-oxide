@@ -107,7 +107,7 @@ The loader does what R1 says, for each row and each refusal.
 #### Tests
 
 - core tests with a case for each rule of expansion, the alias, a template without a name, and a package's reference (R1.1, R1.2, R1.3, R1.4)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.5)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.5)
 
 <!-- field: applicability -->
 #### Applicability

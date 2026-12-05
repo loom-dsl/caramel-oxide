@@ -9,7 +9,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-A word of sdlc-manager without a model uses five kinds of tool: `exec`, `value_predicate`, `compose`, `self_invoke`, and `rest_client_invoke`. Loom 2.0 states what an exec tool is (R-TOOL-009), what a REST definition holds (R-REST-001), and what a child's run returns (R-RUN-004). It names no builtin, and it leaves open how an argument is built, what an output is, and which signal each failure has.
+A word of sprint-weaver without a model uses five kinds of tool: `exec`, `value_predicate`, `compose`, `self_invoke`, and `rest_client_invoke`. Loom 2.0 states what an exec tool is (R-TOOL-009), what a REST definition holds (R-REST-001), and what a child's run returns (R-RUN-004). It names no builtin, and it leaves open how an argument is built, what an output is, and which signal each failure has.
 
 A word with a model uses ten builtins more: `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, and `done` for the conversation, and `file_read`, `file_write`, `file_edit`, and `file_find` for the model to work with files. Loom 2.0 states what a chat dialect is (R-MODEL-007) and which tools a model may choose (R-MACH-010, R-TOOL-010), and not the words that the model gets.
 
@@ -162,7 +162,7 @@ The host starts a process of its own for the child: the program that `--child-ag
 <!-- req: R4.5 -->
 ### R4.5
 
-The step ends with `ToolDone` when the child exits with 0 and with `ToolFailed` when it exits with any other status or cannot start (R-RUN-004). The output is the child's standard output, unchanged, and empty for a child that cannot start. The child's standard error goes nowhere, because sdlc-manager looks for `final machine state: Done` anywhere in what a word says, and a child's line would stand for its parent's. A child that a signal ended gives `ToolFailed` and what it wrote. So does one whose output another process still holds three seconds after its end, whatever its exit status, and that process is ended. A child that cannot start leaves its reason for the run's reader alone (srd023-the-run R2.3). (agent-kernel v0.20261127.0: exit statuses 1, 2, and 3 gave `ToolFailed`, and so did a `--child-agent-binary` that does not exist, without an output. agent-kernel v0.20261203.0: nothing of a child's standard error reached the parent's, and the reason of a child that cannot start was told nowhere.)
+The step ends with `ToolDone` when the child exits with 0 and with `ToolFailed` when it exits with any other status or cannot start (R-RUN-004). The output is the child's standard output, unchanged, and empty for a child that cannot start. The child's standard error goes nowhere, because sprint-weaver looks for `final machine state: Done` anywhere in what a word says, and a child's line would stand for its parent's. A child that a signal ended gives `ToolFailed` and what it wrote. So does one whose output another process still holds three seconds after its end, whatever its exit status, and that process is ended. A child that cannot start leaves its reason for the run's reader alone (srd023-the-run R2.3). (agent-kernel v0.20261127.0: exit statuses 1, 2, and 3 gave `ToolFailed`, and so did a `--child-agent-binary` that does not exist, without an output. agent-kernel v0.20261203.0: nothing of a child's standard error reached the parent's, and the reason of a child that cannot start was told nowhere.)
 
 <!-- req: R4.6 -->
 ### R4.6
@@ -187,7 +187,7 @@ The refusal of `.` and `..` departs from agent-kernel v0.20261203.0, which resol
 <!-- req: R5.3 -->
 ### R5.3
 
-A number in a path is written as Go's `%v` writes a float, so one of seven digits or more has an exponent, and so has one below 0.0001. No number that large reaches a path in sdlc-manager, and the list of R6.1 names it as a likely fault. (agent-kernel v0.20261127.0: the issue number 1234567890 gave `/issues/1.23456789e+09`.)
+A number in a path is written as Go's `%v` writes a float, so one of seven digits or more has an exponent, and so has one below 0.0001. No number that large reaches a path in sprint-weaver, and the list of R6.1 names it as a likely fault. (agent-kernel v0.20261127.0: the issue number 1234567890 gave `/issues/1.23456789e+09`.)
 
 <!-- req: R5.4 -->
 ### R5.4

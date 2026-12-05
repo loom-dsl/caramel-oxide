@@ -26,7 +26,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-caramel-oxide's REST client is the one that sdlc-manager's words need. The applications ask for more. 18 agents, and the request machines, declare auth `none` (C1). 15 take an operation's body from the previous result through a `$.path` mapping, in 53 of 102 uses, and some operations have no body source at all (C2). Six use `minimum` and `maximum` in a body's schema (C3). The four corpus-ingest agents declare a `compensation` for chroma's add_records (C4).
+caramel-oxide's REST client is the one that sprint-weaver's words need. The applications ask for more. 18 agents, and the request machines, declare auth `none` (C1). 15 take an operation's body from the previous result through a `$.path` mapping, in 53 of 102 uses, and some operations have no body source at all (C2). Six use `minimum` and `maximum` in a body's schema (C3). The four corpus-ingest agents declare a `compensation` for chroma's add_records (C4).
 
 Seven agents fill compose's slot `{{ json name }}` and read `$.`, the whole previous output (P1, P2). Today caramel-oxide would leave the slot in the text without a word.
 

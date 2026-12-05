@@ -25,7 +25,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-There is no repository petar-djukic/caramel-oxide. The copies of air-apparent, sdlc-manager, and kernel-of-truth have the same shape: one commit for a release, with its tag, its notes, and its files, and none of the private history (in020 R3.3). Nothing becomes public before the clearance that in020 R3.1 asks for.
+There is no repository petar-djukic/caramel-oxide. The copies of air-apparent, sprint-weaver, and kernel-of-truth have the same shape: one commit for a release, with its tag, its notes, and its files, and none of the private history (in020 R3.3). Nothing becomes public before the clearance that in020 R3.1 asks for.
 
 <!-- field: goals -->
 ## Goals

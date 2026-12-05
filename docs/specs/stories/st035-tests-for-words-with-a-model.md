@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep005-words-with-a-model
-- as_a: maintainer of sdlc-manager
+- as_a: maintainer of sprint-weaver
 - i_want: "each word with a model started by a test with a scripted model"
 - so_that: "the word can be compared on both engines, and a change that breaks its conversation is found here"
 - points: 3
@@ -23,11 +23,11 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-The comparison sees a word only when a test of sdlc-manager's suite starts it with no credential and no network but the suite's stand-ins. The suite has a stand-in for Ollama, which answers each turn with the next call of a script. Six words with a model run with it: design, draft, specify, sprint-end, status-report, and status-rollup. implement, plan, and tasks have no such test.
+The comparison sees a word only when a test of sprint-weaver's suite starts it with no credential and no network but the suite's stand-ins. The suite has a stand-in for Ollama, which answers each turn with the next call of a script. Six words with a model run with it: design, draft, specify, sprint-end, status-report, and status-rollup. implement, plan, and tasks have no such test.
 
 The scripts that exist go mostly the straight way. A reply that does not parse, or a tool that the state does not give, is where two engines are most likely to differ, because each text that the model gets then is the engine's own.
 
-The work is in mesh-intelligence/sdlc-manager. The story is here because this epic's gate needs it, and it starts at once, side by side with st032-the-model-step-spec, because the comparison runs the suite of a release (ep005 R5.2).
+The work is in mesh-intelligence/sprint-weaver. The story is here because this epic's gate needs it, and it starts at once, side by side with st032-the-model-step-spec, because the comparison runs the suite of a release (ep005 R5.2).
 
 <!-- field: goals -->
 ## Goals
@@ -60,7 +60,7 @@ The suite's guard that each word is started offline holds the words with a model
 <!-- req: R1.5 -->
 ### R1.5
 
-A release of sdlc-manager has the tests, with the owner's yes, and this repository takes it.
+A release of sprint-weaver has the tests, with the owner's yes, and this repository takes it.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -86,7 +86,7 @@ The suite starts each of the nine words offline, in both modes.
 <!-- field: tests -->
 #### Tests
 
-- sdlc-manager's suite, in its normal mode and with `SDLC_MANAGER_INSTALLED` (R1.1, R1.2, R1.4)
+- sprint-weaver's suite, in its normal mode and with `SDLC_MANAGER_INSTALLED` (R1.1, R1.2, R1.4)
 
 <!-- field: applicability -->
 #### Applicability

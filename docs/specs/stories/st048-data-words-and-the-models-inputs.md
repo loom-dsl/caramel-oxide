@@ -26,7 +26,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-Four builtins of agent-core are missing. `normalize_vector` is used by nine agents (D1). `list_resource` and `read_resource` are used by the four corpus-ingest agents (D2, D3). They select `read_resource` and do not use it, but caramel-oxide builds every selected tool. `parse_structured`, with its subset of JSON Schema, is used by seven (D4). srd024-the-tool-kinds leaves `read_resource` out, since a command took its place for sdlc-manager.
+Four builtins of agent-core are missing. `normalize_vector` is used by nine agents (D1). `list_resource` and `read_resource` are used by the four corpus-ingest agents (D2, D3). They select `read_resource` and do not use it, but caramel-oxide builds every selected tool. `parse_structured`, with its subset of JSON Schema, is used by seven (D4). srd024-the-tool-kinds leaves `read_resource` out, since a command took its place for sprint-weaver.
 
 The model step lacks three fields. 16 agents set `llm_timeout` (M1). Seven take the user's turn from `user_prompt_from` and the answer with `answer_only` (M2).
 

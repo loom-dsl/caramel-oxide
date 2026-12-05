@@ -31,9 +31,9 @@ authors: petar-djukic
 
 tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08 with its record (mesh-intelligence/caramel-oxide#244). All 93 words of sdlc-manager/v0.20261204.1 do the same on both engines. The other repositories still run the Go engine, and in004-loom-2-rust R3.4 asks that they move. The owner said on 2026-12-04 that they all move that day. These things are to be done, and the last two of them before the move.
 
-**Nobody can install caramel-oxide.** The trial runs a build of a named commit, put in place by a command of this repository and chosen by a program made for the trial. sdlc-manager's installer wants `agent-kernel` and `spec-corpus` on the `PATH`, and it names air-apparent's installer for both.
+**Nobody can install caramel-oxide.** The trial runs a build of a named commit, put in place by a command of this repository and chosen by a program made for the trial. sprint-weaver's installer wants `agent-kernel` and `spec-corpus` on the `PATH`, and it names air-apparent's installer for both.
 
-**The next engine release of air-apparent would stop it.** It has native tool calls (mesh-intelligence/air-apparent#1080), with entries in the Ollama dialect and in a model's binding that caramel-oxide refuses even when they are off. All nine words with a model would stop as soon as sdlc-manager takes that release (mesh-intelligence/caramel-oxide#273).
+**The next engine release of air-apparent would stop it.** It has native tool calls (mesh-intelligence/air-apparent#1080), with entries in the Ollama dialect and in a model's binding that caramel-oxide refuses even when they are off. All nine words with a model would stop as soon as sprint-weaver takes that release (mesh-intelligence/caramel-oxide#273).
 
 **The comparison is made by hand.** A chat ran it before each sdlc-manager release. The targets that need the real GitHub last ran over v0.20261203.3, and the words that push a thread's record are newer than that.
 
@@ -46,7 +46,7 @@ tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08
 
 - G1: Each member of the program but kernel-of-truth runs its words on caramel-oxide, installed from a published release and started as `agent-kernel`.
 - G2: Moving a repository and going back take one command each, and no other repository changes its engine with it.
-- G3: No sdlc-manager release goes out whose words do not do the same on the engine that runs them.
+- G3: No sprint-weaver release goes out whose words do not do the same on the engine that runs them.
 
 <!-- req: R1 -->
 ## R1 - The engine is ready
@@ -54,7 +54,7 @@ tpm works on caramel-oxide since 2026-12-04, and the trial ends about 2026-12-08
 <!-- req: R1.1 -->
 ### R1.1
 
-caramel-oxide loads and runs a word whose binding uses native tool calls, as agent-kernel does, before sdlc-manager takes an engine release that has them (st037-native-tool-calls).
+caramel-oxide loads and runs a word whose binding uses native tool calls, as agent-kernel does, before sprint-weaver takes an engine release that has them (st037-native-tool-calls).
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -64,7 +64,7 @@ caramel-oxide has a published release, with an installer. `agent-kernel` starts 
 <!-- req: R1.3 -->
 ### R1.3
 
-caramel-oxide is built, tested, and compared on macOS alone. The owner said on 2026-12-04 that Linux is not needed, so st039-caramel-oxide-on-linux is retired. sdlc-manager's image, which is a Linux one, keeps the Go engine.
+caramel-oxide is built, tested, and compared on macOS alone. The owner said on 2026-12-04 that Linux is not needed, so st039-caramel-oxide-on-linux is retired. sprint-weaver's image, which is a Linux one, keeps the Go engine.
 
 <!-- req: R2 -->
 ## R2 - The comparison goes with each release
@@ -72,7 +72,7 @@ caramel-oxide is built, tested, and compared on macOS alone. The owner said on 2
 <!-- req: R2.1 -->
 ### R2.1
 
-The comparison of the words, with the targets that need the real GitHub, is a step of sdlc-manager's release gate, and a difference stops the tag (st040-the-comparison-is-a-release-step).
+The comparison of the words, with the targets that need the real GitHub, is a step of sprint-weaver's release gate, and a difference stops the tag (st040-the-comparison-is-a-release-step).
 
 <!-- req: R3 -->
 ## R3 - The move
@@ -98,7 +98,7 @@ A member whose words name a model provider other than Ollama stays until caramel
 <!-- req: R4.1 -->
 ### R4.1
 
-The work is 21 points. The move comes first, with the names and the list of the choosing program, since all members run a release whose words were compared on both engines. The trial's record goes on over all of them. st037 comes before sdlc-manager takes an engine release with native tool calls, and st038 and st040 make the engine's installation and the comparison a matter of a release.
+The work is 21 points. The move comes first, with the names and the list of the choosing program, since all members run a release whose words were compared on both engines. The trial's record goes on over all of them. st037 comes before sprint-weaver takes an engine release with native tool calls, and st038 and st040 make the engine's installation and the comparison a matter of a release.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -107,7 +107,7 @@ The work is 21 points. The move comes first, with the names and the list of the 
 - kernel-of-truth, which changes by Nokia's releases alone, and petar-djukic/go-unix-utils, which is a program of its own.
 - Comparing the speed of the engines, which is ep006-three-engines-compared of mesh-intelligence/tpm and waits for R1.2 and R1.3.
 - Publishing the repository, which ep007-a-public-copy plans.
-- Linux, and with it the engine in sdlc-manager's image.
+- Linux, and with it the engine in sprint-weaver's image.
 - Loom 3.0.
 
 <!-- field: acceptance_criteria -->
@@ -116,7 +116,7 @@ The work is 21 points. The move comes first, with the names and the list of the 
 <!-- ac: AC1 -->
 ### AC1
 
-The words of an sdlc-manager release that holds the engine's native tool calls do the same on both engines.
+The words of a sprint-weaver release that holds the engine's native tool calls do the same on both engines.
 
 <!-- field: traces -->
 #### Traces
@@ -157,7 +157,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-The release gate of sdlc-manager refuses a release with a word that differs.
+The release gate of sprint-weaver refuses a release with a word that differs.
 
 <!-- field: traces -->
 #### Traces

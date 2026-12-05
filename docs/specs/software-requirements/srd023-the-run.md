@@ -9,7 +9,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-sdlc-manager's words are Loom 2.0 declarations, and today the Go binary `agent-kernel` runs them. caramel-oxide is to run them in its place (ep003-runs-sdlc-manager-words). Loom 2.0 states how a machine runs. It does not state the command that starts a run, what the run prints, or the detail of how one step reads another. sdlc-manager depends on what `agent-kernel` does there.
+sprint-weaver's words are Loom 2.0 declarations, and today the Go binary `agent-kernel` runs them. caramel-oxide is to run them in its place (ep003-runs-sdlc-manager-words). Loom 2.0 states how a machine runs. It does not state the command that starts a run, what the run prints, or the detail of how one step reads another. sprint-weaver depends on what `agent-kernel` does there.
 
 This SRD states the run, for st020-the-run-spec without a model, and in R9 what a model adds to it, for st032-the-model-step-spec. The tools a step can run are in srd024-the-tool-kinds. A requirement restates no Loom 2.0 statement. It cites the statement that holds it, by its id in loom-specification/v2.0.0, or it names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03, in parentheses. Where the parentheses name v0.20261203.0, the run was made later on that day, for st022-the-engine-loop. Those runs used small profiles written for the question and the vendored release sdlc-manager/v0.20261203.1. Nobody read the engine's source (AGENTS.md, Clean room).
 
@@ -83,7 +83,7 @@ Standard output holds the run's report and nothing else: the run's summary (R5.1
 <!-- req: R2.2 -->
 ### R2.2
 
-Standard error ends with two lines, `terminal state: <status>` and `final machine state: <state>`. The status is `succeeded`, `failed`, `budget_exceeded`, or `cancelled`, as R4.6, R4.7, and R4.9 decide it, and the state is the one the run ended in. sdlc-manager reads the second line. (agent-kernel v0.20261127.0: the two lines came last, also where telemetry was on, save for one line of the telemetry itself.)
+Standard error ends with two lines, `terminal state: <status>` and `final machine state: <state>`. The status is `succeeded`, `failed`, `budget_exceeded`, or `cancelled`, as R4.6, R4.7, and R4.9 decide it, and the state is the one the run ended in. sprint-weaver reads the second line. (agent-kernel v0.20261127.0: the two lines came last, also where telemetry was on, save for one line of the telemetry itself.)
 
 <!-- req: R2.3 -->
 ### R2.3
@@ -240,7 +240,7 @@ The join follows the last element, as a step of the tool name `for_each.join` wi
 
 The join's output is the JSON object `{"failed": n, "items": [...], "policy": "<failure>", "succeeded": n}`. Each entry of `items` holds `index`, `input` (the element), `command_name` (the tool), and `result`, with the step's `signal`, `output` (as the text it is, also where that is JSON), and `cost`, in that order. An empty `output` is left out. `cost` is `{"duration": <nanoseconds>, "tokens_in": 0, "tokens_out": 0, "dollars": 0}`. agent-kernel writes `redaction_version: 1` and `redaction_status: "applied"` after it, and caramel-oxide writes them too, because a word may print a join. (agent-kernel v0.20261127.0: as shown.)
 
-Two more fields stand in some results. `error`, after `output`, is there for a step that the engine itself ended with `CommandError` (R4.3), and not for a program's own outcome of that name. It is the step's output, save in three cases: for a program that cannot start it is the reason, and `output` is left out; for a time limit it is `timeout executing <tool> after <limit>`; and for an output that a process still holds it is `<tool>: exec: WaitDelay expired before I/O complete` (srd024-the-tool-kinds R1.9, R1.10). sdlc-manager's `close-delivered` reads it. `structured_output`, at the end, is the output as JSON, for a step whose outcome says `parse: json`, for a `value_predicate`, and for each end of a REST call, where `error` is the failure's `message` alone. It is the JSON text without the white space between its parts, with its fields in their order, its numbers as they are spelled, and the characters of R3.7 escaped. A child's result has neither. The duration is the time the host gives, and 0 for a tool that the core decides by itself. (agent-kernel v0.20261203.0: as shown.)
+Two more fields stand in some results. `error`, after `output`, is there for a step that the engine itself ended with `CommandError` (R4.3), and not for a program's own outcome of that name. It is the step's output, save in three cases: for a program that cannot start it is the reason, and `output` is left out; for a time limit it is `timeout executing <tool> after <limit>`; and for an output that a process still holds it is `<tool>: exec: WaitDelay expired before I/O complete` (srd024-the-tool-kinds R1.9, R1.10). sprint-weaver's `close-delivered` reads it. `structured_output`, at the end, is the output as JSON, for a step whose outcome says `parse: json`, for a `value_predicate`, and for each end of a REST call, where `error` is the failure's `message` alone. It is the JSON text without the white space between its parts, with its fields in their order, its numbers as they are spelled, and the characters of R3.7 escaped. A child's result has neither. The duration is the time the host gives, and 0 for a tool that the core decides by itself. (agent-kernel v0.20261203.0: as shown.)
 
 <!-- req: R7 -->
 ## R7 - The record
@@ -433,7 +433,7 @@ The engine runs a machine, its budgets, its summary, and its loops as R4, R5, an
 <!-- field: tests -->
 #### Tests
 
-- scripted runs of sdlc-manager's machines to each terminal state (R4.1, R4.2, R4.6, R4.7)
+- scripted runs of sprint-weaver's machines to each terminal state (R4.1, R4.2, R4.6, R4.7)
 - core tests of a message outside its type, of an input that lacks a field, of each budget, and of a timeout (R4.3, R4.4, R4.5, R4.8)
 - a core test of a run that is cancelled, and a command test of each of the two signals (R4.9)
 - core tests of the summary and the reported field (R5.1 to R5.3)

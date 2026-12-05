@@ -30,14 +30,14 @@ While that is so, a repository that moves to caramel-oxide needs two engines. Th
 
 **The engine has no model step.** Ten builtins are missing: `invoke_llm`, `parse_response`, `report_parse_error`, `reset_history`, `nudge_reread`, `done`, `file_read`, `file_write`, `file_edit`, and `file_find`. So are the conversation's history, the manifest of the tools the model may choose in a state, the dispatch of `$tool`, and the model's configuration with its chat dialect. All nine words use one dialect, Ollama's.
 
-**The comparison leaves these words out.** `cargo xtask compare` runs a word with a model on `agent-kernel` in both turns. sdlc-manager's suite has a stand-in for Ollama that answers each turn with the next scripted call, and six of the nine words run with it offline: design, draft, specify, sprint-end, status-report, and status-rollup. implement, plan, and tasks have no such test.
+**The comparison leaves these words out.** `cargo xtask compare` runs a word with a model on `agent-kernel` in both turns. sprint-weaver's suite has a stand-in for Ollama that answers each turn with the next scripted call, and six of the nine words run with it offline: design, draft, specify, sprint-end, status-report, and status-rollup. implement, plan, and tasks have no such test.
 
 **The same steps do not show the same prompt.** With scripted replies, two engines can take the same transitions and send the model different messages. A live model would then act differently on each.
 
 <!-- field: goals -->
 ## Goals
 
-- G1: Every word of an sdlc-manager release runs on caramel-oxide, so a repository that moves needs one engine.
+- G1: Every word of a sprint-weaver release runs on caramel-oxide, so a repository that moves needs one engine.
 - G2: The model gets the same request from both engines at every turn.
 
 <!-- req: R1 -->
@@ -46,12 +46,12 @@ While that is so, a repository that moves to caramel-oxide needs two engines. Th
 <!-- req: R1.1 -->
 ### R1.1
 
-srd023-the-run and srd024-the-tool-kinds say how a run with a model goes: the history, the manifest, `$tool`, the reading of a reply, the budgets `max_tokens` and `max_consecutive_parse_errors`, and each of the ten builtins. They cite the Loom 2.0 statement that holds a behaviour, R-MACH-010, R-TOOL-010, and R-MODEL-007 among them. Where none does, they name the run of `agent-kernel` that showed it. srd006-file-tools is of an earlier engine, and it is amended or retired where the file tools of sdlc-manager's words do otherwise.
+srd023-the-run and srd024-the-tool-kinds say how a run with a model goes: the history, the manifest, `$tool`, the reading of a reply, the budgets `max_tokens` and `max_consecutive_parse_errors`, and each of the ten builtins. They cite the Loom 2.0 statement that holds a behaviour, R-MACH-010, R-TOOL-010, and R-MODEL-007 among them. Where none does, they name the run of `agent-kernel` that showed it. srd006-file-tools is of an earlier engine, and it is amended or retired where the file tools of sprint-weaver's words do otherwise.
 
 <!-- req: R1.2 -->
 ### R1.2
 
-AGENTS.md gives a session of this epic what it gives one of ep003-runs-sdlc-manager-words: it may read mesh-intelligence/sdlc-manager and run `agent-kernel`. The source and the tests of the Go engine stay closed to it.
+AGENTS.md gives a session of this epic what it gives one of ep003-runs-sdlc-manager-words: it may read mesh-intelligence/sprint-weaver and run `agent-kernel`. The source and the tests of the Go engine stay closed to it.
 
 <!-- req: R2 -->
 ## R2 - The engine runs a word with a model
@@ -77,7 +77,7 @@ caramel-oxide no longer refuses a word for its model. The refusal leaves last, o
 <!-- req: R3.1 -->
 ### R3.1
 
-Each of the nine words runs offline in a test of sdlc-manager with the stand-in for the model. The tests for implement, plan, and tasks are added. The scripts together hold each of the failing turns of R2.2. The tests are in a release of sdlc-manager, because the comparison runs the suite of a release, and the owner approves that release.
+Each of the nine words runs offline in a test of sprint-weaver with the stand-in for the model. The tests for implement, plan, and tasks are added. The scripts together hold each of the failing turns of R2.2. The tests are in a release of sprint-weaver, because the comparison runs the suite of a release, and the owner approves that release.
 
 <!-- req: R3.2 -->
 ### R3.2
@@ -108,23 +108,23 @@ The roll to the other repositories (in004 R3.4) starts after R3.2 and after the 
 <!-- req: R5.1 -->
 ### R5.1
 
-The work is 17 points in five stories, all in the sprint that ends on 2026-12-08. The first specifies the model step and the file tools (3 points). The second builds the four file tools (2 points). In the third a run asks the model, reads its reply, and runs the tool it chose (5 points). The fourth is work in sdlc-manager, which runs implement, plan, and tasks offline with scripted replies, the failing turns among them (3 points). In the fifth the comparison takes in the nine words and what is sent to the model, and they are the same on both engines (4 points).
+The work is 17 points in five stories, all in the sprint that ends on 2026-12-08. The first specifies the model step and the file tools (3 points). The second builds the four file tools (2 points). In the third a run asks the model, reads its reply, and runs the tool it chose (5 points). The fourth is work in sprint-weaver, which runs implement, plan, and tasks offline with scripted replies, the failing turns among them (3 points). In the fifth the comparison takes in the nine words and what is sent to the model, and they are the same on both engines (4 points).
 
 The first and the fourth story start at once, side by side. The second and the third follow the first, side by side too. The fifth closes the gate.
 
 <!-- req: R5.2 -->
 ### R5.2
 
-The first risk is the release of sdlc-manager that R3.1 needs, so the fourth story starts on the first day. The second is the size of the third. If the week runs short, the six words that have a test already are brought to the same first, and implement, plan, and tasks follow. The roll waits for all nine. The comparison of what is sent to the model is never cut.
+The first risk is the release of sprint-weaver that R3.1 needs, so the fourth story starts on the first day. The second is the size of the third. If the week runs short, the six words that have a test already are brought to the same first, and implement, plan, and tasks follow. The roll waits for all nine. The comparison of what is sent to the model is never cut.
 
 <!-- field: non_goals -->
 ## Non-goals
 
 - The roll itself and a published release of caramel-oxide, which are in004 R3.4.
 - A dialect other than the one that the nine words use.
-- Native tool calls, unless a release of sdlc-manager that the comparison runs uses them.
+- Native tool calls, unless a release of sprint-weaver that the comparison runs uses them.
 - How well a model does the work of a word. The comparison asks only that both engines ask it the same and do the same with its reply.
-- A change of sdlc-manager's words only so that caramel-oxide accepts them.
+- A change of sprint-weaver's words only so that caramel-oxide accepts them.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria
@@ -155,7 +155,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-The comparison over an sdlc-manager release reports all of its words as the same on both engines, the nine with a model among them, and none as different, not run, or not compared.
+The comparison over a sprint-weaver release reports all of its words as the same on both engines, the nine with a model among them, and none as different, not run, or not compared.
 
 <!-- field: traces -->
 #### Traces
@@ -170,7 +170,7 @@ The comparison over an sdlc-manager release reports all of its words as the same
 <!-- field: tests -->
 #### Tests
 
-- the comparison over sdlc-manager's suite (R2.1, R2.2, R2.3, R3.1, R3.2, R5.2)
+- the comparison over sprint-weaver's suite (R2.1, R2.2, R2.3, R3.1, R3.2, R5.2)
 
 <!-- field: applicability -->
 #### Applicability

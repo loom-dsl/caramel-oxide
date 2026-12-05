@@ -11,6 +11,7 @@ issues:
   mesh-intelligence/caramel-oxide#298:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/298
     title: 'Loading a machine grows faster than its number of states: about 9 s for 5000'
+    who: mesh-intelligence-owner
     opened: "2026-12-05"
     state: open
   mesh-intelligence/caramel-oxide#307:

@@ -10,3 +10,10 @@ issues:
     opened: "2026-12-05"
     closed: "2026-12-05"
     state: closed
+  mesh-intelligence/caramel-oxide#317:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/317
+    title: The open documents name loom-examples, the examples repository's name since tpm#274
+    who: mesh-intelligence-owner
+    opened: "2026-12-05"
+    closed: "2026-12-05"
+    state: closed

@@ -32,11 +32,14 @@ issues:
   mesh-intelligence/caramel-oxide#309:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/309
     title: 'The core shares what it repeats: one check index, one sequence reader, one Go formatter, one tool error'
+    who: mesh-intelligence-owner
     opened: "2026-12-05"
-    state: open
+    closed: "2026-12-05"
+    state: closed
   mesh-intelligence/caramel-oxide#310:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/310
     title: The gates fail rather than skip, and xtask and the tests lose what tests nothing or is copied
+    who: mesh-intelligence-owner
     opened: "2026-12-05"
     state: open
   mesh-intelligence/caramel-oxide#90:

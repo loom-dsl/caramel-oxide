@@ -144,7 +144,7 @@ The specification of the model step is merged, and AGENTS.md says what a session
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.1, R5.1)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.1, R5.1)
 - owner review (R1.2)
 
 <!-- field: applicability -->

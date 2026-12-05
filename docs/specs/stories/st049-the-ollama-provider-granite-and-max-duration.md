@@ -97,7 +97,7 @@ The provider, the profiles, and the budget do what R1 says.
 #### Tests
 
 - core and host tests with a case for each step of granite and for a run that `max_duration` ends (R1.1, R1.2, R1.3)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.4)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

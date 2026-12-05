@@ -126,7 +126,7 @@ This repository has the release with the tests.
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml, after the upgrade (R1.5)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml, after the upgrade (R1.5)
 
 <!-- field: applicability -->
 #### Applicability

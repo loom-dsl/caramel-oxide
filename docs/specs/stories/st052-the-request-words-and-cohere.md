@@ -106,7 +106,7 @@ The words, the dialect, the profile, and the header parameters do what R1 says, 
 
 - core and host tests with a case for each requirement of the SRD (R1.1, R1.2, R1.3, R1.4)
 - a search of the run's record for the dummy key (R1.3)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.5)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.5)
 
 <!-- field: applicability -->
 #### Applicability

@@ -176,7 +176,7 @@ The SRDs state what the agents need and no document states, each with its source
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.1, R1.2)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.1, R1.2)
 - a review of each requirement for the statement, the document, or the run that it names (R1.2, R1.3)
 - owner review (R1.1, R1.3, R1.4)
 

@@ -111,7 +111,7 @@ Each word and field does what R1 says, for a success and for each failure.
 #### Tests
 
 - core and host tests with a case for each requirement of the SRD, and a path that leaves the corpus in each way (R1.1, R1.2, R1.3, R1.4, R1.5)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.6)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.6)
 
 <!-- field: applicability -->
 #### Applicability

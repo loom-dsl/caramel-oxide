@@ -109,7 +109,7 @@ Every fault has an issue that is closed, or a reason in the record why it is not
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.5)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.5)
 - owner review (R1.3, R1.4, R1.5)
 
 <!-- field: applicability -->

@@ -106,7 +106,7 @@ The views, the static routes, the client, and its limits do what R1 says, and th
 
 - core and host tests with a case for each requirement of the SRD (R1.1, R1.2, R1.3, R1.4)
 - owner review (R1.2)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.5)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.5)
 
 <!-- field: applicability -->
 #### Applicability

@@ -100,7 +100,7 @@ A request runs its machine, and a parallel loop joins, as R1 says.
 #### Tests
 
 - core and host tests with a case for each requirement of the SRD, a timeout and a failed element among them (R1.1, R1.2, R1.3)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.4)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.4)
 
 <!-- field: applicability -->
 #### Applicability

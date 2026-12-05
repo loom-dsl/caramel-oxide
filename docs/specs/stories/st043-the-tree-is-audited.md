@@ -43,7 +43,7 @@ The audit goes over the tree of a release and not over the history, which the co
 <!-- req: R1.2 -->
 ### R1.2
 
-It lists each file that comes from elsewhere with its licence: `.sdlc-manager`, Loom 2.0, and what `trials/` holds. It says whether the licence allows a copy and which notice the copy has to carry.
+It lists each file that comes from elsewhere with its licence: `.sprint-weaver`, Loom 2.0, and what `trials/` holds. It says whether the licence allows a copy and which notice the copy has to carry.
 
 <!-- req: R1.3 -->
 ### R1.3

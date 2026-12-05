@@ -94,7 +94,7 @@ The crate builds and tests as caramel-oxide, and the check profile reads the Mar
 #### Tests
 
 - cargo test --workspace (R1.1)
-- agent-kernel --profile .sdlc-manager/agents/check/profile.yaml (R1.2)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.2)
 
 <!-- field: applicability -->
 #### Applicability

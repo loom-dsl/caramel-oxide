@@ -5,6 +5,10 @@ document: ep001-loom-2-engine
 history:
   - date: "2026-12-05"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#310
+    text: The gates fail rather than skip, and xtask and the tests lose what tests nothing or is copied
+  - date: "2026-12-05"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#309
     text: 'The core shares what it repeats: one check index, one sequence reader, one Go formatter, one tool error'
   - date: "2026-12-05"

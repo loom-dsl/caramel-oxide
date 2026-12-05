@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who runs an agent of writing-manager, examples, or cohere-demo-private
+- as_a: person who runs an agent of writing-manager, loom-examples, or cohere-demo-private
 - i_want: "the agents that ingest and read a corpus, and the coding agent's planner, to run on caramel-oxide"
 - so_that: "their vectors, their reads, and their parsed plans are the same on either engine"
 - points: 5
@@ -76,7 +76,7 @@ srd024-the-tool-kinds states R1.1 to R1.4 with the documents that they come from
 <!-- req: R2.1 -->
 ### R2.1
 
-After this story 15 agents load and run. Ten join the five of st047: the corpus-ingest of examples, of cohere-demo-private, of writing-manager, and of writing-manager's catalog; writing-manager's corpus-reader, structure-rag, tells-rag, tightening-rag, and voice-rag; and examples' coding plan-profile.
+After this story 15 agents load and run. Ten join the five of st047: the corpus-ingest of loom-examples, of cohere-demo-private, of writing-manager, and of writing-manager's catalog; writing-manager's corpus-reader, structure-rag, tells-rag, tightening-rag, and voice-rag; and loom-examples' coding plan-profile.
 
 <!-- req: R2.2 -->
 ### R2.2

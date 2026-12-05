@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who runs the chatbots of examples and cohere-demo-private
+- as_a: person who runs the chatbots of loom-examples and cohere-demo-private
 - i_want: "the request machines to select, render, and order their data, and to ask Cohere, on caramel-oxide as on air-apparent"
 - so_that: "a chat request gets the same answer from either engine"
 - points: 5

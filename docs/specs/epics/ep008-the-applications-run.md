@@ -1,6 +1,6 @@
 ---
 id: ep008-the-applications-run
-title: "The agents of writing-manager, examples, and cohere-demo-private load and run on caramel-oxide as on air-apparent"
+title: "The agents of writing-manager, loom-examples, and cohere-demo-private load and run on caramel-oxide as on air-apparent"
 status: to_be_agreed
 authors: petar-djukic
 ---
@@ -27,11 +27,11 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-writing-manager, examples, and cohere-demo-private are the program's three applications. They have 28 agents that air-apparent, the Go engine for Loom 2.0, loads. caramel-oxide loads two of them, examples' issue-orchestrator and work-issue. A measure of 2026-12-04 lists what it lacks for the others: 45 rows in seven stories, 34.5 points. Each row names a thing, the agents that need it, the documents that state it, its size, and what it depends on. st045 keeps the list as docs/engineering/eng08-the-gap-of-the-applications.md. This epic names its work by the rows' ids, L1 to S10.
+writing-manager, loom-examples, and cohere-demo-private are the program's three applications. They have 28 agents that air-apparent, the Go engine for Loom 2.0, loads. caramel-oxide loads two of them, loom-examples' issue-orchestrator and work-issue. A measure of 2026-12-04 lists what it lacks for the others: 45 rows in seven stories, 34.5 points. Each row names a thing, the agents that need it, the documents that state it, its size, and what it depends on. st045 keeps the list as docs/engineering/eng08-the-gap-of-the-applications.md. This epic names its work by the rows' ids, L1 to S10.
 
 The owner decided on 2026-12-04 that caramel-oxide gets what all three applications need, and that this comes before the bake-off of the engines (tpm's ep006-three-engines-compared). It is due on Wednesday 2026-12-09.
 
-**The work has two parts.** 21 of the agents serve no web requests. Seven do: the chatbot, the observer, and the rag-server of examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. Part one is what the 21 need, 15.5 points of the list. Part two is what only the seven need, 19 points: the server and its await, a machine for each request, parallel loops, the words of the request machines, Cohere's model, and the monitor.
+**The work has two parts.** 21 of the agents serve no web requests. Seven do: the chatbot, the observer, and the rag-server of loom-examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. Part one is what the 21 need, 15.5 points of the list. Part two is what only the seven need, 19 points: the server and its await, a machine for each request, parallel loops, the words of the request machines, Cohere's model, and the monitor.
 
 **Part two stays.** kettle-corps, the workflow runner of Loom 3.0, reaches an agent over HTTP, at its intake, and an agent may meet that contract with its own tools or with the engine's built-in reply (mesh-intelligence/loom-specification's eng02-loom-3-0-language, R-RUN-008 and R-APP-010). So the server's listener, queue, await, and shutdown are built in the shape of that intake. What Loom 3.0 drops is only the routes that an agent declares (R-REST-002, the owner's decision of 2026-12-04), so it removes a front end and no server.
 
@@ -67,7 +67,7 @@ What decides a question is, in this order: a Loom 2.0 statement that covers it; 
 <!-- req: R1.4 -->
 ### R1.4
 
-The engine's builders never read air-apparent's Go source or its tests. AGENTS.md gives a session of this epic what it gives one of ep005-words-with-a-model, and three things more. It may read writing-manager, examples, and cohere-demo-private. It may read air-apparent's documents, and its YAML outside its tests, among them the standard library under agent-core/tools and the parser profiles. It may run `air-apparent` and read what it prints and writes. It opens no Go file of air-apparent and no older declarative-agents checkout.
+The engine's builders never read air-apparent's Go source or its tests. AGENTS.md gives a session of this epic what it gives one of ep005-words-with-a-model, and three things more. It may read writing-manager, loom-examples, and cohere-demo-private. It may read air-apparent's documents, and its YAML outside its tests, among them the standard library under agent-core/tools and the parser profiles. It may run `air-apparent` and read what it prints and writes. It opens no Go file of air-apparent and no older declarative-agents checkout.
 
 <!-- req: R1.5 -->
 ### R1.5
@@ -105,7 +105,7 @@ A model's configuration may name `provider: ollama` in place of a dialect (M3). 
 <!-- req: R2.5 -->
 ### R2.5
 
-The 21 agents load and run as on air-apparent. Six are of examples: corpus-ingest, arxiv-ingest, the rag-server's request-profile, the coding agent's plan-profile, issue-orchestrator, and work-issue. Thirteen are of writing-manager: corpus-ingest, the catalog's corpus-ingest and corpus-reader, the specialist-editor with its style, tells, and voice editors, structure-rag, tells-rag, tightening-rag, voice-rag, voice-critic, and workflow-orchestrator. Two are of cohere-demo-private: corpus-ingest and the exporter's export-profile. An agent loads when `caramel-oxide --validate-config` accepts it, as `air-apparent --validate-config` does. It runs when each word and binding that it uses does the same on both engines offline.
+The 21 agents load and run as on air-apparent. Six are of loom-examples: corpus-ingest, arxiv-ingest, the rag-server's request-profile, the coding agent's plan-profile, issue-orchestrator, and work-issue. Thirteen are of writing-manager: corpus-ingest, the catalog's corpus-ingest and corpus-reader, the specialist-editor with its style, tells, and voice editors, structure-rag, tells-rag, tightening-rag, voice-rag, voice-critic, and workflow-orchestrator. Two are of cohere-demo-private: corpus-ingest and the exporter's export-profile. An agent loads when `caramel-oxide --validate-config` accepts it, as `air-apparent --validate-config` does. It runs when each word and binding that it uses does the same on both engines offline.
 
 <!-- req: R2.6 -->
 ### R2.6
@@ -138,7 +138,7 @@ A server answers the views of `read_state`, `stream_events`, and its OpenAPI doc
 <!-- req: R3.5 -->
 ### R3.5
 
-The seven agents load and run as on air-apparent: the chatbot, the observer, and the rag-server of examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. So do the request machines that their `machine_request` bindings run. Those are not among the 28, but the seven do not run without them.
+The seven agents load and run as on air-apparent: the chatbot, the observer, and the rag-server of loom-examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. So do the request machines that their `machine_request` bindings run. Those are not among the 28, but the seven do not run without them.
 
 <!-- req: R3.6 -->
 ### R3.6

@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who runs an agent of writing-manager, examples, or cohere-demo-private
+- as_a: person who runs an agent of writing-manager, loom-examples, or cohere-demo-private
 - i_want: "a REST step and a composed text to be the same on caramel-oxide as on air-apparent"
 - so_that: "a service gets the same request from either engine"
 - points: 4
@@ -76,7 +76,7 @@ srd024-the-tool-kinds states R1.1 to R1.4 with the documents that they come from
 <!-- req: R2.1 -->
 ### R2.1
 
-After this story five agents load and run. examples' rag-server request-profile and arxiv-ingest join the three of st046.
+After this story five agents load and run. loom-examples' rag-server request-profile and arxiv-ingest join the three of st046.
 
 <!-- req: R2.2 -->
 ### R2.2

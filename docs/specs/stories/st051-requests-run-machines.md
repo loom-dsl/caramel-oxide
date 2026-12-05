@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who runs a serving agent of examples or cohere-demo-private
+- as_a: person who runs a serving agent of loom-examples or cohere-demo-private
 - i_want: "each request to run its machine, and a parallel loop to join, on caramel-oxide as on air-apparent"
 - so_that: "a caller gets the same answer, and the join the same order, from either engine"
 - points: 5
@@ -27,7 +27,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-Five agents answer a request by running a machine: the chatbot and the rag-server of examples, and the chatbot, the exporter, and the rag-server of cohere-demo-private (S6). Each request is a run of its own, with its budget, its seed, and its answer mapped from its end.
+Five agents answer a request by running a machine: the chatbot and the rag-server of loom-examples, and the chatbot, the exporter, and the rag-server of cohere-demo-private (S6). Each request is a run of its own, with its budget, its seed, and its answer mapped from its end.
 
 There are 17 loops with `mode: parallel`: eight in each observer, and one in the request machine of cohere-demo-private's chatbot (S7). srd023-the-run leaves `mode: parallel` out.
 
@@ -72,7 +72,7 @@ This story adds no agent to either list. 26 load and 21 run, as after st050. The
 <!-- req: R2.2 -->
 ### R2.2
 
-The comparison posts the same request bodies to both engines' `machine_request` routes, with stubs in place of the services, and sets side by side the HTTP status, the body, and the run's status, a timeout and an input that does not fit among them. It covers the routes of examples' rag-server and cohere-demo-private's exporter, whose request machines use part one's words alone. The other three follow in st052. A parallel loop, cut from an observer's machine, runs against stubs with uneven delays, and the comparison sets side by side the order of the join and the most requests that the stub saw at once.
+The comparison posts the same request bodies to both engines' `machine_request` routes, with stubs in place of the services, and sets side by side the HTTP status, the body, and the run's status, a timeout and an input that does not fit among them. It covers the routes of loom-examples' rag-server and cohere-demo-private's exporter, whose request machines use part one's words alone. The other three follow in st052. A parallel loop, cut from an observer's machine, runs against stubs with uneven delays, and the comparison sets side by side the order of the join and the most requests that the stub saw at once.
 
 <!-- field: non_goals -->
 ## Non-goals

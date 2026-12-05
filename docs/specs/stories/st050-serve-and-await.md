@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who runs a serving agent of examples or cohere-demo-private
+- as_a: person who runs a serving agent of loom-examples or cohere-demo-private
 - i_want: "the agent's server to answer, queue, and shut down on caramel-oxide as on air-apparent"
 - so_that: "a caller sees the same answers from either engine"
 - points: 5
@@ -29,11 +29,11 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-Seven agents serve web requests: the chatbot, the observer, and the rag-server of examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. They launch a server (S1), stop it (S2), and await its events (S3). The server has a queue, a shutdown, `lifecycle_exit`, and the bindings `health` and `emit_signal` (S4). The agents end with `exit_agent` (S5). srd024-the-tool-kinds leaves servers out.
+Seven agents serve web requests: the chatbot, the observer, and the rag-server of loom-examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. They launch a server (S1), stop it (S2), and await its events (S3). The server has a queue, a shutdown, `lifecycle_exit`, and the bindings `health` and `emit_signal` (S4). The agents end with `exit_agent` (S5). srd024-the-tool-kinds leaves servers out.
 
-Before that the loader refuses them. examples' chatbot and rag-server declare `tools:` with no value (L6). Both chatbots reach a type through the importing closure, where caramel-oxide looks in each unit's own imports (L7). Four agents bind a server's address to a fragment's parameter, and the applications put `allow_public_listener` in `limits.network` (L8). Two machines carry `metric_labels`, and the request machines of cohere-demo-private's chatbot carry states' `tags` (S10).
+Before that the loader refuses them. loom-examples' chatbot and rag-server declare `tools:` with no value (L6). Both chatbots reach a type through the importing closure, where caramel-oxide looks in each unit's own imports (L7). Four agents bind a server's address to a fragment's parameter, and the applications put `allow_public_listener` in `limits.network` (L8). Two machines carry `metric_labels`, and the request machines of cohere-demo-private's chatbot carry states' `tags` (S10).
 
-examples' rag-server request-profile and cohere-demo-private's export-profile declare a server and never launch it. They load already, in part one.
+loom-examples' rag-server request-profile and cohere-demo-private's export-profile declare a server and never launch it. They load already, in part one.
 
 This story is the list's story 5, the first of part two.
 
@@ -81,7 +81,7 @@ The host owns the listener and every socket, and the core decides what each requ
 <!-- req: R2.1 -->
 ### R2.1
 
-With part one done, 26 agents load after this story. Five join the 21: the chatbot and the rag-server of examples, and the chatbot, the exporter, and the rag-server of cohere-demo-private. Their `machine_request`, monitor, and static bindings are accepted at load and not yet served. 21 agents run, as before.
+With part one done, 26 agents load after this story. Five join the 21: the chatbot and the rag-server of loom-examples, and the chatbot, the exporter, and the rag-server of cohere-demo-private. Their `machine_request`, monitor, and static bindings are accepted at load and not yet served. 21 agents run, as before.
 
 <!-- req: R2.2 -->
 ### R2.2

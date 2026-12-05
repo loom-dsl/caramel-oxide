@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep008-the-applications-run
-- as_a: person who runs an agent of writing-manager, examples, or cohere-demo-private
+- as_a: person who runs an agent of writing-manager, loom-examples, or cohere-demo-private
 - i_want: "caramel-oxide to read the agent's files as air-apparent reads them"
 - so_that: "the agent is not refused for the form of its files"
 - points: 5
@@ -73,7 +73,7 @@ srd023-the-run states R1.2 and R1.4 with the documents that they come from, befo
 <!-- req: R2.1 -->
 ### R2.1
 
-After this story three agents load and run: examples' issue-orchestrator and work-issue, as before, and cohere-demo-private's export-profile, which needs expansion alone. The others get past rows L1 to L5 and stop at a later row.
+After this story three agents load and run: loom-examples' issue-orchestrator and work-issue, as before, and cohere-demo-private's export-profile, which needs expansion alone. The others get past rows L1 to L5 and stop at a later row.
 
 <!-- req: R2.2 -->
 ### R2.2

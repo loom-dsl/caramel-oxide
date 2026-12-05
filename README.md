@@ -51,20 +51,7 @@ The Validator consumes a `Machine` and returns a `ValidatedMachine`, and the dis
 
 ## Scope and status
 
-The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs every word of a sprint-weaver release ([Run a word](#run-a-word)). sdlc-manager was renamed sprint-weaver on 2026-12-05, and this repository runs sprint-weaver/v0.20261205.0. The table below counts the older specification set, whose first implementation target is release 00.0.
-
-Table 1. Specification and implementation counts
-
-| Artifact | Count |
-|----------|-------|
-| Software requirements documents | 15 |
-| Use cases (one per release) | 12 |
-| Test suites | 12 |
-| Specified test cases | 126 |
-| Audit checks over the specification graph | 9 |
-| Releases implemented | 0 of 12 |
-
-Releases 00.0 through 00.4 build the core: machine loader, registry, validator, dispatch loop, file and exec tools, the data-flow builder, and dynamic tool resolution. Releases 00.5 and 00.6 add budget control and fault routing, 00.7 and 00.8 add trace instrumentation, 00.9 adds checkpointing and Dolt-backed persistence, and 01.0 adds scoped toolsets. Rollback is deferred to 99.0. See [docs/road-map.yaml](docs/road-map.yaml) for the release list and [docs/SPECIFICATIONS.yaml](docs/SPECIFICATIONS.yaml) for the traceability index.
+The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs every word of a sprint-weaver release ([Run a word](#run-a-word)). sdlc-manager was renamed sprint-weaver on 2026-12-05, and this repository runs sprint-weaver/v0.20261205.0. The specifications are the features ft001-the-verdict to ft006-the-served-endpoint under ep001-loom-2-engine and the SRDs that state them, srd018-the-verdict, srd023-the-run, and srd024-the-tool-kinds; srd001-subsystem holds the Loom 2.0 requirements still to plan. The spindle-era SRDs, use cases, and test suites left on 2026-12-05 (caramel-oxide#307), and ep003-runs-sdlc-manager-words records what replaced each SRD.
 
 ## How this gets built
 
@@ -81,13 +68,13 @@ docs/
   VISION.md              goals, success criteria, non-goals
   ARCHITECTURE.md        components, interfaces, design decisions
   SPECIFICATIONS.md      traceability index across every artifact
-  road-map.md            releases and the use case each delivers
-  constitutions/         rules governing documents, code, tests, interfaces
+  road-map.yaml          releases and the specifications each holds
+  constitutions/         design.md for the documents, and the Rust style and testing rules
   engineering/           practices above the code and architecture
   specs/
+    epics/, features/, stories/  the planning hierarchy, and the tracer use cases
     software-requirements/  numbered requirements per component
-    use-cases/              one tracer bullet per release
-    test-suites/            inputs and expected outputs per release
+    test-suites/            the fixture sweep's inputs and expected outputs
 crates/
   caramel-oxide/         the core crate, no I/O, builds for wasm32: syntax, model, check, and engine
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
@@ -102,11 +89,11 @@ xtask/                   build automation: test-release, ci, advisories, vendor-
 
 Rust, because sum types make the signal taxonomy and the four convergence types exhaustive: adding a variant fails compilation at every match rather than falling through a default branch. Ownership removes the aliasing bugs a concurrent dispatcher would otherwise carry, and the absence of a runtime lets a consuming binary embed the library without inheriting a scheduler.
 
-State persistence through a key-value storage port with schema-versioned envelopes, because get/put/scan is the contract every target satisfies — wasi:keyvalue in a WASM component, an embedded store natively — and versioning carried by the envelope outlives any one backend. Tokio for async, with cancellation carried explicitly through a token rather than left to future-drop, so a cancelled run halts at a recorded boundary and stays resumable. The rest of the stack and the reasoning behind each choice is in [docs/ARCHITECTURE.yaml](docs/ARCHITECTURE.yaml).
+Tokio in the host crate alone, because the core performs no I/O: the engine returns effects, and the host performs them and resumes it. The rest of the stack and the reasoning behind each choice is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#technology-choices).
 
 ## Build and test
 
-What builds today is the core crate's syntax, model, check, and engine components, the host for every kind of tool that a word uses, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, the build automation, and the specification audit.
+What builds today is the core crate's syntax, model, check, and engine components, the host for every kind of tool that a word uses, the commands `caramel check` and `caramel run --script`, the program `caramel-oxide`, and the build automation.
 
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
@@ -145,14 +132,6 @@ Some tests go through the same cases on caramel-oxide and on the Go engine, `air
 mkdir -p target/go-engine
 ln -sf /path/to/agent-kernel target/go-engine/air-apparent
 PATH="$PWD/target/go-engine:$PATH" cargo test --test ft004_the_declared_wire -- --nocapture
-```
-
-Integration tests are organized per release, one directory per release and one file per use case, so any scope runs on its own. Until a release is implemented there is nothing for these to run:
-
-```bash
-cargo xtask test-release --rel 00.0
-cargo test --test rel00_0
-cargo test rel00_0_uc001
 ```
 
 ## Run a word

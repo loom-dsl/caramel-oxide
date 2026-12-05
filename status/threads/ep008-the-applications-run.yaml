@@ -5,6 +5,14 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-05"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#317
+    text: The open documents name loom-examples, the examples repository's name since tpm#274
+  - date: "2026-12-05"
+    source: decision
+    ref: mesh-intelligence/tpm#391
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s agent engine, in two stages, and kettle-corps runs the workflows: The text names the application sprint-weaver'
+  - date: "2026-12-05"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#296
     text: ep008 plans the applications' agents on caramel-oxide, with nine stories
   - date: "2026-12-05"

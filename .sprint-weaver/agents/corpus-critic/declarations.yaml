@@ -1,0 +1,46 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The corpus-critic machine's one word (st013, eng06): spec-corpus critic, the
+# command air-apparent releases beside agent-kernel, over the corpus in the
+# run's directory. It runs the critic agent-kernel's builtins run - the load,
+# the graph checks, the charter's scans, and the report - as one program, so
+# the word runs on an engine that holds no critic (sdlc-manager#414). It reads
+# docs/corpus-charter.yaml as its suite (GH-2310, GH-2346) and takes the corpus
+# as optional: a program's road map stays YAML, and a team's repository may
+# hold no SRD, so a document the critic would index and does not find is no
+# load failure.
+kind: tool-declaration
+schema_version: 1
+unit: sprint-weaver-corpus-critic-declarations
+imports:
+  - declarations-types.yaml
+tools:
+  - name: critic_report
+    type: exec
+    binary: spec-corpus
+    args: [critic]
+    argv:
+      - {field: core_root, flag: --core-root, position: 1, source: $from(seed).core_root, optional: true}
+    visibility: internal
+    category: boundary
+    description: Run agent-core's specification critic over the corpus in the run's directory, gated on the checks its docs/corpus-charter.yaml names, and report its findings.
+    signature:
+      input: builtin.Message<sprint-weaver-corpus-critic-declarations-types.CriticReportInput>
+      emits:
+        - {signal: ValidationPassed, message: builtin.Message<builtin.Text>}
+        - {signal: ValidationFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ValidationPassed}
+      - {exit: 6, signal: ValidationFailed}
+      - {default: CommandError}
+    output:
+      description: The critic's findings and, as the last line, what it read and its verdict.
+    side_effects:
+      - {kind: filesystem_read, target: 'the corpus, its charter, and the agents and references they name', state: read_only, description: Reads them; writes nothing.}
+      - {kind: child_process, target: 'rg, for the charter''s grep_check, ref_check, and consistency_check', state: read_only, description: Reads the files the charter names.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: The critic writes nothing to reverse.}
+    errors:
+      - {signal: ValidationFailed, condition: a finding is at error level, message_shape: the report, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'spec-corpus or a program of the charter''s scans is not on PATH, or the corpus or its charter does not load', message_shape: 'critic_report: <error>, or the command''s reason', state_after_failure: nothing was written}

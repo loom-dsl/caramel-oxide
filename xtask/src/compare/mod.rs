@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! `cargo xtask compare`: whether each word of an sdlc-manager release does the
+//! `cargo xtask compare`: whether each word of a sprint-weaver release does the
 //! same on two engines (st024-two-engines-compared).
 //!
-//! sdlc-manager's own suite starts the words. Its assertions show that each
+//! sprint-weaver's own suite starts the words. Its assertions show that each
 //! engine is good enough for the suite. This comparison shows whether the two
 //! took the same way: for each run of a word, child runs included, it holds the
 //! transitions, the report, the last two lines of standard error, and the exit of
@@ -82,10 +82,10 @@ use taken_out::Circumstances;
 pub use fence::{TRIAL, try_from_behind};
 
 /// The checkout read when none is named, beside this repository.
-const DEFAULT_CHECKOUT: &str = "../sdlc-manager";
+const DEFAULT_CHECKOUT: &str = "../sprint-weaver";
 
-/// Where sdlc-manager's install.sh puts a release, under the home directory.
-const DEFAULT_HOME: &str = ".local/share/sdlc-manager";
+/// Where sprint-weaver's install.sh puts a release, under the home directory.
+const DEFAULT_HOME: &str = ".local/share/sprint-weaver";
 
 /// This repository's engine, beside this binary in cargo's target directory.
 const OWN_ENGINE: &str = "caramel-oxide";
@@ -96,12 +96,13 @@ const DEFAULT_TABLE: &str = "target/compare.md";
 /// What `cargo xtask compare` takes.
 #[derive(Debug, clap::Args)]
 pub struct Options {
-    /// The checkout of sdlc-manager whose suite runs, at the tag of the release in
-    /// the home [default: the one beside this repository].
-    #[arg(long)]
-    sdlc_manager: Option<PathBuf>,
+    /// The checkout of sprint-weaver (sdlc-manager before 2026-12-05) whose suite
+    /// runs, at the tag of the release in the home [default: the one beside this
+    /// repository].
+    #[arg(long = "sdlc-manager", alias = "sprint-weaver")]
+    sprint_weaver: Option<PathBuf>,
 
-    /// The home with the installed release [default: ~/.local/share/sdlc-manager].
+    /// The home with the installed release [default: ~/.local/share/sprint-weaver].
     #[arg(long)]
     home: Option<PathBuf>,
 
@@ -152,7 +153,7 @@ pub fn compare(options: &Options) -> Result<()> {
             .join(DEFAULT_HOME),
     };
     let checkout = options
-        .sdlc_manager
+        .sprint_weaver
         .clone()
         .unwrap_or_else(|| root.join(DEFAULT_CHECKOUT));
     let fence = Fence::find()?;

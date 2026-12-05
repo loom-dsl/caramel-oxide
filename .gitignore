@@ -24,3 +24,5 @@ target
 .claude
 # This host's sdlc-manager settings: its home, and the control checkout and ref
 .sdlc-manager.yaml
+# This host's sprint-weaver settings: its home, and the control checkout and ref
+.sprint-weaver.yaml

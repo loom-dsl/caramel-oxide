@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types the release-rename declarations read and emit (GH-399).
+kind: tool-declaration
+schema_version: 1
+unit: sprint-weaver-release-rename-declarations-types
+types:
+  - name: Request
+    schema:
+      type: object
+      required: [version, name, apply, control, ref, system]
+      properties:
+        version: {description: 'The release to rename, as docs/road-map.yaml holds it, such as 02.0.', type: string}
+        name: {description: 'Its new name; empty is the last day of its period, YYYY-MM-DD, where control/policy.yaml names sprints by date.', type: string}
+        apply: {description: 'true writes the changes; anything else lists them and writes nothing.', type: string}
+        control: {description: 'The checkout of the program''s system repository holding control/; empty finds it in or beside the run''s checkout.', type: string}
+        ref: {description: The ref the control files are read at; empty reads the working tree., type: string}
+        system: {description: 'The system repository as owner/name; empty is the control checkout''s origin.', type: string}
+  - name: FactsInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'rename_request''s output, as JSON.', type: string}
+        control: {description: 'read_control''s output, as JSON.', type: string}
+  - name: Rename
+    schema:
+      description: The rename's changes, each with where it is and both names; the writes behind them; and what it leaves.
+      type: object
+      required: [version, name, milestone, apply, changes, writes, files, left, mentions]
+      properties:
+        version: {type: string}
+        name: {type: string}
+        milestone: {description: 'The title of the release''s milestone before the rename.', type: string}
+        apply: {type: boolean}
+        changes:
+          description: Each change as kind, at, from, and to.
+          type: array
+          items: {type: object}
+        writes:
+          description: The GitHub writes, each the path it is sent to and its fields.
+          type: array
+          items: {type: object}
+        files:
+          description: The checkout's files the rename writes.
+          type: array
+          items: {type: string}
+        index: {description: 'The release''s place in the road map''s releases, from 0; null when it is renamed there already.'}
+        texts:
+          description: Each name, description, or overview of the road map that names the release after the word it names, with its path and its new text.
+          type: array
+          items: {type: object}
+        left:
+          description: Each sprint-end summary another repository holds under the old name.
+          type: array
+          items: {type: string}
+        mentions:
+          description: Each line of docs/ the rename leaves that names the release, path:line.
+          type: array
+          items: {type: string}

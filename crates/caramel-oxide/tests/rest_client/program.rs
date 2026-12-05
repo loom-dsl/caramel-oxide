@@ -100,7 +100,7 @@ fn start(program: &str, case: &Case, directory: &Path) -> Child {
         .arg("--profile")
         .arg(directory.join("profile.yaml"))
         .arg("--core-root")
-        .arg(format!("{ROOT}/.sdlc-manager/agent-core"))
+        .arg(format!("{ROOT}/.sprint-weaver/agent-core"))
         .arg("--directory")
         .arg(directory)
         .arg("--request")

@@ -88,7 +88,7 @@ fn canary_move_and_back_say_by_their_exit_status_that_not_all_is_done() {
     let checkout = |name: &str, words: &[&str]| {
         let checkout = dir.path().join(name);
         for word in words {
-            let word = checkout.join(".sdlc-manager/agents").join(word);
+            let word = checkout.join(".sprint-weaver/agents").join(word);
             fs::create_dir_all(&word).expect("make a word");
             fs::write(word.join("profile.yaml"), "").expect("write a profile");
         }

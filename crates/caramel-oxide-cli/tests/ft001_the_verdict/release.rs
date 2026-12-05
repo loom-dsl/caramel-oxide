@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! `caramel check` over every word of the sdlc-manager release vendored under
-//! .sdlc-manager, each profile alone, as the engine checks it before a run.
+//! `caramel check` over every word of the sprint-weaver release vendored under
+//! .sprint-weaver, each profile alone, as the engine checks it before a run.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -13,7 +13,7 @@ use super::helpers::caramel;
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 /// Where the vendored release keeps a directory for each word.
-const WORDS: &str = ".sdlc-manager/agents";
+const WORDS: &str = ".sprint-weaver/agents";
 
 /// How many words the release has, so a listing that finds none is no pass.
 const COUNT: usize = 96;
@@ -24,7 +24,7 @@ const CHECK: [&str; 5] = [
     "--format",
     "json",
     "--core-root",
-    ".sdlc-manager/agent-core",
+    ".sprint-weaver/agent-core",
 ];
 
 #[test]

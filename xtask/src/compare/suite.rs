@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! sdlc-manager's suite: how it is laid down, what its tests are, and how one of
+//! sprint-weaver's suite: how it is laid down, what its tests are, and how one of
 //! them runs.
 //!
 //! The suite has two parts, both in magefiles/: Go tests, and integration targets
 //! of mage. Both run words on the `agent-kernel` that is first on the `PATH`, over
-//! the home that `SDLC_MANAGER_INSTALLED` names (its magefiles/kernel.go).
+//! the home that `SPRINT_WEAVER_INSTALLED` names (its magefiles/kernel.go).
 //!
 //! Each test runs in a clone of its own, at the tag the home was installed from.
 //! The checkout may stand at another commit, and the words keep what they read of
@@ -34,11 +34,13 @@ use super::fence::Fence;
 use super::words;
 use super::wrapper::{self, Station};
 
-/// The variable that puts the suite into its installed mode.
-const INSTALLED: &str = "SDLC_MANAGER_INSTALLED";
+/// The variables that put the suite into its installed mode: the one of sprint-weaver,
+/// and the one of the releases before the rename of 2026-12-05, which a suite of such a
+/// release reads.
+const INSTALLED: [&str; 2] = ["SPRINT_WEAVER_INSTALLED", "SDLC_MANAGER_INSTALLED"];
 
 /// The file of a home that names the release in it, which is a tag of
-/// sdlc-manager.
+/// sprint-weaver (sdlc-manager before 2026-12-05).
 const RELEASE_FILE: &str = "release";
 
 /// Where a clone of the suite lies, in the directory it belongs to.
@@ -495,7 +497,9 @@ fn environment(home: &Path) -> Result<BTreeMap<OsString, OsString>> {
     ] {
         environment.insert(name.into(), value.into());
     }
-    environment.insert(INSTALLED.into(), home.into());
+    for name in INSTALLED {
+        environment.insert(name.into(), home.into());
+    }
     Ok(environment)
 }
 

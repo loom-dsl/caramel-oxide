@@ -244,6 +244,8 @@ mod tests {
         let all = "xtask compare --sdlc-manager suite --home home --engine one --engine other \
                    --word close --word merge";
         assert!(Cli::try_parse_from(all.split_whitespace()).is_ok());
+        let renamed = "xtask compare --sprint-weaver suite --home home";
+        assert!(Cli::try_parse_from(renamed.split_whitespace()).is_ok());
         for canary in [
             "xtask canary on --commit 569c1d6",
             "xtask canary on --commit 569c1d6 --prefix home",

@@ -8,13 +8,15 @@ title: "The Words of a Release on Two Engines: agent-kernel and caramel-oxide"
 <!-- field: introduction -->
 ## Introduction
 
-caramel-oxide is to run sdlc-manager's words in place of `agent-kernel` (ep003-runs-sdlc-manager-words, ep005-words-with-a-model). This document is the record of what decides whether it can. It has three parts. The first is the comparison of every word, offline, which st027-every-model-free-word and st036-every-word-the-same ask for. The second is the words that write, against the real GitHub, which st029-writes-to-the-real-github asks for. The third is one word that asked a live model.
+caramel-oxide is to run the words of sprint-weaver (sdlc-manager until it was renamed on 2026-12-05) in place of `agent-kernel` (ep003-runs-sdlc-manager-words, ep005-words-with-a-model). This document is the record of what decides whether it can. It has three parts. The first is the comparison of every word, offline, which st027-every-model-free-word and st036-every-word-the-same ask for. The second is the words that write, against the real GitHub, which st029-writes-to-the-real-github asks for. The third is one word that asked a live model.
 
 On 2026-12-05, in UTC, 95 of the 96 words of sdlc-manager/v0.20261205.2 did the same on both engines: the same transitions, the same report, and the same exit. The nine words with a model are among them, and each of their requests to the model was the same text. One word, `upgrade`, was different in one test, TestUpgradeHandsOverToSprintWeaver, by the time alone ([How the differences were settled](#how-the-differences-were-settled)). None was not run or not compared. v0.20261205.1 and v0.20261204.2 gave the same result for each of the same 96 words, and v0.20261204.1 for each of its 93. The older ones gave it for their words without a model: v0.20261204.0 for 83, v0.20261203.4 for 83, and v0.20261203.3 for 80.
 
 Against the real GitHub, 15 of the 22 targets of sdlc-manager's suite that need it passed on both engines. The other seven failed on both, each for a reason in the suite. The words that those seven would have shown were then started by hand, and they did the same on both engines too.
 
 The word `draft` ran once on caramel-oxide against a live model and ended in its final state.
+
+The release sprint-weaver/v0.20261205.0, which the repository now runs, was compared too. sdlc-manager was renamed sprint-weaver on 2026-12-05, and the release changes only the names: the vendored tree is .sprint-weaver, the home is `~/.local/share/sprint-weaver`, and the variables are SPRINT_WEAVER_*. All 96 words did the same on both engines, with no difference. The engines were agent-kernel v0.20261203.0 and caramel-oxide at commit 0c6a226, and xtask at commit 482ae3d ran the comparison. The comparison over sdlc-manager/v0.20261205.2 above stays as it was run.
 
 | what | version |
 | --- | --- |

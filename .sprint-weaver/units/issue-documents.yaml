@@ -1,0 +1,379 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The story, the epic, or the initiative an issue belongs to (st024, srd007
+# R6.5 to R6.8): sh over git, jq, and yq. document_asked reads what a request
+# says of it, documents_read every one of the program that is not retired, from
+# the checkouts as origin holds them, document_pick the one the request names,
+# as the line of the issue's body, and documents_offer the ones under way that
+# fit an issue, best first.
+#
+# The titles come from git grep and not from the corpus unit's view, which takes
+# seconds for each repository, and a person waits for this list. What the
+# documents hold grows with the program, so it is read from stdin and never from
+# an argument (GH-280). A machine labels request the step that names the issue's
+# project, and for documents_offer its title and text, and the words' own steps
+# asked, control, and documents.
+kind: tool-declaration
+schema_version: 1
+unit: sprint-weaver-issue-documents
+imports:
+  - issue-documents-types.yaml
+tools:
+  - name: document_asked
+    type: exec
+    binary: jq
+    args:
+      - --compact-output
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        def str($k): (.[$k] // "") | tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+        . as $r
+        | {document: str("document"), unplanned: str("unplanned"), kind: "", tag: str("tag")}
+        # issue-link names an initiative by its own field, as it does a story and
+        # an epic, and finds it as it finds any document.
+        | ($r | str("initiative")) as $initiative
+        | [$r | (("document", "unplanned", "initiative", "story", "epic") as $k | select(str($k) != "") | $k)] as $given
+        | if .document == "" and .unplanned == "" and $initiative == "" then ("the request names no document\n" | halt_error(3))
+          elif ($given | length) > 1 then refuse("an issue belongs to one document, or to none with the reason as unplanned; the request gives \($given | join(" and "))")
+          elif $initiative != "" then .document = $initiative | .kind = "initiative"
+          else . end
+    stdin_source: $from(request).$
+    visibility: internal
+    category: word
+    description: What the request says the issue belongs to, a document, an initiative, or the reason for none, refusing more than one of them.
+    signature:
+      input: builtin.Message<sprint-weaver-issue-documents-types.AskedInput>
+      emits:
+        - {signal: DocumentGiven, message: builtin.Message<sprint-weaver-issue-documents-types.Asked>}
+        - {signal: NoDocument, message: builtin.Message<builtin.Text>}
+        - {signal: DocumentRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentGiven, parse: json}
+      - {exit: 3, signal: NoDocument}
+      - {exit: 1, signal: DocumentRefused}
+      - {default: CommandError}
+    output:
+      description: The document or the reason, and the kind and the tag it has to have, each empty for any.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the request; nothing is written.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: DocumentRefused, condition: the request gives more than one of them, message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'document_asked: <error>', state_after_failure: nothing was read or written}
+
+  - name: documents_read
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The stories, the epics, and the initiatives of the program that are not
+        # retired, as origin's default branches hold them: $1 is the issue's
+        # repository and $2 the request's reason for none, "-" where it gives none,
+        # and read_control's output is stdin. No brace parameter expansion:
+        # agent-kernel expands each dollar-brace reference in a declaration before
+        # the shell reads it.
+        work=$(mktemp -d)
+        # agent-kernel reads stderr with stdout: the log holds it, and only a
+        # failure prints it.
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C GIT_TERMINAL_PROMPT=0
+        cat > "$work/control.json"
+        # An issue that belongs to none needs no document.
+        if [ -n "$2" ] && [ "$2" != - ]; then
+          echo '{"documents":[],"repositories":[],"notes":[]}'
+          exit 0
+        fi
+        project_path() { printf '%s' "$1" | sed -E 's|/$||; s|\.git$||; s|^[^:]*://[^/]*/||; s|^[^/:]+:||; s|^/+||; s|/+$||'; }
+        of() { project_path "$(git -C "$1" config --get remote.origin.url || true)"; }
+        top=$(git rev-parse --show-toplevel || true)
+        own=
+        if [ -n "$top" ]; then own=$(of "$top"); fi
+        control=$(jq -r '.control // ""' "$work/control.json")
+        system=$(jq -r '.system // ""' "$work/control.json")
+        # A program's checkouts lie beside its system repository's, or in the
+        # folder of their owner beside that one's.
+        beside=$(dirname "$(cd "$(printf '%s\n%s\n.\n' "$control" "$top" | grep -v '^$' | head -n 1)" && pwd -P)")
+        place() {
+          if [ -n "$top" ] && [ "$1" = "$own" ]; then echo "$top"; return 0; fi
+          if [ -n "$control" ] && [ "$1" = "$system" ]; then echo "$control"; return 0; fi
+          for d in "$beside/$(basename "$1")" "$beside/../$1" "$beside"/*/; do
+            if [ -d "$d" ] && [ "$(of "$d")" = "$1" ]; then (cd "$d" && pwd -P); return 0; fi
+          done
+        }
+        jq -r --arg project "$1" --arg own "$own" --arg system "$system" '
+          def project_path:
+            sub("/$"; "") | sub("\\.git$"; "")
+            | if test("://") then (sub("^[^:]*://"; "") | if test("/") then sub("^[^/]*/"; "") else "" end)
+              elif test("^[^/:]+:.") then sub("^[^/:]+:"; "")
+              else . end
+            | gsub("^/+|/+$"; "");
+          [$project, $system, $own, ((.subsystems // [])[] | .scrum, .components[].repository | . // "" | project_path)]
+          | reduce (.[] | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) as $r ([]; if index([$r]) then . else . + [$r] end) | .[]' "$work/control.json" > "$work/repositories"
+        # The issue's repository and the system repository are fetched, so a
+        # document merged a moment ago is there. The others are as their
+        # checkouts last had them, since a fetch of each takes a second. Another
+        # run's fetch may hold a ref's lock, so one that fails is made once more.
+        mkdir "$work/fetched"
+        n=0
+        while IFS= read -r p; do
+          n=$((n + 1))
+          dir=$(place "$p")
+          printf '%s\n' "$dir" > "$work/dir.$n"
+          if [ -n "$dir" ] && { [ "$p" = "$1" ] || [ "$p" = "$system" ]; }; then
+            { git -C "$dir" fetch -q origin || { sleep 1; git -C "$dir" fetch -q origin; } || : > "$work/fetched/$n.failed"; } < /dev/null &
+          fi
+        done < "$work/repositories"
+        wait
+        cat > "$work/documents.jq" <<'JQ'
+        # A title is a YAML scalar, plain or in either quotes.
+        def plain: sub("^\\s+"; "") | sub("\\s+$"; "")
+          | if startswith("\"") then (fromjson? // .) elif startswith("'") then .[1:-1] | gsub("''"; "'") else . end;
+        # git grep prints the ref before each path.
+        def after: ltrimstr($ref + ":");
+        ([$states | split("\n")[] | after | capture("^status/issues/(?<id>[^/:]+)[.]yaml: *([^ ]+: *[{](.*, *)?)?state: *\"?(?<state>[a-z_]+)")]
+          | group_by(.id) | map(select(all(.[]; .state == "closed")) | {key: .[0].id, value: true}) | from_entries) as $closed
+        | ([$marked | split("\n")[] | select(. != "") | {key: ., value: true}] | from_entries) as $marks
+        | reduce (inputs | after | capture("^(?<path>docs/specs/(?<folder>[a-z]+)/(?<id>(st|ep|in|obj)[0-9]{3}-[^/:]+)[.](md|yaml)):(- |  )?(?<key>title|status|parent):(?<value>.*)$")) as $l ({};
+            # A body may hold a line that reads as a field, so the first is it.
+            if .[$l.path] | has($l.key) then . else .[$l.path] = (.[$l.path] // {} | . + {id: $l.id, folder: $l.folder} + {($l.key): ($l.value | plain)}) end)
+        | to_entries[] | .key as $path | .value
+        | {st: ["story", "stories"], ep: ["epic", "epics"], in: ["initiative", "initiatives"], ob: ["initiative", "objectives"]}[.id[:2]] as $kind
+        | select(.folder == $kind[1] and .status != "retired")
+        | {id, kind: $kind[0], title: (.title // .id), repository: $repository, path: $path,
+           parent: (.parent // "" | sub("[?#].*$"; "") | sub("^.*/"; "") | sub("[.](md|yaml)$"; "")),
+           over: ($marks[.id] == true or ($kind[0] == "story" and $closed[.id] == true))}
+        JQ
+        : > "$work/documents" > "$work/read" > "$work/notes"
+        n=0
+        while IFS= read -r p; do
+          n=$((n + 1))
+          dir=$(cat "$work/dir.$n")
+          if [ -z "$dir" ]; then
+            echo "$p is not checked out here, so its documents are not read; the checkouts profile lays it down" >> "$work/notes"
+            continue
+          fi
+          if [ -f "$work/fetched/$n.failed" ]; then echo "$p was not fetched, so its documents are as its checkout last had them" >> "$work/notes"; fi
+          ref=
+          for r in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master HEAD; do
+            if [ -z "$ref" ] && git -C "$dir" rev-parse -q --verify "$r^{commit}" > /dev/null; then ref=$r; fi
+          done
+          if [ -z "$ref" ]; then echo "$p's checkout holds no commit, so it has no documents" >> "$work/notes"; continue; fi
+          branch=$(git -C "$dir" rev-parse --abbrev-ref "$ref" | sed 's|^origin/||')
+          # found PATTERN FOLDER...: the lines that match, with no line number or
+          # color a person's git may add, and from a git-crypt repository as text.
+          found() { pattern=$1; shift; git -C "$dir" --no-pager grep --textconv --full-name --no-color --no-line-number --no-column -E "$pattern" "$ref" -- "$@" || [ $? -eq 1 ]; }
+          # The words write a record in lines, and a person may write one in braces.
+          # A checkout without the key of an encrypted repository fails to show a
+          # text, or has none that holds a title.
+          if ! { found '^((title|status):|(- |  )parent:)' docs/specs/stories docs/specs/epics docs/specs/initiatives docs/specs/objectives > "$work/heads" &&
+                 found '^ +([^ ]+: *[{](.*, *)?)?state:' status/issues > "$work/states" &&
+                 found '^(  state: *"?|mark: *[{].*)(done|on_hold)' status/threads > "$work/marks"; } ||
+             { [ ! -s "$work/heads" ] && git -C "$dir" ls-tree -r --name-only "$ref" -- docs/specs/stories docs/specs/epics docs/specs/initiatives docs/specs/objectives | grep -Eq '/(st|ep|in|obj)[0-9]{3}-[^/]*$'; }; then
+            echo "$p's documents do not read, as those of an encrypted repository do not where its checkout has no key" >> "$work/notes"
+            continue
+          fi
+          sed -E 's|^.*:(status/threads/[^:]*):.*$|\1|' "$work/marks" | sort -u > "$work/held"
+          : > "$work/marked"
+          while IFS= read -r f; do
+            if git -C "$dir" cat-file --filters "$ref:$f" | yq -e '.mark.state == "done" or .mark.state == "on_hold"' > /dev/null; then basename "$f" .yaml >> "$work/marked"; fi
+          done < "$work/held"
+          jq -Rnc --arg ref "$ref" --arg repository "$p" --rawfile states "$work/states" --rawfile marked "$work/marked" -f "$work/documents.jq" < "$work/heads" >> "$work/documents"
+          jq -nc --arg repository "$p" --arg checkout "$dir" --arg branch "$branch" '{repository: $repository, checkout: $checkout, branch: $branch}' >> "$work/read"
+        done < "$work/repositories"
+        jq -nc --slurpfile documents "$work/documents" --slurpfile read "$work/read" --rawfile notes "$work/notes" \
+          '{documents: $documents, repositories: $read, notes: ($notes | split("\n") | map(select(. != "")))}'
+      - documents-read
+    stdin_source: $from(control).$
+    argv:
+      - {field: project, positional: true, position: 1, source: $from(request).project}
+      - {field: unplanned, positional: true, position: 2, source: $from(request).unplanned, optional: true, default: "-"}
+    visibility: internal
+    category: boundary
+    description: "The stories, the epics, and the initiatives of the program that are not retired, from each registered repository's checkout as origin's default branch holds it, with the ones that are over: marked done or on hold, or a story whose issues are all closed. A repository that cannot be read is a note. With a reason for none, it reads nothing."
+    signature:
+      input: builtin.Message<sprint-weaver-issue-documents-types.ReadInput>
+      emits:
+        - {signal: DocumentsRead, message: builtin.Message<sprint-weaver-issue-documents-types.Documents>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentsRead, parse: json}
+      - {default: CommandError}
+    output:
+      description: The documents, the repositories they are in, and what was not read.
+    side_effects:
+      - {kind: filesystem_write, target: "two checkouts' git directories", description: "Fetches origin in the issue's repository and the system repository."}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
+    errors:
+      - {signal: CommandError, condition: 'sh, git, jq, or yq cannot run', message_shape: 'documents_read: <error>', state_after_failure: nothing was written}
+
+  - name: document_pick
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The line that says what an issue belongs to: $1 is what document_asked
+        # read, $2 the issue's repository, and $3 the system repository, and
+        # documents_read's output is stdin. Prints the reason and exits 1 when the
+        # request names no document of the program, or several.
+        refuse() { printf '%s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C
+        cat > "$work/documents.json"
+        printf '%s' "$1" > "$work/asked.json"
+        cat > "$work/pick.jq" <<'JQ'
+        def refuse($why): ($why + "\n") | halt_error(1);
+        def stem: sub("^.*/"; "") | sub("[.](md|yaml)$"; "");
+        def kind_of: {st: "story", ep: "epic", in: "initiative", ob: "initiative"}[.[:2]] // "";
+        def article: if . == "epic" or . == "initiative" then "an " + . else "a " + . end;
+        def listed: "\(.id) in \(.repository), \(.path)";
+        $docs[0] as $read | .document as $named | .kind as $kind
+        | if .unplanned != "" then {key: "Unplanned", target: .unplanned, kind: ""}
+          else
+            # A URL names the repository and the document. The line names the
+            # document and no version of it, so what it is pinned to is the
+            # program's to choose, as for one named by its id.
+            ([$named | capture("^[A-Za-z]+://[^/]+/(?<p>[^/]+/[^/]+)/blob/(?<rest>[^?#]+)")] | first) as $url
+            | if ($named | test("://")) and $url == null then refuse("\($named) is no document's URL, https://github.com/OWNER/REPOSITORY/blob/REF/docs/specs/...") else . end
+            | (if $url then $url.rest else $named end | stem) as $id
+            | if $id | test("^(st|ep|in|obj)[0-9]{3}(-[a-z0-9-]+)?$") | not then
+                refuse("\($named) is no story, epic, or initiative; name one by its id, its number, such as ep005, or its URL") else . end
+            | if $kind != "" and ($id | kind_of) != $kind then refuse("\($named) names \($id | kind_of | article), not \($kind | article)") else . end
+            # A repository that is not read here is GitHub's to answer for, which
+            # admission asks.
+            | if $url and all($read.repositories[]; .repository != $url.p) then {key: "Implements", target: $named, kind: ($id | kind_of)}
+              else
+                [$read.documents[] | select(($url == null or .repository == $url.p) and (.id == $id or (($id | test("-") | not) and (.id | startswith($id + "-")))))] as $all
+                # Where it is named by no URL, the issue's own repository is first,
+                # then the system repository, then the others.
+                | (first([$all[] | select(.repository == $project)], [$all[] | select(.repository == $system)], $all | select(length > 0)) // []) as $found
+                | if ($found | length) == 1 then $found[0] as $d | {pick: ($d + ($read.repositories[] | select(.repository == $d.repository) | {checkout, branch}))}
+                  elif ($found | length) > 1 then refuse("\($named) names \($found | length) documents; name one by its id, or by its URL where the id is the same: \($found | map(listed) | join("; "))")
+                  else refuse("\($named) names no document that is not retired and is on a default branch of \($read.repositories | map(.repository) | join(", ")); one of another program is named by its URL"
+                    + ($read.notes | if length > 0 then ". Not read: " + join("; ") else "" end)) end
+              end
+          end
+        JQ
+        status=0
+        jq -c --arg project "$2" --arg system "$3" --slurpfile docs "$work/documents.json" -f "$work/pick.jq" "$work/asked.json" > "$work/picked" 2> "$work/why" || status=$?
+        if [ "$status" -eq 1 ]; then cat "$work/why"; exit 1; fi
+        [ "$status" -eq 0 ] || { cat "$work/why" >&2; exit 2; }
+        if jq -e '.pick == null' "$work/picked" > /dev/null; then cat "$work/picked"; exit 0; fi
+        d() { jq -r --arg f "$1" '.pick[$f]' "$work/picked"; }
+        say() { jq -c --arg target "$1" '{key: "Implements", target: $target, kind: .pick.kind}' "$work/picked"; exit 0; }
+        if [ "$(d repository)" = "$2" ]; then say "$(d id)"; fi
+        repository=$(d repository) path=$(d path) dir=$(d checkout)
+        stem=$(printf '%s' "$path" | sed -E 's/[.](md|yaml)$//')
+        # The newest release tag that holds it, in either form, since a document
+        # may have been converted after the tag. A release's tag has a version.
+        tag=$(jq -r '.tag' "$work/asked.json")
+        if [ -n "$tag" ]; then printf '%s\n' "$tag"; else
+          git -C "$dir" for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '[0-9]+[.][0-9]+' || true
+        fi > "$work/tags"
+        sed "s|\$|:$stem.md|; p; s|[.]md\$|.yaml|" "$work/tags" > "$work/names"
+        git -C "$dir" cat-file --batch-check='%(objecttype)' < "$work/names" > "$work/types"
+        held=$(paste -d ' ' "$work/types" "$work/names" | sed -n 's/^blob //p' | head -n 1)
+        if [ -n "$held" ]; then say "https://github.com/$repository/blob/$(printf '%s' "$held" | sed 's/:/\//')"; fi
+        [ -z "$tag" ] || refuse "$repository holds no $stem at $tag"
+        say "https://github.com/$repository/blob/$(d branch)/$path"
+      - document-pick
+    stdin_source: $from(documents).$
+    argv:
+      - {field: asked, positional: true, position: 1, source: $from(asked).$}
+      - {field: project, positional: true, position: 2, source: $from(request).project}
+      - {field: system, positional: true, position: 3, source: $from(control).system, optional: true, default: "-"}
+    visibility: internal
+    category: boundary
+    description: "The line that says what the issue belongs to: the document the request names by its id, its number, or its URL, looked for in the issue's own repository, then in the system repository, then in the others, as its id in its own repository and else as a URL at the newest release tag that holds it, or at the default branch where none does; or Unplanned with the reason. A name of several documents, or of none, is refused with what was found."
+    signature:
+      input: builtin.Message<sprint-weaver-issue-documents-types.PickInput>
+      emits:
+        - {signal: DocumentPicked, message: builtin.Message<sprint-weaver-issue-documents-types.Line>}
+        - {signal: DocumentRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentPicked, parse: json}
+      - {exit: 1, signal: DocumentRefused}
+      - {default: CommandError}
+    output:
+      description: The line's key, Implements or Unplanned, its target, and the document's kind.
+    side_effects:
+      - {kind: none, target: local_repository, description: "Reads the tags of the document's checkout."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: DocumentRefused, condition: "the name is no story's, epic's, or initiative's, names none or several of the program, or is of another kind than the request's field, or the tag the request names does not hold it", message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh, git, or jq cannot run', message_shape: 'document_pick: <error>', state_after_failure: nothing was written}
+
+  - name: documents_offer
+    type: exec
+    binary: jq
+    args:
+      - --raw-output
+      - |-
+        # What a title and a text are about: words of four letters or more, cut
+        # to six, so that plan and planned, or record and records, are one.
+        def words:
+          ascii_downcase | [scan("[a-z][a-z0-9]{3,}")
+            | select(IN("with", "that", "this", "from", "each", "when", "what", "which", "where", "than", "then", "they", "their", "them", "have", "into", "only", "will", "does", "more", "some", "such", "also", "must", "there", "these", "those", "once", "last", "first", "every", "after", "before", "other", "same") | not)
+            | .[:6]] | unique;
+        def set: map({key: ., value: true}) | from_entries;
+        ($ARGS.positional[0] | fromjson) as $r
+        | .notes as $notes | .documents as $all | (.repositories | map({key: .repository, value: .branch}) | from_entries) as $branch
+        | [$all[] | . + {words: ((.id | sub("^[a-z]+[0-9]+-"; "")) + " " + .title | words)}] as $named
+        # A word that few documents hold says more than one that many do.
+        | (reduce ($named[].words[]) as $w ({}; .[$w] += 1)) as $held
+        # An epic is about what its stories are, the finished ones too, and an
+        # initiative about what its epics are, though their own titles may not say
+        # so. A repository that moved keeps its ids, so a parent is known by its id.
+        | (reduce ($named[] | select(.parent != "")) as $d ({}; .[$d.parent] += $d.words)) as $below
+        | ($r.title // "" | words | set) as $title
+        # A heading and the test of a criterion are the form of every issue.
+        | ($r.text // "" | gsub("(?m)^#.*$"; "") | gsub("\\(test:[^)]*\\)"; "") | words | set) as $text
+        | def fits: [.[] | (if $title[.] then 3 elif $text[.] then 1 else 0 end) / $held[.]] | add // 0;
+          [$named[] | select(.over | not)
+           | .fit = (if .repository == $r.project then 0.25 else 0 end) + (.words | fits) + ((($below[.id] // [] | unique) - .words | fits) / 2)]
+        | sort_by([-.fit, ({story: 0, epic: 1, initiative: 2}[.kind]), .id, .repository]) as $fits
+        | ($all | group_by(.id) | map({key: .[0].id, value: length}) | from_entries) as $same
+        # Its id names it, unless another repository's document has the same one.
+        | def name: if $same[.id] == 1 or .repository == $r.project then .id else "https://github.com/\(.repository)/blob/\($branch[.repository])/\(.path)" end;
+          10 as $shown
+        | [(if ($fits | length) == 0 then "No story, epic, or initiative is under way in the repositories that were read."
+            else "Under way, best fit first:", ($fits[:$shown][] | "  \(name)  \(.kind) of \(.repository): \(.title)"),
+              (if ($fits | length) > $shown then "  and \(($fits | length) - $shown) more" else empty end) end),
+           ($notes[] | "Not read: \(.)")] | join("\n")
+      - --args
+      - --
+    stdin_source: $from(documents).$
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+    visibility: internal
+    category: word
+    description: "The documents under way that fit the request's title and text, the ten best first, each with its id, its kind, its repository, and its title, and how many more there are."
+    signature:
+      input: builtin.Message<sprint-weaver-issue-documents-types.OfferInput>
+      emits:
+        - {signal: DocumentsOffered, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentsOffered}
+      - {default: CommandError}
+    output:
+      description: The list, as text.
+    side_effects:
+      - {kind: none, target: command_state, description: Prints the list.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A print changes nothing.}
+    errors:
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'documents_offer: <error>', state_after_failure: nothing was written}

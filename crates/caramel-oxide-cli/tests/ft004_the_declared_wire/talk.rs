@@ -106,7 +106,7 @@ impl Talk {
             .current_dir(self.directory.path())
             .args(["--profile", "profile.yaml", "--directory", "."])
             .arg("--core-root")
-            .arg(format!("{ROOT}/.sdlc-manager/agent-core"))
+            .arg(format!("{ROOT}/.sprint-weaver/agent-core"))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

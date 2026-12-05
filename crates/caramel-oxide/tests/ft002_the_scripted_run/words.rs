@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! Words of the vendored sdlc-manager release, run to each terminal state that
+//! Words of the vendored sprint-weaver release, run to each terminal state that
 //! a result leads to (st022-the-engine-loop AC1). `backlog-template` is one step
 //! that runs a program. `recur` compares values between its steps, sends REST
 //! requests, and runs a child for each element of a list. `goals-push` has two
@@ -337,7 +337,7 @@ fn pop_ends_in_failed_from_each_of_its_templates() {
 }
 
 /// The steps of a `merge` that takes a release and the changes it needs: the
-/// branch changes `docs/`, code, and `.sdlc-manager`, so each gate and each
+/// branch changes `docs/`, code, and `.sprint-weaver`, so each gate and each
 /// child runs.
 fn merge_steps() -> Vec<Scripted> {
     let policy = r#"{"require_approval": "false", "default_reviewer": "", "scrum": "", "scrum_reviewer": "", "merge_checks": [{"name": "ci", "command": "make ci"}]}"#;
@@ -355,7 +355,7 @@ fn merge_steps() -> Vec<Scripted> {
         exit(
             "merge_branch_facts",
             0,
-            r#"{"main": "/r", "base": "main", "upstream": "refs/remotes/origin/main", "branch": "4-count", "ref": "refs/heads/4-count", "tip": "c2", "is_base": "false", "merged": "false", "commit": "", "has_work": "true", "docs": "true", "code": "true", "corpora": "docs", "audit_reason": "", "sdlc_manager_changed": "true", "why": ""}"#,
+            r#"{"main": "/r", "base": "main", "upstream": "refs/remotes/origin/main", "branch": "4-count", "ref": "refs/heads/4-count", "tip": "c2", "is_base": "false", "merged": "false", "commit": "", "has_work": "true", "docs": "true", "code": "true", "corpora": "docs", "audit_reason": "", "sprint_weaver_changed": "true", "why": ""}"#,
         ),
         exit("read_control", 0, CONTROL),
         exit("merge_policy", 0, policy),
@@ -406,7 +406,7 @@ fn merge_steps() -> Vec<Scripted> {
         exit(
             "merge_skills_back",
             0,
-            r#"{"checkout": "/r", "sdlc_manager_changed": true, "refreshed": [], "removed": [], "kept": []}"#,
+            r#"{"checkout": "/r", "sprint_weaver_changed": true, "refreshed": [], "removed": [], "kept": []}"#,
         ),
         raised("backlog_record", "ToolDone", "{\"pushed\": true}\n"),
         raised(

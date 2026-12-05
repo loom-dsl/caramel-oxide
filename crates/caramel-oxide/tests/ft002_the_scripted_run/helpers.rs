@@ -158,9 +158,9 @@ pub fn play(agent: Checked<Agent>, request: Option<&str>, script: &[Scripted]) -
 
 /// Returns the agent of a word of the vendored release.
 pub fn word(name: &str) -> Checked<Agent> {
-    let profile = format!(".sdlc-manager/agents/{name}/profile.yaml");
+    let profile = format!(".sprint-weaver/agents/{name}/profile.yaml");
     let mut loading = Loading::new();
-    loading.core_root(".sdlc-manager/agent-core");
+    loading.core_root(".sprint-weaver/agent-core");
     loading.name_file(&profile);
     while let Some(need) = loading.next_need() {
         match need {

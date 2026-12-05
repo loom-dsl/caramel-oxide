@@ -10,6 +10,7 @@ use thiserror::Error;
 
 use crate::model::{INVOKE_LLM, Tool, ToolKind};
 
+use super::super::config as tool_config;
 use super::super::json::{self, Value};
 
 /// The fields of an `invoke_llm`.
@@ -162,11 +163,7 @@ fn manifest_state(config: &Value) -> Result<String, ChatConfigError> {
 }
 
 fn known(config: &Value, fields: &[&str]) -> Result<(), ChatConfigError> {
-    let mut given = config.as_object().into_iter().flatten();
-    match given.find(|(field, _)| !fields.contains(&field.as_str())) {
-        Some((field, _)) => Err(ChatConfigError::Unknown(field.clone())),
-        None => Ok(()),
-    }
+    tool_config::known(config, fields).map_err(ChatConfigError::Unknown)
 }
 
 /// Returns a field that is there.
@@ -176,9 +173,8 @@ fn given<'c>(config: &'c Value, field: &str) -> Option<&'c Value> {
 
 /// Returns a text that is there and not empty.
 fn text(config: &Value, field: &'static str) -> Result<String, ChatConfigError> {
-    let text = given(config, field).and_then(Value::as_str);
-    let text = text.filter(|text| !text.is_empty());
-    text.map(str::to_owned).ok_or(ChatConfigError::Field(field))
+    let text = tool_config::text(config, field).map(str::to_owned);
+    text.ok_or(ChatConfigError::Field(field))
 }
 
 /// Returns a whole number, which may be written with a fraction that is 0.

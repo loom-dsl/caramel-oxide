@@ -23,12 +23,14 @@ mod argv;
 pub mod chat;
 pub mod child;
 pub mod compose;
+mod config;
 mod duration;
 mod effect;
 pub mod exec;
 mod fan_out;
 pub mod file;
 mod finished;
+mod go;
 pub mod json;
 mod lines;
 pub mod log;
@@ -39,10 +41,12 @@ mod record;
 pub mod rest;
 mod run;
 pub mod selector;
+mod signal;
 
 #[cfg(test)]
 mod tests_support;
 
+pub use config::ConfigError;
 pub use effect::{Effect, EffectId, Outcome, Request};
 pub use finished::{Finished, LastStep, Note, Status};
 pub use program::EngineError;

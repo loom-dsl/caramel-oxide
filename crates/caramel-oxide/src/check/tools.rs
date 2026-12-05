@@ -23,7 +23,7 @@ use crate::model::{
     TypeDecl, TypeRef, Union, is_open,
 };
 
-use super::closure::{Types, body, closures, message, reached_units, scalars};
+use super::closure::{Types, body, message, reached_units, scalars};
 use super::index::Index;
 
 /// The namespace of the engine's own types.
@@ -395,9 +395,8 @@ fn exec_rules(tool: &Tool, exec: &Exec) -> Vec<Finding> {
 /// `T`, read as naming the same type, checked over each profile's machine for
 /// the actions whose transitions enter the state it leaves.
 pub(super) fn approvals(index: &Index<'_>) -> Vec<Finding> {
-    let set = index.set();
     let mut findings = Vec::new();
-    for closure in closures(set) {
+    for closure in index.closures() {
         let Some((_, machine)) = closure.machine else {
             continue;
         };

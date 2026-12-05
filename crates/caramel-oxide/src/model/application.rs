@@ -138,7 +138,7 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Application {
     let governance = |key: &str| fields.written_at(key);
     Application {
         name: reader.required_text(fields, "application", STATEMENT, "an application-profile"),
-        channels: channels(reader, fields),
+        channels: reader.each_at(fields, "channels", Statement::App002, channel),
         services: services(reader, fields),
         ownership: governance("ownership"),
         module_status: governance("module_status"),
@@ -147,24 +147,9 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Application {
     }
 }
 
-/// Reads `channels`, a sequence of mappings (R-APP-002).
-fn channels(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Channel>> {
-    let Some(field) = fields.get("channels") else {
-        return Vec::new();
-    };
-    let what = "`channels`";
-    let Some(items) = reader.items(field.value, &field.path, Statement::App002, what) else {
-        return Vec::new();
-    };
-    let mut channels = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        channels.extend(channel(reader, item, &field.path.index(index)));
-    }
-    channels
-}
-
-/// Reads one channel: a lowercase-kebab `id`, a non-empty `schema`
-/// (R-APP-002), and its pattern and attributes (R-APP-015, R-APP-010).
+/// Reads one entry of `channels`, a sequence of mappings: a lowercase-kebab
+/// `id`, a non-empty `schema` (R-APP-002), and its pattern and attributes
+/// (R-APP-015, R-APP-010).
 fn channel(reader: &mut Reader, node: &Node, path: &NodePath) -> Option<Located<Channel>> {
     const STATEMENT: Statement = Statement::App002;
     let entry = reader.fields(node, path, STATEMENT, "a channel")?;
@@ -202,18 +187,8 @@ fn services(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Service>> {
     } else {
         "roots"
     };
-    let Some(field) = reader.require(fields, key, STATEMENT, "an application-profile") else {
-        return Vec::new();
-    };
-    let what = format!("`{key}`");
-    let Some(items) = reader.items(field.value, &field.path, STATEMENT, &what) else {
-        return Vec::new();
-    };
-    let mut services = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        services.extend(service(reader, item, &field.path.index(index)));
-    }
-    services
+    let field = reader.require(fields, key, STATEMENT, "an application-profile");
+    reader.each(field, STATEMENT, service)
 }
 
 /// Reads one agent service, which carries `id`, `ownership`, and `source`

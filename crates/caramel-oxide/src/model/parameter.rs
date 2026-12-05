@@ -54,30 +54,19 @@ pub(super) enum Piece<'t> {
 /// Reads the document's `params`.
 pub(super) fn params(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<Param>> {
     const STATEMENT: Statement = Statement::Mach008;
-    let Some(field) = fields.get("params") else {
-        return Vec::new();
-    };
-    let Some(items) = reader.items(field.value, &field.path, STATEMENT, "`params`") else {
-        return Vec::new();
-    };
-    let mut params = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        let path = field.path.index(index);
-        let Some(entry) = reader.fields(item, &path, STATEMENT, "a parameter") else {
-            continue;
-        };
-        let Some(name) = reader.required_text(&entry, "name", STATEMENT, "a parameter") else {
-            continue;
-        };
-        let param = Param {
-            name,
-            value_type: reader.text_at(&entry, "type", STATEMENT),
-            default: entry.written_at("default"),
-            description: prose_at(&entry, "description"),
-        };
-        params.push(reader.located(item, &path, param));
-    }
-    params
+    reader.entries(
+        fields.get("params"),
+        STATEMENT,
+        "a parameter",
+        |reader, entry| {
+            Some(Param {
+                name: reader.required_text(entry, "name", STATEMENT, "a parameter")?,
+                value_type: reader.text_at(entry, "type", STATEMENT),
+                default: entry.written_at("default"),
+                description: prose_at(entry, "description"),
+            })
+        },
+    )
 }
 
 /// Reads the mapping of arguments at `key`, under the statement that gives

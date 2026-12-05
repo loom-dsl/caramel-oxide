@@ -28,8 +28,12 @@ use std::time::Duration;
 
 use crate::model::{Classification, Dialect, INVOKE_LLM, Tool};
 
+use super::go;
 use super::json::{self, Value};
 use super::log::{Decided, LogStep, SEED};
+use super::signal::{
+    ARGUMENTS_REJECTED, BUDGET_EXHAUSTED, LLM_RESPONDED, PARSE_FAILED, TASK_COMPLETED, TOOL_DONE,
+};
 
 pub use config::ChatConfigError;
 pub use conversation::Tokens;
@@ -37,7 +41,6 @@ pub use conversation::Tokens;
 pub(super) use choice::{Choices, agree};
 pub(super) use conversation::Conversation;
 pub(super) use reply::Chosen;
-pub(super) use scan::quoted;
 
 use config::Config;
 use native::Call;
@@ -49,13 +52,6 @@ const REPORT_PARSE_ERROR: &str = "report_parse_error";
 const RESET_HISTORY: &str = "reset_history";
 const NUDGE_REREAD: &str = "nudge_reread";
 const DONE: &str = "done";
-
-const LLM_RESPONDED: &str = "LLMResponded";
-const TOOL_DONE: &str = "ToolDone";
-const TASK_COMPLETED: &str = "TaskCompleted";
-const PARSE_FAILED: &str = "ParseFailed";
-const BUDGET_EXHAUSTED: &str = "BudgetExhausted";
-const ARGUMENTS_REJECTED: &str = "ArgumentsRejected";
 
 /// What the model is told at the start, and after an empty request.
 const BEGIN: &str = "Begin.";
@@ -365,7 +361,7 @@ impl Invoke {
                 Err([said.as_bytes(), trimmed(body)].concat())
             }
             ChatEnd::NoAnswer { url, reason } => {
-                let url = scan::quoted(&url);
+                let url = go::quoted(&url);
                 Err(format!("{name} chat request failed: Post {url}: {reason}").into_bytes())
             }
             ChatEnd::Unread => Err(format!(

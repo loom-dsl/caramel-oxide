@@ -7,7 +7,6 @@
 //! writes: names sorted, numbers as 64-bit floats in their shortest form.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 pub use serde_json::Value;
@@ -16,6 +15,10 @@ use crate::model;
 
 /// The characters the JSON form escapes beside those JSON itself requires.
 const HTML: [char; 3] = ['<', '>', '&'];
+/// The JSON Schema type of a number.
+pub(super) const NUMBER: &str = "number";
+/// The JSON Schema type of a number without a fraction.
+pub(super) const INTEGER: &str = "integer";
 
 /// Parses `text` as one JSON value, or returns `None` when it is not JSON. A
 /// byte inside a string that is no UTF-8 is read as [`text`] reads it, and the
@@ -176,17 +179,25 @@ pub(super) fn whole(number: f64) -> i64 {
     number as i64
 }
 
-/// Returns the kind of a value that is no text, by agent-kernel's name for it
-/// (srd024-the-tool-kinds R1.3, R6.2).
-pub(super) fn kind(value: &Value) -> &'static str {
+/// Returns the JSON Schema type of a value, which for a number without a
+/// fraction is `integer`.
+pub(super) fn schema_type(value: &Value) -> &'static str {
     match value {
-        Value::Null => "<nil>",
-        Value::Bool(_) => "bool",
-        Value::Number(_) => "float64",
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(number) if float(number).fract() == 0.0 => INTEGER,
+        Value::Number(_) => NUMBER,
         Value::String(_) => "string",
-        Value::Array(_) => "[]interface {}",
-        Value::Object(_) => "map[string]interface {}",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
     }
+}
+
+/// Says whether a value is of the JSON Schema type `held`. Each integer is a
+/// number too.
+pub(super) fn is_schema_type(value: &Value, held: &str) -> bool {
+    let found = schema_type(value);
+    found == held || (found, held) == (INTEGER, NUMBER)
 }
 
 /// Writes the JSON text `text` without the white space between its parts. Its
@@ -206,40 +217,6 @@ pub fn compact(text: &str) -> String {
         escaped = c == '\\' && !escaped;
     }
     out
-}
-
-/// Writes a value as agent-kernel's language prints one (srd024-the-tool-kinds
-/// R6.2): `[a 1 <nil>]` and `map[key:value]`.
-pub(crate) fn bare(value: &Value) -> String {
-    match value {
-        Value::Null => "<nil>".to_owned(),
-        Value::Bool(held) => held.to_string(),
-        Value::Number(number) => exponential(float(number)),
-        Value::String(text) => text.clone(),
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(bare).collect();
-            format!("[{}]", items.join(" "))
-        }
-        Value::Object(fields) => {
-            let fields: BTreeMap<_, _> = fields.iter().collect();
-            let fields = fields.iter().map(|(key, value)| (key, bare(value)));
-            let fields: Vec<String> = fields
-                .map(|(key, value)| format!("{key}:{value}"))
-                .collect();
-            format!("map[{}]", fields.join(" "))
-        }
-    }
-}
-
-/// Writes a number with an exponent of two digits below 1e-4 or from 1e6 on.
-fn exponential(value: f64) -> String {
-    let text = format!("{value:e}");
-    let (digits, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-    match exponent.parse::<i32>() {
-        Ok(exponent @ ..-4) => format!("{digits}e-{:02}", exponent.abs()),
-        Ok(exponent @ 6..) => format!("{digits}e+{exponent:02}"),
-        _ => value.to_string(),
-    }
 }
 
 fn write_value(out: &mut String, value: &Value) {

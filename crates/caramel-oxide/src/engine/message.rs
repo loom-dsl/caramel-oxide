@@ -9,6 +9,7 @@ use thiserror::Error;
 use crate::check::{Types, body, message};
 use crate::model::{JsonType, Schema, Shape, Tool, ToolKind, TypeRef, Union};
 
+use super::go;
 use super::json::{self, Value};
 
 /// The builtin type of a text.
@@ -197,8 +198,8 @@ impl Check<'_, '_> {
             if !values.iter().any(|allowed| equal(allowed, value)) {
                 return Err(Misfit::Value {
                     path: path.clone(),
-                    value: json::bare(value),
-                    values: json::bare(&values.into()),
+                    value: go::bare(value),
+                    values: go::bare(&values.into()),
                 });
             }
         }
@@ -259,7 +260,7 @@ impl Check<'_, '_> {
         let Some(fields) = value.as_object() else {
             return Err(Misfit::Type {
                 path: path.clone(),
-                found: name_of(value),
+                found: json::schema_type(value),
                 expected: "an object of a union",
             });
         };
@@ -281,7 +282,7 @@ impl Check<'_, '_> {
         path.push(field.clone());
         Err(Misfit::Variant {
             path: path.clone(),
-            value: json::bare(selected),
+            value: go::bare(selected),
         })
     }
 }
@@ -289,40 +290,25 @@ impl Check<'_, '_> {
 /// Holds `value` to a JSON type. Each integer is a number, and a number without
 /// a fraction is an integer.
 fn typed(value: &Value, expected: JsonType, path: &[String]) -> Result<(), Misfit> {
-    let (found, expected) = (name_of(value), word(expected));
-    if found == expected || (found, expected) == (INTEGER, NUMBER) {
+    let expected = word(expected);
+    if json::is_schema_type(value, expected) {
         return Ok(());
     }
     Err(Misfit::Type {
         path: path.to_owned(),
-        found,
+        found: json::schema_type(value),
         expected,
     })
 }
-
-const INTEGER: &str = "integer";
-const NUMBER: &str = "number";
 
 fn word(json_type: JsonType) -> &'static str {
     match json_type {
         JsonType::Object => "object",
         JsonType::Array => "array",
         JsonType::String => "string",
-        JsonType::Number => NUMBER,
-        JsonType::Integer => INTEGER,
+        JsonType::Number => json::NUMBER,
+        JsonType::Integer => json::INTEGER,
         JsonType::Boolean => "boolean",
-    }
-}
-
-fn name_of(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "boolean",
-        Value::Number(number) if json::float(number).fract() == 0.0 => INTEGER,
-        Value::Number(_) => NUMBER,
-        Value::String(_) => "string",
-        Value::Array(_) => "array",
-        Value::Object(_) => "object",
     }
 }
 

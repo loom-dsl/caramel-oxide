@@ -6,20 +6,14 @@
 //! wasm32 build's caller among them, gets the records `caramel check
 //! --format json` writes.
 //!
-//! The core names no serde (decision 4 keeps its manifest small), and the
-//! record holds only strings and non-negative integers, so it is written
-//! here by hand. Strings escape as `serde_json` escapes them, a quotation
-//! mark, a reverse solidus, and each control character below U+0020, the
-//! last as `\b`, `\t`, `\n`, `\f`, `\r`, or `\u00xx` in lowercase hex, so
-//! the record is byte for byte the one the CLI writes.
+//! The core names no serde derive (decision 2): `serde_json`, which it has
+//! for a step's output, writes each string and the node path, and the object
+//! is laid out here, its fields in R3.2's order, which a `serde_json` map
+//! would sort.
 
-use std::fmt::Write;
+use serde_json::Value;
 
 use crate::finding::{Finding, Step};
-use crate::syntax::Position;
-
-/// The lowercase hex digits a `\u00xx` escape writes.
-const HEX: &[u8; 16] = b"0123456789abcdef";
 
 /// Returns the finding as R3.2's JSON object on one line, with no line feed:
 /// `statement`, `file`, `start` and `end` each holding `line` and `column`,
@@ -27,28 +21,23 @@ const HEX: &[u8; 16] = b"0123456789abcdef";
 /// in that order.
 #[must_use]
 pub fn json_line(finding: &Finding) -> String {
-    let mut line = String::from("{\"statement\":");
-    string(&mut line, finding.statement().id());
-    line.push_str(",\"file\":");
-    string(&mut line, finding.file());
-    line.push_str(",\"start\":");
-    position(&mut line, finding.span().start());
-    line.push_str(",\"end\":");
-    position(&mut line, finding.span().end());
-    line.push_str(",\"node\":[");
-    for (index, step) in finding.node().steps().iter().enumerate() {
-        if index > 0 {
-            line.push(',');
-        }
-        match step {
-            Step::Key(key) => string(&mut line, key),
-            Step::Index(at) => line.push_str(&at.to_string()),
-        }
-    }
-    line.push_str("],\"message\":");
-    string(&mut line, finding.message());
-    line.push('}');
-    line
+    let (start, end) = (finding.span().start(), finding.span().end());
+    let node = finding.node().steps().iter().map(|step| match step {
+        Step::Key(key) => Value::from(key.as_str()),
+        Step::Index(at) => Value::from(*at),
+    });
+    format!(
+        "{{\"statement\":{},\"file\":{},\"start\":{{\"line\":{},\"column\":{}}},\
+         \"end\":{{\"line\":{},\"column\":{}}},\"node\":{},\"message\":{}}}",
+        Value::from(finding.statement().id()),
+        Value::from(finding.file()),
+        start.line(),
+        start.column(),
+        end.line(),
+        end.column(),
+        Value::Array(node.collect()),
+        Value::from(finding.message()),
+    )
 }
 
 /// Returns the findings as JSON Lines, each record on its own line ending in
@@ -61,43 +50,10 @@ pub fn json_lines(findings: &[Finding]) -> String {
         .collect()
 }
 
-fn position(line: &mut String, at: Position) {
-    // Writing to a String cannot fail.
-    let _ = write!(
-        line,
-        "{{\"line\":{},\"column\":{}}}",
-        at.line(),
-        at.column()
-    );
-}
-
-/// Writes `text` as a JSON string.
-fn string(line: &mut String, text: &str) {
-    line.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => line.push_str("\\\""),
-            '\\' => line.push_str("\\\\"),
-            '\u{8}' => line.push_str("\\b"),
-            '\t' => line.push_str("\\t"),
-            '\n' => line.push_str("\\n"),
-            '\u{c}' => line.push_str("\\f"),
-            '\r' => line.push_str("\\r"),
-            control if control < ' ' => {
-                // Below U+0020, so the character is one byte.
-                let byte = usize::from(u8::try_from(control).unwrap_or_default());
-                line.push_str("\\u00");
-                line.push(char::from(HEX[byte >> 4]));
-                line.push(char::from(HEX[byte & 0xf]));
-            }
-            other => line.push(other),
-        }
-    }
-    line.push('"');
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write;
+
     use super::*;
     use crate::check::findings;
     use crate::model::gather;
@@ -119,6 +75,32 @@ mod tests {
             "\n"
         );
         assert_eq!(lines, expected);
+    }
+
+    #[test]
+    fn a_record_reads_back_as_the_finding_s_fields() {
+        // A state named with every control character, a quotation mark, a
+        // reverse solidus, a solidus, DEL, and a letter beyond ASCII.
+        let controls = (0..0x20_u8).fold(String::new(), |mut controls, byte| {
+            // Writing to a String cannot fail.
+            let _ = write!(controls, "\\x{byte:02x}");
+            controls
+        });
+        let name = format!("{controls}\\\"\\\\/\\x7fé");
+        let text = MACHINE.replace("\"G\\\"o\\\\n\\te\\u0001\"", &format!("\"{name}\""));
+        let set = gather("m.yaml", &[("m.yaml", &text)]);
+        let found = findings(&set);
+        assert!(
+            found
+                .iter()
+                .any(|f| f.message().contains("\u{1f}\"\\/\u{7f}é"))
+        );
+        for finding in &found {
+            let line = json_line(finding);
+            let read: Value = serde_json::from_str(&line).unwrap_or_default();
+            assert_eq!(read["message"], finding.message(), "{line}");
+            assert_eq!(read["file"], finding.file(), "{line}");
+        }
     }
 
     #[test]

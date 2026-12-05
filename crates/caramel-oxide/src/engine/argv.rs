@@ -13,7 +13,9 @@ use thiserror::Error;
 use crate::check::Types;
 use crate::model::{JsonType, Located, ScalarKind, Shape, Value as Declared};
 
+use super::config;
 use super::exec::ExecConfigError;
+use super::go;
 use super::json::{self, Value};
 use super::log::StepLog;
 use super::selector::{Read, ReadError, Selector};
@@ -180,8 +182,8 @@ impl Entry {
     ) -> Result<Self, ExecConfigError> {
         let field = text_at(declared, "field", "field")?;
         let refuse = |why| Err(refused(&field, why));
-        let keys = declared.entries().iter().map(|(key, _)| key.value.as_str());
-        if keys.into_iter().any(|key| !KEYS.contains(&key)) {
+        let keys = declared.entries().iter().map(|(key, _)| &key.value);
+        if config::known_names(keys, &KEYS).is_err() {
             return refuse("has a key that no entry has");
         }
         let Some(property) = input.and_then(|input| input.property(&field)) else {
@@ -257,14 +259,14 @@ impl Entry {
                 Some(Value::Bool(set)) => *set,
                 Some(Value::String(text)) => text == TRUE,
                 Some(Value::Null | Value::Number(_)) => false,
-                Some(Value::Array(_)) => return refuse("a boolean", "array"),
-                Some(Value::Object(_)) => return refuse("a boolean", "object"),
+                Some(value) => return refuse("a boolean", json::schema_type(value)),
             };
             return Ok(if set { vec![TRUE.into()] } else { Vec::new() });
         } else if self.list {
             match value {
-                Some(Value::Bool(_)) => return refuse("an array of strings", "boolean"),
-                Some(Value::Object(_)) => return refuse("an array of strings", "object"),
+                Some(value @ (Value::Bool(_) | Value::Object(_))) => {
+                    return refuse("an array of strings", json::schema_type(value));
+                }
                 Some(Value::Array(items)) => items.iter().filter_map(element).collect(),
                 Some(value) => element(value).into_iter().collect(),
                 None => Vec::new(),
@@ -276,8 +278,9 @@ impl Entry {
                     0 => String::new(),
                     number => number.to_string(),
                 },
-                Some(Value::Array(_)) => return refuse("a string", "array"),
-                Some(Value::Object(_)) => return refuse("a string", "object"),
+                Some(value @ (Value::Array(_) | Value::Object(_))) => {
+                    return refuse("a string", json::schema_type(value));
+                }
                 Some(Value::Null | Value::Bool(_)) | None => String::new(),
             };
             vec![self.or_default(text.into_bytes())]
@@ -349,7 +352,7 @@ pub(super) fn text(read: Read) -> Result<Vec<u8>, Fault> {
     match read {
         Read::Output(bytes) => Ok(bytes),
         Read::Value(Value::String(text)) => Ok(text.into_bytes()),
-        Read::Value(value) => Err(Fault::NoText(json::kind(&value))),
+        Read::Value(value) => Err(Fault::NoText(go::kind(&value))),
     }
 }
 
@@ -364,7 +367,7 @@ fn texts(read: Read) -> Result<Vec<Vec<u8>>, Fault> {
         .iter()
         .find(|item| matches!(item, Value::Bool(_) | Value::Array(_) | Value::Object(_)))
     {
-        return Err(Fault::NoTexts(json::kind(item)));
+        return Err(Fault::NoTexts(go::kind(item)));
     }
     Ok(items.iter().filter_map(element).collect())
 }

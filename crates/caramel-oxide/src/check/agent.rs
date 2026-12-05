@@ -17,8 +17,9 @@ use crate::model::{
     TypeDecl, normalize,
 };
 
-use super::closure::{Closure, closures};
+use super::closure::Closure;
 use super::gate::Checked;
+use super::index::Index;
 
 /// What the agent of one profile runs with.
 ///
@@ -69,7 +70,8 @@ impl Checked<DocumentSet> {
     /// Returns the agent of every profile in the set, in path order.
     #[must_use]
     pub fn agents(&self) -> Vec<Checked<Agent>> {
-        closures(self.get())
+        Index::new(self.get())
+            .closures()
             .iter()
             .filter_map(|closure| agent(self.get(), closure))
             .map(|agent| self.part(|_| agent))

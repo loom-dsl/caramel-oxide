@@ -8,6 +8,8 @@ use std::cmp::Ordering;
 
 use thiserror::Error;
 
+use super::config;
+use super::go;
 use super::json::{self, Value};
 use super::log::{Decided, StepLog};
 use super::selector::{Malformed, Read, ReadError, Selector};
@@ -145,10 +147,7 @@ impl Predicate {
     ///
     /// Returns what is wrong with the `config`, which refuses the profile.
     pub fn new(tool: &str, config: &Value) -> Result<Self, PredicateConfigError> {
-        let mut fields = config.as_object().into_iter().flatten();
-        if let Some((field, _)) = fields.find(|(field, _)| !FIELDS.contains(&field.as_str())) {
-            return Err(PredicateConfigError::Unknown(field.clone()));
-        }
+        config::known(config, &FIELDS).map_err(PredicateConfigError::Unknown)?;
         let name = text(config, "op")?;
         let Some((operator_name, operator)) = Operator::ALL.into_iter().find(|(n, _)| *n == name)
         else {
@@ -235,9 +234,7 @@ impl Predicate {
 }
 
 fn text<'a>(config: &'a Value, field: &'static str) -> Result<&'a str, PredicateConfigError> {
-    let text = config.get(field).and_then(Value::as_str);
-    text.filter(|text| !text.is_empty())
-        .ok_or(PredicateConfigError::Field(field))
+    config::text(config, field).ok_or(PredicateConfigError::Field(field))
 }
 
 /// Says whether `value` is null, or a text, an array, or an object with nothing
@@ -257,7 +254,7 @@ fn is_empty(value: &Value) -> bool {
 fn decimal(read: &Read) -> Vec<u8> {
     match read {
         Read::Value(Value::Number(number)) => json::decimal(number).into_bytes(),
-        Read::Value(value @ (Value::Array(_) | Value::Object(_))) => json::bare(value).into_bytes(),
+        Read::Value(value @ (Value::Array(_) | Value::Object(_))) => go::bare(value).into_bytes(),
         Read::Value(_) | Read::Output(_) => read.plain(),
     }
 }
@@ -272,8 +269,8 @@ fn float(side: &'static str, value: &Value) -> Result<f64, PredicateError> {
         side,
         value: match value {
             Value::Null => json::json(value),
-            Value::String(text) => quoted(text),
-            _ => json::bare(value),
+            Value::String(text) => go::quoted(text),
+            _ => go::bare(value),
         },
     })
 }
@@ -285,32 +282,6 @@ fn spelled(text: &str) -> Option<f64> {
     let digits = text.contains(|c: char| c.is_ascii_digit());
     let signed_nan = number.is_nan() && text.starts_with(['+', '-']);
     (!signed_nan && (number.is_finite() || !digits)).then_some(number)
-}
-
-/// Quotes a text as agent-kernel does where it names one, which is not as JSON.
-fn quoted(text: &str) -> String {
-    let inside: String = text.chars().map(escaped).collect();
-    format!("\"{inside}\"")
-}
-
-fn escaped(c: char) -> String {
-    // Rust escapes the characters that do not print, and a mark only where it
-    // stands first.
-    let prints = c == '{' || !format!("a{c}").escape_debug().any(|e| e == '{');
-    match (c, u32::from(c)) {
-        ('"' | '\\', _) => format!("\\{c}"),
-        ('\n', _) => "\\n".to_owned(),
-        ('\r', _) => "\\r".to_owned(),
-        ('\t', _) => "\\t".to_owned(),
-        ('\x07', _) => "\\a".to_owned(),
-        ('\x08', _) => "\\b".to_owned(),
-        ('\x0b', _) => "\\v".to_owned(),
-        ('\x0c', _) => "\\f".to_owned(),
-        _ if prints => c.to_string(),
-        (_, code @ ..0x80) => format!("\\x{code:02x}"),
-        (_, code @ ..0x1_0000) => format!("\\u{code:04x}"),
-        (_, code) => format!("\\U{code:08x}"),
-    }
 }
 
 #[cfg(test)]
@@ -438,6 +409,16 @@ mod tests {
                 "{field} {op} {right}"
             );
         }
+    }
+
+    /// The one change of caramel-oxide#309: a NUL is named by its escape, as Go
+    /// names it, and no longer as itself.
+    #[test]
+    fn a_nul_in_a_text_that_is_no_number_is_named_by_its_escape() {
+        let log = StepLog::new(Some(br#"{"z": "a\u0000"}"#));
+        let decided = predicate("$from(seed).z", "gt", Some("0"), "number").decide(&log);
+        let said = r#"p: left operand: "a\x00" is not a number"#;
+        assert_eq!(json::text(&decided.output), said);
     }
 
     #[test]

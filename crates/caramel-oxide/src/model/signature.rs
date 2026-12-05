@@ -103,27 +103,18 @@ pub(super) fn read(reader: &mut Reader, tool: &Fields<'_>) -> Option<Located<Sig
 
 fn emits(reader: &mut Reader, signature: &Fields<'_>) -> Vec<Located<Emit>> {
     const STATEMENT: Statement = Statement::Tool001;
-    let Some(field) = reader.require(signature, "emits", STATEMENT, "a signature") else {
-        return Vec::new();
-    };
-    let Some(items) = reader.items(field.value, &field.path, STATEMENT, "`emits`") else {
-        return Vec::new();
-    };
-    let mut emits = Vec::new();
-    for (index, item) in items.iter().enumerate() {
-        let path = field.path.index(index);
-        let Some(entry) = reader.fields(item, &path, STATEMENT, "an entry of `emits`") else {
-            continue;
-        };
-        let signal = reader.required_text(&entry, "signal", STATEMENT, "an entry of `emits`");
+    let what = "an entry of `emits`";
+    let field = reader.require(signature, "emits", STATEMENT, "a signature");
+    reader.entries(field, STATEMENT, what, |reader, entry| {
+        let signal = reader.required_text(entry, "signal", STATEMENT, what);
         let message = reader
-            .require(&entry, "message", STATEMENT, "an entry of `emits`")
+            .require(entry, "message", STATEMENT, what)
             .and_then(|field| message(reader, field.value, &field.path, "`message`"));
-        if let Some(signal) = signal {
-            emits.push(reader.located(item, &path, Emit { signal, message }));
-        }
-    }
-    emits
+        Some(Emit {
+            signal: signal?,
+            message,
+        })
+    })
 }
 
 /// Reads a message type, `builtin.Message` or `builtin.Message<T>`.

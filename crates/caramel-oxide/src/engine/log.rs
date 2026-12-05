@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use super::duration;
+use super::{duration, signal};
 
 /// The label of the step that holds a run's request.
 pub const SEED: &str = "seed";
@@ -112,7 +112,7 @@ impl StepLog {
             log.push(LogStep {
                 tool: SEED.to_owned(),
                 label: Some(SEED.to_owned()),
-                signal: "Seed".to_owned(),
+                signal: signal::SEED.to_owned(),
                 output: bytes.to_owned(),
             });
         }

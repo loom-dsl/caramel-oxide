@@ -348,7 +348,8 @@ project_structure: |
   the public re-export surface. No logic.
   src/<module>/: One directory per architectural component, each with a mod.rs
   declaring its own submodules and public surface.
-  tests/: Integration tests, one directory per release.
+  tests/: Integration tests, in each crate, one target for each feature or
+  other thing they prove (docs/constitutions/testing.yaml T1, T2).
   xtask/: Build automation. A workspace binary crate holding the composite
   gates; not part of the engine's component graph.
   Cargo.toml: Workspace manifest at the repository root, listing the members.
@@ -537,7 +538,9 @@ testing: |
   a test that mutates process-wide state — the current directory, an
   environment variable — must not exist. Pass the path or the value in instead.
 
-  Extract shared setup into helper functions in the release's helpers module.
+  Extract shared setup into helper functions in the target's helpers module;
+  what the tests of more than one crate share is in caramel-oxide-test-support
+  (docs/constitutions/testing.yaml T2).
   When writing tests, ask what inputs break assumptions: empty collections,
   duplicate keys, boundary lengths, a signal no state handles. If a bug could
   hide there, write a case for it.

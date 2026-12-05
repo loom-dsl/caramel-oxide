@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: MIT
 
 document: ep003-runs-sdlc-manager-words
+mark:
+  state: done
+  date: "2026-12-04"
+  reason: All nine stories are done. The words with a model went to ep005-words-with-a-model and the move of the repositories to ep006-every-repository-on-caramel-oxide. The owner said yes on 2026-12-04.
 phase: test
 next: 'Nothing is left to build: the words with a model went to ep005-words-with-a-model, and the roll to ep006-every-repository-on-caramel-oxide. Mark it done when the owner says so'
 history:

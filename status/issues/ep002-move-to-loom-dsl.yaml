@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: ep002-move-to-loom-dsl
+issues:
+  mesh-intelligence/caramel-oxide#293:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/293
+    title: caramel-oxide gets a public copy under petar-djukic in place of the move to loom-dsl
+    who: mesh-intelligence-owner
+    opened: "2026-12-05"
+    closed: "2026-12-05"
+    state: closed

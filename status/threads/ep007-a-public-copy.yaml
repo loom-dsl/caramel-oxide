@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep007-a-public-copy
+phase: plan
+active: st043-the-tree-is-audited
+next: 'Nothing before caramel-oxide has its first published release (st038-a-published-release, in the sprint that ends 2026-12-15). Then st043-the-tree-is-audited: the audit of that release, with the owner''s decision on each kind of finding. The copy becomes public only after the clearance of in020 R3.1'
+history: []

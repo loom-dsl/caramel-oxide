@@ -13,6 +13,8 @@ sprint-weaver's words are Loom 2.0 declarations, and today the Go binary `agent-
 
 This SRD states the run, for st020-the-run-spec without a model, and in R9 what a model adds to it, for st032-the-model-step-spec. The tools a step can run are in srd024-the-tool-kinds. A requirement restates no Loom 2.0 statement. It cites the statement that holds it, by its id in loom-specification/v2.0.0, or it names what a run of agent-kernel v0.20261127.0 showed on 2026-12-03, in parentheses. Where the parentheses name v0.20261203.0, the run was made later on that day, for st022-the-engine-loop. Those runs used small profiles written for the question and the vendored release sdlc-manager/v0.20261203.1. Nobody read the engine's source (AGENTS.md, Clean room).
 
+R10 states the agent's side of a reply to an item. srd020-the-agent-step stated it until the workflow runner left for kettle-corps (mesh-intelligence/tpm#367, caramel-oxide#306), and neither st050-serve-and-await nor ft006-the-served-endpoint states it. In Loom 2.0 the reply is a step of the agent's own machine. Loom 3.0's R-RUN-008 states a reply that the engine sends itself, and it differs from R10.1 in two places: a run that ends in no terminal state sends a reply with an error, and the reply is sent again until it is taken, with no budget. The story that builds the engine's reply settles which holds.
+
 One fact in st020-the-run-spec was wrong. It says that the report is the last step's output. The report is the run's summary (R2.1).
 
 <!-- field: goals -->
@@ -333,6 +335,19 @@ The arguments are held to the tool's input type before the tool runs (R-MACH-010
 
 `run complete` on standard error (R2.3) has the sums of the input and of the output tokens. A run that is cancelled while it waits for a model ends as R4.9 says, with the output `cancelled: invoke_llm`. (agent-kernel v0.20261203.0: as shown.)
 
+<!-- req: R10 -->
+## R10 - The reply to an item
+
+<!-- req: R10.1 -->
+### R10.1
+
+An agent that was sent an item answers with one reply for each run that comes to a result, whichever result it is. It sends the reply again while the endpoint does not take it, within its machine's budget, because the sender may be starting again. A run whose budget ends before the reply is taken ends in a terminal state of its own, which says that no reply was sent. A run that ends without a terminal state sends none (R-RUN-001), and neither does an agent that is killed. (srd020-the-agent-step R3.3 at b9598b1, from `kind.sh runs missed`, a run of the trial that kettle-corps took: a reply fell due while the runners changed places, got no answer for 30 seconds, and was taken when the agent's machine sent it again.)
+
+<!-- req: R10.2 -->
+### R10.2
+
+An agent's listener refuses an item from a root that the application's manifest does not name as an emitter of the item's channel. Its intake has answered 202 by then, so the sender is not told, and a step that waits for the reply ends at its own time limit. (srd020-the-agent-step R3.6 at b9598b1, from `kind.sh runs limits`.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -510,6 +525,27 @@ A run with a model goes as R9 says.
 - scripted conversations in the core, natively and on wasm32, with each refusal and each budget (R9.1, R9.2, R9.4 to R9.6)
 - core tests of a profile with a tool that no state admits and with a wrong manifest_state (R9.3)
 - a command test of the tokens and of a cancelled conversation (R9.7)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC7 -->
+### AC7
+
+An agent that was sent an item answers it as R10 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R10.1](#r101)
+- [R10.2](#r102)
+
+<!-- field: tests -->
+#### Tests
+
+- a served agent on loopback whose reply is taken only on the second post, one whose budget ends first, and one sent an item by a root that its manifest does not name (R10.1, R10.2)
 
 <!-- field: applicability -->
 #### Applicability

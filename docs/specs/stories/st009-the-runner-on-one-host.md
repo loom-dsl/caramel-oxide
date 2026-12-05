@@ -1,7 +1,7 @@
 ---
 id: st009-the-runner-on-one-host
 title: "A trial command runs a workflow document on ows-rs, and resumes a stopped run"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -22,6 +22,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 The runner of ep003-ows-rs-trial embeds ows-rs unchanged, and nobody in the program has built or run it. It is one author's code, and its lock file names 513 crates, whose build scripts run wherever it is built. `cargo xtask ci` builds every member of this repository's workspace on the host, where the GitHub and cargo tokens are, so the trial crate cannot be a member.
 

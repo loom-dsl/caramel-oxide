@@ -1,7 +1,7 @@
 ---
 id: st015-the-workflow-runner-spec
 title: "The workflow runner is specified"
-status: agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -24,6 +24,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-05 (caramel-oxide#306): the workflow runner left caramel-oxide for kettle-corps, a repository of its own (mesh-intelligence/tpm#367), which takes the trial of ows-rs and srd019 to srd022 from this repository at commit b9598b1. This story keeps its path, because links pin it.
 
 No SRD says what the second role of the binary does: how it is started, the language it accepts, where a run's state is kept, and what happens to a run when the runner stops in the middle of it.
 

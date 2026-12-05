@@ -1,8 +1,0 @@
-# A package as the operator mounts one: files under /package, and nothing that
-# runs.
-FROM scratch
-ARG NAME
-LABEL org.declarative-agents.package.name=$NAME \
-      org.declarative-agents.package.kind=agent \
-      org.declarative-agents.package.version=v0.1.0
-COPY . /package/

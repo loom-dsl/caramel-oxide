@@ -8,14 +8,14 @@ title: "Two Engines in One Repository: Who Starts Which, and Which Repository Mo
 <!-- field: introduction -->
 ## Introduction
 
-With the roll, caramel-oxide takes the name `agent-kernel` and runs sdlc-manager's words in every member of the program (in004-loom-2-rust R3.4, ep006-every-repository-on-caramel-oxide). Three members also have applications of their own that need air-apparent's engine, whose program has the same name: writing-manager, cohere-demo-private, and examples. This document says how both engines live in one repository, and in which order the members move. Each has a recommendation. The owner agreed to both on 2026-12-04, and said of the order: "we can move them all today".
+With the roll, caramel-oxide takes the name `agent-kernel` and runs sprint-weaver's words in every member of the program (in004-loom-2-rust R3.4, ep006-every-repository-on-caramel-oxide). Three members also have applications of their own that need air-apparent's engine, whose program has the same name: writing-manager, cohere-demo-private, and examples. This document says how both engines live in one repository, and in which order the members move. Each has a recommendation. The owner agreed to both on 2026-12-04, and said of the order: "we can move them all today".
 
 <!-- section: today -->
 ## Who starts an engine today
 
 | who | which engine | how it is found |
 | --- | --- | --- |
-| a word of sdlc-manager, from a skill or from inside another word | `agent-kernel` | the first one on the `PATH` |
+| a word of sprint-weaver, from a skill or from inside another word | `agent-kernel` | the first one on the `PATH` |
 | tpm's words, during the trial | caramel-oxide | a small program named `agent-kernel` is first on the `PATH` and chooses by the repository |
 | the applications of writing-manager and cohere-demo-private, and agent-architecture in examples | air-apparent's engine | the build makes the program from the Go module that the repository pins, at a path of its own |
 | an application on Kubernetes | air-apparent's engine | the image of the release that the repository pins |
@@ -32,7 +32,7 @@ caramel-oxide lacks parts of Loom 2.0 that these applications use: the applicati
 | --- | --- | --- |
 | 1. The `PATH` is for the words, and an application names its engine | `agent-kernel` on the `PATH` runs the words, on caramel-oxide once the repository has moved. The Go engine is installed as `air-apparent`, at the release the repository pins, and the commands of the last row above name it | a handful of commands and slides change |
 | 2. The choosing program starts the applications too | `agent-kernel` picks an engine by repository, for words and applications alike | it would have to tell a word from an application by the path of the profile, and the same command then means another engine for another file |
-| 3. The three repositories stay on the Go engine whole | nothing changes there | the words of the program run on two engines without end, and each sdlc-manager release must work on both |
+| 3. The three repositories stay on the Go engine whole | nothing changes there | the words of the program run on two engines without end, and each sprint-weaver release must work on both |
 
 The owner chose the first (docs/ARCHITECTURE.md decision 16). `agent-kernel` then always means a word, and the Go engine is started by its own name where an application needs the one on the `PATH`. Of the three repositories only examples has such commands.
 
@@ -51,20 +51,20 @@ Two repositories stay on the Go engine after the roll, because they stay on old 
 | petar-djukic/go-unix-utils | v0.3.4 | 82 | 82 | 51 |
 | mesh-intelligence/tpm, to compare | v0.20261204.1 | 93 | 93 | 93 |
 
-`check`, `pop`, and `merge` are among the words that caramel-oxide refuses in both. The old words it does load were never compared, so they are no reason to run them there. The choosing program goes when neither repository is left on such a release. A Mac that has none of them has caramel-oxide as `agent-kernel` and no choosing program. sdlc-manager's image is a Linux one and keeps the Go engine, since the owner said on 2026-12-04 that Linux is not needed.
+`check`, `pop`, and `merge` are among the words that caramel-oxide refuses in both. The old words it does load were never compared, so they are no reason to run them there. The choosing program goes when neither repository is left on such a release. A Mac that has none of them has caramel-oxide as `agent-kernel` and no choosing program. sprint-weaver's image is a Linux one and keeps the Go engine, since the owner said on 2026-12-04 that Linux is not needed.
 
 <!-- section: the-order -->
 ## The order
 
 From the repository where a fault costs least to the one where it costs most. The recommendation was a day between two groups. The owner moved all on 2026-12-04, so a word that only reads runs in each group before the next one moves.
 
-1. mesh-intelligence-defense, as the first one. It holds documents alone, and each roll of sdlc-manager begins with it.
+1. mesh-intelligence-defense, as the first one. It holds documents alone, and each roll of sprint-weaver begins with it.
 2. The other repositories with documents alone: the two books, substack, loom-specification, cohere-demo-data, tpm-reports, and performance-optimization.
 3. The repositories with code and no Loom application: caramel-oxide, paperkit, and software-factory.
-4. sdlc-manager and air-apparent. Their merges are the longest, and they are where the words and the Go engine are made.
+4. sprint-weaver and air-apparent. Their merges are the longest, and they are where the words and the Go engine are made.
 5. writing-manager, cohere-demo-private, and examples, with the first choice above.
 
-kernel-of-truth does not move. It changes by Nokia's releases alone. petar-djukic/go-unix-utils is a program of its own, and it moves when its owner takes an sdlc-manager release that was compared on both engines.
+kernel-of-truth does not move. It changes by Nokia's releases alone. petar-djukic/go-unix-utils is a program of its own, and it moves when its owner takes a sprint-weaver release that was compared on both engines.
 
 <!-- section: the-way-back -->
 ## The way back

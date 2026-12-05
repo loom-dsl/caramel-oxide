@@ -21,7 +21,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-The program's plan for going public has snapshots without history under petar-djukic, public only once the author is cleared (in020-loom-dsl R3.1 and R3.3 to R3.6). It names air-apparent, sdlc-manager, and kernel-of-truth. air-apparent is archived once its copy is public, and Loom's later work goes to caramel-oxide. Without a copy of caramel-oxide the public would see an archived engine and nothing after it.
+The program's plan for going public has snapshots without history under petar-djukic, public only once the author is cleared (in020-loom-dsl R3.1 and R3.3 to R3.6). It names air-apparent, sprint-weaver, and kernel-of-truth. air-apparent is archived once its copy is public, and Loom's later work goes to caramel-oxide. Without a copy of caramel-oxide the public would see an archived engine and nothing after it.
 
 The plan that this repository had, ep002-move-to-loom-dsl, is of 2026-11-25. It moves the repository to the organization loom-dsl, which went dark on 2026-11-28. The owner decided on 2026-12-04 that caramel-oxide goes public by the same route as the other three, and this epic takes the place of ep002.
 

@@ -67,7 +67,7 @@ A check finds the names that the owner decided against, in the files that the co
 ## Non-goals
 
 - Mending the private repository's history.
-- The audit of loom-specification or of sdlc-manager.
+- The audit of loom-specification or of sprint-weaver.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria

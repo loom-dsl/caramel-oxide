@@ -23,7 +23,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-The trial runs a build of a commit that `cargo xtask canary` puts in place, and a program of the trial has the name `agent-kernel` and chooses the engine. Another machine cannot get either. sdlc-manager's install.sh refuses without `agent-kernel` and `spec-corpus` on the `PATH`, and its message names air-apparent's installer for both.
+The trial runs a build of a commit that `cargo xtask canary` puts in place, and a program of the trial has the name `agent-kernel` and chooses the engine. Another machine cannot get either. sprint-weaver's install.sh refuses without `agent-kernel` and `spec-corpus` on the `PATH`, and its message names air-apparent's installer for both.
 
 <!-- field: goals -->
 ## Goals
@@ -62,12 +62,12 @@ It says how `spec-corpus` is installed, which stays air-apparent's, and refuses 
 The installer keeps the list of the choosing program, which st042-the-repositories-move R1.3 made. A repository that is not on the list, on a machine with no Go engine, is refused with a message that names both ways out.
 
 <!-- req: R3 -->
-## R3 - sdlc-manager's side
+## R3 - sprint-weaver's side
 
 <!-- req: R3.1 -->
 ### R3.1
 
-sdlc-manager's install.sh names caramel-oxide's installer for the engine and air-apparent's for `spec-corpus`, by an issue of that repository.
+sprint-weaver's install.sh names caramel-oxide's installer for the engine and air-apparent's for `spec-corpus`, by an issue of that repository.
 
 <!-- req: R3.2 -->
 ### R3.2
@@ -115,7 +115,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-sdlc-manager's installer, with no engine on the PATH, names both installers. After an install of an air-apparent release each repository still has the engine it had.
+sprint-weaver's installer, with no engine on the PATH, names both installers. After an install of an air-apparent release each repository still has the engine it had.
 
 <!-- field: traces -->
 #### Traces
@@ -127,7 +127,7 @@ sdlc-manager's installer, with no engine on the PATH, names both installers. Aft
 <!-- field: tests -->
 #### Tests
 
-- sdlc-manager's install tests (R3.1)
+- sprint-weaver's install tests (R3.1)
 - a test of air-apparent's installer in a temporary home with the choosing program there (R3.2, R3.3)
 
 <!-- field: applicability -->

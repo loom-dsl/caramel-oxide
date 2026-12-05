@@ -22,7 +22,7 @@ authors: petar-djukic
 
 ep003-runs-sdlc-manager-words reached its gate on 2026-12-03. All 80 model-free words of sdlc-manager/v0.20261203.3 do the same on `agent-kernel` and on caramel-oxide (eng04-two-engines-over-a-release). The next step of the initiative is the canary: tpm runs its daily path on caramel-oxide (in004-loom-2-rust R3.3). Three things stand before it.
 
-**caramel-oxide has not written to the real GitHub.** The comparison has no credential and no network, so the words that write ran against the suite's stand-in alone. 22 targets of sdlc-manager's suite need the real GitHub. They run against mesh-intelligence/sdlc-manager-rig, a repository of the program made for it, and they have run on `agent-kernel` only.
+**caramel-oxide has not written to the real GitHub.** The comparison has no credential and no network, so the words that write ran against the suite's stand-in alone. 22 targets of sprint-weaver's suite need the real GitHub. They run against mesh-intelligence/sdlc-manager-rig, a repository of the program made for it, and they have run on `agent-kernel` only.
 
 **Nothing on the owner's machine starts caramel-oxide.** A skill names the program `agent-kernel`, and so do the scripts inside the words. Which engine runs a word is therefore the one that comes first on the `PATH`. Today that is the Go engine for every repository.
 
@@ -43,7 +43,7 @@ ep003-runs-sdlc-manager-words reached its gate on 2026-12-03. All 80 model-free 
 <!-- req: R1.1 -->
 ### R1.1
 
-Every target of sdlc-manager's suite that needs the real GitHub passes on caramel-oxide as it passes on `agent-kernel`, against the rig repository and no other (st029-writes-to-the-real-github).
+Every target of sprint-weaver's suite that needs the real GitHub passes on caramel-oxide as it passes on `agent-kernel`, against the rig repository and no other (st029-writes-to-the-real-github).
 
 <!-- req: R1.2 -->
 ### R1.2
@@ -97,7 +97,7 @@ The owner chose on 2026-12-03 that the nine words with a model come first (in004
 - Linux, which the owner said on 2026-12-04 is not needed.
 - The words with a model, which ep005-words-with-a-model takes. Until then the program refuses one and names the engine that runs it.
 - Speed. It is measured for the record and decides nothing.
-- Any change of sdlc-manager's words for the canary.
+- Any change of sprint-weaver's words for the canary.
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria
@@ -116,7 +116,7 @@ The words that write do so on caramel-oxide against the real GitHub, in the rig,
 <!-- field: tests -->
 #### Tests
 
-- the targets of sdlc-manager's suite that need the real GitHub, on both engines (R1.1)
+- the targets of sprint-weaver's suite that need the real GitHub, on both engines (R1.1)
 - cargo xtask ci, whose advisory stage runs (R1.2)
 
 <!-- field: applicability -->

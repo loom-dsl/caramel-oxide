@@ -26,7 +26,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-The comparison of ep003 gives no credential to either engine, so it left out the 22 targets of sdlc-manager's suite that need the real GitHub (eng04-two-engines-over-a-release names them). They run the whole path, from filing an issue to the tag of a release, against mesh-intelligence/sdlc-manager-rig. What a stand-in cannot show is the real API's headers, its redirects, its errors, its pages, its rate limits, and a TLS connection that carries a credential. caramel-oxide has made no such connection but for reading (st027 R1.4).
+The comparison of ep003 gives no credential to either engine, so it left out the 22 targets of sprint-weaver's suite that need the real GitHub (eng04-two-engines-over-a-release names them). They run the whole path, from filing an issue to the tag of a release, against mesh-intelligence/sdlc-manager-rig. What a stand-in cannot show is the real API's headers, its redirects, its errors, its pages, its rate limits, and a TLS connection that carries a credential. caramel-oxide has made no such connection but for reading (st027 R1.4).
 
 Two of the 22 targets, `specifyProfile` and `specifyFixesARefusal`, and some others may start a word with a model. The suite says which, and those starts stay on `agent-kernel`.
 
@@ -43,7 +43,7 @@ The gate's advisory stage checks the crates for known faults, and it skips with 
 <!-- req: R1.1 -->
 ### R1.1
 
-The targets run one engine after the other against the rig repository, over the installed release of sdlc-manager. Each model-free word that a target starts is on the engine whose turn it is, down to the last child, and a log of the starts shows it.
+The targets run one engine after the other against the rig repository, over the installed release of sprint-weaver. Each model-free word that a target starts is on the engine whose turn it is, down to the last child, and a log of the starts shows it.
 
 <!-- req: R1.2 -->
 ### R1.2

@@ -12,7 +12,7 @@ authors: petar-djukic
 
 - owner: Product Owner, Loom engines
 - parent: ep006-every-repository-on-caramel-oxide
-- as_a: owner of an sdlc-manager repository
+- as_a: owner of a sprint-weaver repository
 - i_want: the words with a model to run on caramel-oxide when they come with native tool calls
 - so_that: the coding agent's engine release does not stop them
 - points: 5
@@ -94,7 +94,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-Over an sdlc-manager checkout that vendors the new agent-core, the nine words with a model are the same on both engines.
+Over a sprint-weaver checkout that vendors the new agent-core, the nine words with a model are the same on both engines.
 
 <!-- field: traces -->
 #### Traces

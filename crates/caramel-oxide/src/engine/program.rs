@@ -316,9 +316,11 @@ impl Program {
                 cap: cap(&tool.value)?,
             });
         }
-        chat::agree(&agent, |name| match &tools[named.get(name)?.0].runner {
-            Runner::Chat(chat) => chat.manifest_state(),
-            _ => None,
+        chat::agree(&agent, &choices, |name| {
+            match &tools[named.get(name)?.0].runner {
+                Runner::Chat(chat) => chat.manifest_state(),
+                _ => None,
+            }
         })?;
         let mut routes = Vec::new();
         let mut by_state: BTreeMap<String, BTreeMap<String, RouteId>> = BTreeMap::new();

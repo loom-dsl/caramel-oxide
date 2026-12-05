@@ -17,9 +17,11 @@ use crate::finding::{Finding, Statement};
 use crate::model::{Body, Document, DocumentSet, Import, Located, STANDARD_LIBRARY, Tool};
 
 use super::closure::{closures, reached_units};
+use super::index::Index;
 
 /// R-PROF-005's last rule: an action appears in at most one entry.
-pub(super) fn action_channels(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn action_channels(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for document in set.documents() {
         let Body::Profile(profile) = &document.body else {
@@ -43,7 +45,8 @@ pub(super) fn action_channels(set: &DocumentSet) -> Vec<Finding> {
 /// R-PROF-007: each name a selection lists is a tool the profile's
 /// declaration units declare. A closure that lacks a document is not held to
 /// it, since the document may declare the name.
-pub(super) fn selections(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn selections(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for closure in closures(set).iter().filter(|closure| !closure.partial) {
         for selection in &closure.selections {
@@ -70,7 +73,8 @@ pub(super) fn selections(set: &DocumentSet) -> Vec<Finding> {
 /// declares, the standard library's implicit root apart, and a library is
 /// read-only to its importers: no tool in a file under a root carries
 /// `override: true`, and no relative import there leaves the root.
-pub(super) fn libraries(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn libraries(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for closure in closures(set) {
         let Body::Profile(profile) = &closure.profile.body else {
@@ -155,8 +159,9 @@ fn root_of<'r>(roots: &[&'r str], file: &str) -> Option<&'r str> {
 /// that a tool carrying `override: true` replaces the tool of its name an
 /// import brought in; an override with no imported tool of its name is
 /// refused.
-pub(super) fn tool_names(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn tool_names(index: &Index<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Tool005;
+    let set = index.set();
     let mut findings = Vec::new();
     for closure in closures(set) {
         let mut declared: BTreeMap<&str, &str> = BTreeMap::new();

@@ -16,6 +16,7 @@ use crate::model::{Condition, DocumentSet, Expect, Located, Value, is_open};
 use super::closure::{Closure, Lookup, Types, closures, output, scalars};
 use super::facts::{Facts, is_engine_signal, judge};
 use super::fanout::unrouted;
+use super::index::Index;
 use super::names::undeclared;
 
 /// The refinement keyword that lists the values a field may take.
@@ -27,7 +28,8 @@ const SELECTOR: &str = "$from(";
 /// R-MACH-021's last rules over each profile's machine: when the action's
 /// output type is decided, every field path `where` names exists in it and
 /// every `enum` value is one the type allows.
-pub(super) fn paths(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn paths(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let types = Types::new(set);
     let mut findings = Vec::new();
     for closure in closures(set) {
@@ -62,8 +64,8 @@ pub(super) fn paths(set: &DocumentSet) -> Vec<Finding> {
 /// R-MACH-022's first sentence: `otherwise.signal` is declared, is no signal
 /// the engine raises itself, and is routed from `next` unless that state is
 /// terminal; on a fan-out, R-MACH-024 holds it instead.
-pub(super) fn routing(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, routing_rules)
+pub(super) fn routing(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, routing_rules)
 }
 
 fn routing_rules(facts: &Facts<'_>) -> Vec<Finding> {
@@ -90,9 +92,9 @@ fn routing_rules(facts: &Facts<'_>) -> Vec<Finding> {
 /// R-MACH-024's first two sentences: a fan-out's `otherwise.signal` is named
 /// in its failure policy, and under `dispatch` every field path `where`
 /// names exists in each row's decided output type.
-pub(super) fn fan_out_expectations(set: &DocumentSet) -> Vec<Finding> {
-    let mut findings = judge(set, policy_rules);
-    findings.extend(row_paths(set));
+pub(super) fn fan_out_expectations(index: &Index<'_>) -> Vec<Finding> {
+    let mut findings = judge(index, policy_rules);
+    findings.extend(row_paths(index.set()));
     findings
 }
 

@@ -7,7 +7,7 @@
 use crate::finding::Statement;
 use crate::model::gather;
 
-use super::{Implementation, implementation};
+use super::{Implementation, Index, implementation};
 
 /// The head of a machine whose one state, `A`, is not final and whose `B`
 /// is; a case's text starts on line 7.
@@ -21,7 +21,7 @@ pub(super) fn found(statement: Statement, entry: &str, files: &[(&str, &str)]) -
     let Some(Implementation::Check(check)) = implementation(statement) else {
         panic!("{statement} has a check");
     };
-    let mut findings = check(&set);
+    let mut findings = check(&Index::new(&set));
     findings.sort();
     findings
         .iter()

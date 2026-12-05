@@ -26,6 +26,8 @@ use crate::model::{
     Application, Body, Channel, Document, DocumentSet, Kind, Located, Pattern, Service, Target,
 };
 
+use super::index::Index;
+
 /// The patterns whose listener keeps state one process holds (R-APP-017).
 const SINGLE_LISTENER: [Pattern; 3] = [
     Pattern::RequestReply,
@@ -124,7 +126,8 @@ fn applications(set: &DocumentSet) -> Vec<App<'_>> {
 /// R-APP-002's relational rules: channel ids unique, and a service's
 /// `consumes` and `emits` naming no channel twice. The later of two is the
 /// one reported.
-pub(super) fn channel_shape(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn channel_shape(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         let ids = app
@@ -155,7 +158,8 @@ fn repeated<'n>(
 }
 
 /// R-APP-003: every channel a service consumes or emits is declared.
-pub(super) fn channel_names(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn channel_names(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         for service in app.services() {
@@ -175,7 +179,8 @@ pub(super) fn channel_names(set: &DocumentSet) -> Vec<Finding> {
 /// R-APP-004: every declared channel is emitted by a service and consumed by
 /// a service. While the model refused a service's list, that list may have
 /// named any channel, so the side it holds is not reported.
-pub(super) fn channel_closure(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn channel_closure(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         for (key, role) in [(EMITS, "emits"), (CONSUMES, "consumes")] {
@@ -214,7 +219,8 @@ fn lists(service: &Service, key: &str, channel: &str) -> bool {
 /// and no cycle runs over request-reply channels alone. Both are searches
 /// for a cycle: among the services without a budget, over every channel,
 /// and among all services, over the request-reply channels.
-pub(super) fn budgets(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn budgets(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         let unbudgeted = |service: &Located<Service>| {
@@ -315,7 +321,8 @@ fn walk(
 
 /// R-APP-008: a service whose `instances.max` exceeds one consumes no
 /// publish-subscribe channel.
-pub(super) fn topic_scaling(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn topic_scaling(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         for service in app.services().map(|s| &s.value).filter(|s| scaled(s)) {
@@ -338,7 +345,8 @@ pub(super) fn topic_scaling(set: &DocumentSet) -> Vec<Finding> {
 
 /// R-APP-017: a listener on a request-reply, publish-subscribe, or survey
 /// channel declares no `instances.max` above one.
-pub(super) fn scaled_listeners(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn scaled_listeners(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         for service in app.services().map(|s| &s.value).filter(|s| scaled(s)) {
@@ -372,7 +380,8 @@ fn scaled(service: &Service) -> bool {
 /// listener among the services that emit or consume it, and `listens` names
 /// only pattern channels the service emits or consumes, a request-reply
 /// channel's listener being its replier, the service that consumes it.
-pub(super) fn listeners(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn listeners(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for app in applications(set) {
         findings.extend(listener_counts(&app));
@@ -460,7 +469,8 @@ fn on_channel(service: &Service, channel: &str) -> bool {
 /// R-APP-011's first clause: the document a channel's `schema` names, and an
 /// entry named where a channel's schema goes, declares kind `channel-schema`.
 /// A schema the set could not read is an unresolved reference, not a finding.
-pub(super) fn schema_kinds(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn schema_kinds(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     let schemas = set
         .references()

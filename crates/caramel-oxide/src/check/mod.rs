@@ -4,12 +4,15 @@
 //! The processor: each static Loom 2.0 statement checked over a loaded
 //! declaration set (ARCHITECTURE component check).
 //!
-//! A check is a pure function from a [`DocumentSet`] to findings that cite
-//! its statement (decision 6), registered by that statement's id. The model's
-//! refusals are findings too, so a statement whose whole text is shape is
-//! decided by the model, and the registry says so; a statement the registry
-//! does not hold has no check yet. The graph questions are searches over the
-//! model's own names and spans, with no graph crate (decision 5).
+//! A check is a pure function from the [`Index`] of a [`DocumentSet`] to
+//! findings that cite its statement (decision 6), registered by that
+//! statement's id. The index is built once, before any check runs, and each
+//! check reads it instead of searching the set's transitions again (decision
+//! 5, srd018-the-verdict R7.1). The model's refusals are findings too, so a
+//! statement whose whole text is shape is decided by the model, and the
+//! registry says so; a statement the registry does not hold has no check yet.
+//! The graph questions are searches over the model's own names and spans, with
+//! no graph crate (decision 5).
 //!
 //! [`check`] consumes a set and returns it as a [`Checked`] value, or its
 //! [`Refusal`], never both (decision 3, srd018-the-verdict R5.3).
@@ -28,6 +31,7 @@ mod fanout;
 mod fields;
 mod gate;
 mod graph;
+mod index;
 mod messages;
 mod names;
 mod params;
@@ -48,12 +52,14 @@ use crate::model::DocumentSet;
 pub use agent::Agent;
 pub(crate) use closure::{Types, body, message};
 pub use gate::{Checked, Refusal, check, check_texts};
+pub use index::Index;
+pub(crate) use index::Routes;
 pub(crate) use reach::admits;
 pub use record::{json_line, json_lines};
 
-/// A check: a pure function from a loaded set to the findings citing its
-/// statement.
-pub type Check = fn(&DocumentSet) -> Vec<Finding>;
+/// A check: a pure function from the index of a loaded set to the findings
+/// citing its statement.
+pub type Check = fn(&Index<'_>) -> Vec<Finding>;
 
 /// How the check component decides a statement.
 #[derive(Debug, Clone, Copy)]
@@ -187,12 +193,14 @@ pub fn implemented() -> impl Iterator<Item = Statement> {
 
 /// Returns every finding of the set: the model's refusals and each
 /// registered check's, in srd018-the-verdict R3.3's order, each once (R2.6).
+/// The set's [`Index`] is built once, and every check reads it.
 #[must_use]
 pub fn findings(set: &DocumentSet) -> Vec<Finding> {
+    let index = Index::new(set);
     let mut findings = set.findings().to_vec();
     for (_, implementation) in REGISTRY {
         if let Implementation::Check(check) = implementation {
-            findings.extend(check(set));
+            findings.extend(check(&index));
         }
     }
     findings.sort();

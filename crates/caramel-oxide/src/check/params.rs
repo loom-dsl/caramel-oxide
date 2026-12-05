@@ -9,10 +9,12 @@
 use std::collections::BTreeSet;
 
 use crate::finding::{Finding, Statement};
-use crate::model::DocumentSet;
+
+use super::index::Index;
 
 /// Refuses each reference to a parameter its document does not declare.
-pub(super) fn references(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn references(index: &Index<'_>) -> Vec<Finding> {
+    let set = index.set();
     let mut findings = Vec::new();
     for document in set.documents() {
         let declared: BTreeSet<&str> = document

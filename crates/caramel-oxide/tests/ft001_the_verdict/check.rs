@@ -5,7 +5,7 @@
 //! R5.4): the same declaration set gives the same findings, however often it
 //! is checked and in whatever order its documents arrived.
 
-use caramel_oxide::check::{self, Implementation};
+use caramel_oxide::check::{self, Implementation, Index};
 use caramel_oxide::model::{DocumentSet, Loading, Need};
 use proptest::prelude::*;
 
@@ -120,9 +120,10 @@ proptest! {
         prop_assert_eq!(&findings, &check::findings(&set.clone()), "checked over a copy");
         let reordered = gather(&files, true);
         prop_assert_eq!(&findings, &check::findings(&reordered), "documents in another order");
+        let index = Index::new(&set);
         for statement in check::implemented() {
             if let Some(Implementation::Check(check)) = check::implementation(statement) {
-                prop_assert_eq!(check(&set), check(&set), "{} checked twice", statement);
+                prop_assert_eq!(check(&index), check(&index), "{} checked twice", statement);
             }
         }
     }

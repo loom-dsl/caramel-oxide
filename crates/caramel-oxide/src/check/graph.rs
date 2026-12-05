@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 //! The graph questions, each a small search over the machine's own state
-//! names (decision 5): the cycles an exhausted budget would walk forever
-//! (R-MACH-013), and the states a run can reach from its start (R-MACH-025).
+//! names and the index of its routes (decision 5): the cycles an exhausted
+//! budget would walk forever (R-MACH-013), and the states a run can reach from
+//! its start (R-MACH-025).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::finding::{Finding, Statement};
-use crate::model::{DocumentSet, Machine, Transition};
+use crate::model::Transition;
 
 use super::facts::{BUDGET_EXHAUSTED, COMMAND_ERROR, Facts, judge};
+use super::index::Index;
 
 /// The loop signals a machine that requires its routes routes everywhere.
 const REQUIRED_ROUTES: [&str; 2] = [COMMAND_ERROR, BUDGET_EXHAUSTED];
@@ -26,8 +28,8 @@ const REQUIRED_ROUTES: [&str; 2] = [COMMAND_ERROR, BUDGET_EXHAUSTED];
 /// model's refusal. Its run conditions, a positive `max_iterations` and a
 /// `command_timeout`, bind running a machine, not loading one, and are the
 /// engine's.
-pub(super) fn exhaustion_cycles(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, exhaustion_rules)
+pub(super) fn exhaustion_cycles(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, exhaustion_rules)
 }
 
 /// The transitions by the state they leave, each with a state it leads to.
@@ -98,8 +100,8 @@ fn close_cycles<'m>(
 ///
 /// Its first sentence, the two booleans and nothing else, is the model's
 /// refusal.
-pub(super) fn failure_policy(set: &DocumentSet) -> Vec<Finding> {
-    judge(set, failure_policy_rules)
+pub(super) fn failure_policy(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, failure_policy_rules)
 }
 
 fn failure_policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
@@ -114,7 +116,7 @@ fn failure_policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
     if !required {
         return findings;
     }
-    let reachable = reachable(machine);
+    let reachable = reachable(facts);
     for state in &machine.states {
         let name = state.value.name.value.as_str();
         if !reachable.contains(name) || !facts.is_working(name) {
@@ -150,8 +152,10 @@ fn failure_policy_rules(facts: &Facts<'_>) -> Vec<Finding> {
 }
 
 /// Returns the states a run can reach from the initial state, through every
-/// transition and every fan-out's join.
-pub(super) fn reachable(machine: &Machine) -> BTreeSet<&str> {
+/// transition and every fan-out's join, each state's transitions read from
+/// the index.
+pub(super) fn reachable<'m>(facts: &Facts<'m>) -> BTreeSet<&'m str> {
+    let machine = facts.machine;
     let mut reached = BTreeSet::new();
     let mut queue: VecDeque<&str> = machine
         .initial_state
@@ -162,12 +166,8 @@ pub(super) fn reachable(machine: &Machine) -> BTreeSet<&str> {
         if !reached.insert(state) {
             continue;
         }
-        for transition in machine
-            .transitions
-            .iter()
-            .filter(|t| t.value.state.value == state)
-        {
-            queue.extend(leads_to(&transition.value));
+        for index in facts.leaving(state) {
+            queue.extend(leads_to(&machine.transitions[*index].value));
         }
     }
     reached

@@ -24,10 +24,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::finding::{Finding, Statement};
-use crate::model::{DocumentSet, Transition};
+use crate::model::Transition;
 
 use super::closure::{Closure, closures, emits};
 use super::facts::{AWAIT_APPROVAL, Facts, LOOP_SIGNALS, SEED};
+use super::index::Index;
 
 /// The signals that can arrive in one state.
 #[derive(Default)]
@@ -38,28 +39,28 @@ struct Arrivals<'s> {
 }
 
 /// Checks each profile's machine against its closure's tools.
-pub(super) fn exhaustiveness(set: &DocumentSet) -> Vec<Finding> {
+pub(super) fn exhaustiveness(index: &Index<'_>) -> Vec<Finding> {
     const STATEMENT: Statement = Statement::Mach015;
+    let set = index.set();
     let mut findings = Vec::new();
     for closure in closures(set) {
-        let Some((document, machine)) = closure.machine else {
+        let Some((document, _)) = closure.machine else {
             continue;
         };
-        let facts = Facts::new(set, document, machine);
-        if facts.partial {
+        let Some(facts) = index.facts(document).filter(|facts| !facts.partial) else {
             continue;
-        }
-        let arrivals = arrivals(&closure, &facts);
-        for transition in &machine.transitions {
+        };
+        let arrivals = arrivals(&closure, facts);
+        for transition in &facts.machine.transitions {
             let step = &transition.value;
-            if !arrives(&facts, &arrivals, &step.state.value, &step.signal.value) {
+            if !arrives(facts, &arrivals, &step.state.value, &step.signal.value) {
                 let message = format!(
                     "`{}` cannot arrive in `{}`: no action entering it emits it, and the loop does not raise it there",
                     step.signal.value, step.state.value
                 );
                 findings.push(step.signal.finding(STATEMENT, message));
             }
-            findings.extend(unrouted(&closure, &facts, step));
+            findings.extend(unrouted(&closure, facts, step));
         }
     }
     findings

@@ -1,5 +1,5 @@
 {
-  "release": "sdlc-manager/v0.20261205.0",
+  "release": "sdlc-manager/v0.20261205.1",
   "files": {
     ".sdlc-manager/agent-core/tools/builtin.yaml": "adfa514b141bdcba924fe3b68798b791c90a93ec1115eda93643af0bdc89f7ab",
     ".sdlc-manager/agent-core/tools/builtin/all.yaml": "d2ea6e255c408247a715cfa80bd8a610a8c7a74ca5b0d2e0cc9c3101934fc761",
@@ -207,7 +207,7 @@
     ".sdlc-manager/agent-core/tools/providers/cohere/embed-document-fragment.yaml": "321a47e2f62559c896f39b207753c1415eafa352c92c60033d20a83dd0ee0d1c",
     ".sdlc-manager/agent-core/tools/providers/cohere/embed-query-fragment.yaml": "fa1d0f7ce219b9d0dcd49a6e64c5c6148fd3a6091cb84a6519480ab1462e81de",
     ".sdlc-manager/agent-core/tools/providers/cohere/rerank-fragment.yaml": "163e2a3f75d4e42e1bdfbfb2ce862e285d30f5568d9157af5fd7dda1d7b85a01",
-    ".sdlc-manager/agent-core/tools/providers/ollama/chat-dialect.yaml": "be9715e96403672224657849c07b3706c3341065a20ce3a74196c4c70638c091",
+    ".sdlc-manager/agent-core/tools/providers/ollama/chat-dialect.yaml": "9676e10f69f5836b7c972332f94fd5b7e7c6d24dd9901d03c64fa8c1f6163217",
     ".sdlc-manager/agent-core/tools/providers/ollama/embed-document-fragment.yaml": "b1e3b9c17d1d1049495c834c04ddce6a1dc3c5242662c7f3134caa36c5e204ee",
     ".sdlc-manager/agent-core/tools/providers/ollama/embed-query-fragment.yaml": "660ae349522638ad759388c3ded1cbaa644f34896f031925375ef0a2cce14168",
     ".sdlc-manager/agent-core/tools/providers/openrouter/chat-dialect.yaml": "874516cf9285dad4899163b3cc445648a66a91cda21baa1ff4e231482642bd58",

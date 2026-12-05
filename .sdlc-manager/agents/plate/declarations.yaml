@@ -108,6 +108,11 @@ tools:
             named: ([$body | (scan("(?i)(?:\\b(?:epics?|features?|story|stories|serves|advances|builds|under|part of)\\b(?!')[^.;\n]{0,60}?(?<![a-z0-9-])|\\([a-z0-9_.-]+/[a-z0-9_.-]+#[0-9]+, )((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])"),
               scan("(?<![A-Za-z0-9-])((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])(?:,? [(]?R[0-9]| plans\\b)")) | .[0]] | unique),
             writes: [$body | gsub("(?m)^[ \t]*Implements:[^\n]*"; "") | scan("(?<![A-Za-z0-9/])docs/specs/stories/(st[0-9]{3}-[a-z0-9-]*[a-z0-9])[.](?:md|yaml)") | .[0]]};
+        # An issue of a repository that is none of the program's: it is here for the
+        # documents of the program that its Implements lines name by their URL, and
+        # for the ones whose requirements name it, and for nothing else it says.
+        def theirs($known): .implements |= map(select(test("://") and ((sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/")) as $of | $known | index([$of]) != null)))
+          | . + {theirs: true, unplanned: false, titled: [], named: [], serves: "", milestone: ""};
         # The issues a saved step names: by their URL, as owner/name#12, as name#12
         # of a repository of the program, or as #12 of the record's own.
         def step_issues($p; $known): [scan("https?://[^/\\s]+/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:issues|pull)/([0-9]+)") | "\(.[0])#\(.[1])"]
@@ -285,9 +290,8 @@ tools:
           m=$((m - 1))
         done
         if [ -n "$abroad" ]; then cat "$abroad" >> "$work/theirs" || exit 1; fi
-        jq -s -c --slurpfile known "$work/known.json" 'unique_by(.ref)[]
-          | .implements |= map(select(test("://") and ((sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/")) as $of | $known[0] | index([$of]) != null)))
-          | select(.implements != []) | . + {theirs: true, unplanned: false, titled: [], named: [], serves: "", milestone: ""}' "$work/theirs" > "$work/ours"
+        jq -s -c -L "$work" --slurpfile known "$work/known.json" 'include "links"; unique_by(.ref)[]
+          | theirs($known[0]) | select(.implements != [])' "$work/theirs" > "$work/ours"
         for s in open closed; do jq -c --arg s "$s" 'select(.state == $s)' "$work/ours" >> "$work/$s"; done
         # An issue that a requirement names may carry no plane, so one that
         # neither list holds is asked for by its number, and so is each the
@@ -309,7 +313,9 @@ tools:
         done < "$work/asked"
         wait
         : > "$work/asked.json"
-        for f in "$work/named"/*; do [ ! -f "$f" ] || cat "$f" >> "$work/asked.json"; done
+        for f in "$work/named"/*; do
+          [ ! -f "$f" ] || jq -c -L "$work" --slurpfile known "$work/known.json" 'include "links"; if .p as $p | $known[0] | index([$p]) then . else theirs($known[0]) end' "$f" >> "$work/asked.json" || exit 1
+        done
         # The road map at each commit of the default branch that changed it, for
         # what a sprint held and did not deliver.
         : > "$work/roads"
@@ -384,9 +390,12 @@ tools:
               | (if $own != [] then $own else $told end) as $places
               | . + {own: $own, work: (if $own != [] then $own else $named end | shown), places: $places, under: ($places | shown)};
           # The open issues and the closed ones. One asked for by its number is as
-          # that answer says.
+          # that answer says, and an open one that the list does not hold, as one
+          # of another program, is here for the document that names it.
           ([$asked[] | select(.pull | not)] | map({key: .ref, value: .}) | from_entries) as $fresh
-          | ([$open[] | select(($fresh[.ref].state // "open") == "open") | placed]) as $issues
+          | ([$open[].ref] | map({key: ., value: true}) | from_entries) as $listed
+          | ([($open[] | select(($fresh[.ref].state // "open") == "open") | placed),
+              ($fresh[] | select(.state == "open" and ($listed[.ref] | not)) | placed | select(.places != []))]) as $issues
           | ([($fresh[] | select(.state == "closed")), $closed[]] | unique_by(.ref) | map(select(.planned) | placed)) as $done
           | ([$issues[].ref] | map({key: ., value: true}) | from_entries) as $refs
           | ([$issues[] | . as $i | $i + {

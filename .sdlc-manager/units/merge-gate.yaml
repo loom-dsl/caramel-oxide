@@ -1246,7 +1246,10 @@ tools:
           name=$(jq -r --argjson i "$i" '.merge_checks[$i].name' "$work/policy.json")
           command=$(jq -r --argjson i "$i" '.merge_checks[$i].command' "$work/policy.json")
           began=$(date +%s)
-          (cd "$trial" && exec sh -c "$command") > "$work/out" 2>&1 &
+          # A shell has what it starts in the background ignore SIGINT and SIGQUIT,
+          # and no shell can take that back, so perl does, where there is one: a
+          # check may test what a signal does (GH-520).
+          (cd "$trial" && if command -v perl > /dev/null; then exec perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "$ARGV[0]: $!\n"' sh -c "$command"; else exec sh -c "$command"; fi) > "$work/out" 2>&1 &
           pid=$!
           while kill -0 "$pid" 2> /dev/null; do
             now=$(date +%s)

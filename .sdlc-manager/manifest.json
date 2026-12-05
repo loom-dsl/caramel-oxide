@@ -1,5 +1,5 @@
 {
-  "release": "sdlc-manager/v0.20261204.2",
+  "release": "sdlc-manager/v0.20261205.0",
   "files": {
     ".sdlc-manager/agent-core/tools/builtin.yaml": "adfa514b141bdcba924fe3b68798b791c90a93ec1115eda93643af0bdc89f7ab",
     ".sdlc-manager/agent-core/tools/builtin/all.yaml": "d2ea6e255c408247a715cfa80bd8a610a8c7a74ca5b0d2e0cc9c3101934fc761",
@@ -207,7 +207,7 @@
     ".sdlc-manager/agent-core/tools/providers/cohere/embed-document-fragment.yaml": "321a47e2f62559c896f39b207753c1415eafa352c92c60033d20a83dd0ee0d1c",
     ".sdlc-manager/agent-core/tools/providers/cohere/embed-query-fragment.yaml": "fa1d0f7ce219b9d0dcd49a6e64c5c6148fd3a6091cb84a6519480ab1462e81de",
     ".sdlc-manager/agent-core/tools/providers/cohere/rerank-fragment.yaml": "163e2a3f75d4e42e1bdfbfb2ce862e285d30f5568d9157af5fd7dda1d7b85a01",
-    ".sdlc-manager/agent-core/tools/providers/ollama/chat-dialect.yaml": "9676e10f69f5836b7c972332f94fd5b7e7c6d24dd9901d03c64fa8c1f6163217",
+    ".sdlc-manager/agent-core/tools/providers/ollama/chat-dialect.yaml": "be9715e96403672224657849c07b3706c3341065a20ce3a74196c4c70638c091",
     ".sdlc-manager/agent-core/tools/providers/ollama/embed-document-fragment.yaml": "b1e3b9c17d1d1049495c834c04ddce6a1dc3c5242662c7f3134caa36c5e204ee",
     ".sdlc-manager/agent-core/tools/providers/ollama/embed-query-fragment.yaml": "660ae349522638ad759388c3ded1cbaa644f34896f031925375ef0a2cce14168",
     ".sdlc-manager/agent-core/tools/providers/openrouter/chat-dialect.yaml": "874516cf9285dad4899163b3cc445648a66a91cda21baa1ff4e231482642bd58",
@@ -560,7 +560,7 @@
     ".sdlc-manager/agents/plan/profile.yaml": "62ea1bb8e02a5b899ca21da1c0f53a97942e1e2054d375585d2dd3f472dab7b4",
     ".sdlc-manager/agents/plan/tools.yaml": "948f050460d1f81ab7a5879b079ee810910ae35d8ad8a9b8328669361d7344a4",
     ".sdlc-manager/agents/plate/declarations-types.yaml": "2b71142b11e37596d081b4835d7eb1120bf60d9f62b0eb1353b0ed1fb1ec78c3",
-    ".sdlc-manager/agents/plate/declarations.yaml": "3e4cb441c0a7afe3a32e795571922f170adb45c30d2cc758755e20b42c463a52",
+    ".sdlc-manager/agents/plate/declarations.yaml": "9a4f6df038deda3451002381ff17fa7ef811e88b7b0c379b837d43d2336863a7",
     ".sdlc-manager/agents/plate/machine.yaml": "d2009feb7f25ee10e7f71dc9973dff78f211446087f8dace855b16b9cdf2b42f",
     ".sdlc-manager/agents/plate/profile.yaml": "74f6bb17cc270125ed13026f7b3b0b9b8c0bff0d7594728b8a3aa8c5dd98721b",
     ".sdlc-manager/agents/plate/tools.yaml": "84ad8ade9b1217d1837841a4d24ba709672553d9ba81545bd5c0c243f3e893b4",
@@ -837,7 +837,7 @@
     ".sdlc-manager/units/merge-branch.yaml": "904e961e408e2ed39de54a5a28a69ea2dda7429dcdac888355467937934f573c",
     ".sdlc-manager/units/merge-gate-machine.yaml": "483fde63f8e13d095096e6e5eb5daae5b7dcadf9a97756d705ec169475c043ea",
     ".sdlc-manager/units/merge-gate-types.yaml": "8d64fd2457e511221c623088e10b9dfcb500215d4843331f6be5bebecaf41cec",
-    ".sdlc-manager/units/merge-gate.yaml": "8420fabbf53f41c464a7f8a7766ddc9c1d0b4ba7e0b5a6792f757493dbb3b748",
+    ".sdlc-manager/units/merge-gate.yaml": "572ec1ff5e8116a7140084b04a02756ef2e094548e2ac02148562770341b8592",
     ".sdlc-manager/units/open-branch-machine.yaml": "633b26f0fe34ef84c2879320d727a237d8caac89b2aaa18f1517e8c3e7cbe4e5",
     ".sdlc-manager/units/open-branch-types.yaml": "50eef95b62ef4530f768c492066b9e92bd7c77a65578f61108ac20b3c4f59c83",
     ".sdlc-manager/units/open-branch.yaml": "b9f183c7a863755c60713b3c10e7a89b261b8689485767c640fff83e0eb166dc",

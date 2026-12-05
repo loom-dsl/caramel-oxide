@@ -1,7 +1,7 @@
 ---
 id: st003-results-in-the-shared-format
 title: "Each caramel-oxide release publishes its results in loom-specification's format"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -11,10 +11,10 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: ep002-move-to-loom-dsl
+- parent: ep007-a-public-copy
 - as_a: implementer of caramel-oxide
 - i_want: each release to carry caramel-oxide's verdict on every 2.0 statement and the examples that pass on it, in loom-specification's format
-- so_that: the loom-dsl site shows where caramel-oxide stands beside air-apparent statement by statement and example by example
+- so_that: a reader sees where caramel-oxide stands beside air-apparent, statement by statement and example by example
 - points: 3
 - rank: 3
 - architecture:
@@ -23,7 +23,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-ep001's conformance harness is to run the 2.0 fixtures and report each statement's verdict (its R3.1), and its releases publish what the differential suite compares with air-apparent's (R3.2). loom-specification defines the results format (its st005), air-apparent publishes in it (its st030), and the loom-dsl site shows both (loom-specification st006). in020 R4.1 moves the examples out of air-apparent once caramel-oxide runs one of them, if that comes before the planned move, so the first example caramel-oxide runs matters to the plan.
+ep001's conformance harness runs the 2.0 fixtures and reports each statement's verdict (its R3.1), and its releases publish what the differential suite compares with air-apparent's (R3.2). loom-specification defines the results format (its st005), and air-apparent publishes in it (its st030). No release of loom-specification has the format yet, so this story waits for one (mesh-intelligence/caramel-oxide#112). in020 R4.1 moves the examples out of air-apparent once caramel-oxide runs one of them, if that comes before the planned move, so the first example caramel-oxide runs matters to the plan.
 
 <!-- field: goals -->
 ## Goals

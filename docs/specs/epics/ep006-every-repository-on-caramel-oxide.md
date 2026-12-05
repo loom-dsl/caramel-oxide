@@ -106,7 +106,7 @@ The work is 21 points. The move comes first, with the names and the list of the 
 - Running the applications of writing-manager, cohere-demo-private, and examples on caramel-oxide.
 - kernel-of-truth, which changes by Nokia's releases alone, and petar-djukic/go-unix-utils, which is a program of its own.
 - Comparing the speed of the engines, which is ep006-three-engines-compared of mesh-intelligence/tpm and waits for R1.2 and R1.3.
-- Publishing the repository, which in020-loom-dsl plans.
+- Publishing the repository, which ep007-a-public-copy plans.
 - Linux, and with it the engine in sdlc-manager's image.
 - Loom 3.0.
 

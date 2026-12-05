@@ -1,7 +1,7 @@
 ---
 id: ep002-move-to-loom-dsl
 title: "caramel-oxide moves to loom-dsl and goes public with it"
-status: to_be_agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -18,6 +18,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-04. loom-dsl went dark on 2026-11-28, and this repository stays in mesh-intelligence. ep007-a-public-copy takes the place of R1.2 and R1.3, and nothing takes the place of R1.1.
 
 caramel-oxide, the program's Rust Loom engine, sits in mesh-intelligence, and its README, VISION, ep001, and srd001 name loom-specification and declarative-agents there. In the program's first sprint of 2027, 2027-W02 to 2027-W04 it moves to loom-dsl, private, with loom-specification and air-apparent, and it goes public after loom-dsl does, once the author is cleared. The loom-dsl site shows each engine's verdict on the statements and the examples it runs from a results file in loom-specification's format (in020 R4.2, R4.3).
 

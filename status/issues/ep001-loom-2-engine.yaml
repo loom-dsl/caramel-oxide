@@ -41,7 +41,8 @@ issues:
     title: The gates fail rather than skip, and xtask and the tests lose what tests nothing or is copied
     who: mesh-intelligence-owner
     opened: "2026-12-05"
-    state: open
+    closed: "2026-12-05"
+    state: closed
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
     title: st004, st005, and st006 are agreed for caramel-oxide's first sprint

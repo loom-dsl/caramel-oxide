@@ -5,6 +5,10 @@ document: ep001-loom-2-engine
 history:
   - date: "2026-12-05"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#321
+    text: testing.yaml describes the tests as they are, without the release suites
+  - date: "2026-12-05"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#310
     text: The gates fail rather than skip, and xtask and the tests lose what tests nothing or is copied
   - date: "2026-12-05"

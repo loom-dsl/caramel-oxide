@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep008-the-applications-run
+history:
+  - date: "2026-12-05"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#296
+    text: ep008 plans the applications' agents on caramel-oxide, with nine stories
+  - date: "2026-12-05"
+    source: decision
+    ref: mesh-intelligence/tpm#377
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s agent engine, in two stages, and kettle-corps runs the workflows: caramel-oxide takes the applications'' builtins and server words: decision 11, srd070, and in004 amended'
+  - date: "2026-12-05"
+    source: decision
+    ref: mesh-intelligence/tpm#367
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s agent engine, in two stages, and kettle-corps runs the workflows: Loom 3.0 is three kinds of service, and the workflow runner leaves caramel-oxide for a repository of its own'
+  - date: "2026-12-03"
+    source: decision
+    ref: mesh-intelligence/tpm#293
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s engine, in two stages: ows-rs is the interpreter of Loom 3.0 workflows: decision 11, eng02, and srd070 record the choice'
+  - date: "2026-12-03"
+    source: decision
+    ref: mesh-intelligence/tpm#277
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s engine, in two stages: Design: workflows are around agents, in decision 11 and eng02 (ep004 R1.1)'
+  - date: "2026-12-03"
+    source: decision
+    ref: mesh-intelligence/tpm#266
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s engine, in two stages: Design: Loom 3.0 is a checked subset of Open Workflow, with procedures in workflows and running state in Kubernetes'
+  - date: "2026-12-03"
+    source: decision
+    ref: mesh-intelligence/tpm#264
+    text: 'ARCHITECTURE decision 11 changed, caramel-oxide becomes the program''s engine, in two stages: Design: Loom 3.0 workflows run on Kubernetes in a pod the agent operator deploys, on ows-rs extended'
+  - date: "2026-12-02"
+    source: decision
+    ref: mesh-intelligence/tpm#250
+    text: 'ARCHITECTURE decision 11 taken: caramel-oxide becomes the program''s engine, in two stages'

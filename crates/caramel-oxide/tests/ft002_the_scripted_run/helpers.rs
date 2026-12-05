@@ -5,14 +5,13 @@
 //! host that gives an engine results from a script.
 
 use std::fmt::Write as _;
-use std::fs;
-use std::path::Path;
 use std::time::Duration;
 
 use caramel_oxide::check::{self, Agent, Checked};
 use caramel_oxide::engine::exec::ExecEnd;
 use caramel_oxide::engine::{Effect, Engine, EngineError, Finished, Outcome, Step};
-use caramel_oxide::model::{DocumentSet, Listed, Loading, Need, gather_texts};
+use caramel_oxide::model::{DocumentSet, Loading, gather_texts};
+use caramel_oxide_test_support::loading::{self, Disk};
 
 /// The repository's root, which the vendored release lies under.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -162,30 +161,7 @@ pub fn word(name: &str) -> Checked<Agent> {
     let mut loading = Loading::new();
     loading.core_root(".sprint-weaver/agent-core");
     loading.name_file(&profile);
-    while let Some(need) = loading.next_need() {
-        match need {
-            Need::Read(path) => {
-                let text = fs::read_to_string(Path::new(ROOT).join(&path)).ok();
-                loading.read(&path, text.as_deref());
-            }
-            Need::List(path) => {
-                let entries = listing(&Path::new(ROOT).join(&path));
-                loading.list(&path, entries.as_deref());
-            }
-        }
-    }
-    agent(loading.finish(), &profile)
-}
-
-fn listing(directory: &Path) -> Option<Vec<Listed>> {
-    let entries = fs::read_dir(directory).ok()?.map(|entry| {
-        let entry = entry.expect("an entry of a directory");
-        Listed {
-            name: entry.file_name().to_string_lossy().into_owned(),
-            directory: entry.path().is_dir(),
-        }
-    });
-    Some(entries.collect())
+    agent(loading::gather(loading, &Disk::at(ROOT)), &profile)
 }
 
 fn agent(set: DocumentSet, profile: &str) -> Checked<Agent> {

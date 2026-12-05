@@ -6,14 +6,12 @@
 //! tests/compare.rs, which runs it.
 
 use std::fs;
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, TcpListener};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use caramel_oxide_test_support::model::{Design, Model};
 use serde_json::json;
 
 use super::engine::{Engine, Transition};
@@ -252,33 +250,6 @@ fn what_a_run_sends_is_told_after_all_else() {
     assert_eq!(found, [Some(want.to_owned())]);
 }
 
-/// The files of `design` with a model at `provider`, under `directory`.
-fn write_design(directory: &Path, provider: &str) -> PathBuf {
-    let agent = directory.join("plugin/agents/design");
-    fs::create_dir_all(agent.join("llm")).expect("make the directory");
-    let header = |kind: &str| format!("kind: {kind}\nschema_version: 1\n");
-    for (file, text) in [
-        (
-            "profile.yaml",
-            header("agent-profile")
-                + "name: design\nmachine: machine.yaml\ntools: [tools.yaml]\n\
-                   tool_declarations: [llm/default.yaml]\n",
-        ),
-        ("tools.yaml", header("tool-selection") + "tools: [ask]\n"),
-        (
-            "llm/default.yaml",
-            header("tool-declaration")
-                + "unit: u\ntools:\n  - name: ask\n    type: builtin\n    init: invoke_llm\n    \
-                   config:\n      provider_url: "
-                + provider
-                + "\n",
-        ),
-    ] {
-        fs::write(agent.join(file), text).expect("write the file");
-    }
-    agent.join("profile.yaml")
-}
-
 /// Runs `script`, an engine that finds the binding as its first argument, in a test
 /// of its own, and returns the runs as they are compared. Its model answers each
 /// request with nothing.
@@ -288,35 +259,15 @@ fn run_of_design(name: &str, script: &str) -> Vec<Comparable> {
         .join(name);
     // Best effort: a leftover of an earlier run may not be there.
     let _ = fs::remove_dir_all(&root);
-    let model = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a model");
-    let address = model.local_addr().expect("its address");
-    thread::spawn(move || {
-        for connection in model.incoming() {
-            let mut connection = connection.expect("a connection");
-            let (mut asked, mut chunk) = (Vec::new(), [0; 1024]);
-            while !asked.ends_with(b"}") {
-                let length = connection.read(&mut chunk).expect("read the request");
-                if length == 0 {
-                    break;
-                }
-                asked.extend_from_slice(&chunk[..length]);
-            }
-            // The engine can have broken off.
-            let _ = connection
-                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        }
-    });
+    let model = Model::answering("");
     let engine = engine("caramel-oxide");
     // Nothing starts the wrapper here.
     let wrapper = root.with_extension("wrapper");
     fs::create_dir_all(&root).expect("make the directory");
     fs::write(&wrapper, "").expect("write a file");
     let station = Station::lay_down(&root, &wrapper, &engine).expect("a station");
-    let profile = write_design(
-        &root.join("tmp/TestDesign1/001"),
-        &format!("http://{address}"),
-    );
-    let binding = profile.with_file_name("llm/default.yaml");
+    let design = Design::new(&root.join("tmp/TestDesign1/001/plugin"), &model.address);
+    let (profile, binding) = (design.profile, design.binding);
     let before = fs::read_to_string(&binding).expect("read the binding");
 
     let started = Started {
@@ -329,7 +280,7 @@ fn run_of_design(name: &str, script: &str) -> Vec<Comparable> {
     let status = Command::new("/bin/sh")
         .arg("-c")
         .arg(format!(
-            "url=$(sed -n 's/.*provider_url: //p' \"$0\")\n\
+            "url=$(sed -n 's/.*provider_url: \\([^ ]*\\).*/\\1/p' \"$0\")\n\
              ask() {{ curl -s --noproxy '*' \"$url/api/chat\" -d \"$1\" || exit; }}\n{script}"
         ))
         .arg(&binding)

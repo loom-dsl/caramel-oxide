@@ -11,10 +11,6 @@
 //! (R4 there), [`rest`] sends the request of a REST tool (R5), and [`file`](mod@file)
 //! does the work of a tool on files (R10).
 
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]
-
 mod bounds;
 pub mod child;
 pub mod exec;

@@ -23,6 +23,12 @@ serde_json = { version = "=1.0.154", default-features = false, features = ["std"
 thiserror = "=2.0.20"
 
 [dev-dependencies]
+# The loading exchange and the HTTP server the tests share (GH-310). It depends
+# on this crate, which Cargo allows of a dev-dependency.
+caramel-oxide-test-support = { path = "../caramel-oxide-test-support" }
 insta = "=1.49.0"
 # The checker's invariants over generated sets (ARCHITECTURE technology_choices).
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

@@ -80,9 +80,10 @@ crates/
     tests/loom-specification/  Loom v2.0/ vendored at loom-specification/v2.0.0, and its pin
   caramel-oxide-cli/     `caramel check`: loads the named paths, prints findings as text or JSON Lines; `caramel run --script`: runs a profile from scripted results; `caramel-oxide`: runs a word with agent-kernel's flags
   caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool or a child as a process, a REST tool as a request over HTTP
+  caramel-oxide-test-support/  what the tests share: the loading exchange they drive, a stand-in HTTP server, and xtask's stand-in model; a dev-dependency only
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 canary/                  the program that has the name `agent-kernel` while the canary is on, and chooses the engine; it goes away when no repository is left on an old release of sdlc-manager
-xtask/                   build automation: test-release, ci, advisories, vendor-spec, spec-pin, compare, canary
+xtask/                   build automation: ci, advisories, vendor-spec, spec-pin, compare, canary
 ```
 
 ## Technology choices
@@ -98,7 +99,7 @@ What builds today is the core crate's syntax, model, check, and engine component
 Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
 - [wasmtime](https://wasmtime.dev), on PATH. The wasm32 smoke stage runs the core's checker under it: `brew install wasmtime`, or `curl https://wasmtime.dev/install.sh -sSf | bash`. `cargo xtask ci` fails at that stage, naming the install, when it is missing.
-- [cargo-audit](https://github.com/rustsec/rustsec) is optional (`cargo install cargo-audit`). Without it the advisory stage skips with a printed notice.
+- [cargo-audit](https://github.com/rustsec/rustsec), on PATH: `cargo install cargo-audit`. The advisory stage runs it, and `cargo xtask ci` fails at that stage, naming the install, when it is missing.
 
 One command runs everything:
 
@@ -106,7 +107,7 @@ One command runs everything:
 cargo xtask ci
 ```
 
-That chains formatting, lints, the vendored specification's pin check, tests (the fixture sweep over all 203 of Loom 2.0.0's fixtures among them), the core crate's build for wasm32-unknown-unknown, the wasm32 smoke test under wasmtime, and a dependency advisory check, stopping at the first failure. The advisory stage runs cargo-audit against the RustSec database when it is installed, and skips with a printed notice when it is not. What it sets aside is in `.cargo/audit.toml`, with the reason. The corpus under docs/ is not xtask's to check: the program's check skill, sprint-weaver's, gates it, the traceability from requirements through use cases to test suites among its checks (GH-141). Individual checks stay plain cargo:
+That chains formatting, lints, the vendored specification's pin check, tests (the fixture sweep over all 203 of Loom 2.0.0's fixtures among them), the core crate's build for wasm32-unknown-unknown, the wasm32 smoke test under wasmtime, and a dependency advisory check, stopping at the first failure. The advisory stage runs cargo-audit against the RustSec database, and fails rather than skips when it is not installed, as the wasm32 smoke stage does without wasmtime. What it sets aside, nothing today, is in `.cargo/audit.toml`, with the reason. The corpus under docs/ is not xtask's to check: the program's check skill, sprint-weaver's, gates it, the traceability from requirements through use cases to test suites among its checks (GH-141). Individual checks stay plain cargo:
 
 ```bash
 cargo build

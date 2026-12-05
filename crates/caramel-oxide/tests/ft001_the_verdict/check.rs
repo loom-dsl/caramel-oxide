@@ -5,8 +5,11 @@
 //! R5.4): the same declaration set gives the same findings, however often it
 //! is checked and in whatever order its documents arrived.
 
+use std::fmt::Write as _;
+
 use caramel_oxide::check::{self, Implementation, Index};
-use caramel_oxide::model::{DocumentSet, Loading, Need};
+use caramel_oxide::model::{DocumentSet, Loading};
+use caramel_oxide_test_support::loading::{Order, gather_in};
 use proptest::prelude::*;
 
 /// The most templates a generated set holds.
@@ -44,7 +47,8 @@ fn machine(name: &str, defaults: &[bool], compose: &[Entry], count: usize) -> St
         text.push_str("params:\n");
         for (index, default) in defaults.iter().enumerate() {
             let default = if *default { ", default: d" } else { "" };
-            text.push_str(&format!("  - {{name: p{index}, type: string{default}}}\n"));
+            // Writing to a String cannot fail.
+            let _ = writeln!(text, "  - {{name: p{index}, type: string{default}}}");
         }
     }
     if !compose.is_empty() {
@@ -65,10 +69,11 @@ fn machine(name: &str, defaults: &[bool], compose: &[Entry], count: usize) -> St
         names.dedup();
         let args: Vec<String> = names.iter().map(|name| format!("{name}: v")).collect();
         let template = template % count;
-        text.push_str(&format!(
-            "  - {{template: t{template}.yaml, args: {{{}}}}}\n",
+        let _ = writeln!(
+            text,
+            "  - {{template: t{template}.yaml, args: {{{}}}}}",
             args.join(", ")
-        ));
+        );
     }
     text
 }
@@ -78,28 +83,12 @@ fn machine(name: &str, defaults: &[bool], compose: &[Entry], count: usize) -> St
 fn gather(files: &[(String, String)], reversed: bool) -> DocumentSet {
     let mut loading = Loading::new();
     loading.name_file("host.yaml");
-    loop {
-        let mut needs: Vec<Need> = std::iter::from_fn(|| loading.next_need()).collect();
-        if needs.is_empty() {
-            break;
-        }
-        if reversed {
-            needs.reverse();
-        }
-        for need in needs {
-            match need {
-                Need::Read(path) => {
-                    let text = files
-                        .iter()
-                        .find(|(name, _)| *name == path)
-                        .map(|(_, text)| text);
-                    loading.read(&path, text.map(String::as_str));
-                }
-                Need::List(path) => loading.list(&path, None),
-            }
-        }
-    }
-    loading.finish()
+    let order = if reversed {
+        Order::Reversed
+    } else {
+        Order::Asked
+    };
+    gather_in(order, loading, files)
 }
 
 proptest! {

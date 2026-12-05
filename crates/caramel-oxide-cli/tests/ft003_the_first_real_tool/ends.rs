@@ -16,7 +16,7 @@ use super::desk::{Desk, Run, ending, run, text};
 use super::go_engine::go_engine;
 
 /// Bounds every wait that no test is about.
-pub const HANG_GUARD: Duration = Duration::from_secs(300);
+pub const HANG_GUARD: Duration = Duration::from_mins(5);
 
 #[test]
 fn a_run_that_succeeds_prints_its_report_and_exits_0() {

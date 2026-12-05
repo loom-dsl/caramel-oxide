@@ -6,6 +6,7 @@
 
 mod support;
 
+use std::fmt::Write as _;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -107,7 +108,11 @@ async fn a_program_ends_with_its_status_and_what_it_wrote() {
 #[tokio::test]
 async fn both_outputs_are_one_stream_in_the_order_they_were_written() {
     let script = "i=0; while [ $i -lt 500 ]; do echo out $i; echo err $i >&2; i=$((i+1)); done";
-    let want: String = (0..500).map(|i| format!("out {i}\nerr {i}\n")).collect();
+    let want = (0..500).fold(String::new(), |mut want, i| {
+        // Writing to a String cannot fail.
+        let _ = write!(want, "out {i}\nerr {i}\n");
+        want
+    });
     assert_eq!(run(&host("."), &sh(script)).await, exited(0, want));
 }
 

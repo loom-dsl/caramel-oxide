@@ -7,7 +7,6 @@
 //! model's provider (R7.5 to R7.7).
 
 mod chat;
-mod server;
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -19,16 +18,16 @@ use caramel_oxide::engine::rest::{Denied, Network, Redirects, RestAnswer, RestEn
 use caramel_oxide_host::CancellationToken;
 use caramel_oxide_host::exec::Interrupted;
 use caramel_oxide_host::rest::RestHost;
+use caramel_oxide_test_support::http::{HANG_GUARD, Reply, Server, is_untouched, listener, nobody};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::{join, task, time};
 
-use server::{Reply, Server, is_untouched, listener, nobody};
-
-/// Bounds every wait that no test about the time is about.
-const HANG_GUARD: Duration = Duration::from_secs(300);
+/// How long a test waits before it looks again whether a client has ended a
+/// connection.
+const BETWEEN_LOOKS: Duration = Duration::from_millis(1);
 
 const VARIABLE: &str = "TOKEN";
 /// The value that stands for a credential.
@@ -134,6 +133,18 @@ fn broken(end: RestEnd) -> String {
         RestEnd::BrokenAnswer { reason } => reason,
         end => panic!("{end:?}"),
     }
+}
+
+/// Waits until a client has ended a connection that `server` holds. The client's
+/// side of it goes on meanwhile.
+async fn wait_for_the_clients_end(server: &Server) {
+    let end = async {
+        while !server.has_been_left() {
+            time::sleep(BETWEEN_LOOKS).await;
+        }
+    };
+    let end = time::timeout(HANG_GUARD, end).await;
+    end.expect("the client ends the connection");
 }
 
 /// Returns the first line of each request, without the version.
@@ -636,7 +647,7 @@ const HALF: &str = "HTTP/1.1 200 X\r\nContent-Length: 9\r\n\r\n{";
 
 /// The time limit of an exchange, and how long its server takes for each answer,
 /// on a clock that stands.
-const LIMIT: Duration = Duration::from_secs(60);
+const LIMIT: Duration = Duration::from_mins(1);
 const EACH_ANSWER: Duration = Duration::from_secs(1);
 
 /// More bytes than a connection holds. A server has sent them only when its client
@@ -745,7 +756,7 @@ async fn an_interrupt_ends_the_exchange_and_its_connection() {
         let end = host().perform(&request, &interrupt).await;
         assert_eq!(end, Err(Interrupted), "{held}");
         let server = waits.join().expect("a server");
-        server.wait_for_the_clients_end().await;
+        wait_for_the_clients_end(&server).await;
     }
 }
 

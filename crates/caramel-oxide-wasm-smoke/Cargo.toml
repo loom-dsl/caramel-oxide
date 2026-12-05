@@ -12,3 +12,8 @@ publish = false
 # every declaration text is compiled in, as a wasm32 host holds its texts.
 [dev-dependencies]
 caramel-oxide = { path = "../caramel-oxide" }
+# The loading exchange the tests share (GH-310).
+caramel-oxide-test-support = { path = "../caramel-oxide-test-support" }
+
+[lints]
+workspace = true

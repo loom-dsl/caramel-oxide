@@ -31,9 +31,10 @@ use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check;
-use caramel_oxide::model::{DocumentSet, Kind, Listed, Loading, Need};
-use caramel_oxide::syntax::{self, Content, Node};
+use caramel_oxide::model::{DocumentSet, Kind, Loading};
+use caramel_oxide::syntax::{self, Content, Entry, Node};
 use caramel_oxide::{Finding, Statement};
+use caramel_oxide_test_support::loading::{self, Disk};
 
 /// The vendored v2.0/ directory every fixture path is relative to.
 const SPEC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/loom-specification/v2.0");
@@ -234,8 +235,8 @@ fn sweep(fixture: Fixture) -> Swept {
         .map(|(_, kinds)| *kinds);
     let set = gather(&fixture.path, position);
     let findings = check::findings(&set);
-    let cites = |finding: &&Finding| finding.statement().id() == fixture.statement;
-    let cited = findings.iter().filter(cites).count();
+    let of_its_statement = |finding: &&Finding| finding.statement().id() == fixture.statement;
+    let cited = findings.iter().filter(of_its_statement).count();
     let accepted = cited == 0;
     let decided = Statement::from_id(&fixture.statement)
         .and_then(check::implementation)
@@ -267,39 +268,7 @@ fn gather(entry: &str, position: Option<&'static [Kind]>) -> DocumentSet {
         Some(kinds) => loading.name_file_at(entry, kinds),
         None => loading.name_file(entry),
     }
-    while let Some(need) = loading.next_need() {
-        match need {
-            Need::Read(path) => {
-                let text = vendored(&path).and_then(|file| fs::read_to_string(file).ok());
-                loading.read(&path, text.as_deref());
-            }
-            Need::List(path) => {
-                let listing = vendored(&path).and_then(|directory| listing(&directory));
-                loading.list(&path, listing.as_deref());
-            }
-        }
-    }
-    loading.finish()
-}
-
-/// Returns where a path the exchange asks for lies in the vendored tree, or
-/// `None` for a path outside it, absolute or climbing above v2.0/.
-fn vendored(path: &str) -> Option<std::path::PathBuf> {
-    let outside = path.starts_with('/') || path.split('/').any(|step| step == "..");
-    (!outside).then(|| Path::new(SPEC).join(path))
-}
-
-fn listing(directory: &Path) -> Option<Vec<Listed>> {
-    let mut entries: Vec<Listed> = fs::read_dir(directory)
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|entry| Listed {
-            name: entry.file_name().to_string_lossy().into_owned(),
-            directory: entry.path().is_dir(),
-        })
-        .collect();
-    entries.sort_by(|a, b| a.name.cmp(&b.name));
-    Some(entries)
+    loading::gather(loading, &Disk::beneath(SPEC))
 }
 
 /// Writes one fixture's line: its statement, path, expected and actual
@@ -390,7 +359,7 @@ fn entry<'n>(node: &'n Node, key: &str) -> Option<&'n Node> {
     entries
         .iter()
         .find(|entry| scalar(entry.key()) == Some(key))
-        .map(|entry| entry.value())
+        .map(Entry::value)
 }
 
 fn items(node: &Node) -> &[Node] {

@@ -13,10 +13,6 @@
 //! loading exchange; [`check`] decides each static statement over the set;
 //! and [`engine`] reads what a run's steps left and builds each tool's input.
 
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]
-
 pub mod check;
 pub mod engine;
 pub mod finding;

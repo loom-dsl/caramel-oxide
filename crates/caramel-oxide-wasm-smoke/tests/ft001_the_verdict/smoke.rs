@@ -7,7 +7,8 @@
 //! specification's fixtures, compiled in.
 
 use caramel_oxide::check::{self, check_texts, json_lines};
-use caramel_oxide::model::{Loading, Need};
+use caramel_oxide::model::Loading;
+use caramel_oxide_test_support::loading::gather;
 
 /// A file of the vendored v2.0/, its path as language.yaml writes it and
 /// its text compiled in.
@@ -79,15 +80,7 @@ fn a_set_lacking_a_file_it_names_is_unresolved_not_found() {
 fn a_host_that_drives_the_loading_exchange_gets_the_same_findings() {
     let mut loading = Loading::new();
     loading.name_file(FAILING.0);
-    while let Some(need) = loading.next_need() {
-        match need {
-            Need::Read(path) => {
-                let text = (path == FAILING.0).then_some(FAILING.1);
-                loading.read(&path, text);
-            }
-            Need::List(path) => loading.list(&path, None),
-        }
-    }
-    let refusal = check::check(loading.finish()).expect_err("the set draws a finding");
+    let set = gather(loading, &[FAILING]);
+    let refusal = check::check(set).expect_err("the set draws a finding");
     assert_eq!(json_lines(refusal.findings()), FAILING_RECORD);
 }

@@ -6,7 +6,3 @@
 //! and run a machine with its engine (ft002-the-scripted-run R1.3) from a wasm32
 //! build. `cargo xtask ci` runs them for wasm32-wasip1 under wasmtime; natively
 //! they run with the rest of `cargo test`.
-
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]

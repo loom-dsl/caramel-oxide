@@ -8,11 +8,11 @@ use caramel_oxide::engine::chat::{ChatEnd, ChatRequest};
 use caramel_oxide_host::CancellationToken;
 use caramel_oxide_host::exec::Interrupted;
 use caramel_oxide_host::rest::RestHost;
+use caramel_oxide_test_support::http::{Reply, Server, is_untouched, listener, nobody};
 
-use super::server::{Reply, Server, is_untouched, listener, nobody};
 use super::{
     HALF, HANG_GUARD, LIMIT, MAX_BODY, NOWHERE, OK, answer, ends, gzip, half, holds, host,
-    host_behind, late, lines, redirect,
+    host_behind, late, lines, redirect, wait_for_the_clients_end,
 };
 
 const BODY: &str = r#"{"messages":[]}"#;
@@ -243,7 +243,7 @@ async fn an_interrupt_ends_the_question_and_its_connection() {
         let end = host().ask(&request, &interrupt).await;
         assert_eq!(end, Err(Interrupted), "{held}");
         let server = waits.join().expect("a server");
-        server.wait_for_the_clients_end().await;
+        wait_for_the_clients_end(&server).await;
     }
     let listener = listener();
     let interrupt = CancellationToken::new();

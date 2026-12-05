@@ -43,7 +43,7 @@ fn said(tool: &str, message: &Value) -> Scripted {
 }
 
 /// A message with calls and nothing else.
-fn calls(calls: Value) -> Value {
+fn calls(calls: &Value) -> Value {
     json!({"content": "", "tool_calls": calls})
 }
 
@@ -156,7 +156,7 @@ fn a_conversation_is_sent_in_the_form_of_who_asks() {
     );
     let first = json!({"content": "A", "tool_calls": [{"id": 7, "function": {
         "name": "echo_it", "arguments": {"text": "<"}}}, {}]});
-    let over = calls(json!([{"function": {"name": "hand_over"}}]));
+    let over = calls(&json!([{"function": {"name": "hand_over"}}]));
     let done = json!({"content": r#"{"tool": "done"}"#});
     let script = [
         begun(),
@@ -177,7 +177,7 @@ fn a_conversation_is_sent_in_the_form_of_who_asks() {
 
 #[test]
 fn a_call_that_prints_nothing_is_told_of_the_others_alone() {
-    let two = calls(json!([{"function": {"name": "opt"}}, null]));
+    let two = calls(&json!([{"function": {"name": "opt"}}, null]));
     let done = json!({"content": r#"{"tool": "done"}"#});
     let script = [
         begun(),
@@ -199,7 +199,7 @@ fn a_model_without_a_tool_has_no_list_of_them() {
             "kind: tool-selection\nschema_version: 1\ntools: [ask]\n",
         ),
     ];
-    let call = calls(json!([{"function": {"name": "a", "arguments": {"b": 1.5}}}]));
+    let call = calls(&json!([{"function": {"name": "a", "arguments": {"b": 1.5}}}]));
     let with = play(native(&edits), None, &[said("ask", &call)]);
     assert_eq!(
         with.report(),
@@ -216,13 +216,13 @@ fn a_dialect_that_has_to_give_a_text_may_give_a_call() {
         "text: $.message.content",
         "text: $.message.content\n  text_required: true",
     );
-    let call = calls(json!([{"function": {"name": "done"}}]));
+    let call = calls(&json!([{"function": {"name": "done"}}]));
     let played = play(native(&[required]), None, &[begun(), said("ask", &call)]);
     assert_eq!(played.report(), "{}\n");
     let played = play(
         native(&[required]),
         None,
-        &[begun(), said("ask", &calls(json!([])))],
+        &[begun(), said("ask", &calls(&json!([])))],
     );
     assert_eq!(played.end(), "failed in Failed after 2");
 }

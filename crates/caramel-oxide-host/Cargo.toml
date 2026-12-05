@@ -31,7 +31,12 @@ tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process"
 tokio-util = { version = "=0.7.20", default-features = false }
 
 [dev-dependencies]
+# The HTTP server the tests share with the REST client's (GH-310).
+caramel-oxide-test-support = { path = "../caramel-oxide-test-support" }
 tempfile = "=3.27.0"
 # `test-util` stops the clock, so that no test about a time limit depends on how
 # fast the machine is.
 tokio = { version = "=1.54.1", features = ["test-util"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,151 @@
+---
+id: ep007-a-public-copy
+title: "caramel-oxide has a public copy under petar-djukic, once the author is cleared"
+status: agreed
+authors: petar-djukic
+---
+<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- SPDX-License-Identifier: MIT -->
+
+<!-- field: context | form: "tree" -->
+## Context
+
+- owner: Product Owner, Loom engines
+- horizon: 2027-01-12..2027-12-31
+- parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.1/docs/specs/initiatives/in020-loom-dsl.md
+- depends_on:
+  1. ep006-every-repository-on-caramel-oxide
+- architecture:
+  1. engine
+
+<!-- field: problem -->
+## Problem
+
+The program's plan for going public has snapshots without history under petar-djukic, public only once the author is cleared (in020-loom-dsl R3.1 and R3.3 to R3.6). It names air-apparent, sdlc-manager, and kernel-of-truth. air-apparent is archived once its copy is public, and Loom's later work goes to caramel-oxide. Without a copy of caramel-oxide the public would see an archived engine and nothing after it.
+
+The plan that this repository had, ep002-move-to-loom-dsl, is of 2026-11-25. It moves the repository to the organization loom-dsl, which went dark on 2026-11-28. The owner decided on 2026-12-04 that caramel-oxide goes public by the same route as the other three, and this epic takes the place of ep002.
+
+Nothing was audited yet. The tree names the program's private repositories in its README, its docs, its tests, and the choosing program, and it has the records of the program's tracker under `status/`. It also holds Loom 2.0 itself, vendored from loom-specification under `crates/caramel-oxide/tests/loom-specification`, so the copy makes that text public with it.
+
+<!-- field: goals -->
+## Goals
+
+- G1: A public repository, petar-djukic/caramel-oxide, holds each release of the engine, with nothing private in its text and none of the private history.
+- G2: It builds and passes its tests for a reader who has no access to a private repository.
+- G3: Each release says, in the format that all engines share, which Loom statements and examples pass on it.
+
+<!-- req: R1 -->
+## R1 - Before the copy
+
+<!-- req: R1.1 -->
+### R1.1
+
+An audit of the tree at a release lists each private name, each planning reference, and all outside code with its licence. The owner decides for each kind whether it is reworded or left out of the copy (st043-the-tree-is-audited).
+
+<!-- req: R1.2 -->
+### R1.2
+
+What the audit finds is mended by issues here, before the copy is made. The private repository stays the place of the work, and it keeps its name and its history.
+
+<!-- req: R2 -->
+## R2 - The copy
+
+<!-- req: R2.1 -->
+### R2.1
+
+petar-djukic/caramel-oxide is made private. It holds one commit of this repository's main at a release, with the release's tag, notes, and program, and it is built and tested from there before anybody else sees it (st044-the-public-copy).
+
+<!-- req: R2.2 -->
+### R2.2
+
+It becomes public only once in020 R3.1's clearance is recorded, and on the owner's word at the time. It is public before air-apparent's public copy is archived (in020 R3.6), so that there is an engine to go on with.
+
+<!-- req: R2.3 -->
+### R2.3
+
+Each later release is published to the copy in the same way, as one commit more, by one command.
+
+<!-- req: R3 -->
+## R3 - What a release says
+
+<!-- req: R3.1 -->
+### R3.1
+
+Each release carries the conformance run's verdict on each Loom 2.0 statement and the examples that pass on it, in loom-specification's results format, once loom-specification has defined it (st003-results-in-the-shared-format).
+
+<!-- field: non_goals -->
+## Non-goals
+
+- Moving the repository, or the work, out of mesh-intelligence.
+- Publishing this repository's history.
+- A package on crates.io, or for a package manager.
+- A public copy of loom-specification, which is for the program's plan to decide.
+
+<!-- field: acceptance_criteria -->
+## Acceptance criteria
+
+<!-- ac: AC1 -->
+### AC1
+
+The audit is recorded with the owner's decision on each kind of finding, and no finding is open when the copy is made.
+
+<!-- field: traces -->
+#### Traces
+
+- [R1.1](#r11)
+- [R1.2](#r12)
+
+<!-- field: tests -->
+#### Tests
+
+- the audit's record in docs/engineering (R1.1)
+- a search for the private names over the tree of the release (R1.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC2 -->
+### AC2
+
+The copy holds one commit for each published release and no private name. It was verified while it was private, and became public only after the clearance was recorded.
+
+<!-- field: traces -->
+#### Traces
+
+- [R2.1](#r21)
+- [R2.2](#r22)
+- [R2.3](#r23)
+
+<!-- field: tests -->
+#### Tests
+
+- git log over the copy: one commit for each release, at its tag (R2.1, R2.3)
+- cargo build and cargo test from a clone of the copy, with no GitHub credential (R2.1)
+- the clearance's date beside the date on which the copy became public (R2.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC3 -->
+### AC3
+
+A release's results file validates against loom-specification's format.
+
+<!-- field: traces -->
+#### Traces
+
+- [R3.1](#r31)
+
+<!-- field: tests -->
+#### Tests
+
+- format validation of the results file (R3.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local

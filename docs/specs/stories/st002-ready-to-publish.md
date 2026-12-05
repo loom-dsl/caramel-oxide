@@ -1,7 +1,7 @@
 ---
 id: st002-ready-to-publish
 title: "caramel-oxide is ready to publish and goes public after loom-dsl"
-status: to_be_agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -24,6 +24,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-04, with ep002-move-to-loom-dsl. st043-the-tree-is-audited and st044-the-public-copy take its place.
 
 The history carries issue numbers and planning text from the program. Nothing here becomes public before the author records the clearance in020 R3.1 asks for, in the week between the author's employments when Mesh Intelligence Corporation is restarted.
 

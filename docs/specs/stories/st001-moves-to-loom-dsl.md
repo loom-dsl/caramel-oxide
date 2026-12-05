@@ -1,7 +1,7 @@
 ---
 id: st001-moves-to-loom-dsl
 title: "caramel-oxide moves to loom-dsl, private"
-status: to_be_agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -22,6 +22,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+Retired on 2026-12-04, with ep002-move-to-loom-dsl: loom-dsl went dark on 2026-11-28, and this repository stays in mesh-intelligence.
 
 The README, VISION, ep001, and srd001 name mesh-intelligence/loom-specification and mesh-intelligence/declarative-agents.
 

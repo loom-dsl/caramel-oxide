@@ -122,7 +122,7 @@ tools:
           [ -f "$f" ] || continue
           agents=$(printenv SDLC_MANAGER_AGENTS || true)
           if [ -z "$agents" ]; then
-            for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+            for d in "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
               if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
             done
           fi
@@ -254,7 +254,7 @@ tools:
           [ -f "$f" ] || continue
           agents=$(printenv SDLC_MANAGER_AGENTS || true)
           if [ -z "$agents" ]; then
-            for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+            for d in "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
               if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
             done
           fi
@@ -533,7 +533,7 @@ tools:
           if ls "$dir"/docs/specs/initiatives/*.md "$dir"/docs/specs/epics/*.md "$dir"/docs/specs/features/*.md "$dir"/docs/specs/stories/*.md 2> /dev/null | grep -Eq '/(in|ep|ft|st)[0-9][^/]*[.]md$'; then
             agents=$(printenv SDLC_MANAGER_AGENTS || true)
             if [ -z "$agents" ]; then
-              for d in "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+              for d in "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
                 if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
               done
             fi
@@ -567,12 +567,14 @@ tools:
             fi
           done
           # What doctor would repair, run dry, from what the repository vendored
-          # (srd043 R4).
-          if [ ! -f "$dir/.sdlc-manager/agents/doctor/profile.yaml" ]; then
+          # (srd043 R4), in .sprint-weaver where the rename reached it (st028).
+          own=$dir/.sprint-weaver
+          [ -f "$own/agents/doctor/profile.yaml" ] || own=$dir/.sdlc-manager
+          if [ ! -f "$own/agents/doctor/profile.yaml" ]; then
             finding "$project" "doctor: nothing is vendored in .sdlc-manager; run the upgrade profile there"
           elif [ -n "$kernel" ]; then
             printf '{"dry_run": "true"}' > "$work/request.json"
-            "$kernel" --profile "$dir/.sdlc-manager/agents/doctor/profile.yaml" --core-root "$dir/.sdlc-manager/agent-core" \
+            "$kernel" --profile "$own/agents/doctor/profile.yaml" --core-root "$own/agent-core" \
               --directory "$dir" --request "$work/request.json" > "$work/doctor" 2>&1 || true
             if grep -q '^final machine state: Done' "$work/doctor"; then
               grep '^{' "$work/doctor" | tail -n 1 | jq -r '.drift[]?' | while IFS= read -r line; do
@@ -611,7 +613,7 @@ tools:
         # repository each reports.
         gh api --paginate "repos/$system/issues?state=open&per_page=100" > "$work/issues" 2> "$work/gh" || echo '[]' > "$work/issues"
         jq -s 'add // [] | [.[] | select(.pull_request == null) | (.body // "") as $b
-          | ($b | capture("<!-- sdlc-manager reconcile reports (?<p>[^ ]+) -->") // null) as $m | select($m != null) | {key: $m.p, value: "\(.number)"}] | from_entries' \
+          | ($b | capture("<!-- (?:sdlc-manager|sprint-weaver) reconcile reports (?<p>[^ ]+) -->") // null) as $m | select($m != null) | {key: $m.p, value: "\(.number)"}] | from_entries' \
           "$work/issues" > "$work/open.json" || exit 1
         jq -R . "$work/swept" | jq -s . > "$work/swept.json"
         jq -R 'split("\t") | {project: .[0], finding: .[1]}' "$work/findings" | jq -s . > "$work/findings.json"

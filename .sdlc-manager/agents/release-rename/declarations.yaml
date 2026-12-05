@@ -87,7 +87,7 @@ tools:
             || refuse "the milestones of $repo could not be read: $(cat "$work/err")"
           jq -c --arg repo "$repo" '. + {repo: $repo}' "$work/page" >> "$work/milestones.ndjson"
           gh api --paginate "repos/$repo/issues?state=all&per_page=100" \
-            --jq '.[] | select(.pull_request | not) | {number, title, body: (.body // "")} | select(.body | test("<!-- sdlc-manager (plan sprint|goals) ?")) | tojson' > "$work/page" 2> "$work/err" \
+            --jq '.[] | select(.pull_request | not) | {number, title, body: (.body // "")} | select(.body | test("<!-- (sdlc-manager|sprint-weaver) (plan sprint|goals) ?")) | tojson' > "$work/page" 2> "$work/err" \
             || refuse "the issues of $repo could not be read: $(cat "$work/err")"
           jq -c --arg repo "$repo" '. + {repo: $repo}' "$work/page" >> "$work/issues.ndjson"
           # A member keeps its own summary, which an issue of its own renames.
@@ -117,8 +117,9 @@ tools:
               gsub("release=" + $o + "(?=[ \\n])"; "release=" + $new)
               | gsub("docs/sprint-ends/" + $o + "(?=[.](md|yaml)|[^0-9A-Za-z.]|$)"; "docs/sprint-ends/" + $new)
               | gsub("(?<w>\\b([Rr]elease|[Ss]print( end)?|[Mm]ilestone) )" + $o + "(?![0-9A-Za-z-]|[.][0-9])"; .w + $new);
-          def marked($body): any("plan sprint release=", "plan sprint-end release=", "goals sprint-goal release="; . as $m | $body | contains("<!-- sdlc-manager " + $m + $old + " "))
-            or ($body | test("<!-- sdlc-manager goals objective=\\S+ release=" + $o + " "));
+          def unnamed: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ");
+          def marked($body): any("plan sprint release=", "plan sprint-end release=", "goals sprint-goal release="; . as $m | $body | unnamed | contains("<!-- " + $m + $old + " "))
+            or ($body | test("<!-- (sdlc-manager|sprint-weaver) goals objective=\\S+ release=" + $o + " "));
           ([$road[0].releases[]?] | map(.version | text)) as $versions
           | (first($road[0].releases[]? | select((.version | text) == $old)) // null) as $record
           | ($record.release.publication.milestone | text) as $title
@@ -149,7 +150,7 @@ tools:
                 | {change: ({kind: "milestone"} + $at + {from: $title, to: $new}), due: (if $moved then {kind: "due date"} + $at + {from: $due, to: $new} else null end),
                    write: {path: "repos/\(.repo)/milestones/\(.number)", fields: ({title: $new, description: $description} + if $moved then {due_on: ($new + "T12:00:00Z")} else {} end)}}]) as $ms
               | ([$issues[] | select(.body as $b | marked($b)) | . as $i
-                  | (if .body | contains("<!-- sdlc-manager plan sprint release=") then "Sprint issue" elif .body | contains("<!-- sdlc-manager plan sprint-end release=") then "sprint-end issue" else "Sprint Goal" end) as $kind
+                  | (if .body | unnamed | contains("<!-- plan sprint release=") then "Sprint issue" elif .body | unnamed | contains("<!-- plan sprint-end release=") then "sprint-end issue" else "Sprint Goal" end) as $kind
                   | (.title | renamed($new)) as $t
                   | {change: {kind: $kind, at: "\(.repo)#\(.number)", from: .title, to: $t},
                      write: {path: "repos/\(.repo)/issues/\(.number)", fields: {title: $t, body: (.body | renamed($new))}}}]) as $is

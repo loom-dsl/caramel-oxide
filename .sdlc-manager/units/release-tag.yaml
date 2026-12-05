@@ -25,7 +25,7 @@ tools:
         def ver: capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)$") | [(.a | tonumber), (.b | tonumber), (.c | tonumber)];
         def breaking($rule; $from; $to):
           $to[0] > $from[0] or ($rule == "major-and-minor-before-1.0" and $from[0] == 0 and $to[0] == 0 and $to[1] > $from[1]);
-        def event: [scan("<!--\\s*sdlc-manager program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->")] as $m
+        def event: [scan("<!--\\s*(?:sdlc-manager|sprint-weaver) program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->")] as $m
           | if ($m | length) == 1 then
               $m[0][0] | [splits("\\s+")] | map(select(. != "") | capture("^(?<k>[^=]*)=(?<v>.*)$"))
               | reduce .[] as $kv ({}; if has($kv.k) then . else . + {($kv.k): $kv.v} end)

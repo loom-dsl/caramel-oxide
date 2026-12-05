@@ -211,7 +211,7 @@ tools:
         | ($records | map(select(.id != "") | {key: .id, value: .issues}) | from_entries) as $records
         | ($notes | split("\n") | map(select(. != ""))) as $notes
         | $swept[0] as $swept
-        | (reduce ($issues[] | select((.body // "") | test("<!-- (sdlc-manager|scrum-master) goals (sprint-goal |objective=)") | not)) as $i ({};
+        | (reduce ($issues[] | select((.body // "") | test("<!-- (sdlc-manager|sprint-weaver|scrum-master) goals (sprint-goal |objective=)") | not)) as $i ({};
             reduce ([($i.body // "") | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("Implements:")) | ltrimstr("Implements:") | gsub("^\\s+"; "")][]) as $t (.;
               ($t | split("#")[0] | sub(".*/"; "") | sub("\\.(md|yaml)$"; "")) as $id
               | ($t | project_of) as $p

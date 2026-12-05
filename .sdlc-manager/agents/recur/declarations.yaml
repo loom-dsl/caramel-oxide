@@ -89,7 +89,7 @@ tools:
              ($summary | if test("[.!?]$") then . else . + "." end) as $said
              | "- \($ref) (due \($was)): \($said) \(if $merged then "Closed by its merge." else "Closed by the recur skill." end)"
            end) as $run
-        | ($old | gsub("\\n*<!-- sdlc-manager standup recurs \\S+ -->\\n?"; "\n") | split_runs) as $split
+        | ($old | gsub("\\n*<!-- (sdlc-manager|sprint-weaver) standup recurs \\S+ -->\\n?"; "\n") | split_runs) as $split
         | ([$split.runs[] | trim | select(. != "" and . != "- none" and (startswith("<!--") | not))] + [$run]) as $kept
         | (($split.base | sub("\\n+$"; "")) + "\n\n## Previous Runs\n\n" + ($kept | join("\n")) + "\n\n" + $marker + "\n") as $next
         | (now | strftime("%Y-%m-%d")) as $today
@@ -106,7 +106,7 @@ tools:
                      "Run summary: \($ask.summary | trim)\n\nClosed on \($today) without a merge; the next instance is due \($due)."
                    end),
             search: "repos/\($request.project)/issues?state=all&per_page=100",
-            search_filter: ".[] | select((.body // \"\") | contains(\($marker | @json))) | {number: (.number | tostring), url: .html_url}"
+            search_filter: ".[] | select((.body // \"\") | contains(\($marker | @json)) or contains(\($marker | sub("sdlc-manager"; "sprint-weaver") | @json))) | {number: (.number | tostring), url: .html_url}"
           }
       - --jsonargs
     stdin_source: $from(issue).$

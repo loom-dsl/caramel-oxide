@@ -46,7 +46,7 @@ tools:
         # from PATH, run only when a document this word reads is Markdown.
         agents=$(printenv SDLC_MANAGER_AGENTS || true)
         if [ -z "$agents" ]; then
-          for d in "$start/.sdlc-manager/agents" "$start/plugin/agents" "$(pwd -P)/.sdlc-manager/agents" "$(pwd -P)/plugin/agents"; do
+          for d in "$start/.sdlc-manager/agents" "$start/plugin/agents" "$(pwd -P)/.sprint-weaver/agents" "$(pwd -P)/.sdlc-manager/agents" "$(pwd -P)/plugin/agents"; do
             if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
           done
         fi

@@ -89,6 +89,7 @@ types:
         dry_run: {description: '"true" files and pushes nothing.'}
         repositories: {description: 'The repositories to roll, comma-separated, each owner/name or a name alone; empty rolls every one.'}
         leave_out: {description: 'The repositories to leave out, comma-separated, each owner/name or a name alone.'}
+        program: {type: string, description: 'Whose release it is: sdlc-manager or sprint-weaver.'}
   - name: Roll
     schema:
       type: object

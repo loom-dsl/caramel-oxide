@@ -236,6 +236,18 @@ tools:
         # The main checkout follows to the merge origin holds. An edit of the
         # person's that is in the way stays, and git pull brings the merge.
         [ "$now" = "$merge" ] || g reset -q --keep "$now" > /dev/null 2>&1 || g reset -q --keep "$before" > /dev/null 2>&1 || true
+        # A branch may move .sdlc-manager, whose profiles a merge run from the
+        # main checkout still has to start, to .sprint-weaver (st028 R2.3). They
+        # are the merged release's from here, as after any upgrade, so links
+        # lead from the old place to the new one until merge_report removes
+        # them. git ignores them by the .gitignore beside them.
+        old=$main/.sdlc-manager new=$main/.sprint-weaver
+        if [ -d "$new/agents" ] && [ ! -e "$old/agents" ] && g cat-file -e "$before:.sdlc-manager/agents" 2> /dev/null; then
+          mkdir -p "$old" && echo '*' > "$old/.gitignore" && for e in "$new"/*; do
+            e=$(basename "$e")
+            [ -e "$old/$e" ] || ln -s "../.sprint-weaver/$e" "$old/$e"
+          done
+        fi > /dev/null 2>&1
         echo "$now"
       - deliver_push
     argv:
@@ -243,7 +255,7 @@ tools:
       - {field: base, positional: true, position: 2, source: $from(gate).base}
     visibility: internal
     category: boundary
-    description: Push the default branch, the merge on it, to origin. Where origin's moved by commits that change only status/, as a thread's record does, the same merge is made again on them and pushed (GH-474). Where it cannot be, the main checkout goes back to where it was before the merge.
+    description: Push the default branch, the merge on it, to origin. Where origin's moved by commits that change only status/, as a thread's record does, the same merge is made again on them and pushed (GH-474). Where it cannot be, the main checkout goes back to where it was before the merge. Where the merge moved .sdlc-manager to .sprint-weaver, links lead from the old place to the new one for the rest of the run (st028 R2.3).
     signature:
       input: builtin.Message<sdlc-manager-merge-branch-types.PushInput>
       emits:
@@ -258,6 +270,7 @@ tools:
       description: The merge commit origin now holds.
     side_effects:
       - {kind: external_api_call, target: git_remote, description: Pushes the default branch to origin.}
+      - {kind: filesystem_write, target: the main checkout, description: 'Where the merge moved .sdlc-manager to .sprint-weaver, links from the one to the other, which git ignores and merge_report removes.'}
     reversibility: {classification: irreversible, requires_confirmation: false}
     undo: {strategy: noop, description: A pushed merge stays; a re-run finds the branch merged and makes no second commit.}
     errors:

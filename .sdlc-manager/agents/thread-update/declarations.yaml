@@ -93,7 +93,7 @@ tools:
         here=$(git rev-parse --show-toplevel 2> /dev/null || pwd -P)
         agents=$(printenv SDLC_MANAGER_AGENTS || true)
         if [ -z "$agents" ]; then
-          for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$system/.sdlc-manager/agents"; do
+          for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$system/.sprint-weaver/agents" "$system/.sdlc-manager/agents"; do
             if [ -f "$a/plate/profile.yaml" ] && [ -f "$a/thread-record/profile.yaml" ]; then agents=$a; break; fi
           done
         fi

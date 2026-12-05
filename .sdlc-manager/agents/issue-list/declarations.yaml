@@ -98,7 +98,7 @@ tools:
             top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null || (cd "$dir" && pwd))
             agents=$(printenv SDLC_MANAGER_AGENTS || true)
             if [ -z "$agents" ]; then
-              for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$top/.sdlc-manager/agents" "$top/plugin/agents"; do
+              for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$top/.sprint-weaver/agents" "$top/.sdlc-manager/agents" "$top/plugin/agents"; do
                 if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
               done
             fi

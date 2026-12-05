@@ -26,8 +26,11 @@ invariants:
 - Nothing is written when this host would take the repository to an older release
 - A rerun of the whole machine on an up-to-date repository changes nothing
 lifecycle: |-
-  1. Idle → Plan (Seed): install's plan (install-plan-machine.yaml) finds
-     the release install.sh installed and plans the vendoring and the
+  0. Idle → Request → Source → HandOver: where the release installed is one
+     of sprint-weaver's, upgrade_hand_over runs its own upgrade in this
+     one's place and the run is Done (st028 R3.2)
+  1. HandOver → Plan (OwnRelease): install's plan (install-plan-machine.yaml)
+     finds the release install.sh installed and plans the vendoring and the
      skills of the agents the repository uses, refusing before any write
   2. Plan → NotVendored: no release, or one older than the repository's
   3. Plan → Apply (Planned): install's writes (install-apply-machine.yaml)
@@ -45,7 +48,7 @@ compose:
 - template: ../../units/install-plan-machine.yaml
   as: Plan
   args: {next_action: install_vendor_apply, next_label: vendored}
-  enter: {from: Idle, on: Seed, action: install_request_any, label: install_request}
+  enter: {from: HandOver, on: OwnRelease, action: install_request_any, label: install_request}
   exit: {Planned: ApplyVendor, Refused: NotVendored, NotPlanned: NotVendored, Failed: Failed}
 - template: ../../units/install-apply-machine.yaml
   as: Apply
@@ -58,6 +61,15 @@ compose:
 states:
 - name: Idle
   meaning: Initial state before the release is found.
+- name: Request
+  meaning: install_request_any reads the request, as the plan does again.
+- name: Source
+  meaning: install_source finds the release the request names, or the newest installed on this host.
+- name: HandOver
+  meaning: |
+    upgrade_hand_over runs the release's own upgrade where it is one of
+    sprint-weaver's, the program's next name, whose tree is .sprint-weaver
+    (st028 R3.2). Any other release is this upgrade's to vendor.
 - name: Repair
   meaning: |
     The repair word: doctor_apply writes what the doctor's plan found - the
@@ -71,7 +83,8 @@ states:
   meaning: |
     Terminal. The repository is at the installed release: its profiles
     vendored, its skills refreshed, and its files repaired; commit
-    .sdlc-manager and the repaired files with the rest.
+    .sdlc-manager and the repaired files with the rest, or .sprint-weaver
+    where the release's own upgrade ran in this one's place.
 - name: NotVendored
   run_status: failed
   meaning: |
@@ -79,7 +92,8 @@ states:
     is installed on this host, or the one installed is older than the
     repository's (GH-2899), which install.sh fixes, or a vendored file could
     not be written; the reason is reported, and nothing was written when
-    the plan refused.
+    the plan refused. Where a release of sprint-weaver's own upgrade ran, it
+    did not finish, and its reason is reported.
 - name: Refused
   run_status: failed
   meaning: |
@@ -104,6 +118,16 @@ terminal_states:
 signals:
 - name: Seed
   trigger: Loop initialization.
+- name: InstallRequested
+  trigger: The request is read.
+- name: SourceRead
+  trigger: The release is looked for.
+- name: HandedOver
+  trigger: The sprint-weaver release's own upgrade took it.
+- name: HandOverFailed
+  trigger: That upgrade did not finish.
+- name: OwnRelease
+  trigger: The release is none of sprint-weaver's.
 - name: Repaired
   trigger: The repair is written.
 - name: NotRepaired
@@ -111,7 +135,15 @@ signals:
 - name: CommandError
   trigger: Infrastructure-level error (not a tool failure).
 transitions:
+- {state: Idle, signal: Seed, next: Request, action: install_request_any, label: install_request}
 - {state: Idle, signal: CommandError, next: Failed}
+- {state: Request, signal: InstallRequested, next: Source, action: install_source, label: source}
+- {state: Request, signal: CommandError, next: Failed}
+- {state: Source, signal: SourceRead, next: HandOver, action: upgrade_hand_over, summary: true}
+- {state: Source, signal: CommandError, next: Failed}
+- {state: HandOver, signal: HandedOver, next: Done}
+- {state: HandOver, signal: HandOverFailed, next: NotVendored}
+- {state: HandOver, signal: CommandError, next: Failed}
 - {state: Repair, signal: Repaired, next: Done}
 - {state: Repair, signal: NotRepaired, next: Refused}
 - {state: Repair, signal: CommandError, next: Failed}

@@ -133,15 +133,16 @@ tools:
       - --compact-output
       - |-
         def trim: gsub("^\\s+|\\s+$"; "");
+        def unnamed: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ");
         def holds($x): any(.[]; . == $x);
         $ARGS.positional[0] as $s | $ARGS.positional[1] as $l | $ARGS.positional[2] as $cm | $ARGS.positional[3] as $c
         | ($cm.mapped.items | if type == "string" then fromjson else . end) as $comments
-        | ([$comments[]? | .body // "" | trim | select(startswith("<!-- sdlc-manager program lint -->"))] | last // "") as $last
+        | ([$comments[]? | .body // "" | trim | unnamed | select(startswith("<!-- program lint -->"))] | last // "") as $last
         | [$l.labels[] | . as $x | select($s.current | holds($x) | not)] as $add
         | (if ($s.current | holds($c.triage_label)) and ($l.labels | holds($c.triage_label) | not) then $c.triage_label else "" end) as $remove
         | (if $l.admitted then
              (if $remove != "" and ($last | contains("Admission failed")) then "<!-- sdlc-manager program lint -->\nAdmitted: the issue now passes every admission check.\n" else "" end)
-           elif $last == ($l.note | trim) then ""
+           elif $last == ($l.note | trim | unnamed) then ""
            else $l.note end) as $note
         | {
             add: $add,
@@ -150,7 +151,7 @@ tools:
             remove_count: (if $remove == "" then 0 else 1 end),
             note: $note,
             changed: (($s.labeled | length) > 0
-              or (if $l.admitted then $remove != "" else ($l.triaged | not) or $last != ($l.note | trim) end))
+              or (if $l.admitted then $remove != "" else ($l.triaged | not) or $last != ($l.note | trim | unnamed) end))
           }
       - --jsonargs
     argv:

@@ -369,7 +369,7 @@ tools:
   - name: goal_events
     type: exec
     binary: gh
-    args: [api, --paginate, --jq, '[.[] | .body | select(contains("sdlc-manager program event="))]']
+    args: [api, --paginate, --jq, '[.[] | .body | select(test("<!--\\s*(sdlc-manager|sprint-weaver) program event="))]']
     argv:
       - {field: comments, positional: true, source: $from(plan).comments}
     visibility: internal
@@ -402,16 +402,16 @@ tools:
       - --compact-output
       - |-
         def fields: [scan("[a-z_]+=\\S+")] | map(capture("^(?<k>[a-z_]+)=(?<v>.*)$")) | map({(.k): .v}) | add // {};
-        def event: [scan("<!--\\s*sdlc-manager program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->")] as $m
+        def event: [scan("<!--\\s*(?:sdlc-manager|sprint-weaver) program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->")] as $m
           | if ($m | length) == 1 then ($m[0][0] | fields) else null end;
         ($ARGS.positional[0] | fromjson) as $request
         | ($ARGS.positional[1] | split("\n") | map(select(gsub("\\s"; "") != "") | fromjson) | add // []) as $bodies
         | ($request.commit // "" | tostring) as $commit
-        | (.body.body // "") as $description
-        | (if ($description | contains("<!-- sdlc-manager goals sprint-goal ")) then
-             ($description | split("<!-- sdlc-manager goals sprint-goal ")[1] | split("-->")[0] | fields | .release)
-           elif ($description | contains("<!-- sdlc-manager goals objective=")) then
-             ($description | split("<!-- sdlc-manager goals objective=")[1] | split("-->")[0] | fields | .release)
+        | (.body.body // "" | gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")) as $description
+        | (if ($description | contains("<!-- goals sprint-goal ")) then
+             ($description | split("<!-- goals sprint-goal ")[1] | split("-->")[0] | fields | .release)
+           elif ($description | contains("<!-- goals objective=")) then
+             ($description | split("<!-- goals objective=")[1] | split("-->")[0] | fields | .release)
            else null end) as $release
         | [$bodies[] | event | select(. != null)] as $events
         | if $release == null then {post: "false", text: "", why: "not a Sprint Goal"}

@@ -96,7 +96,7 @@ tools:
             --arg roster "$roster" --arg templates "$templates" --arg core "$core" --arg reason "$1" --arg level "$level" \
             --arg vendored "$vendored" --arg pinned "$pinned" --arg from "$from" \
             '{release: $release, root: $root, agents: $agents, units: $units, schemas: $schemas, roster: $roster, templates: $templates,
-              core_tools: $core, reason: $reason, level: $level, vendored: $vendored, pinned: $pinned, from: $from}'
+              core_tools: $core, program: "sdlc-manager", reason: $reason, level: $level, vendored: $vendored, pinned: $pinned, from: $from}'
           exit 0
         }
         release= root= agents= units= schemas= roster= templates= core= level= vendored= pinned= from=

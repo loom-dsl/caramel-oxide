@@ -65,7 +65,7 @@ tools:
           fi
         fi
         if [ -z "$schemas" ]; then
-          for s in .sdlc-manager/schemas plugin/schemas; do
+          for s in .sprint-weaver/schemas .sdlc-manager/schemas plugin/schemas; do
             if [ -d "$s" ]; then schemas=$s; break; fi
           done
         fi
@@ -120,7 +120,7 @@ tools:
         # read, so a YAML corpus needs neither.
         agents=$(printenv SDLC_MANAGER_AGENTS || true)
         if [ -z "$agents" ]; then
-          for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$(pwd)/.sdlc-manager/agents" "$(pwd)/plugin/agents" "$(dirname "$schemas")/agents"; do
+          for a in "$here/.sprint-weaver/agents" "$here/.sdlc-manager/agents" "$here/plugin/agents" "$(pwd)/.sprint-weaver/agents" "$(pwd)/.sdlc-manager/agents" "$(pwd)/plugin/agents" "$(dirname "$schemas")/agents"; do
             if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
           done
         fi

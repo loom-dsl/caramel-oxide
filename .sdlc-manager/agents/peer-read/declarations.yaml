@@ -46,7 +46,7 @@ tools:
         $ARGS.positional[0] as $login
         | ($ARGS.positional[1] | fromjson) as $request
         | (add // []) as $notes
-        | ($notes | any(.author == $login and (.body | contains("<!-- sdlc-manager release peer-read -->")))) as $already
+        | ($notes | any(.author == $login and (.body | test("<!-- (sdlc-manager|sprint-weaver) release peer-read -->")))) as $already
         | {
             project: $request.project,
             issue: $request.issue,

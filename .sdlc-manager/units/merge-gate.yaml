@@ -307,7 +307,7 @@ tools:
             # and no corpus, as a web interface's sources in ui/docs/. A change
             # of anything but Markdown in it is code too (sdlc-manager#473).
             awk -F/ '
-              function out(s) { return s ~ /^([.]git|[.]sdlc-manager|worktrees|testdata|templates|vendor|third_party|node_modules)$/ }
+              function out(s) { return s ~ /^([.]git|[.]sdlc-manager|[.]sprint-weaver|worktrees|testdata|templates|vendor|third_party|node_modules)$/ }
               { for (i = 1; i < NF; i++) {
                   if (out($i)) break
                   if ($i == "docs") { s = ""; for (j = 1; j <= i; j++) s = s $j "/"; if ($0 != "docs/external-pins.yaml") print s; next }
@@ -330,7 +330,7 @@ tools:
             fi
             # Anything outside every corpus is code the merge checks test.
             grep -qx code "$work/roots" && code=true
-            grep -q '^\.sdlc-manager/' "$work/paths" && sdlc_manager_changed=true
+            grep -Eq '^[.](sdlc-manager|sprint-weaver)/' "$work/paths" && sdlc_manager_changed=true
             # git-crypt stores an empty file as a 22-byte blob, its header and
             # nonce, which git counts as changed for good in every checkout
             # and which locks the merge out (sdlc-manager#289): a branch that
@@ -724,7 +724,7 @@ tools:
           if [ -s "$work/view" ]; then
             agents=$(printenv SDLC_MANAGER_AGENTS || true)
             if [ -z "$agents" ]; then
-              for d in .sdlc-manager/agents plugin/agents "$main/.sdlc-manager/agents"; do
+              for d in .sdlc-manager/agents plugin/agents "$main/.sprint-weaver/agents" "$main/.sdlc-manager/agents"; do
                 if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$(cd "$d" && pwd -P); break; fi
               done
             fi

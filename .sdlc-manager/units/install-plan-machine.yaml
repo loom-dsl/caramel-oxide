@@ -15,8 +15,9 @@ name: install-plan
 purpose: |-
   The install plan: it finds the release to vendor, plans each file
   .sdlc-manager receives and each skill the repository's agents receive,
-  and refuses a missing or older release, a checkout that is no clone, or
-  a repository that names and uses no agent, writing nothing.
+  and refuses a missing or older release, one of sprint-weaver's, a
+  checkout that is no clone, or a repository that names and uses no agent,
+  writing nothing.
 params:
   - name: next_action
     type: string
@@ -32,7 +33,7 @@ states:
 - {name: Source, meaning: 'install_source finds the release: the request''s or the settings'' source, else the installed home.'}
 - {name: Found, meaning: 'install_found refuses when no release is found.'}
 - {name: VendorPlan, meaning: 'install_vendor_plan decides each file .sdlc-manager receives.'}
-- {name: VendorCheck, meaning: 'install_vendor_allowed refuses a release older than the one vendored.'}
+- {name: VendorCheck, meaning: 'install_vendor_allowed refuses a release older than the one vendored, and one of sprint-weaver''s.'}
 - {name: Render, meaning: 'install_skills_render renders the roster''s skills from the profiles.'}
 - {name: SkillsPlan, meaning: 'install_skills_plan decides each skill file and the exclude block.'}
 - {name: SkillsCheck, meaning: 'install_skills_allowed refuses a checkout that is no clone or uses no agent.'}
@@ -44,8 +45,8 @@ states:
 - name: Refused
   run_status: failed
   meaning: |
-    Final. No release is found, it is older than the one vendored, or the
-    skills have nowhere to go; the signal's operand is the reason, and
+    Final. No release is found, it is older than the one vendored or
+    sprint-weaver's, or the skills have nowhere to go; the signal's operand is the reason, and
     nothing was written.
 - name: NotPlanned
   run_status: failed
@@ -66,7 +67,7 @@ signals:
 - {name: VendorPlanned, trigger: 'The vendoring is planned.'}
 - {name: VendorUnplanned, trigger: 'It could not be.'}
 - {name: VendorAllowed, trigger: 'The release may be vendored.'}
-- {name: VendorRefused, trigger: 'It is older than the one vendored.'}
+- {name: VendorRefused, trigger: 'It is older than the one vendored, or sprint-weaver''s.'}
 - {name: SkillsRendered, trigger: 'The skills are rendered.'}
 - {name: SkillsUnrendered, trigger: 'They could not be.'}
 - {name: SkillsPlanned, trigger: 'The skills install is planned.'}

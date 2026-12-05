@@ -56,7 +56,7 @@ tools:
         # this word reads is Markdown. control/ and status/ stay YAML.
         agents=$(printenv SDLC_MANAGER_AGENTS || true)
         if [ -z "$agents" ]; then
-          for d in "$start/.sdlc-manager/agents" "$start/plugin/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+          for d in "$start/.sdlc-manager/agents" "$start/plugin/agents" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
             if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
           done
         fi
@@ -280,7 +280,7 @@ tools:
             iid=$(printf '%s' "$issue" | sed -n 's/^[^#]*#\([0-9][0-9]*\)$/\1/p')
             if [ -z "$iid" ]; then echo "backlog epic-issues: $rel: its issue item \"$issue\" is not project#iid"; exit 2; fi
           else
-            found=$(jq -r --arg m "$(marker "$id")" --arg legacy "<!-- scrum-master epic: $id -->" '[.[] | select((.body // "") | contains($m) or contains($legacy))][0] | if . then "\(.number) \(.url)" else "" end' "$work/existing")
+            found=$(jq -r --arg m "<!-- epic: $id -->" '[.[] | select((.body // "") | gsub("<!-- (sdlc-manager|sprint-weaver|scrum-master) "; "<!-- ") | contains($m))][0] | if . then "\(.number) \(.url)" else "" end' "$work/existing")
             if [ -n "$found" ]; then
               iid=$(printf '%s' "$found" | cut -d' ' -f1)
               issue="$own#$iid"
@@ -317,7 +317,7 @@ tools:
               action=unchanged
             else
               action=unchanged
-              rewrite=$(printf '%s' "$cur" | jq -r --arg body "$body" '((.body // "") | gsub("^\\s+|\\s+$"; "")) != ($body | gsub("^\\s+|\\s+$"; ""))')
+              rewrite=$(printf '%s' "$cur" | jq -r --arg body "$body" 'def text: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ") | gsub("^\\s+|\\s+$"; ""); (.body // "" | text) != ($body | text)')
               assigned=$(printf '%s' "$cur" | jq -r '[.assignees[].login] | sort | join(",")')
               want=$(printf '%s' "$on" | tr ',' '\n' | LC_ALL=C sort | paste -sd, -)
               if [ "$rewrite" = true ] || [ "$assigned" != "$want" ]; then

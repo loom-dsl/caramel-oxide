@@ -6,9 +6,11 @@
 kind: tool-selection
 schema_version: 1
 tools:
-  # The plan (install-plan-machine.yaml), the agents the repository uses.
+  # The plan (install-plan-machine.yaml), the agents the repository uses, and
+  # before it the hand-over of a release of sprint-weaver's.
   - install_request_any
   - install_source
+  - upgrade_hand_over
   - install_found
   - install_vendor_plan
   - install_vendor_allowed

@@ -544,6 +544,7 @@ tools:
           --arg system "$system" --arg subsystem "$subsystem" --arg repository "$repository" --arg path "$path" --arg role "$role" \
           --arg initiative "$initiative" --arg owner "$owner" --arg components "$components" --arg gate "$gate" --arg srd_dir "$srds" --arg ext "$ext" \
           --argjson listed "$(jq -c '[.[] | .name]' "$work/listing")" '
+          def unnamed: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ");
           def project_path:
             sub("/$"; "") | sub("\\.git$"; "")
             | if test("://") then (sub("^[^:]*://"; "") | if test("/") then sub("^[^/]*/"; "") else "" end)
@@ -559,7 +560,7 @@ tools:
           | (if $owner == "" then "<the team'"'"'s Product Owner>" else $owner end) as $who
           | ($subsystem | if startswith("srd") and test("-") then sub("^[^-]*-"; "") else . end) as $short
           | component_for($repository) as $found
-          | ([$open[0][] | select(.body | contains($marker))] | first) as $asked
+          | ([$open[0][] | select(.body | unnamed | contains($marker | unnamed))] | first) as $asked
           | ($listed | index([$subsystem + ".yaml"]) == null and index([$subsystem + ".md"]) == null) as $missing
           | (component_for($system).component.name // "") as $system_component
           | (if $found != null then

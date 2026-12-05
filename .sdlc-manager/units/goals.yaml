@@ -88,7 +88,7 @@ tools:
         if cut -f3 "$work/found.tsv" | grep -q '[.]md$' || grep -q '/srd[^/]*[.]md$' "$work/srds" || grep -q '/ep[0-9][^/]*[.]md$' "$work/epics"; then
           agents=$(printenv SDLC_MANAGER_AGENTS || true)
           if [ -z "$agents" ]; then
-            for d in "$(pwd -P)/.sdlc-manager/agents" "$(pwd -P)/plugin/agents" "$dir/.sdlc-manager/agents"; do
+            for d in "$(pwd -P)/.sdlc-manager/agents" "$(pwd -P)/plugin/agents" "$dir/.sprint-weaver/agents" "$dir/.sdlc-manager/agents"; do
               if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
             done
           fi
@@ -221,7 +221,7 @@ tools:
             # issue carries a requirement only while its own read says open.
             : > "$work/open"
             while IFS= read -r issue; do
-              if printf '%s\n' "$issue" | jq -e '.body | contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective=")' > /dev/null; then
+              if printf '%s\n' "$issue" | jq -e '.body | test("<!-- (sdlc-manager|sprint-weaver) goals (sprint-goal |objective=)")' > /dev/null; then
                 n=$(printf '%s\n' "$issue" | jq -r '.number')
                 state=$(gh api "repos/$repo/issues/$n" --jq '.state' 2> "$work/err") \
                   || refuse "the state of $repo#$n could not be read: $(cat "$work/err")"
@@ -232,7 +232,7 @@ tools:
             mv "$work/open" "$work/issues"
             jq -c -s --arg repo "$repo" '{key: $repo, value: {found: true, issues: .}}' "$work/issues" >> "$work/repos.ndjson"
             # The comments of this release's Sprint Goals, so its event is posted once.
-            jq -r --arg r "$release" 'select(.body | contains("<!-- sdlc-manager goals sprint-goal release=" + $r + " ")) | .number' "$work/issues" > "$work/goals"
+            jq -r --arg r "$release" 'select(.body | gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ") | contains("<!-- goals sprint-goal release=" + $r + " ")) | .number' "$work/issues" > "$work/goals"
             while IFS= read -r n; do
               gh api --paginate "repos/$repo/issues/$n/comments?per_page=100" --jq '.[] | .body // "" | tojson' > "$work/comments" 2> "$work/err" \
                 || refuse "the comments of $repo#$n could not be read: $(cat "$work/err")"
@@ -309,12 +309,12 @@ tools:
           def rest($m): split($m) | .[1:] | join($m);
           def fields: split("-->")[0] | [splits("\\s+") | select(contains("=")) | {key: split("=")[0], value: (split("=")[1:] | join("="))}] | from_entries;
           # sprintgoal.Parse: a Sprint Goal'"'"'s marker, or an objective issue'"'"'s as one.
-          def goal_ref:
-            if contains("<!-- sdlc-manager goals sprint-goal ") then
-              (rest("<!-- sdlc-manager goals sprint-goal ") | fields) as $f
+          def goal_ref: gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")
+            | if contains("<!-- goals sprint-goal ") then
+              (rest("<!-- goals sprint-goal ") | fields) as $f
               | {release: ($f.release // ""), serves: (($f.serves // "") | if . == "" then [] else split(",") end), legacy: false}
-            elif contains("<!-- sdlc-manager goals objective=") then
-              rest("<!-- sdlc-manager goals objective=") as $r
+            elif contains("<!-- goals objective=") then
+              rest("<!-- goals objective=") as $r
               | {release: (($r | split(" ")[1:] | join(" ") | fields).release // ""), serves: [$r | split(" ")[0]], legacy: true}
             else null end;
           def doc_of: split("#")[0] | sub("/+$"; "") | split("/") | last | sub("\\.md$"; "") | sub("\\.yaml$"; "");
@@ -462,12 +462,12 @@ tools:
           def rest($m): split($m) | .[1:] | join($m);
           def fields: split("-->")[0] | [splits("\\s+") | select(contains("=")) | {key: split("=")[0], value: (split("=")[1:] | join("="))}] | from_entries;
           # sprintgoal.Parse: a Sprint Goal'"'"'s marker, or an objective issue'"'"'s as one.
-          def goal_ref:
-            if contains("<!-- sdlc-manager goals sprint-goal ") then
-              (rest("<!-- sdlc-manager goals sprint-goal ") | fields) as $f
+          def goal_ref: gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")
+            | if contains("<!-- goals sprint-goal ") then
+              (rest("<!-- goals sprint-goal ") | fields) as $f
               | {release: ($f.release // ""), serves: (($f.serves // "") | if . == "" then [] else split(",") end), legacy: false}
-            elif contains("<!-- sdlc-manager goals objective=") then
-              rest("<!-- sdlc-manager goals objective=") as $r
+            elif contains("<!-- goals objective=") then
+              rest("<!-- goals objective=") as $r
               | {release: (($r | split(" ")[1:] | join(" ") | fields).release // ""), serves: [$r | split(" ")[0]], legacy: true}
             else null end;
           def doc_of: split("#")[0] | sub("/+$"; "") | split("/") | last | sub("\\.md$"; "") | sub("\\.yaml$"; "");
@@ -648,7 +648,7 @@ tools:
         printf '%s' "$3" > "$work/forge.json"
         status=0
         jq -n -c --slurpfile sources "$work/sources.json" --slurpfile goals "$work/goals.json" --slurpfile filed "$work/filed.json" --slurpfile forge "$work/forge.json" '$sources[0] as $sources | $goals[0] as $goals | $filed[0] as $filed | $forge[0] as $forge | def trim: gsub("^\\s+|\\s+$"; "");
-          def event: [match("<!--\\s*sdlc-manager program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
+          def event: [match("<!--\\s*(?:sdlc-manager|sprint-weaver) program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
             | if length != 1 then null
               else .[0].captures[0].string | [splits("\\s+")]
                 | {name: (.[0] | split("=")[1:] | join("=")), keys: [.[1:][] | {k: split("=")[0], v: (split("=")[1:] | join("="))}]} end;

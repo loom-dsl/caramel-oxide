@@ -9,7 +9,7 @@ types:
   - name: Facts
     schema:
       type: object
-      required: [release, root, agents, units, schemas, roster, templates, core_tools, reason, level, vendored, pinned, from]
+      required: [release, root, agents, units, schemas, roster, templates, core_tools, program, reason, level, vendored, pinned, from]
       properties:
         release: {type: string, description: The release doctor repairs to.}
         root: {type: string}
@@ -19,6 +19,7 @@ types:
         roster: {type: string}
         templates: {type: string}
         core_tools: {type: string}
+        program: {type: string, description: 'Whose release it is, as install''s plan says: sdlc-manager.'}
         reason: {type: string, description: 'Why doctor cannot run; empty when it can.'}
         level: {type: string, description: 'system, subsystem, or site.'}
         vendored: {type: string, description: 'The release .sdlc-manager vendors; empty when it vendors none.'}

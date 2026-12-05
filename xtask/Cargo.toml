@@ -14,17 +14,14 @@ canary = { path = "../canary" }
 caramel-oxide = { path = "../crates/caramel-oxide" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
-# The records of `cargo xtask compare`, and what the engines write of a run.
+# The records of `cargo xtask compare`, what the engines write of a run, and the
+# scalars in double quotes of the vendored specification's pin.
 serde_json = "1"
-# Archived upstream; 0.9.34 is the final release, so this range cannot move.
-# ARCHITECTURE's technology_choices say why: its forks are worse (YAML
-# parsing), and it stays in xtask, reading and writing only the vendored
-# specification's pin.yaml, never a Loom document.
-serde_yaml = "0.9"
 # The vendored specification's pin records each file's SHA-256 (GH-103).
 sha2 = "=0.11.3"
-# A wrapper around an engine passes signals on, and the standard library has no
-# handler for one (GH-202).
+# `cargo xtask compare` stops at SIGINT and SIGTERM, and its wrapper ends as the
+# engine ended, and the standard library can do neither (GH-202). The wrapper
+# passes signals on to the engine with the canary's helper (GH-310).
 signal-hook = "0.4"
 # The relay between an engine and a model passes the reset of a connection on, and
 # the standard library's `set_linger` is unstable (GH-261). caramel-oxide-host has
@@ -32,5 +29,11 @@ signal-hook = "0.4"
 socket2 = "0.6"
 
 [dev-dependencies]
+# The model that stands in for a provider, and the word that asks it, which the
+# unit tests and tests/compare.rs share (GH-310).
+caramel-oxide-test-support = { path = "../crates/caramel-oxide-test-support" }
 # A prefix and some repositories for one test, outside this one.
 tempfile = "=3.27.0"
+
+[lints]
+workspace = true

@@ -7,7 +7,10 @@
 //! The copy lives in the repository so the tests and the merge gate's
 //! trial-merge worktree read the same bytes with no checkout beside them. The
 //! pin records where the copy came from and each file's SHA-256; the check
-//! needs only the copy and the pin.
+//! needs only the copy and the pin. The pin's text is [`pin`]'s to write and
+//! read.
+
+mod pin;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -15,10 +18,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::git;
+use pin::Pin;
 
 /// The repository the specification is taken from, as the pin records it.
 const REPOSITORY: &str = "mesh-intelligence/loom-specification";
@@ -43,29 +46,6 @@ const DEFAULT_CHECKOUT: &str = "../loom-specification";
 
 /// The git file modes of the regular files a copy may hold.
 const REGULAR_MODES: [&str; 2] = ["100644", "100755"];
-
-/// The comment the pin opens with; serde writes no comments of its own.
-const PIN_HEADER: &str = "\
-# Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
-#
-# Written by `cargo xtask vendor-spec`, which takes v2.0/ from a
-# loom-specification checkout at the tag below; `cargo xtask ci` checks every
-# vendored file against its SHA-256 here. Re-vendor rather than edit by hand.
-
-";
-
-/// Where the vendored copy came from, and what each of its files hashes to.
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Pin {
-    repository: String,
-    tag: String,
-    commit: String,
-    directory: String,
-    /// Each file's path, as in loom-specification, and its SHA-256 in hex.
-    files: BTreeMap<String, String>,
-}
 
 /// One file of the specification directory at the tag, as git lists it.
 #[derive(Debug, PartialEq, Eq)]
@@ -133,11 +113,7 @@ fn vendor(checkout: &Path, root: &Path) -> Result<Pin> {
         directory: SPEC_DIR.to_owned(),
         files: write_copy(root, contents)?,
     };
-    let text = serde_yaml::to_string(&pin).context("writing the pin as YAML")?;
-    write_file(
-        &root.join(PIN_FILE),
-        format!("{PIN_HEADER}{text}").as_bytes(),
-    )?;
+    write_file(&root.join(PIN_FILE), pin.text().as_bytes())?;
     Ok(pin)
 }
 
@@ -185,8 +161,7 @@ fn check_pin_at(root: &Path) -> Result<Pin> {
     let path = root.join(PIN_FILE);
     let text =
         fs::read_to_string(&path).with_context(|| format!("reading the pin {}", path.display()))?;
-    let pin: Pin = serde_yaml::from_str(&text)
-        .with_context(|| format!("parsing the pin {}", path.display()))?;
+    let pin = Pin::read(&text).with_context(|| format!("parsing the pin {}", path.display()))?;
     ensure!(
         pin.repository == REPOSITORY && pin.tag == TAG && pin.directory == SPEC_DIR,
         "the pin takes {}/ from {} at {}, and this repository takes {SPEC_DIR}/ from \
@@ -307,22 +282,19 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use tempfile::TempDir;
+
     use super::*;
 
-    /// A fresh directory under `target/` for one test.
-    fn scratch(name: &str) -> PathBuf {
-        let dir = crate::workspace_root()
-            .join("target/vendor-fixtures")
-            .join(name);
-        // Best-effort: a leftover from an earlier run may not exist.
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("create the scratch directory");
-        dir
+    /// A fresh directory for one test, which goes when it is dropped.
+    fn scratch() -> TempDir {
+        tempfile::tempdir().expect("create the scratch directory")
     }
 
     /// Builds a pinned copy by hand: two files and a pin naming both.
-    fn pinned_copy(name: &str) -> PathBuf {
-        let root = scratch(name);
+    fn pinned_copy() -> TempDir {
+        let scratch = scratch();
+        let root = scratch.path();
         let mut files = BTreeMap::new();
         for (path, text) in [("v2.0/a.yaml", "a: 1\n"), ("v2.0/sub/b.yaml", "b: 2\n")] {
             write_file(&root.join(path), text.as_bytes()).expect("write a vendored file");
@@ -335,9 +307,8 @@ mod tests {
             directory: SPEC_DIR.to_owned(),
             files,
         };
-        let text = serde_yaml::to_string(&pin).expect("the pin serializes");
-        write_file(&root.join(PIN_FILE), text.as_bytes()).expect("write the pin");
-        root
+        write_file(&root.join(PIN_FILE), pin.text().as_bytes()).expect("write the pin");
+        scratch
     }
 
     #[test]
@@ -353,21 +324,23 @@ mod tests {
 
     #[test]
     fn vendoring_reads_the_tag_and_never_the_working_tree() {
-        let checkout = scratch("vendor-checkout");
-        git::fixture(&checkout, &["init", "-q"]);
+        let scratch_checkout = scratch();
+        let checkout = scratch_checkout.path();
+        git::fixture(checkout, &["init", "-q"]);
         write_file(&checkout.join("v2.0/language.yaml"), b"tagged\n").expect("write");
         write_file(&checkout.join("v2.0/fixtures/f.yaml"), b"f: 1\n").expect("write");
         write_file(&checkout.join("outside.yaml"), b"o: 1\n").expect("write");
-        git::fixture(&checkout, &["add", "."]);
-        git::fixture(&checkout, &["commit", "-q", "-m", "fixture"]);
-        git::fixture(&checkout, &["tag", TAG]);
+        git::fixture(checkout, &["add", "."]);
+        git::fixture(checkout, &["commit", "-q", "-m", "fixture"]);
+        git::fixture(checkout, &["tag", TAG]);
         write_file(&checkout.join("v2.0/language.yaml"), b"edited\n").expect("edit");
         write_file(&checkout.join("v2.0/untracked.yaml"), b"u: 1\n").expect("write");
 
-        let root = scratch("vendor-copy");
-        let pin = vendor(&checkout, &root).expect("vendoring succeeds");
+        let scratch_copy = scratch();
+        let root = scratch_copy.path();
+        let pin = vendor(checkout, root).expect("vendoring succeeds");
 
-        let head = git::run(&checkout, &["rev-parse", "HEAD"]).expect("rev-parse");
+        let head = git::run(checkout, &["rev-parse", "HEAD"]).expect("rev-parse");
         assert_eq!(pin.commit, String::from_utf8_lossy(&head).trim());
         let paths: Vec<&str> = pin.files.keys().map(String::as_str).collect();
         assert_eq!(paths, ["v2.0/fixtures/f.yaml", "v2.0/language.yaml"]);
@@ -376,19 +349,20 @@ mod tests {
             language, b"tagged\n",
             "the tag's bytes, not the working tree's"
         );
-        check_pin_at(&root).expect("a fresh copy matches its own pin");
+        check_pin_at(root).expect("a fresh copy matches its own pin");
     }
 
     #[test]
     fn the_pin_check_reports_every_file_that_drifted() {
-        let root = pinned_copy("drifted");
+        let copy = pinned_copy();
+        let root = copy.path();
         fs::write(root.join("v2.0/a.yaml"), "a: 2\n").expect("change a file");
         fs::remove_file(root.join("v2.0/sub/b.yaml")).expect("remove a file");
         fs::write(root.join("v2.0/c.yaml"), "c: 3\n").expect("add a file");
 
-        let pin = serde_yaml::from_str(&fs::read_to_string(root.join(PIN_FILE)).expect("read"))
+        let pin = Pin::read(&fs::read_to_string(root.join(PIN_FILE)).expect("read"))
             .expect("parse the pin");
-        let problems = pin_problems(&root, &pin).expect("the copy lists");
+        let problems = pin_problems(root, &pin).expect("the copy lists");
         assert_eq!(
             problems,
             [
@@ -397,7 +371,7 @@ mod tests {
                 "v2.0/c.yaml: vendored but not pinned",
             ]
         );
-        let err = check_pin_at(&root).expect_err("a drifted copy fails the check");
+        let err = check_pin_at(root).expect_err("a drifted copy fails the check");
         assert!(
             err.to_string().contains("3 problems"),
             "counts the problems: {err}"
@@ -406,11 +380,12 @@ mod tests {
 
     #[test]
     fn the_pin_check_refuses_a_pin_for_another_release() {
-        let root = pinned_copy("another-release");
+        let copy = pinned_copy();
+        let root = copy.path();
         let path = root.join(PIN_FILE);
         let text = fs::read_to_string(&path).expect("read the pin");
         fs::write(&path, text.replace(TAG, "loom-specification/v9.9.9")).expect("write");
-        let err = check_pin_at(&root).expect_err("a pin for another tag fails");
+        let err = check_pin_at(root).expect_err("a pin for another tag fails");
         assert!(
             err.to_string().contains("v9.9.9"),
             "names the pinned tag: {err}"

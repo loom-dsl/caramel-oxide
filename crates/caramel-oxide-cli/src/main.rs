@@ -3,10 +3,6 @@
 
 //! The binary `caramel`.
 
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]
-
 use std::process::ExitCode;
 
 fn main() -> ExitCode {

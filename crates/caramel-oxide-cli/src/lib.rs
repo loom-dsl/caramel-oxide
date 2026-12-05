@@ -19,10 +19,6 @@
 //! read, what is found, and what a run does belongs to the core (decisions 1
 //! and 4).
 
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]
-
 mod args;
 mod load;
 mod moment;

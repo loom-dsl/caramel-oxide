@@ -334,6 +334,8 @@ fn find(bytes: &[u8], what: &[u8]) -> Option<usize> {
 mod tests {
     use std::path::Path;
 
+    use caramel_oxide_test_support::http::nobody;
+
     use super::*;
 
     const ENDS_WITHIN: Duration = Duration::from_secs(30);
@@ -493,13 +495,8 @@ mod tests {
 
     #[test]
     fn there_is_no_relay_to_where_nothing_listens() {
-        // The port of a client's end is taken and refuses a connection. One that was
-        // only given back could be another test's by now, and macOS does not answer
-        // at one that is bound and does not listen.
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port");
-        let held = TcpStream::connect(listener.local_addr().expect("its address"));
-        let held = held.expect("a connection");
-        let address = held.local_addr().expect("its address").to_string();
+        let nobody = nobody();
+        let address = nobody.address.to_string();
         let sent = crate::workspace_root().join("target/compare-fixtures/relays/nobody");
         let relay = Relay::start(&address, sent.clone()).expect("no error");
         assert!(relay.is_none() && !sent.exists());

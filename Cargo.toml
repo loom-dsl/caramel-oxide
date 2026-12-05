@@ -5,6 +5,16 @@ members = [
     "crates/caramel-oxide",
     "crates/caramel-oxide-cli",
     "crates/caramel-oxide-host",
+    "crates/caramel-oxide-test-support",
     "crates/caramel-oxide-wasm-smoke",
     "xtask",
 ]
+
+# The lints of every crate, set once here; each crate takes them with
+# `[lints] workspace = true` (ARCHITECTURE decision 4, technology_choices).
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }

@@ -7,12 +7,9 @@
 //!
 //! The deadlines here only end a test that hangs.
 
-#![warn(clippy::pedantic)]
-#![deny(unsafe_code)]
-
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
@@ -21,6 +18,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use caramel_oxide_test_support::http::nobody;
+use caramel_oxide_test_support::model::{Design, Model};
 use serde_json::{Value, json};
 
 const HANGS_AFTER: Duration = Duration::from_mins(1);
@@ -239,101 +238,24 @@ const ASKS: &str = r#"
     echo "$flags" >&2
 "#;
 
-/// A model that answers each request with `answer`, once it has told of it.
-struct Model {
-    address: String,
-    asked: mpsc::Receiver<String>,
-}
-
-impl Model {
-    fn new(answer: impl Fn(TcpStream) + Send + 'static) -> Self {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a port");
-        let address = listener.local_addr().expect("its address").to_string();
-        let (tell, asked) = mpsc::channel();
-        thread::spawn(move || {
-            for connection in listener.incoming() {
-                let mut connection = connection.expect("a connection");
-                let mut request = String::new();
-                let mut chunk = [0; 1024];
-                while !request.ends_with('}') {
-                    let length = connection.read(&mut chunk).expect("read the request");
-                    if length == 0 {
-                        break;
-                    }
-                    request.push_str(&String::from_utf8_lossy(&chunk[..length]));
-                }
-                // The test can be over.
-                if tell.send(request).is_ok() {
-                    answer(connection);
-                }
-            }
-        });
-        Self { address, asked }
-    }
-
-    /// One that answers each request with the same.
-    fn answering() -> Self {
-        Self::new(|mut connection| {
-            let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nyes\n";
-            connection.write_all(answer).expect("answer");
-        })
-    }
-
-    fn was_asked(&self) -> String {
-        let asked = self.asked.recv_timeout(HANGS_AFTER);
-        asked.expect("the model is asked")
-    }
-}
-
-/// A word with a model at `provider`, in a directory, and its binding.
-struct Design {
-    profile: PathBuf,
-    binding: PathBuf,
-}
-
-impl Design {
-    fn new(directory: &Path, provider: &str) -> Self {
-        let agent = directory.join("agents/design");
-        // Best effort: a leftover of an earlier run may not be there.
-        let _ = fs::remove_dir_all(&agent);
-        fs::create_dir_all(agent.join("llm")).expect("make the directory");
-        let files = [
-            (
-                "profile.yaml",
-                "kind: agent-profile\nschema_version: 1\nname: design\nmachine: machine.yaml\n\
-                 tools: [tools.yaml]\ntool_declarations: [llm/default.yaml]\n"
-                    .to_owned(),
-            ),
-            (
-                "tools.yaml",
-                "kind: tool-selection\nschema_version: 1\ntools: [ask]\n".to_owned(),
-            ),
-            (
-                "llm/default.yaml",
-                format!(
-                    "kind: tool-declaration\nschema_version: 1\nunit: u\ntools:\n  - name: ask\n    \
-                     type: builtin\n    init: invoke_llm\n    config:\n      \
-                     provider_url: http://{provider} # the stand-in\n"
-                ),
-            ),
-        ];
-        for (file, text) in files {
-            fs::write(agent.join(file), text).expect("write the file");
-        }
-        Self {
-            profile: agent.join("profile.yaml"),
-            binding: agent.join("llm/default.yaml"),
-        }
-    }
-
+/// What a test does with the word `design` and its binding.
+trait Runs {
     /// What the binding is: its mode, its time, and its text.
+    fn state(&self) -> (u32, i64, i64, String);
+
+    /// Starts the engine of the station, which asks with each line of `bodies`.
+    fn start(&self, station: &Station, bodies: &str) -> Child;
+
+    fn run(&self, station: &Station, bodies: &str) -> Output;
+}
+
+impl Runs for Design {
     fn state(&self) -> (u32, i64, i64, String) {
         let data = fs::metadata(&self.binding).expect("the binding is there");
         let text = fs::read_to_string(&self.binding).expect("read the binding");
         (data.mode(), data.mtime(), data.mtime_nsec(), text)
     }
 
-    /// Starts the engine of the station, which asks with each line of `bodies`.
     fn start(&self, station: &Station, bodies: &str) -> Child {
         let input = station.root.join("input");
         fs::write(&input, bodies).expect("write the input");
@@ -356,7 +278,7 @@ impl Design {
 #[test]
 fn compare_keeps_what_a_run_sends_to_its_model() {
     let station = Station::new("asks", ASKS);
-    let model = Model::answering();
+    let model = Model::answering("yes\n");
     let design = Design::new(&station.root.join("tmp/TestA1/001"), &model.address);
     let before = design.state();
     let output = design.run(
@@ -385,14 +307,8 @@ fn compare_lets_the_engine_see_that_no_model_is_there() {
     /// curl's status for a connection that was refused.
     const REFUSED: i32 = 7;
     let station = Station::new("refuses", ASKS);
-    // The port of a client's end is taken and refuses a connection. One that was only
-    // given back could be another test's by now, and macOS does not answer at one
-    // that is bound and does not listen.
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port");
-    let held = TcpStream::connect(listener.local_addr().expect("its address"));
-    let held = held.expect("a connection");
-    let address = held.local_addr().expect("its address").to_string();
-    let design = Design::new(&station.root.join("tmp"), &address);
+    let nobody = nobody();
+    let design = Design::new(&station.root.join("tmp"), &nobody.address.to_string());
     let before = design.state();
     let output = design.run(&station, "{}\n");
     assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
@@ -418,7 +334,7 @@ fn compare_lets_the_engine_see_that_its_model_broke_off() {
 #[test]
 fn compare_changes_no_binding_but_a_tests_own() {
     let station = Station::new("elsewhere", ASKS);
-    let model = Model::answering();
+    let model = Model::answering("yes\n");
     let release = Path::new(env!("CARGO_TARGET_TMPDIR")).join("elsewhere-release");
     let repository = station.root.join("tmp/program");
     fs::create_dir_all(repository.join(".git")).expect("make a repository");
@@ -459,7 +375,7 @@ fn compare_puts_the_binding_back_after_a_signal() {
         let before = design.state();
         let child = design.start(&station, "{\"a\": 1}\n");
         let engine = station.wait_for("engine.pid");
-        model.was_asked();
+        let _ = model.was_asked();
         assert_ne!(design.state(), before, "the binding names the relay");
         send(signal, child.id());
         assert_eq!(ended(child).signal(), Some(signal));
@@ -592,11 +508,19 @@ fn compare_numbers_runs_that_start_side_by_side() {
 fn compare_refuses_to_lay_the_suite_down_in_a_repository() {
     let station = Station::new("refused", "echo caramel-oxide version 0\n");
     let engine = station.root.join("engine");
+    // A repository of the test's own, wherever the build lies.
+    let repository = tempfile::tempdir().expect("a directory");
+    let init = Command::new("git")
+        .args(["init", "--quiet"])
+        .arg(repository.path())
+        .status()
+        .expect("git runs");
+    assert!(init.success(), "{init}");
     let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .arg("compare")
         .args([&"--engine".into(), &engine, &"--engine".into(), &engine])
         .arg("--work")
-        .arg(station.root.join("work"))
+        .arg(repository.path().join("work"))
         .output()
         .expect("the command runs");
     let said = String::from_utf8_lossy(&output.stderr);

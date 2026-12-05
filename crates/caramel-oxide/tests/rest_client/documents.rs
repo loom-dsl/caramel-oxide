@@ -8,7 +8,8 @@ use std::fs;
 
 use caramel_oxide::check::{self, Agent, Checked};
 use caramel_oxide::engine::json::Value;
-use caramel_oxide::model::{Loading, Need};
+use caramel_oxide::model::Loading;
+use caramel_oxide_test_support::loading::gather;
 
 /// What agent-kernel did in each case, by the case's name.
 pub const RECORD: &str = concat!(
@@ -85,20 +86,10 @@ pub fn agent(definition: &str, operation: &str) -> Agent {
 
 /// Returns that agent as an engine takes it.
 pub fn checked(definition: &str, operation: &str) -> Checked<Agent> {
-    let documents = documents(definition, operation);
     let mut loading = Loading::new();
     loading.name_file("profile.yaml");
-    while let Some(need) = loading.next_need() {
-        match need {
-            Need::Read(path) => {
-                let document = documents.iter().find(|(name, _)| *name == path);
-                loading.read(&path, document.map(|(_, text)| text.as_str()));
-            }
-            Need::List(path) => loading.list(&path, None),
-        }
-    }
-    let set = check::check(loading.finish())
-        .unwrap_or_else(|refusal| panic!("{operation}: {refusal:#?}"));
+    let set = gather(loading, &documents(definition, operation));
+    let set = check::check(set).unwrap_or_else(|refusal| panic!("{operation}: {refusal:#?}"));
     set.agent("profile.yaml").expect("an agent")
 }
 

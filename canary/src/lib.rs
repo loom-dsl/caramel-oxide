@@ -11,11 +11,8 @@
 //! ([`Prefix`]), which engines lie there ([`State`]), which repositories run on
 //! caramel-oxide ([`Repositories`]), which engine a start gets ([`choose`]), and the
 //! log of the starts ([`log`]). Whether a file is the program or an engine is told by
-//! [`is_program`].
-
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]
+//! [`is_program`]. The program passes signals on to the engine as the wrapper of
+//! `cargo xtask compare` does, with [`signals`].
 
 mod choice;
 mod engine;
@@ -26,6 +23,7 @@ mod prefix;
 mod program;
 mod repositories;
 mod repository;
+pub mod signals;
 mod state;
 
 pub use choice::choose;

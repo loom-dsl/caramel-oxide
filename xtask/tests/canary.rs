@@ -5,9 +5,6 @@
 //! R1.4, st042-the-repositories-move). What it does to the files is tested in
 //! xtask/src/canary.
 
-#![warn(clippy::pedantic)]
-#![deny(unsafe_code)]
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;

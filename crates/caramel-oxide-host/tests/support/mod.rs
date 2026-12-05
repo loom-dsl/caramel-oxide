@@ -16,7 +16,7 @@ use tempfile::TempDir;
 use tokio::net::unix::pipe;
 
 /// Bounds every wait that no test is about.
-pub const HANG_GUARD: Duration = Duration::from_secs(300);
+pub const HANG_GUARD: Duration = Duration::from_mins(5);
 
 /// Returns the test's own environment without git's variables, which a hook
 /// that runs the tests may set, and with git's words in English.

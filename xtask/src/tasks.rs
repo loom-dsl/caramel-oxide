@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
 // SPDX-License-Identifier: MIT
 
-//! The composite gates: one release's tests, and the full CI run.
+//! The composite gate, the full CI run, and its stages that are no cargo command.
 
+use std::ffi::OsStr;
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
-use crate::ReleaseId;
 use crate::vendor;
 
 /// The core crate, which performs no I/O and so builds for wasm32.
@@ -28,27 +28,11 @@ const SMOKE_TARGET: &str = "wasm32-wasip1";
 /// The runtime .cargo/config.toml names as the smoke target's runner.
 const SMOKE_RUNNER: &str = "wasmtime";
 
+/// The program of the advisories stage.
+const AUDIT: &str = "cargo-audit";
+
 /// One named step of a composite gate.
 type Stage<'a> = (&'a str, Box<dyn FnOnce() -> Result<()> + 'a>);
-
-/// Runs the use-case integration tests for one release.
-///
-/// # Errors
-///
-/// Returns an error when the release has no integration test directory, or
-/// when cargo reports a test failure.
-pub fn test_release(rel: ReleaseId) -> Result<()> {
-    let target = rel.target_name();
-    let dir = crate::workspace_root().join("tests").join(&target);
-    if !dir.is_dir() {
-        bail!(
-            "release {rel} has no integration tests: expected a directory at tests/{target}/ \
-             holding a main.rs and one file per use case, which the release that implements \
-             {rel} creates"
-        );
-    }
-    cargo(&["test", "--test", &target])
-}
 
 /// Runs the full gate: formatting, lints, the vendored specification against
 /// its pin, tests, the core's wasm32 build, the wasm32 smoke test, then
@@ -63,7 +47,12 @@ pub fn test_release(rel: ReleaseId) -> Result<()> {
 /// Returns an error naming the first stage that failed. Later stages do not
 /// run, so the reported failure is the one to fix first.
 pub fn ci() -> Result<()> {
-    run_stages(vec![
+    run_stages(stages())
+}
+
+/// The stages of [`ci`], in their order, each with its name.
+fn stages() -> Vec<Stage<'static>> {
+    vec![
         ("fmt", Box::new(|| cargo(&["fmt", "--check"]))),
         (
             "clippy",
@@ -77,7 +66,7 @@ pub fn ci() -> Result<()> {
         ),
         ("wasm32-smoke", Box::new(wasm32_smoke)),
         ("advisories", Box::new(advisories)),
-    ])
+    ]
 }
 
 /// Runs the wasm32 smoke test: the smoke crate's tests built for
@@ -112,25 +101,28 @@ fn wasm32_smoke_with(runner: &str) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns an error when cargo-audit runs and reports an applicable advisory,
-/// or fails for any reason other than not being installed — a fetch failure
-/// fails the stage honestly rather than pretending to have checked. A machine
-/// without the tool skips with a printed notice and a passing stage, so the
-/// gate stays green for developers who have not installed it.
+/// Returns an error when cargo-audit is not installed, naming how to install
+/// it: the stage fails rather than skips, as the wasm32 smoke stage does
+/// without wasmtime, since a gate that passes without checking would claim
+/// what it never checked. Returns one, too, when cargo-audit reports an
+/// applicable advisory or fails for any other reason, as a fetch failure.
 pub fn advisories() -> Result<()> {
-    advisories_with("cargo-audit")
+    advisories_with(AUDIT, None)
 }
 
-/// As [`advisories`], with the program injected so tests substitute a fake.
-fn advisories_with(program: &str) -> Result<()> {
-    match Command::new(program).arg("audit").status() {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            println!(
-                "advisories: skipped — {program} is not installed \
-                 (cargo install cargo-audit to enable the gate)"
-            );
-            Ok(())
-        }
+/// As [`advisories`], with the program and the `PATH` it is looked for on
+/// injected, so tests substitute a fake or a machine without it.
+fn advisories_with(program: &str, path: Option<&OsStr>) -> Result<()> {
+    let mut command = Command::new(program);
+    command.arg("audit");
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    match command.status() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
+            "{program} is not installed, and the advisories stage runs it: install it \
+             (cargo install cargo-audit) and put it on PATH"
+        ),
         Err(source) => Err(source).with_context(|| format!("running {program}")),
         Ok(status) if status.success() => Ok(()),
         Ok(status) => match status.code() {
@@ -185,6 +177,9 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::fs;
+    use std::path::PathBuf;
+
+    use tempfile::TempDir;
 
     #[test]
     fn stages_run_in_order_when_all_pass() {
@@ -269,49 +264,47 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_release_reports_a_missing_directory() {
-        let rel: ReleaseId = "00.0".parse().expect("well-formed release");
-        let err = test_release(rel).expect_err("no release is implemented");
-        let message = err.to_string();
-        assert!(message.contains("00.0"), "names the release: {message}");
-        assert!(
-            message.contains("tests/rel00_0/"),
-            "names the expected directory: {message}"
-        );
-    }
-
-    /// Writes an executable script and returns its path, for faking cargo-audit.
+    /// Writes an executable script into a directory of its own, for faking
+    /// cargo-audit or wasmtime, and returns the directory and the script's path.
     #[cfg(unix)]
-    fn fake_tool(name: &str, exit_code: i32) -> std::path::PathBuf {
+    fn fake_tool(exit_code: i32) -> (TempDir, PathBuf) {
         use std::os::unix::fs::PermissionsExt;
-        let dir = crate::workspace_root().join("target/advisory-fixtures");
-        fs::create_dir_all(&dir).expect("create fixture dir");
-        let path = dir.join(name);
+        let dir = tempfile::tempdir().expect("a directory");
+        let path = dir.path().join("tool");
         fs::write(&path, format!("#!/bin/sh\nexit {exit_code}\n")).expect("write script");
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
-        path
+        (dir, path)
     }
 
     #[test]
-    fn advisories_skip_when_the_tool_is_absent() {
-        advisories_with("definitely-not-cargo-audit-xyz")
-            .expect("a missing tool skips the stage rather than failing it");
+    fn the_advisories_stage_fails_on_a_machine_without_cargo_audit() {
+        let nothing = tempfile::tempdir().expect("a directory");
+        let err = advisories_with(AUDIT, Some(nothing.path().as_os_str()))
+            .expect_err("a missing tool fails the stage rather than skipping it");
+        let message = err.to_string();
+        assert!(
+            message.contains("cargo-audit is not installed"),
+            "{message}"
+        );
+        assert!(
+            message.contains("cargo install cargo-audit"),
+            "names how to install it: {message}"
+        );
     }
 
     #[cfg(unix)]
     #[test]
     fn advisories_pass_when_the_tool_reports_clean() {
-        let tool = fake_tool("fake-audit-clean", 0);
-        advisories_with(tool.to_str().expect("utf-8 path"))
+        let (_dir, tool) = fake_tool(0);
+        advisories_with(tool.to_str().expect("utf-8 path"), None)
             .expect("a clean advisory run passes the stage");
     }
 
     #[cfg(unix)]
     #[test]
     fn advisories_fail_when_the_tool_reports_findings() {
-        let tool = fake_tool("fake-audit-dirty", 1);
-        let err = advisories_with(tool.to_str().expect("utf-8 path"))
+        let (_dir, tool) = fake_tool(1);
+        let err = advisories_with(tool.to_str().expect("utf-8 path"), None)
             .expect_err("an applicable advisory fails the stage");
         assert!(
             err.to_string().contains("exited with code 1"),
@@ -321,8 +314,9 @@ mod tests {
 
     /// The crates of the advisories that `.cargo/audit.toml` sets aside, which
     /// the program that gets a credential must not have
-    /// (st029-writes-to-the-real-github R1.5).
-    const SET_ASIDE: [(&str, &str); 1] = [("RUSTSEC-2024-0449", "unsafe-libyaml")];
+    /// (st029-writes-to-the-real-github R1.5). None is set aside since
+    /// `serde_yaml` left the workspace (GH-310).
+    const SET_ASIDE: [(&str, &str); 0] = [];
 
     #[test]
     fn an_advisory_is_set_aside_only_for_a_crate_that_the_engine_lacks() {
@@ -373,7 +367,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_wasm32_smoke_stage_fails_when_its_runner_does_not_run() {
-        let tool = fake_tool("fake-wasmtime-broken", 1);
+        let (_dir, tool) = fake_tool(1);
         let err = wasm32_smoke_with(tool.to_str().expect("utf-8 path"))
             .expect_err("a runner that cannot report its version fails the stage");
         assert!(err.to_string().contains("--version failed"), "{err}");
@@ -381,44 +375,24 @@ mod tests {
 
     #[test]
     fn ci_keeps_the_existing_stage_order_with_advisories_last() {
-        // The stage list is data; assert its names and order without running
-        // the stages themselves, so the contract of GH-26 is pinned: the four
-        // existing stages keep their order and semantics, advisories appends.
-        // GH-103 adds the spec pin before the tests that read the vendored
-        // copy, and the core's wasm32 build after them; GH-111 the wasm32
-        // smoke test after the build. GH-141 drops the corpus audit, which
-        // sdlc-manager's check gates.
-        let expected = [
-            "fmt",
-            "clippy",
-            "spec-pin",
-            "test",
-            "wasm32",
-            "wasm32-smoke",
-            "advisories",
-        ];
-        let source = include_str!("tasks.rs");
-        let body = source
-            .split_once("pub fn ci()")
-            .expect("ci exists")
-            .1
-            .split_once("run_stages(vec![")
-            .expect("ci builds a stage list")
-            .1
-            .split_once("\n    ])")
-            .expect("the list closes")
-            .0;
-        let mut found = Vec::new();
-        for name in expected {
-            let needle = format!("\"{name}\",");
-            found.push((name, body.find(&needle)));
-        }
-        for window in found.windows(2) {
-            let (a, pos_a) = &window[0];
-            let (b, pos_b) = &window[1];
-            let pos_a = pos_a.unwrap_or_else(|| panic!("stage {a} missing from ci"));
-            let pos_b = pos_b.unwrap_or_else(|| panic!("stage {b} missing from ci"));
-            assert!(pos_a < pos_b, "stage {a} must precede {b}");
-        }
+        // The stages are data, read here without running them, so the contract
+        // of GH-26 is pinned: the four existing stages keep their order and
+        // semantics, advisories appends. GH-103 adds the spec pin before the
+        // tests that read the vendored copy, and the core's wasm32 build after
+        // them; GH-111 the wasm32 smoke test after the build. GH-141 drops the
+        // corpus audit, which sdlc-manager's check gates.
+        let names: Vec<&str> = stages().iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names,
+            [
+                "fmt",
+                "clippy",
+                "spec-pin",
+                "test",
+                "wasm32",
+                "wasm32-smoke",
+                "advisories",
+            ]
+        );
     }
 }

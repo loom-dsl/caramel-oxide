@@ -14,7 +14,6 @@
 //! them, and the children that each one starts.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use caramel_oxide::check::{self, Agent, Checked};
@@ -25,7 +24,8 @@ use caramel_oxide::engine::exec::ExecTool;
 use caramel_oxide::engine::json;
 use caramel_oxide::engine::predicate::Predicate;
 use caramel_oxide::engine::rest::RestTool;
-use caramel_oxide::model::{Action, Builtin, DocumentSet, Listed, Loading, Need, ToolKind};
+use caramel_oxide::model::{Action, Builtin, DocumentSet, Loading, ToolKind};
+use caramel_oxide_test_support::loading::{self, Disk, Files};
 
 /// The repository's root, which every path here is relative to.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -208,7 +208,8 @@ fn assert_whole(profile: &str, agent: &Checked<Agent>) {
 
 /// Lists the vendored words' profiles, in order.
 fn profiles() -> Vec<String> {
-    let words = listing(WORDS).expect("the repository vendors sprint-weaver");
+    let words = Disk::at(ROOT).list(WORDS);
+    let words = words.expect("the repository vendors sprint-weaver");
     let profiles: Vec<String> = words
         .iter()
         .map(|word| format!("{WORDS}/{}/profile.yaml", word.name))
@@ -224,32 +225,7 @@ fn load(profile: &str) -> DocumentSet {
     let mut loading = Loading::new();
     loading.core_root(CORE);
     loading.name_file(profile);
-    while let Some(need) = loading.next_need() {
-        match need {
-            Need::Read(path) => {
-                let text = fs::read_to_string(on_disk(&path)).ok();
-                loading.read(&path, text.as_deref());
-            }
-            Need::List(path) => {
-                let entries = listing(&path);
-                loading.list(&path, entries.as_deref());
-            }
-        }
-    }
-    loading.finish()
-}
-
-fn listing(directory: &str) -> Option<Vec<Listed>> {
-    let mut entries: Vec<Listed> = fs::read_dir(on_disk(directory))
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|entry| Listed {
-            name: entry.file_name().to_string_lossy().into_owned(),
-            directory: entry.path().is_dir(),
-        })
-        .collect();
-    entries.sort_by(|a, b| a.name.cmp(&b.name));
-    Some(entries)
+    loading::gather(loading, &Disk::at(ROOT))
 }
 
 fn on_disk(path: &str) -> std::path::PathBuf {

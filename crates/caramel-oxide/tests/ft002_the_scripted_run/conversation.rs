@@ -512,7 +512,7 @@ fn arguments_that_do_not_fit_run_no_tool() {
         ),
         (
             r#"{"tool": "echo_it", "text": "a", "kind": "c"}"#,
-            r#"kind is c, not one of [b a]"#,
+            r"kind is c, not one of [b a]",
         ),
         (
             r#"{"tool": "hand_over", "parameters": [1]}"#,

@@ -2,12 +2,7 @@
 # whole workspace, and the program that gets the owner's credential is
 # caramel-oxide-cli alone. An advisory is set aside here only while that program
 # does not depend on its crate, which a test of xtask/src/tasks.rs holds to
-# `cargo tree` (st029-writes-to-the-real-github R1.5).
+# `cargo tree` (st029-writes-to-the-real-github R1.5). None is set aside today.
 
 [advisories]
-ignore = [
-    # unsafe-libyaml is unmaintained, and no fixed version exists. serde_yaml
-    # brings it, xtask/Cargo.toml says why that stays, and xtask reads and writes
-    # with it only the pin of the vendored specification.
-    "RUSTSEC-2024-0449",
-]
+ignore = []

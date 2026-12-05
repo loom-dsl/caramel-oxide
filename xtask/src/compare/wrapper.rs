@@ -29,10 +29,10 @@ use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::thread;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2};
-use signal_hook::iterator::Signals;
+use canary::signals::{Listen, PassingOn};
 
 use super::binding::{Binding, Repointed};
 use super::engine::Engine;
@@ -44,11 +44,6 @@ pub const NAME: &str = "agent-kernel";
 
 /// The exit status of a wrapper that could not do its work. No engine uses it.
 const BROKEN: u8 = 125;
-
-/// The signals a program can act on, which go to the engine.
-const PASSED_ON: [i32; 6] = [SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2];
-
-const KILL: &str = "/bin/kill";
 
 /// Ends the engine, by its process id, when the wrapper is gone without a word: a
 /// wrapper that is killed cannot pass that signal on. It puts the run's binding back
@@ -167,7 +162,7 @@ fn wrap() -> Result<Exit> {
     let recording = Recording::begin(&station.runs(), &started, &engine)?;
     // Taken before the engine starts, so that no signal is lost between, and before
     // the binding names a relay, so that none ends this process then.
-    let mut signals = Signals::new(PASSED_ON)?;
+    let signals = PassingOn::begin(Listen::AtOnce)?;
     let listening = Listening::begin(&station, &started, &recording)?;
 
     let mut command = Command::new(&engine.program);
@@ -191,18 +186,12 @@ fn wrap() -> Result<Exit> {
         .stderr(Stdio::null())
         .spawn()
         .context("starting the watch over the engine")?;
-    thread::spawn(move || {
-        for signal in signals.forever() {
-            // The engine can have ended already, and then there is nothing to do.
-            let _ = Command::new(KILL)
-                .args([format!("-{signal}"), pid.clone()])
-                .stderr(Stdio::null())
-                .status();
-        }
-    });
+    // Each goes on at once.
+    let passing = signals.to(child.id(), Duration::ZERO);
 
     pass_through(&mut child, &engine, &recording)?;
     let status = child.wait()?;
+    drop(passing);
     if let Some(listening) = listening {
         listening.end()?;
     }

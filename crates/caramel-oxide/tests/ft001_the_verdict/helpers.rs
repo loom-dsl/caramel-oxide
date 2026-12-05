@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use caramel_oxide::syntax::{Content, EventKind, Node, ScalarStyle, Span, Tree};
+use caramel_oxide::syntax::{Content, Entry, EventKind, Node, ScalarStyle, Span, Tree};
 
 /// The byte-order mark a YAML text may open with, which no column counts.
 const BYTE_ORDER_MARK: char = '\u{feff}';
@@ -119,7 +119,7 @@ fn entry<'n>(node: &'n Node, key: &str) -> Option<&'n Node> {
     entries
         .iter()
         .find(|entry| scalar(entry.key()) == Some(key))
-        .map(|entry| entry.value())
+        .map(Entry::value)
 }
 
 fn items(node: &Node) -> &[Node] {
@@ -147,7 +147,7 @@ fn collect_yaml(dir: &Path, prefix: &str, files: &mut Vec<String>) {
         let path = format!("{prefix}{name}");
         if entry.path().is_dir() {
             collect_yaml(&entry.path(), &format!("{path}/"), files);
-        } else if name.ends_with(".yaml") {
+        } else if Path::new(&name).extension() == Some("yaml".as_ref()) {
             files.push(path);
         }
     }

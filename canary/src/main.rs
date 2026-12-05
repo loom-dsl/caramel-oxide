@@ -8,10 +8,6 @@
 //!
 //! It has no arguments of its own: all it gets are the engine's.
 
-#![warn(clippy::pedantic)]
-#![warn(missing_docs)]
-#![deny(unsafe_code)]
-
 mod flags;
 mod launch;
 mod watch;

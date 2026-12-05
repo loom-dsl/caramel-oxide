@@ -7,7 +7,8 @@ license = "MIT"
 publish = false
 
 # It goes away with the roll of caramel-oxide (ep004), so it depends on no crate
-# of the engine, and none depends on it. xtask does, for `cargo xtask canary`.
+# of the engine, and none depends on it. xtask does, for `cargo xtask canary`, and
+# for the signals the wrapper of `cargo xtask compare` passes on (GH-310).
 [[bin]]
 name = "canary"
 path = "src/main.rs"
@@ -27,3 +28,6 @@ signal-hook = "=0.4.6"
 [dev-dependencies]
 # A directory that lies in no repository, which the target directory does not.
 tempfile = "=3.27.0"
+
+[lints]
+workspace = true

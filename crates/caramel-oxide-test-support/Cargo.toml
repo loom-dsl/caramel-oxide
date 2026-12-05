@@ -1,0 +1,16 @@
+[package]
+name = "caramel-oxide-test-support"
+version = "0.1.0"
+edition = "2024"
+description = "What the workspace's tests share: the loading exchange they drive, the HTTP server that stands in for a host's, and the model and the word of xtask's tests"
+license = "MIT"
+publish = false
+
+# Only a dev-dependency of the crates whose tests use it, so no program and no
+# normal build of the core has it (GH-310). The core's wasm32 smoke test builds it
+# for wasm32-wasip1, so it uses nothing but the standard library and the core.
+[dependencies]
+caramel-oxide = { path = "../caramel-oxide" }
+
+[lints]
+workspace = true

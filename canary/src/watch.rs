@@ -17,9 +17,8 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use canary::Prefix;
 use canary::log::{self, Begun, Exit};
+use canary::signals::send;
 use signal_hook::consts::SIGKILL;
-
-use crate::launch::send;
 
 /// The name it is started under.
 const NAME: &str = "agent-kernel-watch";

@@ -184,7 +184,8 @@ async fn a_request_is_a_file_of_its_owner_that_is_gone_after_the_child() {
         assert_eq!(lines[1..], ["-rw-------", r#"{"a":"b"}"#]);
         let begin = format!("{}/agent-seed-", text_of(&desk.temporary()));
         assert!(
-            lines[0].starts_with(&begin) && lines[0].ends_with(".json"),
+            lines[0].starts_with(&begin)
+                && Path::new(lines[0]).extension() == Some("json".as_ref()),
             "{printed}"
         );
         desk.is_empty();

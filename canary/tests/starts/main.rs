@@ -6,9 +6,6 @@
 //!
 //! The deadlines here only end a test that hangs.
 
-#![warn(clippy::pedantic)]
-#![deny(unsafe_code)]
-
 mod choice;
 mod faults;
 mod home;

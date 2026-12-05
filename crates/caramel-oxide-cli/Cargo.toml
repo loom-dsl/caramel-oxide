@@ -40,5 +40,10 @@ serde_json = "=1.0.154"
 [dev-dependencies]
 # Runs the built binary in the CLI tests.
 assert_cmd = "=2.2.2"
+# The loading exchange and the HTTP server the tests share (GH-310).
+caramel-oxide-test-support = { path = "../caramel-oxide-test-support" }
 insta = "=1.49.0"
 tempfile = "=3.27.0"
+
+[lints]
+workspace = true

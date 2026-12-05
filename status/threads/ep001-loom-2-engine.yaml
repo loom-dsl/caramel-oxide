@@ -3,6 +3,10 @@
 
 document: ep001-loom-2-engine
 history:
+  - date: "2026-12-05"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#307
+    text: The spindle-era corpus and the older constitutions leave, since the features replaced them
   - date: "2026-11-30"
     source: issue
     ref: mesh-intelligence/caramel-oxide#145

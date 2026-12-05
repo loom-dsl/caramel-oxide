@@ -320,9 +320,10 @@ tools:
         # (srd001 R7.2, R7.4).
         jq -n -c --slurpfile p "$work/push.json" --slurpfile issues "$work/issues" '
           def trim: gsub("^\\s+|\\s+$"; "");
+          def unnamed: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ");
           $p[0] as $p
           | "<!-- sdlc-manager plan sprint release=\($p.version) -->" as $marker
-          | (first($issues[] | select(.body | contains($marker))) // null) as $have
+          | (first($issues[] | select(.body | unnamed | contains($marker | unnamed))) // null) as $have
           | [($have.body // "") | split("\n")[] | (capture("^- \\[x\\] (?<k>\\S+?):") | .k) // empty] as $ticked
           | ("The sprint for release \($p.version), ending \($p.end). The program lead ticks each objective at the period'"'"'s end; no script ticks or closes this issue (srd001 R7.4).\n\n## Exit checklist\n\n"
              + ([$p.groups[] | .key as $k | "- [\(if ($ticked | index([$k])) then "x" else " " end)] \($k): \(.title)\n"] | join(""))
@@ -334,7 +335,7 @@ tools:
                ops: [{op: "file", project: $p.system, title: "Sprint \($p.version)", text: $body,
                       labels: ["plane::management", "type::sprint", "op::plan"], milestone: $p.milestone, due: $p.end,
                       control: $p.control, ref: $p.ref, system: $p.system}]}
-            elif ($have.body | trim) == ($full | trim) then
+            elif ($have.body | unnamed | trim) == ($full | unnamed | trim) then
               {actions: [{project: $p.system, iid: $have.number, action: "unchanged", admitted: true}], ops: []}
             else
               {actions: [{project: $p.system, iid: $have.number, action: "updated", admitted: true}],
@@ -412,6 +413,7 @@ tools:
             ([$subs[] | .components[] | select((.repository | project_path) == $repo) | .name] | first)
             // ([$subs[] | select((.scrum // "") != "" and (.scrum | project_path) == $repo and (.components | length) > 0) | .components[0].name] | first)
             // "";
+          def unnamed: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ");
           $p[0] as $p | ($c[0].subsystems // []) as $subs
           | "<!-- sdlc-manager plan sprint-end release=\($p.version) -->" as $marker
           | "docs/sprint-ends/\($p.version)" as $stem
@@ -436,14 +438,14 @@ tools:
               ($f.repo | split("/")) as $or
               | body(summary_in($f.paths)) as $body
               | ($body | sub("\n+$"; "") + "\n\nDue: " + $p.end + "\n") as $full
-              | (first($f.issues[] | select(.body | contains($marker))) // null) as $have
+              | (first($f.issues[] | select(.body | unnamed | contains($marker | unnamed))) // null) as $have
               | component_for($f.repo; $subs) as $component
               | if $have == null then
                   .actions += [{project: $f.repo, action: "filed", op: (.ops | length)}]
                   | .ops += [{op: "file", project: $f.repo, title: "Recurring: sprint end \($p.version)", text: $body,
                               labels: (["type::recurring", "plane::data", "kind::release"] + (if $component != "" then ["component::" + $component] else [] end) + ["op::plan"]),
                               milestone: $p.milestone, due: $p.end, control: $p.control, ref: $p.ref, system: $p.system}]
-                elif ($have.body | trim) == ($full | trim) then
+                elif ($have.body | unnamed | trim) == ($full | unnamed | trim) then
                   .actions += [{project: $f.repo, iid: $have.number, action: "unchanged", admitted: true}]
                 else
                   .actions += [{project: $f.repo, iid: $have.number, action: "updated", admitted: true}]
@@ -493,7 +495,7 @@ tools:
         jq -r '.repos[]' "$work/push.json" > "$work/repos"
         while IFS= read -r repo; do
           gh api --paginate "repos/$repo/issues?state=open&labels=plane::management&per_page=100" \
-            --jq '.[] | select(.pull_request | not) | select((.body // "") | contains("<!-- sdlc-manager goals ")) | {number, body: (.body // "")} | tojson' > "$work/issues" 2> "$work/err" \
+            --jq '.[] | select(.pull_request | not) | select((.body // "") | test("<!-- (sdlc-manager|sprint-weaver) goals ")) | {number, body: (.body // "")} | tojson' > "$work/issues" 2> "$work/err" \
             || refuse "the management issues of $repo could not be read: $(cat "$work/err")"
           while IFS= read -r issue; do
             n=$(printf '%s' "$issue" | jq -r '.number')
@@ -510,17 +512,17 @@ tools:
           def trim: gsub("^\\s+|\\s+$"; "");
           def rest($m): split($m) | .[1:] | join($m);
           def fields: split("-->")[0] | [splits("\\s+") | select(contains("=")) | {key: split("=")[0], value: (split("=")[1:] | join("="))}] | from_entries;
-          def goal_ref:
-            if contains("<!-- sdlc-manager goals sprint-goal ") then
-              (rest("<!-- sdlc-manager goals sprint-goal ") | fields) as $f
+          def goal_ref: gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")
+            | if contains("<!-- goals sprint-goal ") then
+              (rest("<!-- goals sprint-goal ") | fields) as $f
               | {release: ($f.release // ""), serves: (($f.serves // "") | if . == "" then [] else split(",") end)}
-            elif contains("<!-- sdlc-manager goals objective=") then
-              rest("<!-- sdlc-manager goals objective=") as $rest
+            elif contains("<!-- goals objective=") then
+              rest("<!-- goals objective=") as $rest
               | {release: (($rest | split(" ")[1:] | join(" ") | fields).release // ""), serves: [$rest | split(" ")[0]]}
             else null end;
           def cites: [split("\n")[] | trim | select(startswith("Cites:")) | ltrimstr("Cites:") | split("|")[0] | trim | select(contains("#"))
             | {key: ((split("#")[0] | sub("/+$"; "") | split("/") | last | sub("\\.md$"; "") | sub("\\.yaml$"; "")) + "#" + (split("#")[1:] | join("#"))), value: .}];
-          def event: [match("<!--\\s*sdlc-manager program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
+          def event: [match("<!--\\s*(?:sdlc-manager|sprint-weaver) program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
             | if length != 1 then null
               else .[0].captures[0].string | [splits("\\s+")]
                 | {name: (.[0] | split("=")[1:] | join("=")), keys: [.[1:][] | {k: split("=")[0], v: (split("=")[1:] | join("="))}]} end;

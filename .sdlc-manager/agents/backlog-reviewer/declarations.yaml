@@ -58,7 +58,7 @@ tools:
         # them; agent-kernel is the one on PATH. A YAML corpus needs neither.
         agents=$(printenv SDLC_MANAGER_AGENTS || true)
         if [ -z "$agents" ]; then
-          for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+          for a in "$here/.sdlc-manager/agents" "$here/plugin/agents" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
             if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
           done
         fi

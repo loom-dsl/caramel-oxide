@@ -320,12 +320,12 @@ tools:
           def trim: gsub("^\\s+|\\s+$"; "");
           def rest($m): split($m) | .[1:] | join($m);
           def fields: split("-->")[0] | [splits("\\s+") | select(contains("=")) | {key: split("=")[0], value: (split("=")[1:] | join("="))}] | from_entries;
-          def goal_ref:
-            if contains("<!-- sdlc-manager goals sprint-goal ") then
-              (rest("<!-- sdlc-manager goals sprint-goal ") | fields) as $f
+          def goal_ref: gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")
+            | if contains("<!-- goals sprint-goal ") then
+              (rest("<!-- goals sprint-goal ") | fields) as $f
               | {release: ($f.release // ""), serves: (($f.serves // "") | if . == "" then [] else split(",") end)}
-            elif contains("<!-- sdlc-manager goals objective=") then
-              rest("<!-- sdlc-manager goals objective=") as $rest
+            elif contains("<!-- goals objective=") then
+              rest("<!-- goals objective=") as $rest
               | {release: (($rest | split(" ")[1:] | join(" ") | fields).release // ""), serves: [$rest | split(" ")[0]]}
             else null end;
           def cited_items:

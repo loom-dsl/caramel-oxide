@@ -397,8 +397,8 @@ tools:
             continue
           fi
           jq -c -L "$work" --arg r "$repo" 'include "lib"; . as $i
-            | ((.body | capture("<!-- sdlc-manager reports status week=(?<week>\\S+) user=(?<name>\\S+) -->") | . + {kind: "status"})
-               // (.body | capture("<!-- sdlc-manager reports rollup week=(?<week>\\S+) level=(?<name>\\S+) -->")
+            | ((.body | capture("<!-- (?:sdlc-manager|sprint-weaver) reports status week=(?<week>\\S+) user=(?<name>\\S+) -->") | . + {kind: "status"})
+               // (.body | capture("<!-- (?:sdlc-manager|sprint-weaver) reports rollup week=(?<week>\\S+) level=(?<name>\\S+) -->")
                    | . + {kind: (if .name == "program" then "program-rollup" else "team-rollup" end)})) as $m
             | if $m == null then empty else
                 {repository: $r, iid: $i.number, kind: $m.kind, name: $m.name, week: ($m.week | if week_ok then week_start | week_name else . end),
@@ -646,7 +646,7 @@ tools:
         schemas=$(jq -r '.schemas' "$work/request.json")
         [ -n "$dir" ] || dir=.
         if [ -z "$schemas" ]; then
-          for s in "$dir/.sdlc-manager/schemas" .sdlc-manager/schemas plugin/schemas; do
+          for s in "$dir/.sprint-weaver/schemas" "$dir/.sdlc-manager/schemas" .sdlc-manager/schemas plugin/schemas; do
             if [ -d "$s" ]; then schemas=$s; break; fi
           done
         fi
@@ -866,7 +866,7 @@ tools:
             def citations: [match("[A-Za-z0-9_.\\-]+(?:/[A-Za-z0-9_.\\-]+)*#[0-9]+"; "g") | .string];
             {($repo): {
               checkout: $checkout,
-              issues: [$issues[] | {created_at, sprint_goal: (.body | contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective="))}],
+              issues: [$issues[] | {created_at, sprint_goal: (.body | test("<!-- (sdlc-manager|sprint-weaver) goals (sprint-goal |objective=)"))}],
               merges: [$log | split("\u001e")[] | sub("^\n+"; "") | split("\u001f") | select(length == 4)
                 | (.[3] | gsub("^\\s+|\\s+$"; "")) as $message
                 | (($message | capture("(?m)^Merged-by: (?<by>\\S+)$") | .by) // null) as $by
@@ -896,7 +896,7 @@ tools:
           echo '[]' > "$work/events"
           if [ "$events" = yes ]; then
             gh api --paginate "repos/$project/issues/$n/comments" --jq '.[].body // "" | @json' > "$work/comments" 2> "$work/err" || fail "$ref's comments: $(cat "$work/err")"
-            jq -s -c '[.[] | [match("<!--\\s*sdlc-manager program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
+            jq -s -c '[.[] | [match("<!--\\s*(?:sdlc-manager|sprint-weaver) program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
               | select(length == 1) | .[0].captures[0].string | split(" ")[0] | sub("^event="; "")]' "$work/comments" > "$work/events"
           fi
           jq -c --arg ref "$ref" --arg project "$project" --slurpfile e "$work/events" '{($ref): (. + {found: true, project: $project, events: $e[0]})}' "$work/issue" >> "$work/issues.ndjson"
@@ -999,7 +999,7 @@ tools:
         def weeks($from; $to): [range($from | week_start; ($to | week_start) + 1; 604800) | week_name];
         def s($k): (.[$k] // "") | tostring;
         def key: (.kind + "/" + .component + "/" + .subject) | gsub("[^A-Za-z0-9._/#-]+"; "-") | gsub("^-+|-+$"; "");
-        def is_goal: contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective=");
+        def is_goal: test("<!-- (sdlc-manager|sprint-weaver) goals (sprint-goal |objective=)");
         def instant: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
         def trunc: if . < 0 then -(-. | floor) else floor end;
         # The story ids a Sprint Goal's Sprint Backlog lists (sprintgoal.SprintBacklog).
@@ -1190,7 +1190,7 @@ tools:
         while IFS= read -r s; do
           printf '%s' "$s" > "$work/signal.json"
           marker=$(jq -r '.marker' "$work/signal.json")
-          found=$(jq -s -c --arg m "$marker" '[.[] | select(.body | contains($m))] | first // empty' "$work/open")
+          found=$(jq -s -c --arg m "$marker" 'def unnamed: gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- "); [.[] | select(.body | unnamed | contains($m | unnamed))] | first // empty' "$work/open")
           if [ -n "$found" ]; then
             jq -n -c --slurpfile s "$work/signal.json" --argjson f "$found" '{key: $s[0].key, action: "exists", iid: $f.number, web_url: $f.html_url, admitted: false}' >> "$work/pushed"
             continue
@@ -1333,7 +1333,7 @@ tools:
         close=$(jq '.week_close' "$work/request.json")
         jq -n -c --arg project "$project" --arg user "$user" --arg base "$base" --argjson start "$start" --argjson offset "$offset" --argjson close "$close" \
           --slurpfile own "$work/own" --slurpfile teams "$work/teams" --rawfile log "$work/merges" '
-          def is_goal: contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective=");
+          def is_goal: test("<!-- (sdlc-manager|sprint-weaver) goals (sprint-goal |objective=)");
           def instant: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
           def due: (capture("(?m)^Due: (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})") | .d) // "";
           def citations: [match("[A-Za-z0-9_.\\-]+(?:/[A-Za-z0-9_.\\-]+)*#[0-9]+"; "g") | .string];
@@ -1533,7 +1533,7 @@ tools:
                 else (try (day_seconds - $offset | monday + $offset) catch null) end;
             $i[0] as $i | ($i.week | week_start) as $this
             | [.[] | select(.labels | index(["type::recurring"]))
-                | . + ((.body | capture("<!-- sdlc-manager (?<what>reports (status|rollup)) week=(?<week>\\S+) (user|level)=(?<name>\\S+) -->")) // {})
+                | . + ((.body | capture("<!-- (?:sdlc-manager|sprint-weaver) (?<what>reports (status|rollup)) week=(?<week>\\S+) (user|level)=(?<name>\\S+) -->")) // {})
                 | select(.week != null and .name == $i.name and ("\(.what) week=" == $i.marker))
                 | . + {first: (.week | week_start)} | select(.first != null)] as $mine
             | {exists: ([$mine[] | select(.first == $this)] | first),
@@ -1547,7 +1547,7 @@ tools:
             # recurs marker is the next one; else close an open one with the
             # run's summary and file the next with this run under Previous Runs.
             prev=$(jq -r '.latest.number' "$work/found")
-            next=$(jq -s -r --arg m "<!-- sdlc-manager standup recurs $project#$prev -->" '[.[] | select(.body | contains($m))] | first | if . == null then "" else "\(.number)\t\(.html_url)" end' "$work/issues")
+            next=$(jq -s -r --arg recurs "<!-- standup recurs $project#$prev -->" '[.[] | select(.body | gsub("<!-- (sdlc-manager|sprint-weaver) "; "<!-- ") | contains($recurs))] | first | if . == null then "" else "\(.number)\t\(.html_url)" end' "$work/issues")
             if [ -n "$next" ]; then
               jq -c --arg n "$(printf '%s' "$next" | cut -f 1)" --arg u "$(printf '%s' "$next" | cut -f 2)" '{kind, user, project, week, action: "recurred", iid: ($n | tonumber), web_url: $u, due_date, admitted: false}' "$work/item.json" >> "$work/results"
               continue
@@ -1559,7 +1559,7 @@ tools:
                 | if $n == null then {base: ., runs: []}
                   else ([range($n + 1; $lines | length) | select($lines[.] | startswith("## "))] | first // ($lines | length)) as $rest
                   | {base: (($lines[:$n] + $lines[$rest:]) | join("\n")), runs: $lines[$n + 1:$rest]} end;
-              def unmark: gsub("\\n*<!-- sdlc-manager standup recurs \\S+ -->\\n?"; "\n");
+              def unmark: gsub("\\n*<!-- (sdlc-manager|sprint-weaver) standup recurs \\S+ -->\\n?"; "\n");
               $f[0].latest as $old | $i[0] as $i
               | (($old.body | capture("(?m)^Due: (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})") | .d) // "") as $was
               | ($old.state == "closed") as $merged

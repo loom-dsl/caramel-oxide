@@ -28,15 +28,17 @@ types:
         force: {type: string}
         dry_run: {type: string}
         release_dir: {type: string}
+        own: {type: string, description: '"true" where the release is this program''s own, though sprint-weaver''s is installed too.'}
   - name: SourceInput
     schema:
       type: object
       properties:
         release_dir: {type: string, description: The request's release_dir.}
+        own: {type: string, description: '"true" passes over the release in the data home''s sprint-weaver.'}
   - name: Source
     schema:
       type: object
-      required: [release, root, agents, units, schemas, roster, templates, core_tools, reason]
+      required: [release, root, agents, units, schemas, roster, templates, core_tools, program, reason]
       properties:
         release: {type: string, description: 'The release tag install.sh recorded, or source:<path> for a checkout.'}
         root: {type: string, description: The release's directory.}
@@ -46,6 +48,7 @@ types:
         roster: {type: string}
         templates: {type: string}
         core_tools: {type: string, description: The agent-core tools the vendored profiles read.}
+        program: {type: string, description: 'Whose release it is: sdlc-manager or sprint-weaver.'}
         reason: {type: string, description: 'Why no release is found; empty when one is.'}
   - name: VendorPlanInput
     schema:
@@ -59,6 +62,7 @@ types:
         force: {type: string}
         templates: {type: string, description: 'The templates doctor repairs to, vendored as .sdlc-manager/templates.'}
         roster: {type: string, description: 'The roster the skills render from, vendored as .sdlc-manager/roster.yaml.'}
+        program: {type: string, description: 'Whose release it is; sprint-weaver''s is refused, since its own profiles vendor it.'}
   - name: VendorPlan
     schema:
       type: object

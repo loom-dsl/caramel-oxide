@@ -240,11 +240,12 @@ def links:
 # issue that is none (sprintgoal.Parse).
 def sprint_goal:
   def fields: (split("-->")[0] | [splits("[ \t\n\r]+") | select(. != "") | select(contains("=")) | capture("^(?<k>[^=]*)=(?<v>.*)$") | {key: .k, value: .v}] | from_entries);
-  if contains("<!-- sdlc-manager goals sprint-goal ") then
-    (.[(index("<!-- sdlc-manager goals sprint-goal ") + 36):] | fields) as $f
+  gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")
+  | if contains("<!-- goals sprint-goal ") then
+    (split("<!-- goals sprint-goal ")[1] | fields) as $f
     | {release: ($f.release // ""), serves: (if ($f.serves // "") == "" then [] else ($f.serves | split(",")) end)}
-  elif contains("<!-- sdlc-manager goals objective=") then
-    (.[(index("<!-- sdlc-manager goals objective=") + 34):]) as $rest
+  elif contains("<!-- goals objective=") then
+    split("<!-- goals objective=")[1] as $rest
     | ($rest | (index(" ") // length)) as $sp
     | ($rest[$sp + 1:] | fields) as $f
     | {release: ($f.release // ""), serves: [$rest[:$sp]], legacy: true}

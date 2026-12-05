@@ -65,13 +65,13 @@ tools:
         # The release's site files, vendored beside the profile or in this
         # repository's own plugin/: in the run's checkout, else the reports'.
         lib=
-        for d in .sdlc-manager/agents/site/lib plugin/agents/site/lib "$reports/.sdlc-manager/agents/site/lib" "$reports/plugin/agents/site/lib"; do
+        for d in .sdlc-manager/agents/site/lib plugin/agents/site/lib "$reports/.sprint-weaver/agents/site/lib" "$reports/.sdlc-manager/agents/site/lib" "$reports/plugin/agents/site/lib"; do
           if [ -f "$d/shell.html" ]; then lib=$(cd "$d" && pwd -P); break; fi
         done
         [ -n "$lib" ] || refuse "this checkout has no release's site library, in .sdlc-manager/agents/site/lib or plugin/agents/site/lib; vendor the release"
         if [ -z "$version" ]; then
           version=dev
-          for m in .sdlc-manager/manifest.json "$reports/.sdlc-manager/manifest.json"; do
+          for m in .sdlc-manager/manifest.json "$reports/.sprint-weaver/manifest.json" "$reports/.sdlc-manager/manifest.json"; do
             if [ -f "$m" ]; then
               r=$(jq -r '.release // ""' "$m" 2> /dev/null || true)
               if [ -n "$r" ]; then version=$r; break; fi
@@ -195,8 +195,9 @@ tools:
         }
         # A page scrum-master stamped, before the program took the name
         # sdlc-manager, is the site's too, so a page no one edited since
-        # refreshes (sdlc-manager#300).
-        stamp_re='<!-- (sdlc-manager|scrum-master) site version=[^ ]+ sha256=[0-9a-f]{64} -->$'
+        # refreshes (sdlc-manager#300), and one sprint-weaver stamped, the name
+        # after it (st028 R1.2).
+        stamp_re='<!-- (sdlc-manager|sprint-weaver|scrum-master) site version=[^ ]+ sha256=[0-9a-f]{64} -->$'
         # stamp_of FILE: ours and edited, 1 or 0, who stamped it, the name and
         # the version, in by, and the body (the file without its stamp) in
         # $work/body.
@@ -206,10 +207,10 @@ tools:
             last=$(tail -n 1 "$1")
             if printf '%s\n' "$last" | grep -Eq "$stamp_re"; then
               ours=1
-              prefix=$(printf '%s\n' "$last" | sed -E 's/<!-- (sdlc-manager|scrum-master) site version=[^ ]+ sha256=[0-9a-f]{64} -->$//')
+              prefix=$(printf '%s\n' "$last" | sed -E 's/<!-- (sdlc-manager|sprint-weaver|scrum-master) site version=[^ ]+ sha256=[0-9a-f]{64} -->$//')
               { sed '$d' "$1"; printf '%s' "$prefix"; } > "$work/body"
               recorded=$(printf '%s\n' "$last" | sed -E 's/.*sha256=([0-9a-f]{64}) -->$/\1/')
-              by=$(printf '%s\n' "$last" | sed -E 's/.*<!-- (sdlc-manager|scrum-master) site version=([^ ]+) sha256=[0-9a-f]{64} -->$/\1 \2/')
+              by=$(printf '%s\n' "$last" | sed -E 's/.*<!-- (sdlc-manager|sprint-weaver|scrum-master) site version=([^ ]+) sha256=[0-9a-f]{64} -->$/\1 \2/')
               [ "$(sha < "$work/body")" = "$recorded" ] || edited=1
             else
               cp "$1" "$work/body"
@@ -245,7 +246,7 @@ tools:
               page "$rel" kept "edited by hand; the site keeps it and no longer refreshes it"; return
             elif ! cmp -s "$work/body" "$work/text"; then
               action=refreshed
-            elif [ "$by" = "sdlc-manager $version" ]; then
+            elif [ "$by" = "sdlc-manager $version" ] || [ "$by" = "sprint-weaver $version" ]; then
               page "$rel" unchanged ""; return
             else
               # The text is as it was, so writing it changes the stamp alone, to

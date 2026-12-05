@@ -372,7 +372,7 @@ tools:
                 if [ -f "$main$file" ]; then jq -c . "$main$file" > "$work/have.json"; else echo null > "$work/have.json"; fi
                 jq -e . "$here$file" > "$work/want.json" 2> /dev/null || continue
                 jq -n --indent 2 --slurpfile have "$work/have.json" --slurpfile want "$work/want.json" '
-                  def ours: (.command // "") | tostring | contains(".claude/hooks/sdlc-manager-");
+                  def ours: (.command // "") | tostring | test("[.]claude/hooks/(sdlc-manager|sprint-weaver)-");
                   def only(f): with_entries(.value |= [.[] | .hooks |= [(. // [])[] | select(ours | f)] | select((.hooks | length) > 0)]);
                   ($have[0] // {}) as $h
                   | ((($want[0] // {}).hooks // {}) | only(.)) as $w
@@ -461,11 +461,20 @@ tools:
 
   - name: merge_report
     type: exec
-    binary: jq
+    binary: sh
     args:
-      - --null-input
-      - --compact-output
+      - -c
       - |-
+        # The way deliver_push left from .sdlc-manager to the .sprint-weaver the
+        # merge brought: every profile of the run has ended, so it goes (st028
+        # R2.3). Where a person has put anything else there, that stays.
+        old=$7/.sdlc-manager # whose tree is in .sprint-weaver now
+        if [ -d "$old" ] && [ "$(cat "$old/.gitignore" 2> /dev/null)" = '*' ]; then
+          for e in "$old"/*; do [ ! -L "$e" ] || rm -f "$e"; done
+          rm -f "$old/.gitignore"
+          rmdir "$old" 2> /dev/null || true
+        fi
+        exec jq --null-input --compact-output '
         def doc: gsub("^\\s+|\\s+$"; "") | if . == "" then null else (try fromjson catch .) end;
         ($ARGS.positional[0] | fromjson) as $d
         | ($ARGS.positional[3:] | map(gsub("^\\s+|\\s+$"; ""))) as [$threads, $issues, $control]
@@ -489,7 +498,8 @@ tools:
           }
           + (if $t.saved + $t.not_saved == [] then {} else {threads: ($t | {saved, not_saved, notes} | if .notes == [] then del(.notes) else . end)} end)
           + (if $t.ask == [] then {} else {ask: $t.ask} end)
-      - --args
+        ' --args "$@"
+      - merge_report
     # The run's directory is the worktree clean-up may have removed.
     dir: /
     argv:
@@ -499,9 +509,10 @@ tools:
       - {field: threads_text, positional: true, position: 4, source: $from(threads).$, optional: true, default: " "}
       - {field: issues, positional: true, position: 5, source: $from(request).issues, optional: true, default: " "}
       - {field: control, positional: true, position: 6, source: $from(control).control, optional: true, default: " "}
+      - {field: main, positional: true, position: 7, source: $from(branch).main, optional: true, default: " "}
     visibility: internal
     category: word
-    description: 'The delivery''s report: the merge commit, whether this run made it, the approvals it carries, what close-delivered closed, what backlog-record recorded, what clean-up removed or kept, and, for issues with a document above them, which threads'' records are saved and which are not, with what to run, and which document may be done.'
+    description: 'The delivery''s report: the merge commit, whether this run made it, the approvals it carries, what close-delivered closed, what backlog-record recorded, what clean-up removed or kept, and, for issues with a document above them, which threads'' records are saved and which are not, with what to run, and which document may be done. Before it, the way from .sdlc-manager to .sprint-weaver that deliver_push left goes (st028 R2.3).'
     signature:
       input: builtin.Message<sdlc-manager-merge-declarations-types.ReportInput>
       emits:
@@ -513,8 +524,8 @@ tools:
     output:
       description: project, issue_project, issue, branch, commit, merged, approved_by, closed, already_closed, record, and cleanup, and threads and ask where the issues have a document above them.
     side_effects:
-      - {kind: none, target: command_state, description: Reports what the earlier words did.}
-    reversibility: {classification: reversible}
-    undo: {strategy: noop, description: A report changes nothing.}
+      - {kind: filesystem_write, target: main_checkout, description: 'Removes the way from .sdlc-manager to .sprint-weaver that deliver_push left, where the merge moved the one to the other; nothing git tracks.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: 'What it removes holds links and nothing else.'}
     errors:
-      - {signal: CommandError, condition: 'jq cannot start, or merge-branch''s report is not JSON', message_shape: 'merge_report: <error>', state_after_failure: the delivery stands}
+      - {signal: CommandError, condition: 'sh or jq cannot start, or merge-branch''s report is not JSON', message_shape: 'merge_report: <error>', state_after_failure: the delivery stands}

@@ -145,6 +145,8 @@ tools:
         | def field($i; $default): ($v[$i] // "-") | if . == "-" or . == "" then $default else . end;
         {agent: field(0; $default_agent), if_any: field(1; $default_if_any), force: field(2; "false"),
          dry_run: field(3; "false"),
+         # This release's home alone, whose skills name the tree vendored here.
+         own: "true",
          # The release the request names, else the home install.sh installed
          # into, which it names as home (GH-192).
          release_dir: (field(4; "") | if . == "" then field(5; "") else . end)}
@@ -158,7 +160,7 @@ tools:
       - {field: home, positional: true, position: 6, source: $from(seed).home, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the install request as setup does (srd043) - every agent's skills by default, for a fresh clone that has none."
+    description: "Read the install request as setup does (srd043) - every agent's skills by default, for a fresh clone that has none, rendered from this program's own installed release, though sprint-weaver's is installed beside it (st028)."
     signature:
       input: builtin.Message<sdlc-manager-install-types.RequestInput>
       emits:
@@ -185,7 +187,7 @@ tools:
         work=$(mktemp -d)
         trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
         exec 2> "$work/log"
-        src=$1
+        src=$1 own=$2
         [ "$src" != - ] || src=
         settings=.sdlc-manager.yaml
         home=
@@ -197,6 +199,10 @@ tools:
           data=$XDG_DATA_HOME
           [ -n "$data" ] || data=$HOME/.local/share
           home=$data/sdlc-manager
+          # Any release of sprint-weaver, the program's next name, is newer than
+          # each of sdlc-manager's, so where both are installed it is the one
+          # (st028 R3.1, R3.2), but for a word that installs this one's skills.
+          if [ "$own" != true ] && [ -d "$data/sprint-weaver/agents" ] && [ -f "$data/sprint-weaver/release" ]; then home=$data/sprint-weaver; fi
         fi
         root=$src
         [ -n "$root" ] || root=$home
@@ -224,15 +230,22 @@ tools:
           [ -f "$roster" ] || missing="$missing $roster"
           [ -z "$missing" ] || reason="the release at $root lacks$missing, which the vendored profiles read; install a release that ships them; nothing was written"
         fi
+        # Whose release it is: a checkout's plugin says, and an installed one's tag.
+        program=sdlc-manager
+        case $release in
+          sprint-weaver/*) program=sprint-weaver ;;
+          source:*) if jq -e '.name == "sprint-weaver"' "$root/plugin/plugin.json" > /dev/null 2>&1; then program=sprint-weaver; fi ;;
+        esac
         jq -cn --arg release "$release" --arg root "$root" --arg agents "$agents" --arg units "$units" --arg schemas "$schemas" \
-          --arg roster "$roster" --arg templates "$templates" --arg core "$core" --arg reason "$reason" \
-          '{release: $release, root: $root, agents: $agents, units: $units, schemas: $schemas, roster: $roster, templates: $templates, core_tools: $core, reason: $reason}'
+          --arg roster "$roster" --arg templates "$templates" --arg core "$core" --arg program "$program" --arg reason "$reason" \
+          '{release: $release, root: $root, agents: $agents, units: $units, schemas: $schemas, roster: $roster, templates: $templates, core_tools: $core, program: $program, reason: $reason}'
       - install_source
     argv:
       - {field: release_dir, positional: true, position: 1, source: $from(install_request).release_dir, optional: true, default: "-"}
+      - {field: own, positional: true, position: 2, source: $from(install_request).own, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Find the release to vendor (st017 R1.3) - the request's release_dir, else the settings' source, a checkout of sdlc-manager with declarative-agents beside it, else the release install.sh unpacked in the settings' home or the data home's sdlc-manager - and the agents, units, schemas, roster, templates, and agent-core tools it ships."
+    description: "Find the release to vendor (st017 R1.3) - the request's release_dir, else the settings' source, a checkout of sdlc-manager with declarative-agents beside it, else the release install.sh unpacked in the settings' home or the data home's sprint-weaver, whose releases are the newer (st028), or sdlc-manager - whose it is, and the agents, units, schemas, roster, templates, and agent-core tools it ships."
     signature:
       input: builtin.Message<sdlc-manager-install-types.SourceInput>
       emits:
@@ -278,7 +291,7 @@ tools:
         work=$(mktemp -d)
         trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
         exec 2> "$work/log"
-        release=$1 agents=$2 units=$3 schemas=$4 core=$5 force=$6 templates=$7 roster=$8
+        release=$1 agents=$2 units=$3 schemas=$4 core=$5 force=$6 templates=$7 roster=$8 program=$9
         v=.sdlc-manager
         sums() { if command -v sha256sum >/dev/null 2>&1; then xargs -0 sha256sum; else xargs -0 shasum -a 256; fi; }
         # tree DEST SOURCE: each file of SOURCE as DEST/<path>, its digest, and
@@ -302,15 +315,21 @@ tools:
         fi
         old='{"release": "", "files": {}}'
         if [ -f "$v/manifest.json" ]; then old=$(jq -c '{release: (.release // ""), files: (.files // {})}' "$v/manifest.json") || exit 1; fi
+        moved=
+        if [ -f .sprint-weaver/manifest.json ]; then moved=$(jq -r '.release // ""' .sprint-weaver/manifest.json) || exit 1; fi
         jq -R 'split("\t") | {rel: .[0], digest: .[1], src: .[2]}' "$work/want" | jq -s . > "$work/want.json" || exit 1
         jq -R 'split("\t") | {key: .[0], value: .[1]}' "$work/have" | jq -s 'from_entries' > "$work/have.json" || exit 1
         jq -c -n --slurpfile want "$work/want.json" --slurpfile have "$work/have.json" --argjson old "$old" \
-          --arg release "$release" --arg force "$force" '
-          def releasekey: if test("^v0\\.[0-9]{8}\\.[0-9]+$") then ["date"] + (.[3:] | split(".") | map(tonumber))
-            elif test("^sdlc-manager/v[0-9]+\\.[0-9]+\\.[0-9]+$") then ["semver"] + (.[14:] | split(".") | map(tonumber))
-            else null end;
+          --arg release "$release" --arg force "$force" --arg program "$program" --arg agents "$agents" --arg core "$core" --arg moved "$moved" '
+          # A release of sprint-weaver, the program'"'"'s next name, is newer than
+          # each of sdlc-manager'"'"'s, whatever their numbers (st028 R3.1).
+          def releasekey: [scan("[0-9]+") | tonumber] as $n
+            | if test("^v0\\.[0-9]{8}\\.[0-9]+$") then [1, "date"] + $n
+              elif test("^sdlc-manager/v[0-9]+\\.[0-9]+\\.[0-9]+$") then [1, "semver"] + $n
+              elif test("^sprint-weaver/v[0-9]+\\.[0-9]+\\.[0-9]+$") then [2, "semver"] + $n
+              else null end;
           def older($a; $b): ($a | releasekey) as $x | ($b | releasekey) as $y
-            | $x != null and $y != null and $x[0] == $y[0] and $x < $y;
+            | $x != null and $y != null and ($x[0] != $y[0] or $x[1] == $y[1]) and $x < $y;
           ($force == "true") as $force
           | $have[0] as $have
           | ($want[0] | map(.rel)) as $wanted
@@ -325,8 +344,10 @@ tools:
                 else {path: $r, action: "removed"} end] as $gone
           | ($ops + $gone) as $all
           | {release: $release,
-             refusal: (if older($release; $old.release) then
-               ".sdlc-manager vendors \($old.release), newer than the release \($release) installed on this machine; run install.sh \($old.release) here, or revert the upgrade'"'"'s merge to go back on purpose; nothing was written" else "" end),
+             refusal: (if $program == "sprint-weaver" then
+               "\($release) is a release of sprint-weaver, which its own profiles vendor into .sprint-weaver; run \($agents)/upgrade/profile.yaml with --core-root \($core | sub("/tools$"; "")); nothing was written"
+             else first(({at: ".sprint-weaver", release: $moved}, {at: ".sdlc-manager", release: $old.release}) | select(. as $o | older($release; $o.release))
+               | "\(.at) vendors \(.release), newer than the release \($release) installed on this machine; run install.sh \(.release) here, or revert the upgrade'"'"'s merge to go back on purpose; nothing was written") // "" end),
              ops: [$all[] | select(.action != "unchanged") | del(.record)],
              unchanged: ([$all[] | select(.action == "unchanged")] | length),
              total: ($all | length),
@@ -341,9 +362,10 @@ tools:
       - {field: force, positional: true, position: 6, source: $from(install_request).force, optional: true, default: "-"}
       - {field: templates, positional: true, position: 7, source: $from(source).templates, optional: true, default: "-"}
       - {field: roster, positional: true, position: 8, source: $from(source).roster, optional: true, default: "-"}
+      - {field: program, positional: true, position: 9, source: $from(source).program, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Plan the vendoring (GH-29; st017 R1.5) - each file of the release's agents, units, schemas, templates, roster, and agent-core tools as .sdlc-manager holds it, created, updated, unchanged, kept when a person edited it, or removed when the release no longer has it - and refuse a release older than the one vendored (GH-2899). It writes nothing."
+    description: "Plan the vendoring (GH-29; st017 R1.5) - each file of the release's agents, units, schemas, templates, roster, and agent-core tools as .sdlc-manager holds it, created, updated, unchanged, kept when a person edited it, or removed when the release no longer has it - and refuse a release older than the one vendored (GH-2899), and one of sprint-weaver's, which vendors itself into .sprint-weaver (st028 R3.2). It writes nothing."
     signature:
       input: builtin.Message<sdlc-manager-install-types.VendorPlanInput>
       emits:
@@ -369,7 +391,7 @@ tools:
     init: value_predicate
     visibility: internal
     category: word
-    description: "Whether the release may be vendored: not older than the one .sdlc-manager vendors (GH-2899)."
+    description: "Whether the release may be vendored: not older than the one .sdlc-manager vendors (GH-2899), and not sprint-weaver's (st028 R3.2)."
     signature:
       input: builtin.Message
       emits:
@@ -605,7 +627,7 @@ tools:
         # hstamp FILE: "ours edited" for a hook script, whose stamp is a shell
         # comment (GH-224).
         hstamp() {
-          n=$(grep -n -m1 -E '^# sdlc-manager install version=[^ ]+ sha256=[0-9a-f]{64}$' "$1" | cut -d: -f1)
+          n=$(grep -n -m1 -E '^# (sdlc-manager|sprint-weaver) install version=[^ ]+ sha256=[0-9a-f]{64}$' "$1" | cut -d: -f1)
           if [ -z "$n" ]; then echo "false false"; return; fi
           recorded=$(sed -n "$n"p "$1" | sed -E 's/^.* sha256=([0-9a-f]{64})$/\1/')
           actual=$(sed "$n"d "$1" | sum | cut -d' ' -f1)
@@ -740,8 +762,8 @@ tools:
 
         # The claude agent's hook entries in the project's .claude/settings.json
         # (GH-224): every other key and hook kept, and sdlc-manager's own entries,
-        # those running a .claude/hooks/sdlc-manager- script, replaced by the
-        # release's. A file git tracks, or one that is not JSON, is kept as it is.
+        # those running a .claude/hooks/sdlc-manager- script, or a sprint-weaver-
+        # one (st028 R1.2), replaced by the release's. A file git tracks, or one that is not JSON, is kept as it is.
         # The person's own ~/.claude/settings.json is never read or written.
         case " $agents " in *" claude "*)
           sp=.claude/settings.json
@@ -755,7 +777,7 @@ tools:
           else
             if [ -f "$sp" ]; then jq -c . "$sp" > "$work/settings-have.json" || exit 1; else echo null > "$work/settings-have.json"; fi
             jq -n --slurpfile have "$work/settings-have.json" --slurpfile want "$work/settings-want.json" '
-              def ours: (.command // "") | tostring | contains(".claude/hooks/sdlc-manager-");
+              def ours: (.command // "") | tostring | test("[.]claude/hooks/(sdlc-manager|sprint-weaver)-");
               ($have[0] // {}) as $h | ($want[0] // {}) as $w
               | (($h.hooks // {}) | with_entries(.value |= [.[] | .hooks |= [(. // [])[] | select(ours | not)] | select((.hooks | length) > 0)])) as $kept
               | (reduce (($w.hooks // {}) | to_entries[]) as $e ($kept; .[$e.key] = ((.[$e.key] // []) + $e.value))

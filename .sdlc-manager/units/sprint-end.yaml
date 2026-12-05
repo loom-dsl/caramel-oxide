@@ -53,7 +53,7 @@ tools:
         : > "$work/goals.ndjson"
         while IFS= read -r project; do
           gh api --paginate "repos/$project/issues?state=all&per_page=100" \
-            --jq '.[] | select(.pull_request | not) | select((.body // "") | contains("<!-- sdlc-manager goals sprint-goal ") or contains("<!-- sdlc-manager goals objective="))
+            --jq '.[] | select(.pull_request | not) | select((.body // "") | test("<!-- (sdlc-manager|sprint-weaver) goals (sprint-goal |objective=)"))
               | {number, title, state, body: (.body // "")} | tojson' > "$work/issues" || { echo "$project's issues could not be read"; exit 2; }
           # In the order of their numbers, as the Go words' tracker lists them.
           jq -c -s 'sort_by(.number)[]' "$work/issues" > "$work/sorted"
@@ -65,12 +65,12 @@ tools:
               def fields: split(" ") | map(select(contains("=")) | capture("^(?<key>[^=]+)=(?<value>.*)$"));
               # The marker tasks puts in a Sprint Goal (sprintgoal.Parse), or an
               # objective issue'"'"'s, read as one (srd034 R3.7).
-              def marker:
-                if contains("<!-- sdlc-manager goals sprint-goal ") then
-                  (split("<!-- sdlc-manager goals sprint-goal ")[1] | split("-->")[0] | fields | from_entries) as $f
+              def marker: gsub("<!-- (sdlc-manager|sprint-weaver) goals "; "<!-- goals ")
+                | if contains("<!-- goals sprint-goal ") then
+                  (split("<!-- goals sprint-goal ")[1] | split("-->")[0] | fields | from_entries) as $f
                   | {release: ($f.release // ""), serves: (($f.serves // "") | if . == "" then [] else split(",") end), legacy: false}
                 else
-                  (split("<!-- sdlc-manager goals objective=")[1] | split("-->")[0]) as $rest
+                  (split("<!-- goals objective=")[1] | split("-->")[0]) as $rest
                   | ($rest | split(" ")[0]) as $key
                   | ($rest | split(" ")[1:] | join(" ") | fields | from_entries) as $f
                   | {release: ($f.release // ""), serves: [$key], legacy: true}
@@ -87,7 +87,7 @@ tools:
               # Each comment holding exactly one event marker is an event of the
               # ledger (events.Parse); a planned event that lists stories reads
               # "planned, N stories" (srd006 R8).
-              [$c[] | [match("<!--\\s*sdlc-manager program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
+              [$c[] | [match("<!--\\s*(?:sdlc-manager|sprint-weaver) program (event=\\S+(?:\\s+[a-z_]+=\\S+)*)\\s*-->"; "g")]
                 | select(length == 1) | .[0].captures[0].string | split(" ") | map(select(. != ""))
                 | {name: (.[0] | sub("^event="; "")), stories: [.[1:][] | select(startswith("story=")) | sub("^story="; "")]}] as $events
               | (.body | marker) as $m

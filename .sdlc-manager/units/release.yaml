@@ -740,14 +740,14 @@ tools:
         | $ARGS.positional[1] as $author
         | (add // []) as $notes
         | ([$notes | to_entries[]
-            | select((.value.body | contains("<!-- sdlc-manager release tagged -->")) or (.value.body | startswith("Tagged ")))
+            | select((.value.body | test("<!-- (sdlc-manager|sprint-weaver) release tagged -->")) or (.value.body | startswith("Tagged ")))
             | .key] | last // -1) as $last
         | (if $last < 0 then
              [$reactions[] | select(.content == "+1" and (.user.login // "") != $author) | .user.login] | first // ""
            else "" end) as $award
         | (if $award != "" then $award
            else [$notes[($last + 1):][]
-                 | select(.author != $author and .author != "" and (.body | contains("<!-- sdlc-manager release peer-read -->")))
+                 | select(.author != $author and .author != "" and (.body | test("<!-- (sdlc-manager|sprint-weaver) release peer-read -->")))
                  | .author] | first // "" end) as $by
         | if $by != "" then {by: $by, result: "pass", reason: "approved by \($by)."}
           else {by: "", result: "pending", reason: "waiting for a thumbs-up or a peer read, the peer-read skill, from someone other than \($author)."} end

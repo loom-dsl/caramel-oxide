@@ -244,7 +244,7 @@ tools:
              reviewer: ([(.body // "") | split("\n")[] | ltrimstr(" ") | select(startswith("Reviewer:")) | ltrimstr("Reviewer:") | gsub("^\\s+|\\s+$"; "")] | .[0] // ""),
              opened: (.createdAt | day), closed: (.closedAt | day), state: $state}
           | with_entries(select(.value != "" and .value != []));
-        reduce ($issues[] | select((.body // "") | test("<!-- (sdlc-manager|scrum-master) goals (sprint-goal |objective=)") | not)) as $i ({};
+        reduce ($issues[] | select((.body // "") | test("<!-- (sdlc-manager|sprint-weaver|scrum-master) goals (sprint-goal |objective=)") | not)) as $i ({};
           reduce ([($i.body // "") | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("Implements:")) | ltrimstr("Implements:") | gsub("^\\s+"; "")][]) as $t (.;
             ($t | split("#")[0] | sub(".*/"; "") | sub("\\.(md|yaml)$"; "")) as $id
             | ($t | project_of) as $p

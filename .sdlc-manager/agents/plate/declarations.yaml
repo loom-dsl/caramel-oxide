@@ -82,7 +82,7 @@ tools:
         if [ -z "$agents" ]; then
           home=$(printenv XDG_DATA_HOME || true)
           [ -n "$home" ] || home=$HOME/.local/share
-          for d in "$root/.sdlc-manager/agents" "$root/plugin/agents" "$home/sdlc-manager/agents"; do
+          for d in "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents" "$home/sprint-weaver/agents" "$home/sdlc-manager/agents"; do
             if [ -f "$d/corpus-view/profile.yaml" ]; then agents=$d; break; fi
           done
         fi
@@ -103,7 +103,7 @@ tools:
           | def target($k): [$body | scan("(?m)^[ \t]*" + $k + ":[ \t]*([^ \t\r\n]+)") | .[0]];
           del(.body) + {p: $p, ref: "\($p)#\(.number)", closed: .at[:10],
             implements: target("Implements"), unplanned: (target("Unplanned") != []), blocked: (target("Blocked-by") + target("Depends-on")),
-            serves: ([$body | scan("<!-- sdlc-manager goals sprint-goal [^>]*serves=([^ >]+)") | .[0]] | first // ""),
+            serves: ([$body | scan("<!-- (?:sdlc-manager|sprint-weaver) goals sprint-goal [^>]*serves=([^ >]+)") | .[0]] | first // ""),
             titled: [$title | scan("(?<![A-Za-z0-9-])(?:th|in|ep|ft|st)[0-9]{3}(?:-[a-z0-9-]*[a-z0-9])?(?![A-Za-z0-9])")],
             named: ([$body | (scan("(?i)(?:\\b(?:epics?|features?|story|stories|serves|advances|builds|under|part of)\\b(?!')[^.;\n]{0,60}?(?<![a-z0-9-])|\\([a-z0-9_.-]+/[a-z0-9_.-]+#[0-9]+, )((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])"),
               scan("(?<![A-Za-z0-9-])((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])(?:,? [(]?R[0-9]| plans\\b)")) | .[0]] | unique),
@@ -650,7 +650,7 @@ tools:
         if [ -z "$agents" ]; then
           home=$(printenv XDG_DATA_HOME || true)
           [ -n "$home" ] || home=$HOME/.local/share
-          for d in "$root/.sdlc-manager/agents" "$root/plugin/agents" "$home/sdlc-manager/agents"; do
+          for d in "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents" "$home/sprint-weaver/agents" "$home/sdlc-manager/agents"; do
             if [ -f "$d/plate/profile.yaml" ]; then agents=$d; break; fi
           done
         fi

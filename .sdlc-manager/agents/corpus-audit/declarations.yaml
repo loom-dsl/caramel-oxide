@@ -69,7 +69,7 @@ tools:
         # first docs/ on the path, below no directory that holds no corpus of
         # the repository's, as merge_branch_facts roots a branch's changes.
         LC_ALL=C sort -u "$work/files" | awk -F/ '
-          function out(s) { return s ~ /^([.]git|[.]sdlc-manager|worktrees|testdata|templates|vendor|third_party|node_modules)$/ }
+          function out(s) { return s ~ /^([.]git|[.]sdlc-manager|[.]sprint-weaver|worktrees|testdata|templates|vendor|third_party|node_modules)$/ }
           { for (i = 1; i < NF; i++) {
               if (out($i)) next
               if ($i == "docs") { s = ""; for (j = 1; j <= i; j++) s = s $j "/"; print s "\t" substr($0, length(s) - 4); next }
@@ -111,7 +111,7 @@ tools:
           # The profiles are SDLC_MANAGER_AGENTS', else the vendored release's,
           # else this repository's own, else the main checkout's.
           main=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null | sed 's|/[.]git$||' || true)
-          for a in "$(printenv SDLC_MANAGER_AGENTS || true)" "$root/.sdlc-manager/agents" "$root/plugin/agents" "$main/.sdlc-manager/agents"; do
+          for a in "$(printenv SDLC_MANAGER_AGENTS || true)" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents" "$main/.sprint-weaver/agents" "$main/.sdlc-manager/agents"; do
             if [ -n "$a" ] && [ -f "$a/corpus-critic/profile.yaml" ]; then agents=$(cd "$a" && pwd -P); break; fi
           done
           [ -n "$agents" ] || refuse "no corpus-critic profile is vendored here to read the corpora with; take the release that holds it with the upgrade, or name its agents in SDLC_MANAGER_AGENTS"
@@ -122,7 +122,7 @@ tools:
           # critic reads the installed ones. The critic's request names them,
           # since the critic is a command, which agent-kernel's --core-root does
           # not reach.
-          for c in "$root/agent-core" "$agents/../agent-core" "$agents/../../.sdlc-manager/agent-core" "$agents/../../../declarative-agents/agent-core"; do
+          for c in "$root/agent-core" "$agents/../agent-core" "$agents/../../.sprint-weaver/agent-core" "$agents/../../.sdlc-manager/agent-core" "$agents/../../../declarative-agents/agent-core"; do
             if [ -d "$c/tools/builtin" ]; then core=$(cd "$c" && pwd -P); break; fi
           done
           jq -n --arg core "$core" '{core_root: $core}' > "$work/critic.json"

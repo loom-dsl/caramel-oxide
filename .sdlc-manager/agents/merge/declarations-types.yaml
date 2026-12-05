@@ -21,3 +21,4 @@ types:
         threads_text: {type: string, description: "thread-update's report, or what it printed when it ended with none."}
         issues: {type: string, description: 'The issues the merge closes, with commas between.'}
         control: {type: string, description: "The checkout of the program's system repository; empty in a repository of no program."}
+        main: {type: string, description: "The repository's main checkout, which the merge moved."}

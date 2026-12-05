@@ -16,13 +16,17 @@ issues:
   mesh-intelligence/caramel-oxide#307:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/307
     title: The spindle-era corpus and the older constitutions leave, since the features replaced them
+    who: mesh-intelligence-owner
     opened: "2026-12-05"
-    state: open
+    closed: "2026-12-05"
+    state: closed
   mesh-intelligence/caramel-oxide#308:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/308
     title: The architecture and srd018 state the design for large machines, the engine's shared parts, and gates that fail
+    who: mesh-intelligence-owner
     opened: "2026-12-05"
-    state: open
+    closed: "2026-12-05"
+    state: closed
   mesh-intelligence/caramel-oxide#309:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/309
     title: 'The core shares what it repeats: one check index, one sequence reader, one Go formatter, one tool error'

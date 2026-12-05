@@ -18,9 +18,12 @@ use anyhow::{Context, Result, bail, ensure};
 use super::held::{self, Held};
 use crate::version;
 
-/// Where a checkout has the words of its sdlc-manager release, and what they share.
-const WORDS: &str = ".sdlc-manager/agents";
-const CORE_ROOT: &str = ".sdlc-manager/agent-core";
+/// Where a checkout has the words of its sprint-weaver release, and what they share.
+/// A checkout that has not taken the rename of 2026-12-05 keeps them under the old name.
+const VENDORED: &str = ".sprint-weaver";
+const VENDORED_BEFORE_RENAME: &str = ".sdlc-manager";
+const WORDS: &str = "agents";
+const CORE_ROOT: &str = "agent-core";
 const PROFILE: &str = "profile.yaml";
 
 /// What was done, and for each repository that it was not done for, why not.
@@ -149,6 +152,18 @@ fn write(prefix: &Prefix, list: &Repositories) -> Result<()> {
     written.with_context(|| format!("writing {}", path.display()))
 }
 
+/// Returns the directory of `checkout` that holds the vendored release: the one of
+/// the old name only when the new one is not there.
+fn vendored(checkout: &Path) -> PathBuf {
+    let new = checkout.join(VENDORED);
+    let old = checkout.join(VENDORED_BEFORE_RENAME);
+    if !new.exists() && old.exists() {
+        old
+    } else {
+        new
+    }
+}
+
 /// Returns the repository of `checkout` and how many words it has, when `engine` loads
 /// each of them.
 ///
@@ -160,7 +175,10 @@ fn loads(engine: &Path, checkout: &Path) -> Result<(Repository, usize)> {
     let repository =
         Repository::of(checkout).context("it is no checkout of a repository on github.com")?;
     let words = words(checkout)?;
-    ensure!(!words.is_empty(), "{repository} has no word in {WORDS}");
+    ensure!(
+        !words.is_empty(),
+        "{repository} has no word in {VENDORED}/{WORDS}"
+    );
     let mut refused = Vec::new();
     for word in &words {
         if !load(engine, checkout, word).output()?.status.success() {
@@ -181,7 +199,7 @@ fn loads(engine: &Path, checkout: &Path) -> Result<(Repository, usize)> {
 
 /// Returns the names of the words that `checkout` vendors, in their order.
 fn words(checkout: &Path) -> Result<Vec<String>> {
-    let directory = checkout.join(WORDS);
+    let directory = vendored(checkout).join(WORDS);
     let entries = match fs::read_dir(&directory) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         entries => entries.with_context(|| format!("reading {}", directory.display()))?,
@@ -202,9 +220,9 @@ fn load(engine: &Path, checkout: &Path, word: &str) -> Command {
     let mut command = Command::new(engine);
     command
         .arg("--profile")
-        .arg(checkout.join(WORDS).join(word).join(PROFILE))
+        .arg(vendored(checkout).join(WORDS).join(word).join(PROFILE))
         .arg("--core-root")
-        .arg(checkout.join(CORE_ROOT))
+        .arg(vendored(checkout).join(CORE_ROOT))
         .arg("--directory")
         .arg(checkout)
         .arg("--validate-config")

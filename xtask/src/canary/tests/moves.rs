@@ -20,14 +20,15 @@ use crate::git;
 /// names itself otherwise.
 pub const LOADS: &str = r#"
     [ "$1 $3 $5 $7" = "--profile --core-root --directory --validate-config" ] &&
-        [ "$4" = "$6/.sdlc-manager/agent-core" ] && [ -d "$4" ] && grep -q '^loads$' "$2""#;
+        { [ "$4" = "$6/.sprint-weaver/agent-core" ] ||
+            [ "$4" = "$6/.sdlc-manager/agent-core" ]; } && [ -d "$4" ] && grep -q '^loads$' "$2""#;
 
 impl Home {
     /// Makes a checkout of `a/<name>` with these words, and whether each one loads.
     fn member(&self, name: &str, words: &[(&str, bool)]) -> PathBuf {
         let origin = format!("https://github.com/a/{name}.git");
         let checkout = repository(&self.path(name), &origin);
-        let release = checkout.join(".sdlc-manager");
+        let release = checkout.join(".sprint-weaver");
         fs::create_dir_all(release.join("agent-core")).expect("make the core root");
         for (word, loads) in words {
             let word = release.join("agents").join(word);
@@ -70,9 +71,9 @@ fn a_checkout_whose_words_load_moves_and_comes_back() {
     let worktree = ["worktree", "add", "--quiet", "--detach"];
     let path = beside.to_str().expect("a text");
     git::fixture(&one, &[&worktree[..], &[path]].concat());
-    fs::create_dir_all(beside.join(".sdlc-manager/agent-core")).expect("git has no empty one");
+    fs::create_dir_all(beside.join(".sprint-weaver/agent-core")).expect("git has no empty one");
     // The name of a directory without a profile is no word.
-    fs::create_dir(one.join(".sdlc-manager/agents/units")).expect("make a directory");
+    fs::create_dir(one.join(".sprint-weaver/agents/units")).expect("make a directory");
 
     for checkout in [&one, &beside] {
         assert_eq!(home.engine(&one), Engine::AgentKernel);
@@ -123,7 +124,7 @@ fn a_checkout_that_caramel_oxide_cannot_run_is_left_and_the_others_move() {
     assert_eq!(home.list(), "a/one, mesh-intelligence/tpm");
     let wants = [
         (&old, "2 of the 3 words of a/old do not load: check, pop. "),
-        (&empty, "a/empty has no word in .sdlc-manager/agents"),
+        (&empty, "a/empty has no word in .sprint-weaver/agents"),
         (
             &elsewhere,
             "it is no checkout of a repository on github.com",
@@ -238,4 +239,16 @@ fn a_start_beside_a_move_reads_a_whole_list() {
         assert!(commands.iter().all(Result::is_ok), "{commands:?}");
     });
     assert_eq!(home.list(), "mesh-intelligence/tpm");
+}
+
+#[test]
+fn a_checkout_that_keeps_the_old_name_of_the_release_still_moves() {
+    let home = Home::new();
+    home.on(build).expect("it goes on");
+    let one = home.member("one", &[("pop", true)]);
+    fs::rename(one.join(".sprint-weaver"), one.join(".sdlc-manager")).expect("rename");
+    fs::create_dir_all(one.join(".sdlc-manager/agent-core")).expect("keep the core root");
+    let done = home.moves([&one]).expect("it moves");
+    assert!(done.left.is_empty(), "{:?}", done.left);
+    assert!(done.said.contains("which loads each of its 1 words"));
 }

@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types the idea words' declarations read and emit (st015, srd049 R5).
+kind: tool-declaration
+schema_version: 1
+unit: sprint-weaver-ideas-types
+types:
+  - name: RequestInput
+    schema:
+      type: object
+      properties:
+        document: {description: 'The theme, initiative, or epic, by its id, its number such as ep005, or its path.'}
+        text: {description: 'The idea, in one line.'}
+        from: {description: 'Where it came from, such as a person, an issue, or a report, which the document holds as its source.'}
+        idea: {description: 'The idea that ends, by its text or a part of it no other idea of the document holds.'}
+        promoted: {description: 'The requirement of the document it became, such as R1.3.'}
+        dropped: {description: 'Why it was dropped.'}
+        commit: {description: '"true" commits the change on the current branch.'}
+  - name: IdeaRequest
+    schema:
+      description: One idea word's request, every field a string, empty when it names none.
+      type: object
+      required: [word, document]
+      properties:
+        word: {type: string, enum: [add, end, list]}
+        document: {type: string}
+        text: {type: string}
+        source: {type: string}
+        idea: {type: string}
+        promoted: {type: string}
+        dropped: {type: string}
+        commit: {type: string}
+  - name: WordInput
+    schema:
+      type: object
+      properties:
+        request: {description: 'The request, as JSON.', type: string}
+  - name: IdeaResult
+    schema:
+      description: What the word did, or for list what the documents hold.
+      type: object
+      properties:
+        document: {type: string, description: The document's id.}
+        path: {type: string, description: The document's path in the checkout.}
+        action: {type: string, enum: [added, promoted, dropped, unchanged]}
+        idea: {type: object, description: 'The idea: its text, date, and source, and once it ended its end, the day, and its requirement or reason.'}
+        record: {type: string, description: 'The file that holds the ended idea.'}
+        commit: {type: string, description: 'The commit that holds the change, with commit.'}
+        documents:
+          description: 'Each document with its plan, its ideas, and the ideas that ended.'
+          type: array
+          items: {type: object}

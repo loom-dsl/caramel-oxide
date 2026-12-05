@@ -1,0 +1,195 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The thread-mark machine's own words (st021, srd049 R10): its request, the mark
+# it sets of the record, and its report. threads.yaml's words find the document,
+# read the history, and save the record. The open issues under a document are the
+# plate's to place, so thread_mark runs that profile with agent-kernel from PATH.
+kind: tool-declaration
+schema_version: 1
+unit: sprint-weaver-thread-mark-declarations
+imports:
+  - ../../units/threads-types.yaml
+  - ../../units/threads.yaml
+  - ../../units/control.yaml
+  - ../../units/program.yaml
+tools:
+  - name: mark_request
+    type: exec
+    binary: jq
+    args:
+      - -cn
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        # "-" is a field the request does not set.
+        def field($i): ($ARGS.positional[$i] // "-") | if . == "-" then "" else gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "") end;
+        {document: field(0), state: (field(1) | ascii_downcase | sub("[ -]"; "_")), reason: field(2), waits_for: field(3), save: true, control: field(4), ref: "", system: ""}
+        | if .document == "" then refuse("name the document, a theme, an initiative, or an epic, by its id or its number, such as ep005")
+          elif (.state | IN("done", "on_hold", "none") | not) then refuse("state is done, on_hold, or none, which takes the mark off, not \(.state | tojson)")
+          elif .state == "none" and .reason + .waits_for != "" then refuse("a mark that is taken off keeps no reason and no wait; name neither")
+          elif .state != "none" and .reason == "" then refuse("say why it is \(.state | sub("_"; " ")), in one line, as reason")
+          elif .state == "on_hold" and .waits_for == "" then refuse("say what it waits for, in one line, as waits_for")
+          elif .state == "done" and .waits_for != "" then refuse("a thread that is done waits for nothing; name no waits_for")
+          else . end
+      - --args
+      - --
+    argv:
+      - {field: document, positional: true, position: 1, source: $from(seed).document, optional: true, default: "-"}
+      - {field: state, positional: true, position: 2, source: $from(seed).state, optional: true, default: "-"}
+      - {field: reason, positional: true, position: 3, source: $from(seed).reason, optional: true, default: "-"}
+      - {field: waits_for, positional: true, position: 4, source: $from(seed).waits_for, optional: true, default: "-"}
+      - {field: control, positional: true, position: 5, source: $from(seed).control, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Read thread-mark's request: the document, done, on_hold, or none, the reason, and what a thread on hold waits for."
+    signature:
+      input: builtin.Message<sprint-weaver-threads-types.MarkInput>
+      emits:
+        - {signal: RequestRead, message: builtin.Message<sprint-weaver-threads-types.MarkRequest>}
+        - {signal: RequestRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RequestRead, parse: json}
+      - {exit: 1, signal: RequestRefused}
+      - {default: CommandError}
+    output:
+      description: The request's fields.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the request.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: RequestRefused, condition: 'the document is not named, the state is none, or the reason or the wait is missing or does not belong', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'mark_request: <error>', state_after_failure: nothing was read or written}
+
+  - name: thread_mark
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The mark of a thread's record as origin holds it (srd049 R10): $1 is the
+        # request, $2 the registry, and thread_document's output is stdin. Nothing
+        # is written here, so a refusal leaves the record as it is.
+        refuse() { printf 'Not marked: %s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        cat > "$work/document.json"
+        printf '%s' "$1" > "$work/request.json"
+        printf '%s' "$2" > "$work/registry.json"
+        d() { jq -r --arg f "$1" '.[$f]' "$work/document.json"; }
+        root=$(d root) rec=$(d record) ref=$(d record_ref) id=$(d document) own=$(d repository)
+        cd "$root"
+        echo '{}' > "$work/record.json"
+        if git cat-file -e "$ref:$rec" 2> /dev/null; then git cat-file --filters "$ref:$rec" | yq -o=json -I=0 '.' > "$work/record.json" || refuse "$rec does not read as YAML"; fi
+        jq -e 'type == "object"' "$work/record.json" > /dev/null || refuse "$rec holds no record"
+        if [ "$(jq -r '.state' "$work/request.json")" = done ]; then
+          # What is open under the document, as the plate places it.
+          why=$(jq -r '.refusal // ""' "$work/registry.json")
+          [ -z "$why" ] || refuse "what is open under $id is in the program's repositories, which are not read: $why"
+          system=$(jq -r '.root' "$work/registry.json")
+          agents=$(printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)
+          if [ -z "$agents" ]; then
+            for a in "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+              if [ -f "$a/plate/profile.yaml" ]; then agents=$a; break; fi
+            done
+          fi
+          [ -n "$agents" ] && [ -f "$agents/plate/profile.yaml" ] || refuse "no plate profile is vendored in $root to read what is open; vendor the release"
+          echo '{"format": "json", "others": "false"}' > "$work/plate.json"
+          SPRINT_WEAVER_AGENTS=$agents agent-kernel --profile "$agents/plate/profile.yaml" --directory "$system" --request "$work/plate.json" < /dev/null > "$work/plate.out" 2>&1 || true
+          grep '^{"programs":' "$work/plate.out" | tail -n 1 | jq -c '.programs[0]' > "$work/program.json" || true
+          [ -s "$work/program.json" ] || refuse "what is open under $id is not known, since the plate did not read: $(grep '^{' "$work/plate.out" | tail -n 1 | jq -r '.left // empty' 2> /dev/null | head -c 300 || true)"
+          blind=$(jq -r '.blind | join(", ")' "$work/program.json")
+          [ -z "$blind" ] || refuse "what is open under $id is not known, since the open issues of $blind are not read; run it again when they can be"
+          open=$(jq -r --arg p "$own" --arg id "$id" 'first(.documents[] | select(.repository == $p and .id == $id)) | .open
+            | if length == 0 then "none" else (length | if . == 1 then "1 issue under it is open" else "\(.) issues under it are open" end) + ": \(.[:8] | join(", "))" + (if length > 8 then ", and \(length - 8) more" else "" end) end' "$work/program.json")
+          [ -n "$open" ] || refuse "origin's default branch holds no $id that is not retired"
+          [ "$open" = none ] || refuse "$id is not done, since $open. Close or move them first"
+        fi
+        status=0
+        jq -c --arg today "$(date +%Y-%m-%d)" --slurpfile d "$work/document.json" --slurpfile b "$work/record.json" '
+          def refuse($why): ($why + "\n") | halt_error(1);
+          def day: . as $s | (try (strptime("%Y-%m-%d") | mktime | strftime("%Y-%m-%d")) catch "") == $s;
+          . as $r | $b[0].mark as $was
+          | (if .state == "none" then null else
+              (.reason | capture("^(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})[:,]? +(?<text>.+)$") // {date: "", text: .}) as $said
+              | {state: $r.state, date: $said.date, reason: $said.text} + (if $r.waits_for != "" then {waits_for: $r.waits_for} else {} end)
+              # The same mark again keeps its day.
+              | if .date == "" then .date = (if $was and ($was | del(.date)) == del(.date) then $was.date else $today end)
+                elif (.date | day | not) or .date > $today then refuse("it is marked from a day that is past or today, not \(.date)") else . end end) as $mark
+          | {document: $d[0].document, control: $r.control, ref: "", system: "", set: {mark: $mark}, was: $was}' "$work/request.json" > "$work/mark" 2> "$work/why" || status=$?
+        if [ "$status" -eq 1 ]; then refuse "$(cat "$work/why")"; fi
+        [ "$status" -eq 0 ] || { cat "$work/why" >&2; exit 2; }
+        cat "$work/mark"
+      - thread-mark
+    stdin_source: $from(document).$
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+      - {field: registry, positional: true, position: 2, source: $from(registry).$}
+    visibility: internal
+    category: word
+    description: "Work out the mark of a thread's record (srd049 R10): done or on hold with its day, its reason, and what it waits for, or none. Done is refused while an issue under the document, as the plate places it, is open, or a repository's open issues do not read. It writes nothing."
+    signature:
+      input: builtin.Message<sprint-weaver-threads-types.MarkWordInput>
+      emits:
+        - {signal: MarkRead, message: builtin.Message<sprint-weaver-threads-types.ThreadMark>}
+        - {signal: MarkRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: MarkRead, parse: json}
+      - {exit: 1, signal: MarkRefused}
+      - {default: CommandError}
+    output:
+      description: "The request thread_record_save reads, with the mark to set, and what it was."
+    side_effects:
+      - {kind: external_api, target: github.issues, state: read_only, description: 'For done, the plate reads each repository''s issues.'}
+      - {kind: filesystem_write, target: 'each checkout''s git directory', description: 'For done, the plate fetches origin.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
+    errors:
+      - {signal: MarkRefused, condition: "an issue under a document that is to be done is open, or the open issues, the document, or the record do not read, or the day is to come", message_shape: 'Not marked: <the reason>', state_after_failure: the record is as it was}
+      - {signal: CommandError, condition: 'sh, yq, or jq cannot run', message_shape: 'thread_mark: <error>', state_after_failure: the record is as it was}
+
+  - name: mark_report
+    type: exec
+    binary: jq
+    args:
+      - -rn
+      - |-
+        ($ARGS.positional | map(fromjson)) as [$m, $r] | $m.set.mark as $mark
+        | def named: .state | sub("_"; " ");
+          (if $mark == null then (if $m.was then "\($r.document): no longer \($m.was | named), and the plate lists it again with the rest" else "\($r.document): it held no mark" end)
+           else "\($r.document): \($mark | named) since \($mark.date)" + (if $mark == $m.was then ", as it was already" else ", and the plate shows it now" end) end),
+          (if $mark then "reason: \($mark.reason)", ($mark.waits_for // empty | "waits for: \(.)") else empty end),
+          (if $mark and $m.was and $mark != $m.was then "It was \($m.was | named) since \($m.was.date): \($m.was.reason)" else empty end),
+          (if $r.merged then empty else "The document is not merged into \($r.branch) yet, so the plate does not list it." end),
+          "",
+          "\($r.record), \($r.lines | add) lines of history, is on origin's \($r.branch)" + (if $r.commit then " as commit \($r.commit[:12]), which holds nothing else. \($r.checkout)" else "." end),
+          (if $r.own_record then "This checkout changed \($r.record) itself, and that copy is neither saved nor touched. Take the saved one before a merge from here: git checkout origin/\($r.branch) -- \($r.record)" else empty end),
+          ($r.notes[] | "Not read: \(.)")
+      - --args
+      - --
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+      - {field: record, positional: true, position: 2, source: $from(record).$}
+    visibility: internal
+    category: word
+    description: Write how the thread is marked, and where that is saved.
+    signature:
+      input: builtin.Message<sprint-weaver-threads-types.MarkWordInput>
+      emits:
+        - {signal: Reported, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Reported}
+      - {default: CommandError}
+    output:
+      description: The report.
+    side_effects:
+      - {kind: none, target: command_state, description: Prints the report.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A print changes nothing.}
+    errors:
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'mark_report: <error>', state_after_failure: the record is saved}

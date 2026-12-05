@@ -51,7 +51,7 @@ The Validator consumes a `Machine` and returns a `ValidatedMachine`, and the dis
 
 ## Scope and status
 
-The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs every word of an sdlc-manager release ([Run a word](#run-a-word)). The table below counts the older specification set, whose first implementation target is release 00.0.
+The checker for Loom 2.0 and the engine exist, and the program `caramel-oxide` runs every word of a sprint-weaver release ([Run a word](#run-a-word)). sdlc-manager was renamed sprint-weaver on 2026-12-05, and this repository runs sprint-weaver/v0.20261205.0. The table below counts the older specification set, whose first implementation target is release 00.0.
 
 Table 1. Specification and implementation counts
 
@@ -132,7 +132,7 @@ cargo fmt --check
 
 The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
 
-`cargo xtask compare` runs sdlc-manager's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, the exit, and what a run sends to its model. It needs the sdlc-manager checkout beside this repository, its release installed in `~/.local/share/sdlc-manager`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. While [the canary](#the-canary) is on, the program on the PATH is no engine, and the command says that it takes the Go engine behind it. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
+`cargo xtask compare` runs sprint-weaver's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, the exit, and what a run sends to its model. It needs the sprint-weaver checkout beside this repository, its release installed in `~/.local/share/sprint-weaver`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. While [the canary](#the-canary) is on, the program on the PATH is no engine, and the command says that it takes the Go engine behind it. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
 
 The model of a word with one is a script of the suite, which answers whatever it is asked, so two engines can take the same way and send it different messages. Therefore the command keeps each request. For the length of a run it points the word's binding, the file that names the provider, at a relay that passes every byte on, and then puts the file back. The requests are compared in order, each as the text it is, so another order of keys or another way to write a number is a difference too. The table names the first one, as `request 3: messages.4.content: ...`, and has the number of requests for each word. The command changes only a copy of the binding that a test made for itself outside any repository. With any other the requests are not kept, and the word counts as different, with the reason.
 
@@ -159,7 +159,7 @@ cargo test rel00_0_uc001
 
 ## Run a word
 
-A word is one of sdlc-manager's profiles, and `caramel-oxide` runs it with the flags that `agent-kernel` takes. Build it:
+A word is one of sprint-weaver's profiles, and `caramel-oxide` runs it with the flags that `agent-kernel` takes. Build it:
 
 ```bash
 cargo build --release -p caramel-oxide-cli
@@ -169,7 +169,7 @@ Write the word's request to a file, and run the word from this repository's root
 
 ```bash
 echo '{"name": "plan-vs-architecture"}' > target/request.json
-target/release/caramel-oxide --profile .sdlc-manager/agents/backlog-guide/profile.yaml --core-root .sdlc-manager/agent-core --directory . --request target/request.json
+target/release/caramel-oxide --profile .sprint-weaver/agents/backlog-guide/profile.yaml --core-root .sprint-weaver/agent-core --directory . --request target/request.json
 ```
 
 The word's report goes to standard output, and everything about the run to standard error, which ends with the run's status and the machine's last state. The exit status is 0 for a run that succeeded, 2 for one that ended otherwise, and 1 when nothing ran: a wrong flag, a file that cannot be read, or a profile that the checker refuses. `--record <file>` writes the run's record as JSON Lines, and `--help` lists the other flags. SIGINT and SIGTERM cancel the run, with every process that its step started.
@@ -194,7 +194,7 @@ PATH="$PWD/target/as-agent-kernel:$PATH" agent-kernel --version
 
 The last command prints `caramel-oxide version` and the version, which shows that the link is the one that is found.
 
-Every kind of tool that a word uses is built, so each of the 96 words of the release sdlc-manager/v0.20261205.2 runs. Nine of them have a model: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks. Such a word asks the model that its binding names, in `.sdlc-manager/agents/<word>/llm/default.yaml`, at the Ollama server of the same file, which is the one on this machine until you change it. The dialect of Ollama is the only one that the program has, and it sends no credential there.
+Every kind of tool that a word uses is built, so each of the 96 words of the release sprint-weaver/v0.20261205.0 runs. Nine of them have a model: design, draft, implement, plan, specify, sprint-end, status-report, status-rollup, and tasks. Such a word asks the model that its binding names, in `.sprint-weaver/agents/<word>/llm/default.yaml`, at the Ollama server of the same file, which is the one on this machine until you change it. The dialect of Ollama is the only one that the program has, and it sends no credential there.
 
 Such a word tells its model to write each call of a tool as a text. With `native_tools: true` in the `config` of the binding, and a dialect that has `native_tools`, the request declares the tools and the model makes native calls. No word's binding has it on.
 
@@ -211,7 +211,7 @@ git switch main && git pull --ff-only
 cargo xtask canary on --commit "$(git rev-parse HEAD)"
 ```
 
-Move a repository to `caramel-oxide` by its checkout or a worktree of it, or several at once. The command first loads each word that the checkout vendors (`.sdlc-manager/agents/*/profile.yaml`) on the `caramel-oxide` that is in place, and runs none. A repository moves when all of them load. One with a word that does not load stays where it is, and the command names its words, moves the others, and ends with the exit status 1:
+Move a repository to `caramel-oxide` by its checkout or a worktree of it, or several at once. The command first loads each word that the checkout vendors (`.sprint-weaver/agents/*/profile.yaml`) on the `caramel-oxide` that is in place, and runs none. A repository moves when all of them load. One with a word that does not load stays where it is, and the command names its words, moves the others, and ends with the exit status 1:
 
 ```bash
 cargo xtask canary move ../mesh-intelligence-defense
@@ -273,18 +273,18 @@ documents name those as their parents by URL.
 
 ## Getting started
 
-Cloning this repository is the first step. To work in it, install agent-kernel, the engine, from loom-dsl/air-apparent, and the sdlc-manager release this repository runs, from mesh-intelligence/sdlc-manager; then get the program's other repositories and the skills. Both repositories are private, so GitHub's command line (gh) fetches each installer and each release, and its login must read both:
+Cloning this repository is the first step. To work in it, install agent-kernel, the engine, from loom-dsl/air-apparent, and the sprint-weaver release this repository runs, from mesh-intelligence/sprint-weaver; then get the program's other repositories and the skills. Both repositories are private, so GitHub's command line (gh) fetches each installer and each release, and its login must read both:
 
 ```bash
 gh auth login
 gh api repos/loom-dsl/air-apparent/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
-gh api repos/mesh-intelligence/sdlc-manager/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
-agent-kernel --profile .sdlc-manager/agents/setup/profile.yaml --core-root .sdlc-manager/agent-core --directory .
+gh api repos/mesh-intelligence/sprint-weaver/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
+agent-kernel --profile .sprint-weaver/agents/setup/profile.yaml --core-root .sprint-weaver/agent-core --directory .
 ```
 
 In a CI job, or in a run whose HOME is not your own, gh has no login: skip `gh auth login` and set `GH_TOKEN` to a token that reads both repositories. Without it, gh reports a private release as "release not found".
 
-agent-kernel installs in `~/.local/bin` unless `--prefix` names another directory, and that directory must be on your `PATH`; it never replaces an `agent` already there. sdlc-manager's declarations install in `~/.local/share/sdlc-manager`. Either installer takes a release's tag after `sh -s --` to install that release rather than the latest.
+agent-kernel installs in `~/.local/bin` unless `--prefix` names another directory, and that directory must be on your `PATH`; it never replaces an `agent` already there. sprint-weaver's declarations install in `~/.local/share/sprint-weaver`. Either installer takes a release's tag after `sh -s --` to install that release rather than the latest.
 
 Then ask your coding agent to run the pop skill. With no issue named it lists what you can take; once you choose, it opens a worktree for the issue, and work continues there from the same session, on a remote host as on a local one.
 

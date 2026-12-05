@@ -701,7 +701,7 @@ fn start(home: &Home, at: &str, who: Chooser, engine: Engine, word: &str, exit: 
         engine,
         version: None,
         chosen_by: who,
-        profile: Some(format!("/r/.sdlc-manager/agents/{word}/profile.yaml")),
+        profile: Some(format!("/r/.sprint-weaver/agents/{word}/profile.yaml")),
         directory: "/r".to_owned(),
     };
     let start = begun.ended(exit, Duration::from_millis(took));

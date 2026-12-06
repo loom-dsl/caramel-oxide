@@ -3,6 +3,10 @@
 
 document: ep008-the-applications-run
 history:
+  - date: "2026-12-06"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#323
+    text: ep008 decides each row of the gap before it is built, and part two builds only what Loom 3.0 keeps
   - date: "2026-12-05"
     source: issue
     ref: mesh-intelligence/caramel-oxide#317

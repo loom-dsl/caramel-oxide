@@ -6,9 +6,9 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-# `cargo xtask canary` puts the canary's program in place and reads its log, and
-# `cargo xtask compare` looks behind it (GH-234).
-canary = { path = "../canary" }
+# `cargo xtask compare` looks behind the choosing program for the Go engine
+# (GH-234), and its wrapper passes signals on as the program does (GH-310).
+caramel-oxide-chooser = { path = "../chooser" }
 # `cargo xtask compare` reads a word's declarations as the engine does, to find
 # where its model is (GH-217, GH-261).
 caramel-oxide = { path = "../crates/caramel-oxide" }
@@ -21,7 +21,7 @@ serde_json = "1"
 sha2 = "=0.11.3"
 # `cargo xtask compare` stops at SIGINT and SIGTERM, and its wrapper ends as the
 # engine ended, and the standard library can do neither (GH-202). The wrapper
-# passes signals on to the engine with the canary's helper (GH-310).
+# passes signals on to the engine with the choosing program's helper (GH-310).
 signal-hook = "0.4"
 # The relay between an engine and a model passes the reset of a connection on, and
 # the standard library's `set_linger` is unstable (GH-261). caramel-oxide-host has
@@ -32,7 +32,7 @@ socket2 = "0.6"
 # The model that stands in for a provider, and the word that asks it, which the
 # unit tests and tests/compare.rs share (GH-310).
 caramel-oxide-test-support = { path = "../crates/caramel-oxide-test-support" }
-# A prefix and some repositories for one test, outside this one.
+# A directory for one test, outside this repository.
 tempfile = "=3.27.0"
 
 [lints]

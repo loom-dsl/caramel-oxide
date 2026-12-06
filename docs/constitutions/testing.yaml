@@ -25,8 +25,9 @@ articles:
       how loading grows (T6); vendored_words, every word of the vendored
       sprint-weaver release; rest_client and file_tools, the core's REST
       client and the file tools beside agent-kernel's; caramel-oxide-host's
-      child, exec, file, and rest, one for each adapter; and xtask's canary
-      and compare, one for each of those tasks.
+      child, exec, file, and rest, one for each adapter; xtask's compare, for
+      that task; and the choosing program's starts and commands, for the
+      program under the name agent-kernel and under its own.
 
       A test function's name says in snake_case the behaviour it proves,
       most often as a sentence: a_run_that_succeeds_prints_its_report_and_exits_0,

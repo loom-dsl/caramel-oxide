@@ -53,7 +53,7 @@ auth `type: none` sends no `Authorization` header (C1; agent-core's srd058 R1.5)
 <!-- req: R1.3 -->
 ### R1.3
 
-A body's schema may use `minimum` and `maximum`, and a body outside them is refused as air-apparent refuses it (C3; rest-tool-format.md, body_schema).
+A body's schema may use `minimum` and `maximum`, and a value outside them ends the step before anything is sent, as srd024-the-tool-kinds R5.4 states. air-apparent accepts the keywords and holds no value to them, and the owner decided on 2026-12-06 that caramel-oxide does (C3; rest-tool-format.md, body_schema).
 
 <!-- req: R1.4 -->
 ### R1.4

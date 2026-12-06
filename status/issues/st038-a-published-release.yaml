@@ -11,8 +11,10 @@ issues:
   mesh-intelligence/caramel-oxide#327:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/327
     title: ARCHITECTURE states caramel-oxide's release, its installer, and the end of the canary's task
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#328:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/328
     title: caramel-oxide's release is built, gated, and tagged under the date scheme

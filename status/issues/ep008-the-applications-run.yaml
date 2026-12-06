@@ -17,3 +17,9 @@ issues:
     opened: "2026-12-05"
     closed: "2026-12-05"
     state: closed
+  mesh-intelligence/caramel-oxide#323:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/323
+    title: ep008 decides each row of the gap before it is built, and part two builds only what Loom 3.0 keeps
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    state: open

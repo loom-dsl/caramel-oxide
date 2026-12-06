@@ -52,3 +52,10 @@ issues:
     opened: "2026-12-05"
     closed: "2026-12-05"
     state: closed
+  mesh-intelligence/caramel-oxide#325:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/325
+    title: ep006 ends with the move, and the engine's release is ep009
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    closed: "2026-12-06"
+    state: closed

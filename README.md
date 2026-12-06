@@ -84,6 +84,7 @@ crates/
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 chooser/                 the choosing program `caramel-oxide-chooser`: as `agent-kernel` it starts caramel-oxide for a word of a repository on its list and `air-apparent` for any other, and under its own name it moves a repository onto the list and back
 xtask/                   build automation: ci, advisories, vendor-spec, spec-pin, compare
+install.sh               the installer of a release, in POSIX sh (see Install)
 ```
 
 ## Technology choices
@@ -100,6 +101,7 @@ Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
 - [wasmtime](https://wasmtime.dev), on PATH. The wasm32 smoke stage runs the core's checker under it: `brew install wasmtime`, or `curl https://wasmtime.dev/install.sh -sSf | bash`. `cargo xtask ci` fails at that stage, naming the install, when it is missing.
 - [cargo-audit](https://github.com/rustsec/rustsec), on PATH: `cargo install cargo-audit`. The advisory stage runs it, and `cargo xtask ci` fails at that stage, naming the install, when it is missing.
+- `spec-corpus`, `jv`, `yq`, and `gh`, on PATH. A test installs a build of caramel-oxide with install.sh in an empty home and runs the check word on it, which calls them, and the test fails naming the ones that are missing. `spec-corpus` comes from air-apparent's installer (see [Install](#install)), `jv` from `go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0`, as sprint-weaver's words say, and `brew install yq gh` gives the others. With `GH_TOKEN` set the word runs to `Done`, and without it the test holds that the word ran to its end and the corpus passed.
 
 One command runs everything:
 

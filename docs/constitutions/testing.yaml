@@ -26,8 +26,10 @@ articles:
       sprint-weaver release; rest_client and file_tools, the core's REST
       client and the file tools beside agent-kernel's; caramel-oxide-host's
       child, exec, file, and rest, one for each adapter; xtask's compare, for
-      that task; and the choosing program's starts and commands, for the
-      program under the name agent-kernel and under its own.
+      that task; the choosing program's starts and commands, for the program
+      under the name agent-kernel and under its own; and install, in the
+      choosing program's crate and in caramel-oxide-cli, which runs install.sh
+      in a temporary home.
 
       A test function's name says in snake_case the behaviour it proves,
       most often as a sentence: a_run_that_succeeds_prints_its_report_and_exits_0,

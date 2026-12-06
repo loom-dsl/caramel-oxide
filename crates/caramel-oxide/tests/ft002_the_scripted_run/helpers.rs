@@ -10,8 +10,8 @@ use std::time::Duration;
 use caramel_oxide::check::{self, Agent, Checked};
 use caramel_oxide::engine::exec::ExecEnd;
 use caramel_oxide::engine::{Effect, Engine, EngineError, Finished, Outcome, Step};
-use caramel_oxide::model::{DocumentSet, Loading, gather_texts};
-use caramel_oxide_test_support::loading::{self, Disk};
+use caramel_oxide::model::{DocumentSet, Listed, Loading, gather_texts};
+use caramel_oxide_test_support::loading::{self, Disk, Files};
 
 /// The repository's root, which the vendored release lies under.
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -152,6 +152,41 @@ pub fn play(agent: Checked<Agent>, request: Option<&str>, script: &[Scripted]) -
                 effects.push(effect);
             }
         }
+    }
+}
+
+/// Returns the agent of the profile that `texts` begin with, as [`texts`] does,
+/// with the vendored release's agent-core as the core root.
+pub fn with_core(texts: &[(&str, &str)]) -> Checked<Agent> {
+    let mut loading = Loading::new();
+    loading.core_root(".sprint-weaver/agent-core");
+    for (path, _) in texts {
+        loading.name_file(path);
+    }
+    let files = Given {
+        texts,
+        disk: Disk::at(ROOT),
+    };
+    agent(loading::gather(loading, &files), texts[0].0)
+}
+
+/// Texts that a test gives, and the repository's files beside them.
+struct Given<'t> {
+    texts: &'t [(&'t str, &'t str)],
+    disk: Disk,
+}
+
+impl Files for Given<'_> {
+    fn read(&self, path: &str) -> Option<String> {
+        let given = self.texts.iter().find(|(given, _)| *given == path);
+        given.map_or_else(
+            || self.disk.read(path),
+            |(_, text)| Some((*text).to_owned()),
+        )
+    }
+
+    fn list(&self, path: &str) -> Option<Vec<Listed>> {
+        self.disk.list(path)
     }
 }
 

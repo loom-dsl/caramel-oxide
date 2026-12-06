@@ -58,10 +58,18 @@ const KEYS: [&str; 22] = [
 pub(crate) const SELF_INVOKE: &str = "self_invoke";
 const CHILD: &str = "profile";
 
-/// The builtin whose tool asks a model, and the field of its `config` that names
-/// the model dialect.
+/// The builtin whose tool asks a model, the field of its `config` that names
+/// the model dialect, and the one that may name a provider in its place.
 pub(crate) const INVOKE_LLM: &str = "invoke_llm";
 const DIALECT: &str = "dialect";
+const PROVIDER: &str = "provider";
+
+/// The provider whose model dialect a `provider` names, and the path of that
+/// dialect in the standard library (srd024-the-tool-kinds R7.1).
+const PROVIDER_DIALECTS: [(&str, &str); 1] = [(
+    "ollama",
+    "/opt/agent-core/tools/providers/ollama/chat-dialect.yaml",
+)];
 
 /// The words a tool's `type` takes, absent meaning exec (R-TOOL-006).
 const TOOL_TYPES: [(&str, ToolType); 2] =
@@ -221,14 +229,25 @@ impl Builtin {
             .flatten()
     }
 
-    /// Returns the path of the model dialect the tool asks a model with, as
-    /// written, when it is such a tool and names one (R-MODEL-007).
-    pub(crate) fn dialect(&self) -> Option<&Located<Value>> {
+    /// Returns where the tool names the model dialect it asks a model with, and
+    /// the path it names, when it is such a tool and names one: its `dialect`
+    /// as written, or, without one, the standard library's dialect of the
+    /// provider its `provider` names (R-MODEL-007, srd024-the-tool-kinds R7.1).
+    pub(crate) fn dialect(&self) -> Option<(&Located<Value>, &str)> {
         let init = self.init.as_ref()?;
         let config = self.config.as_ref()?;
-        (init.value == INVOKE_LLM)
-            .then(|| config.value.get(DIALECT))
-            .flatten()
+        if init.value != INVOKE_LLM {
+            return None;
+        }
+        if let Some(dialect) = config.value.get(DIALECT) {
+            return Some((dialect, dialect.value.text()?));
+        }
+        let provider = config.value.get(PROVIDER)?;
+        let name = provider.value.text()?;
+        let (_, path) = PROVIDER_DIALECTS
+            .iter()
+            .find(|(provider, _)| *provider == name)?;
+        Some((provider, path))
     }
 }
 

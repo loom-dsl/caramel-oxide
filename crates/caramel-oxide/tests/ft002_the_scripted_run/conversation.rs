@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 use crate::helpers::{Played, Scripted, exit, play, raised, refused, texts};
 
 /// The profile and every file it reaches.
-const TALK: [(&str, &str); 7] = [
+pub const TALK: [(&str, &str); 7] = [
     ("profile.yaml", include_str!("talk/profile.yaml")),
     ("selection.yaml", include_str!("talk/selection.yaml")),
     ("words.yaml", include_str!("talk/words.yaml")),
@@ -104,7 +104,7 @@ pub fn answered(tool: &str, status: u16, body: impl Into<Vec<u8>>) -> Scripted {
 }
 
 /// A provider's answer with a reply, for 7 tokens and 3.
-fn replied(tool: &str, reply: &str) -> Scripted {
+pub fn replied(tool: &str, reply: &str) -> Scripted {
     let message = json!({"role": "assistant", "content": reply});
     let body = json!({"message": message, "prompt_eval_count": 7, "eval_count": 3});
     answered(tool, 200, body.to_string())
@@ -149,8 +149,8 @@ fn last(played: &Played) -> String {
     told.last().expect("a message").clone()
 }
 
-#[test]
-fn a_conversation_goes_through_both_parts_of_a_machine() {
+/// The answers of `talk/conversation.json`, which agent-kernel was given.
+pub fn conversation() -> Vec<Scripted> {
     let replies: Vec<Value> =
         serde_json::from_str(include_str!("talk/conversation.json")).expect("the replies");
     let mut asks = "ask";
@@ -165,7 +165,12 @@ fn a_conversation_goes_through_both_parts_of_a_machine() {
             }
         }
     }
-    let played = play(talk(&[]), None, &script);
+    script
+}
+
+#[test]
+fn a_conversation_goes_through_both_parts_of_a_machine() {
+    let played = play(talk(&[]), None, &conversation());
     insta::assert_snapshot!(played.record);
     assert_eq!(played.end(), "succeeded in Done after 36");
     let tokens = Tokens {

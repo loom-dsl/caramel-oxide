@@ -14,10 +14,11 @@ use super::super::config as tool_config;
 use super::super::json::{self, Value};
 
 /// The fields of an `invoke_llm`.
-const INVOKE: [&str; 11] = [
+const INVOKE: [&str; 12] = [
     "model",
     "provider_url",
-    "dialect",
+    DIALECT,
+    PROVIDER,
     "manifest_state",
     "response_profile",
     "max_time",
@@ -29,9 +30,37 @@ const INVOKE: [&str; 11] = [
 ];
 const NATIVE_TOOLS: &str = "native_tools";
 const MANIFEST_STATE: &str = "manifest_state";
-/// The one response profile that a word names.
-const QWEN: &str = "qwen";
+const DIALECT: &str = "dialect";
+const PROVIDER: &str = "provider";
+/// The provider that may stand in place of a dialect (srd024-the-tool-kinds
+/// R7.1).
+const OLLAMA: &str = "ollama";
 const SEED: i64 = 42;
+
+/// How a model is asked to write a call, and whether it is told to write
+/// nothing else (srd024-the-tool-kinds R7.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct ResponseProfile {
+    pub(super) name: &'static str,
+    /// The tags a call is asked for in.
+    pub(super) envelope: (&'static str, &'static str),
+    /// Whether the model is told to include no other text.
+    pub(super) strict: bool,
+}
+
+/// The response profiles there are.
+const PROFILES: [ResponseProfile; 2] = [
+    ResponseProfile {
+        name: "qwen",
+        envelope: ("[tool_call]", "[/tool_call]"),
+        strict: true,
+    },
+    ResponseProfile {
+        name: "granite",
+        envelope: ("[tool_call]", "[/tool_call]"),
+        strict: false,
+    },
+];
 
 /// Why a tool of a conversation is refused when the profile is loaded.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -42,9 +71,23 @@ pub enum ChatConfigError {
     /// A field is none of the tool's.
     #[error("config field {0:?} is none the tool has")]
     Unknown(String),
-    /// The response profile is another than `qwen`.
+    /// The response profile is neither `qwen` nor `granite`.
     #[error("response_profile {0:?} is none the engine has")]
     ResponseProfile(String),
+    /// Both a provider and a dialect are named.
+    #[error(
+        "invoke_llm config names both provider {provider:?} and dialect {dialect:?}; a dialect \
+         replaces the provider"
+    )]
+    Both {
+        /// The provider, as written.
+        provider: String,
+        /// The dialect's path, as written.
+        dialect: String,
+    },
+    /// The provider is another than `ollama`.
+    #[error("unsupported invoke_llm provider {0:?}; name a dialect instead")]
+    Provider(String),
     /// The `dialect` leads to no model dialect.
     #[error("config field \"dialect\" leads to no model dialect")]
     NoDialect,
@@ -79,6 +122,7 @@ pub(super) struct Config {
     pub(super) manifest_state: String,
     pub(super) max_time: Duration,
     pub(super) system_prompt: String,
+    pub(super) profile: ResponseProfile,
     /// The numbers of a request, as JSON.
     pub(super) temperature: String,
     pub(super) seed: String,
@@ -92,13 +136,12 @@ impl Config {
     /// there.
     pub(super) fn new(config: &Value) -> Result<Self, ChatConfigError> {
         known(config, &INVOKE)?;
-        if !given(config, "dialect").is_some_and(Value::is_string) {
-            return Err(ChatConfigError::Field("dialect"));
-        }
+        dialect(config)?;
         let profile = text(config, "response_profile")?;
-        if profile != QWEN {
-            return Err(ChatConfigError::ResponseProfile(profile));
-        }
+        let profile = PROFILES
+            .into_iter()
+            .find(|known| known.name == profile)
+            .ok_or(ChatConfigError::ResponseProfile(profile))?;
         let prompt = match given(config, "system_prompt") {
             None => "",
             Some(prompt) => prompt
@@ -121,6 +164,7 @@ impl Config {
             manifest_state: manifest_state(config)?,
             max_time: Duration::from_secs(max_time.ok_or(ChatConfigError::Field("max_time"))?),
             system_prompt: prompt.to_owned(),
+            profile,
             temperature: json::number(temperature),
             seed: whole(config, "seed")?.unwrap_or(SEED).to_string(),
             num_ctx: num_ctx.map(|number| number.to_string()),
@@ -150,6 +194,23 @@ pub(super) fn parse_response(config: &Value) -> Result<String, ChatConfigError> 
 pub(super) fn only(config: &Value, field: &'static str) -> Result<String, ChatConfigError> {
     known(config, &[field])?;
     text(config, field)
+}
+
+/// Holds the config to a dialect, or to the provider `ollama` in its place,
+/// and to not both (srd024-the-tool-kinds R7.1).
+fn dialect(config: &Value) -> Result<(), ChatConfigError> {
+    match (given(config, DIALECT), given(config, PROVIDER)) {
+        (Some(_), None) => text(config, DIALECT).map(drop),
+        (Some(_), Some(_)) => Err(ChatConfigError::Both {
+            dialect: text(config, DIALECT)?,
+            provider: text(config, PROVIDER)?,
+        }),
+        (None, Some(_)) => match text(config, PROVIDER)? {
+            provider if provider == OLLAMA => Ok(()),
+            provider => Err(ChatConfigError::Provider(provider)),
+        },
+        (None, None) => Err(ChatConfigError::Field(DIALECT)),
+    }
 }
 
 fn native_tools(config: &Value) -> Result<bool, ChatConfigError> {

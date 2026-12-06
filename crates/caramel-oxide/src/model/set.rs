@@ -977,8 +977,7 @@ fn references<'v>(document: &Document, variables: &'v Variables) -> Found<'v> {
             found.variants(fragments, UNIT, Statement::Model002);
             for tool in &unit.tools {
                 if let Some(ToolKind::Builtin(builtin)) = &tool.value.kind
-                    && let Some(dialect) = builtin.dialect()
-                    && let Some(path) = dialect.value.text()
+                    && let Some((dialect, path)) = builtin.dialect()
                 {
                     found.push(dialect, Written::read(path), DIALECT, false);
                 }

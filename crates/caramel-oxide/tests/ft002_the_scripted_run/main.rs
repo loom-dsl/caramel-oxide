@@ -12,5 +12,6 @@ mod fan_out;
 mod files;
 mod helpers;
 mod native;
+mod provider;
 mod run;
 mod words;

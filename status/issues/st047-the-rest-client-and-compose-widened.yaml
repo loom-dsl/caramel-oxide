@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st047-the-rest-client-and-compose-widened
+issues:
+  mesh-intelligence/caramel-oxide#354:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/354
+    title: srd024 states auth none, the body from the previous result, the number limits, and compensation, as the applications use them
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    closed: "2026-12-06"
+    state: closed
+  mesh-intelligence/caramel-oxide#355:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/355
+    title: compose fills {{ json name }} and reads $., the whole previous output
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    closed: "2026-12-06"
+    state: closed
+  mesh-intelligence/caramel-oxide#356:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/356
+    title: The REST client takes auth none, the body from the previous result, the number limits, and compensation, held to a record of air-apparent
+    opened: "2026-12-06"
+    state: open

@@ -36,4 +36,5 @@ issues:
     title: cargo xtask applications sets the two engines' loads of the applications' agents side by side
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed

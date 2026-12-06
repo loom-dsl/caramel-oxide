@@ -28,7 +28,7 @@ authors: petar-djukic
 
 Six agents of writing-manager, the specialist-editor with its style, tells, and voice editors, voice-critic, and workflow-orchestrator, name `provider: ollama` in place of a dialect (M3). They read replies with the response profile granite (M4), and bound a run with `max_duration` (M5). caramel-oxide knows one response profile, qwen, built in. srd023-the-run leaves `max_duration` out.
 
-This story is the list's story 4 without the rows that only the serving agents need: Cohere's dialect and profile, the TLS limits, and header parameters (st052, st053).
+This story is the list's story 4 without the rows that only the serving agents need: Cohere's dialect and profile and header parameters (st052), and the TLS limits, which are not built (eng08-the-gap-of-the-applications).
 
 <!-- field: goals -->
 ## Goals

@@ -30,7 +30,7 @@ caramel-oxide's REST client is the one that sprint-weaver's words need. The appl
 
 Seven agents fill compose's slot `{{ json name }}` and read `$.`, the whole previous output (P1, P2). Today caramel-oxide would leave the slot in the text without a word.
 
-This story is the list's story 2, without `rest_client_get` and the base-URL selectors, which only the observers use (st053).
+This story is the list's story 2, without `rest_client_get` and the base-URL selectors, which only the observers use, and the observers stay on air-apparent (eng08-the-gap-of-the-applications).
 
 <!-- field: goals -->
 ## Goals
@@ -87,7 +87,7 @@ The comparison runs a machine without a model in both engines: an exec seed, the
 ## Non-goals
 
 - A compensation that runs.
-- `rest_client_get`, a base URL chosen for each call, the TLS limits, and header parameters, which are part two's (st052, st053).
+- Header parameters, which are part two's (st052), and `rest_client_get`, a base URL chosen for each call, and the TLS limits, which are not built (eng08).
 
 <!-- field: acceptance_criteria -->
 ## Acceptance criteria

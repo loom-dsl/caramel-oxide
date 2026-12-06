@@ -1,7 +1,7 @@
 ---
 id: st050-serve-and-await
 title: "An agent launches its server, awaits its events, and stops it, as on air-apparent"
-status: to_be_agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -28,6 +28,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+**Retired on 2026-12-05** (caramel-oxide#323). Loom 3.0 drops the server that an agent declares and launches (R-REST-002, R-APP-016), and its intake is a different thing, which is built when kettle-corps asks agents. The seven agents that serve web requests stay on air-apparent until their applications move to 3.0 (eng08-the-gap-of-the-applications, "What Loom 3.0 keeps of serving"). Of this story's rows, L6 and L7 became clean forms in the applications, S10 needs nothing, and S1 to S5 and L8 are not built. What follows is the story as it was written.
 
 Seven agents serve web requests: the chatbot, the observer, and the rag-server of loom-examples, and the chatbot, the exporter, the observer, and the rag-server of cohere-demo-private. They launch a server (S1), stop it (S2), and await its events (S3). The server has a queue, a shutdown, `lifecycle_exit`, and the bindings `health` and `emit_signal` (S4). The agents end with `exit_agent` (S5). srd024-the-tool-kinds leaves servers out.
 

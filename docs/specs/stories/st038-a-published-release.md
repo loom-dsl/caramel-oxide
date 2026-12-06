@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: ep006-every-repository-on-caramel-oxide
+- parent: ep009-the-engine-is-released
 - as_a: Product Owner of the Loom engines
 - i_want: a release of caramel-oxide with an installer
 - so_that: a repository moves by an install and not by a build from a checkout

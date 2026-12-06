@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st046-the-loader-reads-the-applications
+issues:
+  mesh-intelligence/caramel-oxide#344:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/344
+    title: srd023 states how a package's reference is found through packages.yaml, and st046 no longer reads the old machine alias
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#345:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/345
+    title: The loader expands `${}` in tool declarations, REST definitions, and template paths, from the variables the program hands it
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#346:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/346
+    title: A template without a name is composed, and its composed machine is checked
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#347:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/347
+    title: A package's reference resolves through the nearest packages.yaml that names it
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#348:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/348
+    title: cargo xtask applications sets the two engines' loads of the applications' agents side by side
+    opened: "2026-12-06"
+    state: open

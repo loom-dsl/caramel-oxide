@@ -1,7 +1,7 @@
 ---
 id: st045-the-applications-spec
 title: "What the applications' agents need and no document states is specified"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

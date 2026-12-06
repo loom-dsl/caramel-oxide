@@ -1,7 +1,7 @@
 ---
 id: st046-the-loader-reads-the-applications
 title: "The loader expands `${}`, composes templates without a name, and finds packages, as air-apparent does"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

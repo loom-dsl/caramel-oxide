@@ -1,7 +1,7 @@
 ---
 id: ep008-the-applications-run
 title: "The agents of writing-manager, loom-examples, and cohere-demo-private run on caramel-oxide as on air-apparent, but for what Loom 3.0 drops"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

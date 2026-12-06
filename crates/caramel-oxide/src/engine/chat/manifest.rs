@@ -12,16 +12,23 @@ use crate::check::body;
 use crate::model::{Located, Tool, TypeDecl, TypeRef};
 
 use super::super::json::{self, Value};
+use super::config::ResponseProfile;
 
-/// How a call is written, in the words of the response profile `qwen`.
-const FORM: &str = "\n\n\n\n## Available Tools\n\n\
-IMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] \
-tags. Call one tool at a time. Do not include any other text. The format is:\n\n\
-[tool_call]\n{\"tool\": \"<tool_name>\", \"parameters\": {<parameters>}}\n[/tool_call]\n\n\
+/// How a call is written, in the words of a response profile, before and after
+/// the sentence a strict one has. `{open}` and `{close}` are its envelope.
+const FORM: (&str, &str) = (
+    "\n\n\n\n## Available Tools\n\n\
+IMPORTANT: Every response must be exactly one tool call. Wrap it in {open} / {close} \
+tags. Call one tool at a time.",
+    " The format is:\n\n\
+{open}\n{\"tool\": \"<tool_name>\", \"parameters\": {<parameters>}}\n{close}\n\n\
 When you have completed the task, call the done tool:\n\n\
-[tool_call]\n{\"tool\": \"done\", \"parameters\": {\"summary\": \
-\"<brief summary of what you did>\"}}\n[/tool_call]\n\n\
-The available tools and their parameter schemas are listed below.";
+{open}\n{\"tool\": \"done\", \"parameters\": {\"summary\": \
+\"<brief summary of what you did>\"}}\n{close}\n\n\
+The available tools and their parameter schemas are listed below.",
+);
+/// What a strict response profile tells the model as well.
+const STRICT: &str = " Do not include any other text.";
 
 /// How a call is made by a model that makes native ones.
 const NATIVE_FORM: &str = "\n\n\n\n## Tools\n\n\
@@ -71,14 +78,20 @@ impl Shown {
     }
 }
 
-/// Returns the system message that has `prompt` and a part for each tool. A model
-/// without a tool to choose is told only the prompt, without the newlines at its
-/// end.
-pub(super) fn system(prompt: &str, tools: &[&Shown]) -> String {
+/// Returns the system message that has `prompt`, how `profile` asks for a call,
+/// and a part for each tool. A model without a tool to choose is told only the
+/// prompt, without the newlines at its end.
+pub(super) fn system(prompt: &str, profile: &ResponseProfile, tools: &[&Shown]) -> String {
     if tools.is_empty() {
         return alone(prompt);
     }
-    let mut out = format!("{prompt}{FORM}");
+    let (open, close) = profile.envelope;
+    let strict = if profile.strict { STRICT } else { "" };
+    let (head, tail) = FORM;
+    let form = format!("{head}{strict}{tail}")
+        .replace("{open}", open)
+        .replace("{close}", close);
+    let mut out = format!("{prompt}{form}");
     for Shown {
         name,
         description,

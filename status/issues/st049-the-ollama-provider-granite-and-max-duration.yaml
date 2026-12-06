@@ -13,10 +13,13 @@ issues:
   mesh-intelligence/caramel-oxide#360:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/360
     title: 'invoke_llm takes provider: ollama and the response profile granite'
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#361:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/361
     title: A run whose max_duration elapses is cancelled as on SIGINT
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
     state: open

@@ -161,7 +161,7 @@ fn dialect<'s>(set: &'s DocumentSet, tool: &Tool) -> Option<&'s Dialect> {
     let Some(ToolKind::Builtin(builtin)) = &tool.kind else {
         return None;
     };
-    match &set.target(builtin.dialect()?)?.body {
+    match &set.target(builtin.dialect()?.0)?.body {
         Body::Dialect(dialect) => Some(dialect),
         _ => None,
     }

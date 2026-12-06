@@ -313,7 +313,7 @@ impl Invoke {
             // What the dialect says of native calls is held to its rules and not
             // used.
             provider.native = None;
-            (manifest::system(prompt, &shown), None)
+            (manifest::system(prompt, &config.profile, &shown), None)
         };
         Ok(Self {
             config,

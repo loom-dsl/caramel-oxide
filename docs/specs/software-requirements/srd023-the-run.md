@@ -15,6 +15,8 @@ This SRD states the run, for st020-the-run-spec without a model, and in R9 what 
 
 R10 states the agent's side of a reply to an item. srd020-the-agent-step stated it until the workflow runner left for kettle-corps (mesh-intelligence/tpm#367, caramel-oxide#306), and neither st050-serve-and-await nor ft006-the-served-endpoint states it. In Loom 2.0 the reply is a step of the agent's own machine. Loom 3.0's R-RUN-008 states a reply that the engine sends itself, and it differs from R10.1 in two places: a run that ends in no terminal state sends a reply with an error, and the reply is sent again until it is taken, with no budget. The story that builds the engine's reply settles which holds.
 
+R11 and R12 state, for ep008-the-applications-run, how the loader reads the applications' files before the check: the expansion of `${}`, and a machine template without `name`. No statement holds either. Where these two name air-apparent v0.20261203.0, which is the Go engine under the name the applications give it, the run was made offline on 2026-12-06 for st045-the-applications-spec, with small profiles written for the question, and nobody read its source (AGENTS.md, Clean room). Each cites its row of docs/engineering/eng08-the-gap-of-the-applications.md.
+
 One fact in st020-the-run-spec was wrong. It says that the report is the last step's output. The report is the run's summary (R2.1).
 
 <!-- field: goals -->
@@ -70,9 +72,9 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.9 -->
 ### R1.9
 
-The command reads the environment for five things only: `PATH`, to find programs, `PWD`, to name the directory it was started in, `TMPDIR`, to name the directory of a child's request (srd024-the-tool-kinds R4.3), the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5), and those that name a proxy (srd024-the-tool-kinds R5.6). On Linux, `SSL_CERT_FILE` and `SSL_CERT_DIR` name the trusted certificates in place of the system's, as they do for other programs. Every process it starts gets the environment as the command got it, with nothing added or removed but `PWD`. When the run or the tool names a directory (R1.3, srd024-the-tool-kinds R1.5), the `PWD` of a tool's program is that directory as an absolute path, without `.` and `..` and with the links it was written with, so a shell's `pwd` prints it so. Without one `PWD` stays as it was. On macOS one variable can be added, `__CF_USER_TEXT_ENCODING`: the system's library that knows the trusted certificates sets it in every program that is linked to it, before the program starts, when it is missing. A session of the desktop has it, so there nothing is added. agent-kernel is linked to that library too, and does not pass on what it set. (agent-kernel v0.20261203.0: an exec step's `env` held what the shell held, and no `__CF_USER_TEXT_ENCODING` when the shell had none; with `--directory` naming a link and `PWD=/weird`, the step's `PWD` was the link's path; without `--directory`, `PWD=/stale` stayed.)
+The command reads the environment for six things only: `PATH`, to find programs, `PWD`, to name the directory it was started in, `TMPDIR`, to name the directory of a child's request (srd024-the-tool-kinds R4.3), the variables that a REST definition names for its credentials (srd024-the-tool-kinds R5.5), those that name a proxy (srd024-the-tool-kinds R5.6), and those that a declaration names as `${NAME}` (R11). On Linux, `SSL_CERT_FILE` and `SSL_CERT_DIR` name the trusted certificates in place of the system's, as they do for other programs. Every process it starts gets the environment as the command got it, with nothing added or removed but `PWD`. When the run or the tool names a directory (R1.3, srd024-the-tool-kinds R1.5), the `PWD` of a tool's program is that directory as an absolute path, without `.` and `..` and with the links it was written with, so a shell's `pwd` prints it so. Without one `PWD` stays as it was. On macOS one variable can be added, `__CF_USER_TEXT_ENCODING`: the system's library that knows the trusted certificates sets it in every program that is linked to it, before the program starts, when it is missing. A session of the desktop has it, so there nothing is added. agent-kernel is linked to that library too, and does not pass on what it set. (agent-kernel v0.20261203.0: an exec step's `env` held what the shell held, and no `__CF_USER_TEXT_ENCODING` when the shell had none; with `--directory` naming a link and `PWD=/weird`, the step's `PWD` was the link's path; without `--directory`, `PWD=/stale` stayed.)
 
-A declaration means what it says, whatever the environment holds. In a tool declaration `${NAME}` is a text like any other, and the engine needs no environment. agent-kernel puts the value of the variable in its place before it reads the file, and for `${NAME:-default}` the default when the variable is unset or empty. It does so in the files of `tool_declarations` only, and not in a machine, a profile, or a request. caramel-oxide does not, because no statement asks for it and the checked text would not be the text that runs. No model-free word depends on it. In the vendored release only two builtin declarations of agent-core have the form, for an object store and for telemetry, and the comments of `corpus-view`, `corpus-write`, and `sprint-end` say that their scripts avoid it. (agent-kernel v0.20261203.0: the argument `${HOME}` of an exec tool was the home directory, `$HOME` and `${x#y}` stayed as they were, and an unset variable gave the empty text.)
+A tool declaration's or a REST definition's `${NAME}` and `${NAME:-default}` are replaced by the variables' values before the file is read, and so is a reference in a template's or a fragment's path, as R11 states. Nothing else is: a machine, a profile, and a request mean what they say, whatever the environment holds. The checked text is the text that runs, because `caramel check` and `--validate-config` expand as a run does (R11.7). No model-free word depends on it. In the vendored release only two builtin declarations of agent-core have the form, for an object store and for telemetry, and the comments of `corpus-view`, `corpus-write`, and `sprint-end` say that their scripts avoid it. (agent-kernel v0.20261203.0: the argument `${HOME}` of an exec tool was the home directory, `$HOME` and `${x#y}` stayed as they were, and an unset variable gave the empty text.)
 
 <!-- req: R2 -->
 ## R2 - What a run prints, and how it exits
@@ -276,6 +278,8 @@ The runs for st023-the-first-words-run, the command's, add these: the reading of
 
 The runs for st032-the-model-step-spec add the output of `ArgumentsRejected` (R9.4), what counts as a parse error in a row and the words when the limit is reached (R9.5), and when `max_tokens` is looked at (R9.6). R-MACH-010 and R-MACH-013 hold the rest.
 
+The runs of air-apparent for st045-the-applications-spec add the grammar of `${}` and the files it is applied to, which go to loom-specification as a proposal of their own (R11), and two readings that the owner agreed to: R-MACH-001, R-MACH-011, and R-MACH-012 judge an included template's composed machine and not the template alone, and a final state that `exit` maps is not in the result, where R-MODEL-005 says nothing (R12).
+
 <!-- req: R8.2 -->
 ### R8.2
 
@@ -347,6 +351,57 @@ An agent that was sent an item answers with one reply for each run that comes to
 ### R10.2
 
 An agent's listener refuses an item from a root that the application's manifest does not name as an emitter of the item's channel. Its intake has answered 202 by then, so the sender is not told, and a step that waits for the reply ends at its own time limit. (srd020-the-agent-step R3.6 at b9598b1, from `kind.sh runs limits`.)
+
+<!-- req: R11 -->
+## R11 - `${}` expansion, a proposal
+
+<!-- req: R11.1 -->
+### R11.1
+
+Loom 2.0 states no expansion, and its grammar is a decision of the language. So R11 states it as air-apparent v0.20261203.0 ran it, as a proposal to mesh-intelligence/loom-specification, and both engines load the same files alike until loom-specification decides. The owner agreed to the proposal on 2026-12-06 (caramel-oxide#337), and it goes to loom-specification as an issue. One edge is for it to decide above all: an unset name without a default gives the empty text without a word (R11.2). st045-the-applications-spec R1.1 said that the default stands for an empty variable too, and the run and agent-core's srd013 R5.6 say that a set variable wins. R11 follows those two. The runs used an exec tool `printf` whose arguments held each form, with some variables set, some set to the empty text, and some unset, and machines that compose a template by a path with a reference. (eng08-the-gap-of-the-applications, row L1.)
+
+<!-- req: R11.2 -->
+### R11.2
+
+`${NAME}` and `${NAME:-default}` are replaced, where NAME matches `[A-Za-z_][A-Za-z0-9_]*`. `${NAME}` gives the variable's value, and the empty text when the variable is unset, with no finding and no line on standard error. `${NAME:-default}` gives the variable's value when it is set, also when it is set to the empty text, and the default when it is unset. The default is the text up to the first `}`, so one reference does not hold another. (agent-core's srd013 R5.6: "A set variable wins; otherwise the default applies, or empty when the variable is unset with no default." air-apparent v0.20261203.0: `${E:-d}` with `E` set to the empty text gave the empty text; with `U` unset, `${U:-${A}}` gave `${A}` and `${U:-x}y}` gave `xy}`. Row L1.)
+
+<!-- req: R11.3 -->
+### R11.3
+
+Everything else stays as it is written: `$NAME`; a reference whose name has another form, as `${1:-x}` and `${9a}`; a shell's other operators, as `${N-d}`, `${N:=d}`, `${N:?d}`, `${N:+d}`, and `${x#y}`; white space inside the braces, as `${ N }`; `${}`; and a `${N` that is not closed. The text is read once, from its start, and what a reference gives is not read again, so a value that holds `${A}` keeps it. There is no escape: `$${A}` gives `$` and the value of `A`, and `\${A}` gives `\` and the value. (air-apparent v0.20261203.0: as shown. Row L1.)
+
+<!-- req: R11.4 -->
+### R11.4
+
+A file is expanded as text, comments included, before it is parsed, so a value can change what the file holds. `args: [x, ${L}]` with `L` set to `b, c` gives three arguments, and with `L` set to `b, [c` the file is no YAML and is refused as any such file is. A finding points into the file as it is written. A position after a reference is moved back to where it stands in the written text, and a position within what a reference gave is the span of the reference. A finding's message quotes a reference as it is written, so no variable's value is in a finding, and none is in the record (R7.2). (air-apparent v0.20261203.0: as shown, and a reference in a comment was expanded. Row L1.)
+
+<!-- req: R11.5 -->
+### R11.5
+
+The text of a document of kind `tool-declaration` or `rest-definition` is expanded, and that of no other kind (agent-core's srd013 R5.6; air-apparent's rest-tool-format.md, "Environment expansion"). A machine, a profile, and a tool selection are read as they are written, and so is a template's own text: in each the reference stays in the value. A request is no declaration and is not expanded (R1.4). (air-apparent v0.20261203.0: `command_timeout: "${T:-1m}"` in a machine was refused as `invalid positive duration`; `tool_declarations: ["${D:-declarations.yaml}"]` in a profile was not found; a selection `"${S:-show}"` selected a tool that was not declared; a template's `meaning: "a ${A}"` stayed so in `--dump-config`. Row L1.)
+
+<!-- req: R11.6 -->
+### R11.6
+
+A compose entry's `template` path and an `expand` entry's `fragment` path take `${NAME:-default}` alone, so the environment chooses among files that exist and cannot rewrite a machine (agent-core's srd052 R4.3 and srd064 R2.1). The path is expanded as R11.2 says, each reference in it: `tmpl-${V:-a}.yaml` is `tmpl-a.yaml` with `V` unset, `tmpl-b.yaml` with `V` set to `b`, and `tmpl-.yaml` with `V` set to the empty text, and `${V:-}` is allowed. The load is refused, naming the path as it is written, for `${V}` without a default, whether `V` is set or not, for any other text that begins with `${` and is not of that form, as `${V-a}`, and for a path whose default names a file that is missing, also when `V` chooses a file that exists. `$V` stays as it is written. Nothing else of the machine is expanded (R11.5). (air-apparent v0.20261203.0, with template paths: `reference ${PV} needs the form ${NAME:-default}`, `is not ${NAME:-default}`, and `default variant tmpl-c.yaml is missing`. The fragment path, which the runs did not try, is srd052 R4.3's. Row L1.)
+
+<!-- req: R11.7 -->
+### R11.7
+
+The core reads no environment (docs/ARCHITECTURE.md decision 1). The program that drives the loading hands it the variables as data before the loading starts. The command hands it its own environment, so `caramel check`, `--validate-config`, and a run expand alike. A build that has no environment, as wasm32, hands it none, so each `${NAME:-default}` takes its default and each `${NAME}` is the empty text. (Row L1.)
+
+<!-- req: R12 -->
+## R12 - A machine template without a name
+
+<!-- req: R12.1 -->
+### R12.1
+
+A machine that a `compose` entry includes as its `template` is checked alone only for its shape: its keys and their forms, and its names unique (R-MACH-012). R-MACH-001's `name`, R-MACH-011's rule that a transition names a state and a signal that the machine declares, and R-MACH-012's rule that a state carries `run_status` exactly when it is terminal judge the composed machine, which R-MODEL-005 checks as one written by hand, and not the template alone. So a template without `name`, with signals that only its host declares, and with a final state without `run_status` is read, as agent-core's embed-query, embed-document, and rerank are. A machine that no entry includes is judged alone. The owner agreed to this reading on 2026-12-06 (caramel-oxide#337), and it goes on the list for loom-specification (R8.1). (air-apparent v0.20261203.0: a template without `name` and `signals`, whose final state `Done` had no `run_status`, was composed and run; caramel-oxide at 0799ed7 refused it with R-MACH-001, and, with a `name`, with R-MACH-012 and R-MACH-011. agent-core's srd064 R1.2 and R4.3, and srd054 R1.1. Row L3.)
+
+<!-- req: R12.2 -->
+### R12.2
+
+A final state of a template that the entry's `exit` maps is no state of the composed machine: each transition into it leads to the mapped state, and nothing else is left of it. R-MODEL-005 redirects the transitions and says nothing of the state. A final state that `exit` does not map stays a final state of the composed machine, where R-MODEL-005 declares it, with its `run_status`, and one without `run_status` is refused there by R-MACH-012. (air-apparent v0.20261203.0, `--dump-config`: with `exit: {Done: Shown}` the result held no `Done` of the template, and the template's `Failed` stayed among the terminal states; an unmapped `Done` without `run_status` was refused with `required machine policy missing: [states.Done.run_status]`. agent-core's srd064 R2.3. Row L4.)
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -546,6 +601,58 @@ An agent that was sent an item answers it as R10 says.
 #### Tests
 
 - a served agent on loopback whose reply is taken only on the second post, one whose budget ends first, and one sent an item by a root that its manifest does not name (R10.1, R10.2)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC8 -->
+### AC8
+
+The loader expands `${}` as R11 says, in the files and paths that it names and nowhere else, with every finding in the text as it is written, and the same for the same variables natively and on wasm32.
+
+<!-- field: traces -->
+#### Traces
+
+- [R11.1](#r111)
+- [R11.2](#r112)
+- [R11.3](#r113)
+- [R11.4](#r114)
+- [R11.5](#r115)
+- [R11.6](#r116)
+- [R11.7](#r117)
+
+<!-- field: tests -->
+#### Tests
+
+- owner review of the proposal, and its issue in mesh-intelligence/loom-specification (R11.1)
+- core tests of each form, with the variable set, set to the empty text, and unset (R11.2, R11.3)
+- core tests of a value that changes a file's structure, of one that makes it no YAML, and of a finding's span and message after a reference (R11.4)
+- core tests of a reference in each kind of document, and of each refusal of a template's and a fragment's path (R11.5, R11.6)
+- the wasm32 build with no variables, and a command test with variables set (R11.7)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC9 -->
+### AC9
+
+A template without `name` is composed and checked as R12 says, and the composed machine is the one air-apparent's `--dump-config` shows.
+
+<!-- field: traces -->
+#### Traces
+
+- [R12.1](#r121)
+- [R12.2](#r122)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests that compose agent-core's embed-query, embed-document, and rerank, and a template whose final state that `exit` does not map lacks `run_status` (R12.1, R12.2)
+- owner review of the reading (R12.1)
 
 <!-- field: applicability -->
 #### Applicability

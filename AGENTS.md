@@ -25,3 +25,13 @@ What decides a question in that work is, in this order:
 
 1. A Loom 2.0 statement that covers the behaviour decides it, whatever `agent-kernel` does.
 2. Where no statement covers it, what `agent-kernel` does when it is run decides it, because sprint-weaver depends on it. The behaviour then goes on the list for loom-specification, and the requirement that states it names the run that showed it.
+
+A session that implements ep008-the-applications-run has what a session of ep005-words-with-a-model has, and three things more (ep008-the-applications-run R1.4). It may read mesh-intelligence/writing-manager, mesh-intelligence/loom-examples, and mesh-intelligence/cohere-demo-private. It may read mesh-intelligence/air-apparent's documents and its YAML outside its tests, among them the standard library under agent-core/tools and the parser profiles. It may run `air-apparent` and read what it prints and the files it writes. It opens no Go file of air-apparent, Go test or other, and no older declarative-agents checkout, and it builds each row of docs/engineering/eng08-the-gap-of-the-applications.md only as that row's verdict says.
+
+What decides a question in that work is, in this order (ep008-the-applications-run R1.3):
+
+1. A Loom 2.0 statement that covers the behaviour.
+2. caramel-oxide's SRDs.
+3. What `air-apparent` does when it is run. The behaviour then goes on the list for loom-specification, as srd023-the-run R8 has it, and the requirement that states it names the release and the run that showed it.
+
+Where a statement, as it is written, refuses what air-apparent loads for an application, the SRD says how caramel-oxide reads the statement, the owner agrees to the reading, and it goes on the list too (srd023-the-run R12).

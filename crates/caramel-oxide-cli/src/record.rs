@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use caramel_oxide::engine::Entry;
+use caramel_oxide::engine::{Entry, json};
 
 /// A record on its way to a file, one JSON object on a line for each entry.
 pub(crate) struct RecordFile {
@@ -18,14 +18,18 @@ pub(crate) struct RecordFile {
 }
 
 impl RecordFile {
-    /// Creates the file at `path`, empty.
+    /// Creates the file at `path`, with the one line that names the program
+    /// that runs, whose `--version` prints `engine` (srd023-the-run R7.3,
+    /// st038-a-published-release R1.2). It is no entry of the engine's record.
     ///
     /// # Errors
     ///
     /// Returns why it cannot be written.
-    pub(crate) fn create(path: PathBuf) -> Result<Self> {
-        let file =
-            File::create(&path).with_context(|| format!("cannot write {}", path.display()))?;
+    pub(crate) fn create(path: PathBuf, engine: &str) -> Result<Self> {
+        let cannot = || format!("cannot write {}", path.display());
+        let mut file = File::create(&path).with_context(cannot)?;
+        file.write_all(first_line(engine).as_bytes())
+            .with_context(cannot)?;
         let file = Some(file);
         Ok(Self { path, file })
     }
@@ -48,5 +52,32 @@ impl RecordFile {
             ));
             self.file = None;
         }
+    }
+}
+
+/// Returns the line that a record file begins with, with the field `type` first
+/// as in each entry (srd023-the-run R7.3).
+fn first_line(engine: &str) -> String {
+    let version = json::quoted(engine);
+    format!("{{\"type\":\"engine\",\"version\":{version}}}\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::fs;
+
+    #[test]
+    fn the_file_begins_with_the_program_that_runs() {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let path = directory.path().join("record");
+        let version = r#"caramel-oxide version 0.20261206.0 (commit "0123abc")"#;
+        RecordFile::create(path.clone(), version).expect("it can be written");
+        let want = r#"{"type":"engine","version":"caramel-oxide version 0.20261206.0 (commit \"0123abc\")"}"#;
+        let written = fs::read_to_string(&path).expect("it can be read");
+        assert_eq!(written, format!("{want}\n"));
+        let read: serde_json::Value = serde_json::from_str(want).expect("it is JSON");
+        assert_eq!(read["version"], version);
     }
 }

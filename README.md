@@ -135,6 +135,18 @@ ln -sf /path/to/agent-kernel target/go-engine/air-apparent
 PATH="$PWD/target/go-engine:$PATH" cargo test --test ft004_the_declared_wire -- --nocapture
 ```
 
+## Release
+
+caramel-oxide is released for macOS on arm64 alone, with the tag `caramel-oxide/v0.YYYYMMDD.N` of the program's date scheme (docs/ARCHITECTURE.md, decision 17). Each tag needs the owner's yes. The release skill then runs the release gate at the commit, `cargo xtask ci` and `cargo xtask release`, which tpm's control/policy.yaml declares, and tags the commit when both pass.
+
+`cargo xtask release` builds the engine and the choosing program with the version of the tag at HEAD, and with HEAD's commit when the checkout is unchanged. Without a tag the build is of no release, and says so. It puts four files in `target/release-files`: `caramel-oxide`, `caramel-oxide-chooser`, `SHA256SUMS` with the SHA-256 of each program, and `install.sh`. It reads them back against `SHA256SUMS`, and checks that the engine names the version that it was built with. On any other machine it refuses.
+
+At the tag, in an unchanged checkout, one command more makes the GitHub release of the tag with the four files. It refuses a tag that has a release already.
+
+```bash
+cargo xtask release --publish
+```
+
 ## Run a word
 
 A word is one of sprint-weaver's profiles, and `caramel-oxide` runs it with the flags that `agent-kernel` takes. Build it:
@@ -176,7 +188,7 @@ Every kind of tool that a word uses is built, so each of the 96 words of the rel
 
 Such a word tells its model to write each call of a tool as a text. With `native_tools: true` in the `config` of the binding, and a dialect that has `native_tools`, the request declares the tools and the model makes native calls. No word's binding has it on.
 
-`caramel-oxide --version` names the commit that the program was built from when the build was told one, in the variable `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`), and otherwise says that it is a build of no named commit.
+`caramel-oxide --version` names the release and the commit that the program was built from when the build was told them, in the variables `CARAMEL_OXIDE_RELEASE` and `CARAMEL_OXIDE_COMMIT` (`CARAMEL_OXIDE_COMMIT=$(git rev-parse HEAD) cargo build --release`). A build of a release prints `caramel-oxide version 0.YYYYMMDD.N (commit <commit>)`. A build that was told no release prints the crate's version, and its bracket begins with `no release, `: `caramel-oxide version 0.1.0 (no release, commit <commit>)`. A build that was told no commit says `build of no named commit` in place of the commit. The file of `--record` begins with one line that names the program in the same words, `{"type":"engine","version":"<the line of --version>"}`.
 
 ## The canary
 

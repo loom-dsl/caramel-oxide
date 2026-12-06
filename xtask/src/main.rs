@@ -11,6 +11,7 @@
 mod canary;
 mod compare;
 mod git;
+mod release;
 mod tasks;
 mod vendor;
 mod version;
@@ -72,6 +73,17 @@ enum Command {
     /// Check the vendored Loom specification against its pin.
     SpecPin,
 
+    /// Build caramel-oxide's release for macOS on arm64: the engine and the
+    /// choosing program, with the version of the tag `caramel-oxide/v*` at HEAD
+    /// or none, and SHA256SUMS of them, under target/release-files
+    /// (ARCHITECTURE decision 17, GH-328).
+    Release {
+        /// Then make the GitHub release of the tag at HEAD with the four files.
+        /// It needs the tag and an unchanged checkout.
+        #[arg(long)]
+        publish: bool,
+    },
+
     /// Run sdlc-manager's suite on two engines and say for each word whether its
     /// runs do the same on both.
     Compare(compare::Options),
@@ -98,6 +110,7 @@ impl Command {
             Self::Advisories => tasks::advisories(),
             Self::VendorSpec { checkout } => vendor::vendor_spec(checkout),
             Self::SpecPin => vendor::check_pin(),
+            Self::Release { publish } => release::release(publish),
             Self::Compare(options) => compare::compare(&options),
             Self::Canary(command) => command.run(),
             Self::TryTheFence => compare::try_from_behind(),
@@ -108,6 +121,13 @@ impl Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cli_parses_release() {
+        assert!(Cli::try_parse_from(["xtask", "release"]).is_ok());
+        assert!(Cli::try_parse_from(["xtask", "release", "--publish"]).is_ok());
+        assert!(Cli::try_parse_from(["xtask", "release", "--tag", "x"]).is_err());
+    }
 
     // Every subcommand is implemented, so no test asserts otherwise. Each is
     // covered where it lives: `ci` and `advisories` in `tasks`, `vendor-spec` and

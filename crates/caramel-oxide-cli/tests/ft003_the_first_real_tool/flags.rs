@@ -12,11 +12,29 @@ use super::desk::{Desk, MADE, run, text};
 /// A script that leaves a file where it ran.
 const MAKE: &str = "touch made";
 
+/// The release and the commit that the build of these tests was told, as the
+/// build of the program was (srd023-the-run R1.8). An empty value counts as none.
+fn told(value: Option<&'static str>) -> Option<&'static str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}
+
 #[test]
 fn the_version_is_one_line_whatever_else_is_asked_for() {
     let desk = Desk::new();
-    // What follows the version names the commit, or says that the build has none.
-    let start = format!("caramel-oxide version {} (", env!("CARGO_PKG_VERSION"));
+    // The version is the release's that the build was given, or the crate's with
+    // the bracket saying that there is none; what follows names the commit, or
+    // says that the build has none.
+    let start = match told(option_env!("CARAMEL_OXIDE_RELEASE")) {
+        Some(release) => format!("caramel-oxide version {release} ("),
+        None => format!(
+            "caramel-oxide version {} (no release, ",
+            env!("CARGO_PKG_VERSION")
+        ),
+    };
+    let end = match told(option_env!("CARAMEL_OXIDE_COMMIT")) {
+        Some(commit) => format!("commit {commit})\n"),
+        None => "build of no named commit)\n".to_owned(),
+    };
     for arguments in [
         &["--version"][..],
         &["-v"],
@@ -29,13 +47,9 @@ fn the_version_is_one_line_whatever_else_is_asked_for() {
         assert_eq!(printed, (Some(0), ""), "{arguments:?}");
         let line = done
             .stdout
-            .strip_suffix(")\n")
+            .strip_suffix(&end)
             .and_then(|line| line.strip_prefix(&start));
-        assert!(
-            line.is_some_and(|rest| !rest.contains('\n')),
-            "{}",
-            done.stdout
-        );
+        assert_eq!(line, Some(""), "{}", done.stdout);
     }
 }
 
@@ -261,8 +275,16 @@ fn the_record_grows_with_the_run() {
     let taken = r#"{"type":"transition","state":"Idle","signal":"Seed","tool":"first","label":null,"next":"One"}"#;
     let ran = r#"{"type":"step","tool":"first","label":null,"signal":"Ran"}"#;
     let second = r#"{"type":"transition","state":"One","signal":"Ran","tool":"second","label":null,"next":"Two"}"#;
-    assert_eq!(done.stdout, format!("{taken}\n"));
-    assert_eq!(desk.read(MADE), format!("{taken}\n{ran}\n{second}\n"));
+    // The file begins with the program that runs, as `--version` names it
+    // (srd023-the-run R7.3, st038-a-published-release R1.2).
+    let version = run(desk.bare().arg("--version")).stdout;
+    let version = serde_json::json!(version.trim_end()).to_string();
+    let engine = format!(r#"{{"type":"engine","version":{version}}}"#);
+    assert_eq!(done.stdout, format!("{engine}\n{taken}\n"));
+    assert_eq!(
+        desk.read(MADE),
+        format!("{engine}\n{taken}\n{ran}\n{second}\n")
+    );
     let whole = desk.read("record");
     assert!(whole.starts_with(&desk.read(MADE)), "{whole}");
     let end = r#"{"type":"end","state":"Done","status":"succeeded","iterations":2}"#;

@@ -8,7 +8,8 @@ issues:
     title: srd024 states auth none, the body from the previous result, the number limits, and compensation, as the applications use them
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#355:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/355
     title: compose fills {{ json name }} and reads $., the whole previous output

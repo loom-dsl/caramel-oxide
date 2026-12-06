@@ -53,6 +53,13 @@ Two repositories stay on the Go engine after the roll, because they stay on old 
 
 `check`, `pop`, and `merge` are among the words that caramel-oxide refuses in both. The old words it does load were never compared, so they are no reason to run them there. The choosing program goes when neither repository is left on such a release. A Mac that has none of them has caramel-oxide as `agent-kernel` and no choosing program. sprint-weaver's image is a Linux one and keeps the Go engine, since the owner said on 2026-12-04 that Linux is not needed.
 
+<!-- section: the-install -->
+## How a machine gets the engines
+
+From caramel-oxide's first release on, a machine gets the two engines by two installers, and no longer by a build of a checkout (st038-a-published-release, docs/ARCHITECTURE.md decision 17). air-apparent's installer gives the Go engine and `spec-corpus`, and caramel-oxide's installer gives caramel-oxide. Where caramel-oxide's installer finds the Go engine, as `agent-kernel` or as `air-apparent`, it keeps that engine as `air-apparent` and puts the choosing program on the `PATH` as `agent-kernel`, so each repository keeps the engine it had. Where it finds none, `agent-kernel` is caramel-oxide itself. It installs over a canary that `cargo xtask canary on` put in place, and keeps the list. A person then moves a repository onto the list and back with `caramel-oxide-chooser move` and `caramel-oxide-chooser back`, which take the place of `cargo xtask canary`.
+
+The order of the two installers does not matter once air-apparent's installer gives the Go engine a name of its own and leaves `agent-kernel` in place (mesh-intelligence/air-apparent#1098, st038-a-published-release R3.3). Until then it writes the Go engine over `agent-kernel`, and every repository is back on the Go engine with no message. The next install of caramel-oxide moves that engine to `air-apparent` and puts the choosing program back, and each repository on the list is on caramel-oxide again.
+
 <!-- section: the-order -->
 ## The order
 
@@ -69,7 +76,7 @@ kernel-of-truth does not move. It changes by Nokia's releases alone. petar-djuki
 <!-- section: the-way-back -->
 ## The way back
 
-The trial has a command that goes back to the Go engine at once. The roll keeps one: the Go engine stays installed as `air-apparent`, and one command takes a repository, or all of them, off the list of the choosing program. A fault that writes something wrong uses it first and looks for the cause after.
+The trial has a command that goes back to the Go engine at once. The roll keeps one: the Go engine stays installed as `air-apparent`, and one command takes a repository, or all of them, off the list of the choosing program. Since caramel-oxide's release it is `caramel-oxide-chooser back`, with a repository or `--all`. A fault that writes something wrong uses it first and looks for the cause after.
 
 <!-- field: references -->
 ## References

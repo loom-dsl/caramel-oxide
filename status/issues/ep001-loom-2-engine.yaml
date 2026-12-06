@@ -50,6 +50,11 @@ issues:
     opened: "2026-12-05"
     closed: "2026-12-05"
     state: closed
+  mesh-intelligence/caramel-oxide#373:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/373
+    title: Where a loaded machine's memory goes, about 35 KB a state
+    opened: "2026-12-06"
+    state: open
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
     title: st004, st005, and st006 are agreed for caramel-oxide's first sprint

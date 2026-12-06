@@ -8,7 +8,8 @@ issues:
     title: srd024 states normalize_vector, the resource words, parse_structured, and llm_timeout
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#368:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/368
     title: normalize_vector flattens an embedding vector

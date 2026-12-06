@@ -13,6 +13,8 @@
 use crate::finding::{Finding, NodePath, Statement};
 use crate::syntax::{self, Content, EventKind, Node, Position, Span, Tree};
 
+use super::environment::{self, Variables};
+
 use super::application::{self, Application};
 use super::dialect::{self, Dialect};
 use super::located::Located;
@@ -51,6 +53,9 @@ pub struct Mapped {
     /// The tree of a document that declares parameters, which each use of it
     /// binds and maps anew (see [`super::bind`]).
     source: Option<Node>,
+    /// The value of each set variable its text took in, with the reference
+    /// as it is written (srd023-the-run R11.4).
+    values: Vec<(String, String)>,
 }
 
 /// One mapped document.
@@ -144,6 +149,11 @@ impl Mapped {
         (self.document, self.findings)
     }
 
+    /// Returns the values of set variables the text took in, giving them up.
+    pub(super) fn take_values(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.values)
+    }
+
     /// Returns the tree of a document that declares parameters, giving it up.
     pub(super) fn take_source(&mut self) -> Option<Node> {
         self.source.take()
@@ -202,9 +212,34 @@ impl Kind {
 /// document mapped, so later statements can still be checked over it.
 #[must_use]
 pub fn map(file: &str, text: &str) -> Mapped {
+    mapped(file, syntax::parse(text))
+}
+
+/// Maps the text read from `file` as [`map`] does, after expanding it in
+/// `variables` when it is a tool declaration or a REST definition, so that
+/// its findings point into `text` as it is written and quote no variable's
+/// value (srd023-the-run R11.4, R11.5).
+#[must_use]
+pub fn map_in(file: &str, text: &str, variables: &Variables) -> Mapped {
+    let expanded = environment::expands(text)
+        .then(|| environment::expand(text, variables))
+        .flatten();
+    let Some(expanded) = expanded else {
+        return map(file, text);
+    };
+    let tree = syntax::parse_replaced(&expanded.text, text, &expanded.replaced);
+    let mut mapped = mapped(file, tree);
+    mapped.values = expanded.values;
+    for finding in &mut mapped.findings {
+        finding.quote_as_written(&mapped.values);
+    }
+    mapped
+}
+
+fn mapped(file: &str, tree: Result<syntax::Tree, syntax::SyntaxError>) -> Mapped {
     let mut reader = Reader::new(file);
     let mut source = None;
-    let document = match syntax::parse(text) {
+    let document = match tree {
         Ok(tree) => {
             let document = read_tree(&mut reader, &tree);
             if document
@@ -230,6 +265,7 @@ pub fn map(file: &str, text: &str) -> Mapped {
         document,
         findings: reader.finish(),
         source,
+        values: Vec::new(),
     }
 }
 

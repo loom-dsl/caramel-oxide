@@ -184,6 +184,14 @@ impl NodePath {
 }
 
 impl Finding {
+    /// Puts each value of `values` that the message quotes back as the
+    /// reference it came from (srd023-the-run R11.4).
+    pub(crate) fn quote_as_written(&mut self, values: &[(String, String)]) {
+        if !values.is_empty() {
+            self.message = crate::model::quoted_as_written(&self.message, values);
+        }
+    }
+
     pub(crate) fn new(
         statement: Statement,
         file: &str,

@@ -21,6 +21,6 @@ mod span;
 mod tree;
 
 pub use event::{Event, EventKind};
-pub use parse::{SyntaxError, parse};
-pub use span::{Position, Span};
+pub use parse::{SyntaxError, parse, parse_replaced};
+pub use span::{Position, Replaced, Span};
 pub use tree::{Content, Entry, Node, Property, Scalar, ScalarStyle, Tree};

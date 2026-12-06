@@ -53,7 +53,7 @@ This story is the list's story 3.
 <!-- req: R1.3 -->
 ### R1.3
 
-`parse_structured` parses a text and checks it against its schema, with `additionalProperties`, `allOf`, `if` and `then`, `contains`, `const`, `enum`, `pattern`, the least and most length and items, `minimum`, `maximum`, and lists of types, and raises the signals that air-apparent raises (D4; agent-core's srd022 R7.4). It reads compose's `$.` (P2).
+`parse_structured` parses a text and checks it against its schema, with `additionalProperties`, `allOf`, `if` and `then`, `contains`, `const`, `enum`, `pattern`, the least and most length and items, `minimum`, `maximum`, and lists of types, and raises the signals that air-apparent raises (D4; agent-core's srd022 R7.4). It reads `$.output` and `$from(label).path`, and refuses compose's `$.` as air-apparent does, so P2 is compose's alone (srd024-the-tool-kinds R13.1).
 
 <!-- req: R1.4 -->
 ### R1.4

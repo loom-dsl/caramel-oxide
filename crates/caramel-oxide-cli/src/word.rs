@@ -127,7 +127,8 @@ fn start(arguments: &Word) -> Result<Status> {
         .with_core_root(core_root.map(PathBuf::from));
     let host = Host::new(programs, children, RestHost::new(env::vars_os()));
     let engine = engine(agent, request.transpose()?.as_deref())?;
-    let record = given(arguments.record.as_ref()).map(|path| RecordFile::create(path.into()));
+    let record = given(arguments.record.as_ref());
+    let record = record.map(|path| RecordFile::create(path.into(), &version::line()));
     let record = record.transpose()?;
     go(&host, engine, record)
 }

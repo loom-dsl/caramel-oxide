@@ -65,7 +65,7 @@ One fact in st020-the-run-spec was wrong. It says that the report is the last st
 <!-- req: R1.8 -->
 ### R1.8
 
-`--version`, and `-v`, print one line with the program's name and version to standard output, `caramel-oxide version <version> (commit <commit>)`, or `caramel-oxide version <version> (build of no named commit)` when the build was told no commit, and exit 0. The words before the bracket are those that a comparison reads (st030-tpm-starts-the-rust-engine). (agent-kernel v0.20261127.0: `agent-kernel version v0.20261127.0 (commit ..., built ...)`.)
+`--version`, and `-v`, print one line with the program's name and version to standard output, `caramel-oxide version <version> (commit <commit>)`, or `caramel-oxide version <version> (build of no named commit)` when the build was told no commit, and exit 0. The version of a build of a release is the release's, 0.YYYYMMDD.N, which the build is told with the commit (docs/ARCHITECTURE.md decision 17, st038-a-published-release R1.2). A build that was told no release has the crate's version, and the bracket begins with `no release, `: `caramel-oxide version 0.1.0 (no release, commit <commit>)`. The words before the bracket are those that a comparison reads (st030-tpm-starts-the-rust-engine). (agent-kernel v0.20261127.0: `agent-kernel version v0.20261127.0 (commit ..., built ...)`.)
 
 <!-- req: R1.9 -->
 ### R1.9
@@ -260,7 +260,7 @@ The record is complete whenever the engine waits for a result, so a run that is 
 <!-- req: R7.3 -->
 ### R7.3
 
-`--record <file>` writes one JSON object for each entry and each entry on its own line, with the field `type` first. Each line is written when its entry is added. A file that cannot be written stops the command before the run with exit status 1.
+`--record <file>` writes one JSON object for each entry and each entry on its own line, with the field `type` first. Each line is written when its entry is added. The file begins with one line more, before the run's first entry, which names the program that ran it: `{"type": "engine", "version": <the line that --version prints>}` (st038-a-published-release R1.2). It is no entry of the engine's record, so R7.2 holds for the lines after it. A file that cannot be written stops the command before the run with exit status 1.
 
 <!-- req: R8 -->
 ## R8 - What Loom 2.0 does not state

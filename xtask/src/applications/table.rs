@@ -33,6 +33,13 @@ const ROWS: &[(&str, &str)] = &[
     ("\"compensation\"", "C4"),
     ("lacks `base_url`", "C6"),
     ("$.path or $from(label).path selector", "P2"),
+    ("\"llm_timeout\"", "M1"),
+    ("\"user_prompt_from\"", "M2"),
+    ("\"answer_only\"", "M2"),
+    ("\"normalize_vector\"", "D1"),
+    ("\"list_resource\"", "D2"),
+    ("\"read_resource\"", "D3"),
+    ("\"parse_structured\"", "D4"),
     ("rest_server_launch", "S1"),
     ("rest_server_stop", "S2"),
     ("rest_await_event", "S3"),
@@ -346,6 +353,11 @@ mod tests {
         let error = "Error: p.yaml is refused: tool chroma_add: an operation has an unknown field \"compensation\"\n";
         assert_eq!(row(&first_refusal(error), false), "C4");
         assert_eq!(row("p.yaml is no agent-profile", true), "L2");
+        let timeout =
+            "p.yaml is refused: tool invoke_llm: config field \"llm_timeout\" is none the tool has";
+        assert_eq!(row(timeout, false), "M1");
+        let builtin = "p.yaml is refused: tool parse_plan is a builtin \"parse_structured\", which the engine does not have";
+        assert_eq!(row(builtin, false), "D4");
         assert_eq!(row("p.yaml is no agent-profile", false), "?");
         let package = "unresolved reference: p.yaml:7:10-7:36 /machine names the package pk, which no packages.yaml names";
         assert_eq!(row(package, false), "L5");

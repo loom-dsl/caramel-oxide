@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#344
+    text: srd023 states how a package's reference is found through packages.yaml, and st046 no longer reads the old machine alias
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#337
     text: srd023 states `${}` expansion as a proposal and how a template without a name is read, and AGENTS.md what a session of ep008 may read
   - date: "2026-12-06"

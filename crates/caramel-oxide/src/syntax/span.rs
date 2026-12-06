@@ -49,6 +49,31 @@ pub(super) struct Locator {
     lines: Vec<usize>,
     /// One when the text opens with a byte-order mark, otherwise zero.
     mark: usize,
+    /// The written text a parsed text was made from, when it was, whose
+    /// positions the spans give in place of the parsed text's own.
+    back: Option<Box<Back>>,
+}
+
+/// A stretch of a parsed text that stands for another stretch of the text as
+/// it was written, both in character indices: a reference replaced by the
+/// text it gave, which may be empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Replaced {
+    /// Where the stretch begins in the parsed text.
+    pub parsed_start: usize,
+    /// Where it ends in the parsed text, just after its last character.
+    pub parsed_end: usize,
+    /// Where what it stands for begins in the written text.
+    pub written_start: usize,
+    /// Where that ends in the written text.
+    pub written_end: usize,
+}
+
+/// The way from a parsed text back to the text as it was written: the
+/// written text's tables and each replaced stretch, in order.
+struct Back {
+    written: Locator,
+    replaced: Vec<Replaced>,
 }
 
 impl Position {
@@ -123,12 +148,46 @@ impl Locator {
         }
         bytes.push(text.len());
         let mark = usize::from(text.starts_with(BYTE_ORDER_MARK));
-        Self { bytes, lines, mark }
+        Self {
+            bytes,
+            lines,
+            mark,
+            back: None,
+        }
+    }
+
+    /// Builds the tables for `text`, made from `written` by replacing each
+    /// of `replaced` in order, so that a position is the written text's: one
+    /// within a replaced stretch is the start or the end of what it stands
+    /// for, and one after it moves back by the difference.
+    pub(super) fn replaced(text: &str, written: &str, replaced: &[Replaced]) -> Self {
+        let mut locator = Self::new(text);
+        locator.back = Some(Box::new(Back {
+            written: Self::new(written),
+            replaced: replaced.to_vec(),
+        }));
+        locator
     }
 
     /// Returns the position of the character at `index`, or of the end of the
-    /// text when `index` is past it.
+    /// text when `index` is past it, as the start of a span.
     pub(super) fn position(&self, index: usize) -> Position {
+        match &self.back {
+            Some(back) => back.written.at(back.start(index)),
+            None => self.at(index),
+        }
+    }
+
+    /// Returns the position just after the character before `index`, as the
+    /// end of a span.
+    pub(super) fn position_end(&self, index: usize) -> Position {
+        match &self.back {
+            Some(back) => back.written.at(back.end(index)),
+            None => self.at(index),
+        }
+    }
+
+    fn at(&self, index: usize) -> Position {
         let index = index.min(self.bytes.len() - 1);
         let line = self.lines.partition_point(|&start| start <= index);
         let first = self.lines[line - 1];
@@ -142,7 +201,7 @@ impl Locator {
 
     /// Returns the span from the character at `start` to the one at `end`.
     pub(super) fn span(&self, start: usize, end: usize) -> Span {
-        Span::new(self.position(start), self.position(end.max(start)))
+        Span::new(self.position(start), self.position_end(end.max(start)))
     }
 
     /// Returns the text between the characters at `start` and `end`.
@@ -166,6 +225,55 @@ impl Locator {
     fn byte(&self, index: usize) -> usize {
         self.bytes[index.min(self.bytes.len() - 1)]
     }
+}
+
+impl Back {
+    /// The written index of a span that starts at the parsed `index`: the
+    /// start of a replaced stretch it falls in, or of an empty one there.
+    fn start(&self, index: usize) -> usize {
+        let mut shift = 0isize;
+        for r in &self.replaced {
+            if index < r.parsed_start {
+                break;
+            }
+            if index < r.parsed_end || index == r.parsed_end && r.parsed_start == r.parsed_end {
+                return r.written_start;
+            }
+            shift = to_signed(r.written_end) - to_signed(r.parsed_end);
+        }
+        to_index(to_signed(index) + shift)
+    }
+
+    /// The written index of a span that ends at the parsed `index`: the end
+    /// of a replaced stretch it falls in or just after, or of the last empty
+    /// one there.
+    fn end(&self, index: usize) -> usize {
+        let mut shift = 0isize;
+        let mut at = None;
+        for r in &self.replaced {
+            let empty = r.parsed_start == r.parsed_end;
+            if index < r.parsed_start || index == r.parsed_start && !empty {
+                break;
+            }
+            if index <= r.parsed_end {
+                at = Some(r.written_end);
+                if !empty {
+                    break;
+                }
+                continue;
+            }
+            shift = to_signed(r.written_end) - to_signed(r.parsed_end);
+        }
+        at.unwrap_or_else(|| to_index(to_signed(index) + shift))
+    }
+}
+
+fn to_signed(index: usize) -> isize {
+    isize::try_from(index).unwrap_or(isize::MAX)
+}
+
+fn to_index(index: isize) -> usize {
+    usize::try_from(index).unwrap_or(0)
 }
 
 #[cfg(test)]

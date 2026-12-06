@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 
-use caramel_oxide::model::{DocumentSet, Listed, Loading, Need};
+use caramel_oxide::model::{DocumentSet, Listed, Loading, Need, Variables};
 
 use crate::args::Roots;
 
@@ -51,10 +51,26 @@ pub(crate) enum Operation {
     List,
 }
 
+/// The command's own environment, which it hands the core as data so that
+/// `${}` references expand alike in a check and a run; a variable whose name
+/// or value is no UTF-8 is left out (srd023-the-run R11.7).
+fn environment() -> Variables {
+    std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+        .collect()
+}
+
 /// Loads the set `paths` name, whose library and package paths resolve against
 /// `roots`, answering every need the core raises until none is outstanding.
 pub(crate) fn load(paths: &[String], roots: &Roots) -> Loaded {
     let mut loading = Loading::new();
+    loading.environment(environment());
+    if let Some(working) = std::env::current_dir()
+        .ok()
+        .and_then(|working| working.to_str().map(str::to_owned))
+    {
+        loading.working_directory(&working);
+    }
     for library in &roots.libraries {
         loading.library(&library.name, &library.path);
     }

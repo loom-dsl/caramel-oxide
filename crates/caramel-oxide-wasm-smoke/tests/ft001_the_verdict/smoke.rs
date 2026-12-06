@@ -7,7 +7,7 @@
 //! specification's fixtures, compiled in.
 
 use caramel_oxide::check::{self, check_texts, json_lines};
-use caramel_oxide::model::Loading;
+use caramel_oxide::model::{Body, Loading, ToolKind};
 use caramel_oxide_test_support::loading::gather;
 
 /// A file of the vendored v2.0/, its path as language.yaml writes it and
@@ -83,4 +83,28 @@ fn a_host_that_drives_the_loading_exchange_gets_the_same_findings() {
     let set = gather(loading, &[FAILING]);
     let refusal = check::check(set).expect_err("the set draws a finding");
     assert_eq!(json_lines(refusal.findings()), FAILING_RECORD);
+}
+
+/// A tool declaration whose arguments hold references, which a build with
+/// no environment expands with their defaults (srd023-the-run R11.7).
+const EXPANDED: &str = "kind: tool-declaration\nschema_version: 1\nunit: u\ntools:\n  - name: show\n    \
+type: exec\n    binary: printf\n    args: [\"${A:-x}\", \"${UNSET}\", \"${B:-}y\"]\n    \
+description: Prints.\n    category: boundary\n    visibility: internal\n    signature:\n      \
+input: builtin.Message\n      emits:\n        - {signal: Ran, message: builtin.Message<builtin.Text>}\n    \
+outcomes: [{exit: 0, signal: Ran}, {default: Ran}]\n    \
+side_effects: [{kind: subprocess, target: printf, description: Prints.}]\n    \
+reversibility: {classification: irreversible, requires_confirmation: false}\n    \
+undo: {strategy: noop, description: None.}\n";
+
+#[test]
+fn a_set_with_references_and_no_variables_takes_each_default() {
+    let checked = check_texts(&[("u.yaml", EXPANDED)]).expect("the set is clean");
+    let Some(Body::Declarations(unit)) = checked.get().document("u.yaml").map(|d| &d.body) else {
+        panic!("the unit is mapped");
+    };
+    let Some(ToolKind::Exec(exec)) = &unit.tools[0].value.kind else {
+        panic!("the tool is an exec tool");
+    };
+    let args: Vec<&str> = exec.args.iter().map(|arg| arg.value.as_str()).collect();
+    assert_eq!(args, ["x", "", "y"]);
 }

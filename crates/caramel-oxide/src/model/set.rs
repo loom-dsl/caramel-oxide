@@ -14,20 +14,24 @@
 //!
 //! The standard library's files are found through its root, the directory
 //! [`Loading::core_root`] takes: a path under `/opt/agent-core/` lies there,
-//! and the package `agent-core-tools` is its `tools` directory. Once nothing
+//! and the package `agent-core-tools` is its `tools` directory. Any other
+//! package is found through the indexes of packages, asked for as any file
+//! ([`super::packages`], srd023-the-run R13). Once nothing
 //! is outstanding the set's machines are composed and its units expanded
 //! ([`super::assemble`]).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::finding::{Finding, NodePath, Step};
+use crate::finding::{Finding, NodePath, Statement, Step};
 use crate::syntax::{Node, Span};
 
 use super::assemble::{Assembled, Assembler};
 use super::compose::TEMPLATE;
-use super::document::{Body, Document, Kind, map};
+use super::document::{Body, Document, Kind, map_in};
+use super::environment::{self, Variables};
 use super::expand::{REST_UNIT, UNIT};
 use super::located::Located;
+use super::packages::{self, INDEX, Index, Place};
 use super::path::{Written, join, normalize, parent};
 use super::profile::{Profile, STANDARD_LIBRARY};
 use super::tool::ToolKind;
@@ -78,6 +82,25 @@ pub enum Target {
     /// Nowhere: the standard library's root, or the package, is named by no
     /// directory in this run.
     NoDirectory(String),
+    /// Nowhere: no packages.yaml names the package, up the tree from the
+    /// referring file or beside the core root (srd023-the-run R13.3).
+    UnknownPackage(String),
+    /// Nowhere: the package's entry in the index at `index` has a prefix that
+    /// is not empty, or more than one source (R13.3).
+    PackageSource {
+        /// The package's name.
+        package: String,
+        /// The path of the packages.yaml that names it.
+        index: String,
+    },
+    /// Nowhere: a file of the package `of` names a package that is not among
+    /// `of`'s dependencies (R13.1).
+    NotADependency {
+        /// The package's name.
+        package: String,
+        /// The package whose file makes the reference.
+        of: String,
+    },
 }
 
 /// A reference one document makes to another, where it is written.
@@ -109,6 +132,9 @@ pub struct DocumentSet {
     assembled: Assembled,
     /// What a path that is no reference of the set resolves against.
     paths: Roots,
+    /// By file, the value of each set variable its text took in, with the
+    /// reference as it is written (srd023-the-run R11.4).
+    values: BTreeMap<String, Vec<(String, String)>>,
 }
 
 /// The exchange that gathers a declaration set.
@@ -125,8 +151,52 @@ pub struct Loading {
     requested: BTreeSet<Need>,
     /// The paths named as entries, files or directories.
     named: BTreeSet<String>,
+    /// The variables the program handed the core (srd023-the-run R11.7).
+    variables: Variables,
+    /// The default variants of paths with references, by the directory
+    /// whose listing says whether each exists (R11.6).
+    variants: BTreeMap<String, Vec<Variant>>,
+    /// The names of the files in each directory listed so far.
+    listed: BTreeMap<String, BTreeSet<String>>,
     /// Each reached directory's reference, whose files it accepts as kinds.
     reached: BTreeMap<String, Reference>,
+    /// The program's working directory, when it handed one in, and the core
+    /// root, which say where the indexes of packages are (R13.2).
+    working: Option<String>,
+    core: Option<String>,
+    /// The indexes of packages read, or that could not be read, by path, and
+    /// the ones asked for and not answered yet.
+    indexes: BTreeMap<String, Option<Index>>,
+    pending: BTreeSet<String>,
+    /// The paths asked for as indexes and not as documents.
+    index_only: BTreeSet<String>,
+    /// The package references that wait for indexes to be read.
+    searches: Vec<Search>,
+}
+
+/// A look-up of a package for the files of one directory, with the
+/// references that wait for it (R13.2).
+#[derive(Debug)]
+struct Search {
+    directory: String,
+    package: String,
+    indexes: Vec<String>,
+    waiting: Vec<Waiting>,
+}
+
+/// A package an index placed, and the packages its files may name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Placed {
+    directory: String,
+    dependencies: BTreeSet<String>,
+}
+
+/// The package a file belongs to, as a package's reference or a relative
+/// path from one of its files reached it (R13.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Owner {
+    package: String,
+    dependencies: BTreeSet<String>,
 }
 
 /// The directories that paths in a document's library and package forms
@@ -141,6 +211,11 @@ struct Roots {
     /// declare.
     directories: BTreeMap<String, String>,
     packages: BTreeSet<String>,
+    /// Where each package an index placed is, or why it is nowhere, by the
+    /// directory of the referring file and the package's name (R13.2).
+    places: BTreeMap<(String, String), Result<Placed, Target>>,
+    /// The package each file of a package belongs to (R13.1).
+    owners: BTreeMap<String, Owner>,
 }
 
 /// A reference as it was written, before it leads anywhere.
@@ -197,6 +272,17 @@ impl DocumentSet {
     #[must_use]
     pub fn references(&self) -> &[Reference] {
         &self.references
+    }
+
+    /// Puts each variable's value that a finding of `findings` quotes back
+    /// as the reference it came from, so that no value is in a finding
+    /// (srd023-the-run R11.4).
+    pub fn quote_as_written(&self, findings: &mut [Finding]) {
+        for finding in findings {
+            if let Some(values) = self.values.get(finding.file()) {
+                finding.quote_as_written(values);
+            }
+        }
     }
 
     /// Returns `document` as it is used: composed or expanded, with any
@@ -289,7 +375,11 @@ impl DocumentSet {
                     self.unreadable.contains(path) && !self.entries.contains(path)
                 }
                 Target::UndeclaredRoot(_) => !reference.is_import(),
-                Target::UndeclaredPackage(_) | Target::NoDirectory(_) => true,
+                Target::UndeclaredPackage(_)
+                | Target::NoDirectory(_)
+                | Target::UnknownPackage(_)
+                | Target::PackageSource { .. }
+                | Target::NotADependency { .. } => true,
             })
             .collect()
     }
@@ -333,6 +423,7 @@ impl Loading {
     /// `agent-core-tools` is its `tools` directory.
     pub fn core_root(&mut self, path: &str) {
         let path = normalize(path);
+        self.core = Some(path.clone());
         let tools = join(&path, CORE_PACKAGE_DIRECTORY);
         self.roots
             .directories
@@ -341,6 +432,13 @@ impl Loading {
             .overrides
             .entry(STANDARD_LIBRARY.to_owned())
             .or_insert(path);
+    }
+
+    /// Hands the core the program's working directory, an absolute path, so
+    /// that the indexes of packages are looked for above it as well, for a
+    /// reference in a file named by a relative path (srd023-the-run R13.2).
+    pub fn working_directory(&mut self, path: &str) {
+        self.working = Some(normalize(path));
     }
 
     /// Names a file as an entry document, whatever its name (R1.1).
@@ -373,9 +471,26 @@ impl Loading {
         self.outstanding.pop_front()
     }
 
+    /// Hands the core the variables that `${}` references take their values
+    /// from, before the first read; with none handed in, each
+    /// `${NAME:-default}` takes its default and each `${NAME}` is the empty
+    /// text (srd023-the-run R11.7).
+    pub fn environment(&mut self, variables: Variables) {
+        self.variables = variables;
+    }
+
     /// Answers a read: the file's text, or `None` when it could not be read.
     pub fn read(&mut self, path: &str, text: Option<&str>) {
         let path = normalize(path);
+        if file_name(&path) == INDEX {
+            self.pending.remove(&path);
+            self.indexes
+                .insert(path.clone(), text.and_then(Index::read));
+            self.settle();
+        }
+        if self.index_only.contains(&path) {
+            return;
+        }
         if self.named.contains(&path) {
             self.set.entries.push(path.clone());
         }
@@ -383,7 +498,11 @@ impl Loading {
             self.set.unreadable.insert(path);
             return;
         };
-        let mut mapped = map(&path, text);
+        let mut mapped = map_in(&path, text, &self.variables);
+        let values = mapped.take_values();
+        if !values.is_empty() {
+            self.set.values.insert(path.clone(), values);
+        }
         let source = mapped.take_source();
         self.sources
             .extend(source.map(|source| (path.clone(), source)));
@@ -396,7 +515,17 @@ impl Loading {
                     self.follow(waiting);
                 }
             }
-            for written in references(&document) {
+            let Found {
+                waiting,
+                refused,
+                variants,
+                ..
+            } = references(&document, &self.variables);
+            self.set.findings.extend(refused);
+            for variant in variants {
+                self.probe(variant);
+            }
+            for written in waiting {
                 self.follow(written);
             }
             self.set.documents.insert(path, document);
@@ -408,6 +537,20 @@ impl Loading {
     /// begin with a dot, and its subdirectories are listed in turn.
     pub fn list(&mut self, directory: &str, entries: Option<&[Listed]>) {
         let directory = normalize(directory);
+        let files = entries
+            .into_iter()
+            .flatten()
+            .filter(|entry| !entry.directory);
+        let files: BTreeSet<String> = files.map(|entry| entry.name.clone()).collect();
+        let variants = self.variants.remove(&directory).unwrap_or_default();
+        let probed = !variants.is_empty();
+        for variant in &variants {
+            self.judge_variant(variant, &files);
+        }
+        self.listed.insert(directory.clone(), files);
+        if probed && !self.named.contains(&directory) && !self.reached.contains_key(&directory) {
+            return;
+        }
         let Some(entries) = entries else {
             if self.named.contains(&directory) {
                 self.set.entries.push(directory.clone());
@@ -420,8 +563,15 @@ impl Loading {
         };
         let named = self.named.contains(&directory);
         let reached = self.reached.get(&directory).cloned();
+        let owner = self.roots.owners.get(&directory).cloned();
         for entry in entries.iter().filter(|entry| !entry.name.starts_with('.')) {
             let path = join(&directory, &entry.name);
+            if let Some(owner) = &owner {
+                self.roots
+                    .owners
+                    .entry(path.clone())
+                    .or_insert_with(|| owner.clone());
+            }
             if entry.directory {
                 if named {
                     self.named.insert(path.clone());
@@ -450,6 +600,12 @@ impl Loading {
     /// answered counts as unreadable.
     #[must_use]
     pub fn finish(mut self) -> DocumentSet {
+        while !self.searches.is_empty() {
+            for index in std::mem::take(&mut self.pending) {
+                self.indexes.insert(index, None);
+            }
+            self.settle();
+        }
         for need in std::mem::take(&mut self.outstanding) {
             let (Need::Read(path) | Need::List(path)) = need;
             self.set.unreadable.insert(path);
@@ -487,9 +643,130 @@ impl Loading {
         self.set
     }
 
+    /// Asks whether a path's default variant exists, through the listing of
+    /// its directory (srd023-the-run R11.6).
+    fn probe(&mut self, variant: Variant) {
+        let target = self.roots.resolve(&variant.at.file, &variant.default);
+        let Target::Path(path) = target else {
+            return;
+        };
+        let directory = parent(&path).to_owned();
+        if let Some(files) = self.listed.get(&directory) {
+            let files = files.clone();
+            self.judge_variant(&variant, &files);
+            return;
+        }
+        self.variants
+            .entry(directory.clone())
+            .or_default()
+            .push(variant);
+        self.need(Need::List(directory));
+    }
+
+    /// Refuses a path whose default variant is not among `files`.
+    fn judge_variant(&mut self, variant: &Variant, files: &BTreeSet<String>) {
+        let target = self.roots.resolve(&variant.at.file, &variant.default);
+        let Target::Path(path) = target else {
+            return;
+        };
+        let name = path.rsplit('/').next().unwrap_or_default();
+        if !files.contains(name) {
+            let message = format!("`{}`: default variant {name} is missing", variant.at.value);
+            let finding = variant.at.finding(variant.statement, message);
+            self.set.findings.push(finding);
+        }
+    }
+
     fn need(&mut self, need: Need) {
+        if let Need::Read(path) = &need
+            && self.index_only.remove(path)
+            && self.indexes.contains_key(path)
+        {
+            // Read as an index only so far: read it again as a document.
+            self.outstanding.push_back(need);
+            return;
+        }
         if self.requested.insert(need.clone()) {
             self.outstanding.push_back(need);
+        }
+    }
+
+    /// Asks for the index at `path`, unless it was read or asked for already.
+    fn need_index(&mut self, path: &str) {
+        if self.indexes.contains_key(path) || !self.pending.insert(path.to_owned()) {
+            return;
+        }
+        let read = Need::Read(path.to_owned());
+        if self.requested.insert(read.clone()) {
+            self.index_only.insert(path.to_owned());
+            self.outstanding.push_back(read);
+        }
+    }
+
+    /// Looks a package's reference up through the indexes of packages, or
+    /// joins the look-up already made for its directory (R13.2).
+    fn look_up(&mut self, written: Waiting, package: &str) {
+        let directory = parent(&written.at.file).to_owned();
+        let same =
+            |search: &&mut Search| search.directory == directory && search.package == package;
+        if let Some(search) = self.searches.iter_mut().find(same) {
+            search.waiting.push(written);
+            return;
+        }
+        let indexes = packages::indexes(&directory, self.working.as_deref(), self.core.as_deref());
+        for index in &indexes {
+            self.need_index(index);
+        }
+        let search = Search {
+            directory,
+            package: package.to_owned(),
+            indexes,
+            waiting: vec![written],
+        };
+        self.place(search);
+    }
+
+    /// Follows again the references of each look-up whose indexes say where
+    /// its package is.
+    fn settle(&mut self) {
+        for search in std::mem::take(&mut self.searches) {
+            self.place(search);
+        }
+    }
+
+    /// Places a look-up's package by the first of its indexes that names it,
+    /// once every nearer one is read, and follows its references; a look-up
+    /// that waits for an index is kept.
+    fn place(&mut self, search: Search) {
+        let mut placed = Err(Target::UnknownPackage(search.package.clone()));
+        for path in &search.indexes {
+            if self.pending.contains(path) {
+                self.searches.push(search);
+                return;
+            }
+            let index = self.indexes.get(path).and_then(Option::as_ref);
+            let Some(place) = index.and_then(|index| index.place(path, &search.package)) else {
+                continue;
+            };
+            placed = match place {
+                Place::Directory {
+                    directory,
+                    dependencies,
+                } => Ok(Placed {
+                    directory,
+                    dependencies,
+                }),
+                Place::Unsupported => Err(Target::PackageSource {
+                    package: search.package.clone(),
+                    index: path.clone(),
+                }),
+            };
+            break;
+        }
+        let key = (search.directory, search.package);
+        self.roots.places.insert(key, placed);
+        for written in search.waiting {
+            self.follow(written);
         }
     }
 
@@ -497,12 +774,20 @@ impl Loading {
     /// directory asks for its listing, and one with nowhere to lead waits for
     /// a profile to declare its root or package.
     fn follow(&mut self, written: Waiting) {
+        if let Written::Package { package, .. } = &written.written
+            && self.roots.must_look_up(&written.at.file, package)
+        {
+            let package = package.clone();
+            self.look_up(written, &package);
+            return;
+        }
         let target = self.roots.resolve(&written.at.file, &written.written);
         let Target::Path(path) = &target else {
             self.waiting.push(written);
             return;
         };
         let path = path.clone();
+        self.roots.own(&written.at.file, &written.written, &path);
         let reference = reference(&written.at, target, written.accepts);
         if written.directory {
             self.reached.insert(path.clone(), reference);
@@ -542,15 +827,73 @@ impl Roots {
                 }
             }
             Written::Package { package, below } => {
-                if !self.packages.contains(package) {
-                    return Target::UndeclaredPackage(package.clone());
+                if let Some(refusal) = self.undeclared(from, package) {
+                    return refusal;
                 }
-                match self.directories.get(package) {
-                    Some(directory) => Target::Path(join(directory, below)),
+                if let Some(directory) = self.directories.get(package) {
+                    return Target::Path(join(directory, below));
+                }
+                let key = (parent(from).to_owned(), package.clone());
+                match self.places.get(&key) {
+                    Some(Ok(placed)) => Target::Path(join(&placed.directory, below)),
+                    Some(Err(refusal)) => refusal.clone(),
                     None => Target::NoDirectory(package.clone()),
                 }
             }
         }
+    }
+
+    /// Returns the refusal of a reference that the file `from` makes to
+    /// `package` when the file may not name it: a package's file names its
+    /// package's dependencies, and any other file the packages a profile
+    /// declares (R13.1).
+    fn undeclared(&self, from: &str, package: &str) -> Option<Target> {
+        match self.owners.get(from) {
+            Some(owner) if !owner.dependencies.contains(package) => Some(Target::NotADependency {
+                package: package.to_owned(),
+                of: owner.package.clone(),
+            }),
+            None if !self.packages.contains(package) => {
+                Some(Target::UndeclaredPackage(package.to_owned()))
+            }
+            _ => None,
+        }
+    }
+
+    /// Reports whether a reference that `from` makes to `package` is to be
+    /// looked up through the indexes of packages: one the file may name,
+    /// other than the standard library's, and not looked up for its directory
+    /// yet (R13.2).
+    fn must_look_up(&self, from: &str, package: &str) -> bool {
+        let key = (parent(from).to_owned(), package.to_owned());
+        package != CORE_PACKAGE
+            && self.undeclared(from, package).is_none()
+            && !self.directories.contains_key(package)
+            && !self.places.contains_key(&key)
+    }
+
+    /// Records the package that the file at `path` belongs to: the package
+    /// that a package's reference names, or the one the referring file
+    /// belongs to for a relative path (R13.1).
+    fn own(&mut self, from: &str, written: &Written, path: &str) {
+        let owner = match written {
+            Written::Package { package, .. } => {
+                let key = (parent(from).to_owned(), package.clone());
+                let Some(Ok(placed)) = self.places.get(&key) else {
+                    return;
+                };
+                Owner {
+                    package: package.clone(),
+                    dependencies: placed.dependencies.clone(),
+                }
+            }
+            Written::Plain(_) => match self.owners.get(from) {
+                Some(owner) => owner.clone(),
+                None => return,
+            },
+            Written::Library { .. } => return,
+        };
+        self.owners.entry(path.to_owned()).or_insert(owner);
     }
 
     /// Resolves the workspace a profile names at `at`, as any path in it
@@ -580,6 +923,11 @@ impl Roots {
     }
 }
 
+/// Returns the last step of `path`.
+fn file_name(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |(_, name)| name)
+}
+
 /// Returns the workspace `document` names when it is a profile that names one.
 /// An empty text names none, as agent-kernel reads it.
 fn workspace(document: &Document) -> Option<&Located<String>> {
@@ -593,8 +941,13 @@ fn workspace(document: &Document) -> Option<&Located<String>> {
 /// Returns every reference `document` writes out, at the positions
 /// R-INTRO-004 lists. A path a parameter writes is followed where the
 /// parameter is bound.
-fn references(document: &Document) -> Vec<Waiting> {
-    let mut found = Found(Vec::new());
+fn references<'v>(document: &Document, variables: &'v Variables) -> Found<'v> {
+    let mut found = Found {
+        waiting: Vec::new(),
+        variables,
+        refused: Vec::new(),
+        variants: Vec::new(),
+    };
     match &document.body {
         Body::Application(application) => {
             for service in &application.services {
@@ -614,14 +967,14 @@ fn references(document: &Document) -> Vec<Waiting> {
         }
         Body::Machine(machine) => {
             let templates = machine.compose.iter().map(|entry| &entry.value.template);
-            found.paths(templates, TEMPLATE, false);
+            found.variants(templates, TEMPLATE, Statement::Model005);
         }
         Body::Declarations(unit) => {
             for import in &unit.imports {
                 found.push(import, import.value.written(), UNIT, false);
             }
             let fragments = unit.expand.iter().map(|entry| &entry.value.fragment);
-            found.paths(fragments, UNIT, false);
+            found.variants(fragments, UNIT, Statement::Model002);
             for tool in &unit.tools {
                 if let Some(ToolKind::Builtin(builtin)) = &tool.value.kind
                     && let Some(dialect) = builtin.dialect()
@@ -636,17 +989,61 @@ fn references(document: &Document) -> Vec<Waiting> {
                 found.push(import, import.value.written(), REST_UNIT, false);
             }
             let fragments = rest.expand.iter().map(|entry| &entry.value.fragment);
-            found.paths(fragments, REST_UNIT, false);
+            found.variants(fragments, REST_UNIT, Statement::Model002);
         }
         Body::Selection(_) | Body::Dialect(_) | Body::ChannelSchema(_) | Body::Deprecated => {}
     }
-    found.0
+    found
 }
 
 /// The references found in one document.
-struct Found(Vec<Waiting>);
+struct Found<'v> {
+    waiting: Vec<Waiting>,
+    /// The variables a template's or a fragment's path takes (R11.6).
+    variables: &'v Variables,
+    /// The refusal of each such path whose reference has another form.
+    refused: Vec<Finding>,
+    /// Each such path whose default variant has to exist.
+    variants: Vec<Variant>,
+}
 
-impl Found {
+/// A template's or a fragment's path with references, whose default variant
+/// has to exist although the variables chose another (srd023-the-run R11.6).
+#[derive(Debug)]
+struct Variant {
+    at: Located<String>,
+    default: Written,
+    statement: Statement,
+}
+
+impl Found<'_> {
+    /// Finds a template's or a fragment's path, the one its variables choose
+    /// when it holds `${NAME:-default}`, and refuses one with a reference of
+    /// another form, with `statement` (srd023-the-run R11.6).
+    fn variants<'p>(
+        &mut self,
+        paths: impl IntoIterator<Item = &'p Located<String>>,
+        accepts: &'static [Kind],
+        statement: Statement,
+    ) {
+        for path in paths {
+            match environment::variant(&path.value, self.variables) {
+                Ok(None) => self.push(path, Written::read(&path.value), accepts, false),
+                Ok(Some(variant)) => {
+                    self.push(path, Written::read(&variant.chosen), accepts, false);
+                    if variant.default != variant.chosen {
+                        self.variants.push(Variant {
+                            at: path.clone(),
+                            default: Written::read(&variant.default),
+                            statement,
+                        });
+                    }
+                }
+                Err(message) => self.refused.push(path.finding(statement, message)),
+            }
+        }
+    }
+
     fn paths<'p>(
         &mut self,
         paths: impl IntoIterator<Item = &'p Located<String>>,
@@ -666,7 +1063,7 @@ impl Found {
         directory: bool,
     ) {
         if !written.is_open() {
-            self.0.push(Waiting {
+            self.waiting.push(Waiting {
                 at: at.with(()),
                 written,
                 accepts,
@@ -934,5 +1331,180 @@ mod tests {
             .collect();
         assert_eq!(unresolved, ["/tools/0", "/tool_config_dirs/0"]);
         assert!(set.unreadable_entries().is_empty(), "it is no named path");
+    }
+
+    /// A declaration unit that imports `imports`.
+    fn importing(imports: &str) -> String {
+        format!(
+            "kind: tool-declaration\nschema_version: 1\nunit: u\nimports: [{imports}]\ntools: []\n"
+        )
+    }
+
+    /// Returns where the reference at `node` of the file `from` leads.
+    fn target_in(set: &DocumentSet, from: &str, node: &str) -> Target {
+        let at =
+            |reference: &&Reference| reference.from == from && reference.node.to_string() == node;
+        let Some(reference) = set.references().iter().find(at) else {
+            panic!("no reference at {from} {node}");
+        };
+        reference.target.clone()
+    }
+
+    #[test]
+    fn package_references() {
+        // The nearest packages.yaml that names the package, past a nearer one
+        // that does not and one that cannot be read; a file of the package
+        // names its dependency, which the profile does not declare, and so
+        // does a file it names by a relative path.
+        let text = profile("pk:declarations.yaml", "packages: [pk]");
+        let near = "image_packages:\n  - name: other\n    sources: [{source: o, prefix: \"\"}]\n";
+        let index = "image_packages:\n\
+                     \x20 - name: pk\n    dependencies: [dep]\n    sources: [{source: lib/pk, prefix: \"\"}]\n\
+                     \x20 - name: dep\n    sources: [{source: lib/dep, prefix: \"\", include: [x.yaml]}]\n";
+        let declarations = importing("types.yaml");
+        let types = importing("\"dep:shared.yaml\"");
+        let files = [
+            ("app/agents/x/profile.yaml", text.as_str()),
+            ("app/agents/x/packages.yaml", "a: ["),
+            ("app/agents/packages.yaml", near),
+            ("app/packages.yaml", index),
+            ("app/lib/pk/declarations.yaml", declarations.as_str()),
+            ("app/lib/pk/types.yaml", types.as_str()),
+            ("app/lib/dep/shared.yaml", UNIT),
+        ];
+        let set = gather("app/agents/x/profile.yaml", &files);
+        assert_eq!(
+            target(&set, "/tool_declarations/0"),
+            Target::Path("app/lib/pk/declarations.yaml".into())
+        );
+        assert_eq!(
+            target_in(&set, "app/lib/pk/types.yaml", "/imports/0"),
+            Target::Path("app/lib/dep/shared.yaml".into()),
+            "a file of the package names its dependency"
+        );
+        let held: Vec<&str> = set
+            .documents()
+            .map(|document| document.file.as_str())
+            .collect();
+        assert_eq!(
+            held,
+            [
+                "app/agents/x/profile.yaml",
+                "app/lib/dep/shared.yaml",
+                "app/lib/pk/declarations.yaml",
+                "app/lib/pk/types.yaml"
+            ],
+            "an index is no document of the set"
+        );
+        let unresolved: Vec<String> = set
+            .unresolved()
+            .iter()
+            .map(|reference| reference.node.to_string())
+            .collect();
+        assert_eq!(
+            unresolved,
+            ["/machine", "/tools/0"],
+            "only m.yaml and s.yaml are missing"
+        );
+
+        // The one beside the core root, when no index up the tree names it,
+        // found from a working directory above a relative path.
+        let text = profile("cp:u.yaml", "packages: [cp]");
+        let beside = "image_packages:\n  - name: cp\n    sources:\n      - source: apps/cp\n        prefix: \"\"\n";
+        let mut loading = Loading::new();
+        loading.core_root("ac/agent-core");
+        loading.working_directory("/w");
+        loading.name_file("p/profile.yaml");
+        let files = [
+            ("p/profile.yaml", text.as_str()),
+            ("/packages.yaml", near),
+            ("ac/packages.yaml", beside),
+            ("ac/apps/cp/u.yaml", UNIT),
+        ];
+        let set = answer(loading, &files);
+        assert_eq!(
+            target(&set, "/tool_declarations/0"),
+            Target::Path("ac/apps/cp/u.yaml".into())
+        );
+    }
+
+    #[test]
+    fn package_refusals() {
+        let index = "image_packages:\n\
+                     \x20 - name: pk\n    dependencies: [agent-core-tools]\n    sources: [{source: lib, prefix: \"\"}]\n\
+                     \x20 - name: other\n    sources: [{source: o, prefix: \"\"}]\n\
+                     \x20 - name: prefixed\n    sources: [{source: lib, prefix: sub}]\n\
+                     \x20 - name: twice\n    sources: [{source: a, prefix: \"\"}, {source: b, prefix: \"\"}]\n";
+        let fields = "packages: [pk, other, prefixed, twice, nope]\n\
+                      rest_definitions: [\"pk:missing.yaml\", \"prefixed:r.yaml\", \"twice:r.yaml\", \"nope:r.yaml\", \"gone:r.yaml\"]";
+        let text = profile("pk:u.yaml", fields);
+        let unit = importing("\"other:x.yaml\"");
+        let files = [
+            ("profile.yaml", text.as_str()),
+            ("packages.yaml", index),
+            ("lib/u.yaml", unit.as_str()),
+            ("o/x.yaml", UNIT),
+        ];
+        let set = gather("profile.yaml", &files);
+        let index = "packages.yaml".to_owned();
+        let refusals = [
+            (
+                "/rest_definitions/0",
+                Target::Path("lib/missing.yaml".into()),
+            ),
+            (
+                "/rest_definitions/1",
+                Target::PackageSource {
+                    package: "prefixed".into(),
+                    index: index.clone(),
+                },
+            ),
+            (
+                "/rest_definitions/2",
+                Target::PackageSource {
+                    package: "twice".into(),
+                    index,
+                },
+            ),
+            ("/rest_definitions/3", Target::UnknownPackage("nope".into())),
+            (
+                "/rest_definitions/4",
+                Target::UndeclaredPackage("gone".into()),
+            ),
+        ];
+        for (node, refusal) in refusals {
+            assert_eq!(target_in(&set, "profile.yaml", node), refusal, "{node}");
+        }
+        assert_eq!(
+            target_in(&set, "lib/u.yaml", "/imports/0"),
+            Target::NotADependency {
+                package: "other".into(),
+                of: "pk".into()
+            },
+            "a file of a package names only its dependencies"
+        );
+        let unresolved: Vec<String> = set
+            .unresolved()
+            .iter()
+            .map(|reference| format!("{} {}", reference.from, reference.node))
+            .collect();
+        let expected = [
+            "profile.yaml /machine",
+            "profile.yaml /tools/0",
+            "profile.yaml /rest_definitions/0",
+            "profile.yaml /rest_definitions/1",
+            "profile.yaml /rest_definitions/2",
+            "profile.yaml /rest_definitions/3",
+            "profile.yaml /rest_definitions/4",
+            "lib/u.yaml /imports/0",
+        ];
+        let mut unresolved = unresolved;
+        unresolved.sort();
+        let mut expected = expected.map(str::to_owned).to_vec();
+        expected.sort();
+        assert_eq!(
+            unresolved, expected,
+            "each refusal is an unresolved reference"
+        );
     }
 }

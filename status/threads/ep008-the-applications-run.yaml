@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#337
+    text: srd023 states `${}` expansion as a proposal and how a template without a name is read, and AGENTS.md what a session of ep008 may read
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#338
     text: srd024 states compose's `{{ json }}` slot and `$.`, user_prompt_from and answer_only, and what granite changes
   - date: "2026-12-06"

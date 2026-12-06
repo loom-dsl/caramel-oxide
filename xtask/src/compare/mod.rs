@@ -67,8 +67,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use ::canary::Prefix;
 use anyhow::{Context, Result, anyhow, bail, ensure};
+use caramel_oxide_chooser::Prefix;
 use signal_hook::consts::{SIGINT, SIGTERM};
 
 use engine::Engine;
@@ -108,7 +108,7 @@ pub struct Options {
 
     /// An engine, at most two. One is compared with the agent-kernel on the PATH
     /// [default: the caramel-oxide that cargo built beside this program]. The
-    /// canary's program stands for the Go engine behind it.
+    /// choosing program of an install stands for the Go engine behind it.
     #[arg(long = "engine", value_name = "PROGRAM")]
     engines: Vec<PathBuf>,
 
@@ -240,22 +240,22 @@ fn engines(named: &[PathBuf], path: Option<OsString>) -> Result<[Engine; 2]> {
         [first, second] => (first.clone(), second.clone()),
         more => bail!("{} engines are named, and two are compared", more.len()),
     };
-    let [first, second] = [first, second].map(behind_the_canary);
+    let [first, second] = [first, second].map(behind_the_chooser);
     Ok([Engine::at(&first?)?, Engine::at(&second?)?])
 }
 
-/// Returns `program`, or the Go engine that was put aside for it when it is the
-/// canary's program. That one starts either engine, by the repository it is in
-/// (st030-tpm-starts-the-rust-engine R1.6).
-fn behind_the_canary(program: PathBuf) -> Result<PathBuf> {
+/// Returns `program`, or the Go engine, `air-apparent` beside it, when it is a
+/// choosing program. That one starts either engine, by the repository it is in
+/// (st030-tpm-starts-the-rust-engine R1.6, ARCHITECTURE decision 17).
+fn behind_the_chooser(program: PathBuf) -> Result<PathBuf> {
     // What cannot be read is no engine either, which is said where it is asked for
     // its version.
-    if !::canary::is_program(&program).unwrap_or(false) {
+    if !caramel_oxide_chooser::is_program(&program).unwrap_or(false) {
         return Ok(program);
     }
-    let engine = Prefix::of(&program)?.engine(::canary::Engine::AgentKernel);
+    let engine = Prefix::of(&program)?.engine(caramel_oxide_chooser::Engine::AirApparent);
     eprintln!(
-        "compare: {} is the canary's program, so the Go engine that it would start is compared, {}",
+        "compare: {} is a choosing program, so the Go engine that it would start is compared, {}",
         program.display(),
         engine.display()
     );

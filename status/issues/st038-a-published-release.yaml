@@ -18,15 +18,20 @@ issues:
   mesh-intelligence/caramel-oxide#328:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/328
     title: caramel-oxide's release is built, gated, and tagged under the date scheme
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
     state: open
   mesh-intelligence/caramel-oxide#329:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/329
     title: An installer puts caramel-oxide's release in place and keeps the Go engine as air-apparent
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#330:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/330
     title: cargo xtask canary goes, now that the choosing program is part of the release
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed

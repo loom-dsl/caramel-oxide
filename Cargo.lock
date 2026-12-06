@@ -165,17 +165,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
-name = "canary"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "serde",
- "serde_json",
- "signal-hook",
- "tempfile",
-]
-
-[[package]]
 name = "caramel-oxide"
 version = "0.1.0"
 dependencies = [
@@ -185,6 +174,18 @@ dependencies = [
  "saphyr-parser",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "caramel-oxide-chooser"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "tempfile",
 ]
 
 [[package]]
@@ -2104,8 +2105,8 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "canary",
  "caramel-oxide",
+ "caramel-oxide-chooser",
  "caramel-oxide-test-support",
  "clap",
  "serde",

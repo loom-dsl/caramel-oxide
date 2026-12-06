@@ -186,6 +186,14 @@ fn compare_keeps_the_order_of_both_outputs_in_one_file() {
 }
 
 #[test]
+fn compare_is_not_taken_for_a_choosing_program() {
+    // The wrapper has the name agent-kernel, and an install's choosing program is told
+    // by what its file holds (ARCHITECTURE decision 17).
+    let xtask = Path::new(env!("CARGO_BIN_EXE_xtask"));
+    assert!(!caramel_oxide_chooser::is_program(xtask).expect("it is there"));
+}
+
+#[test]
 fn compare_finds_its_directory_through_a_link_and_with_no_environment() {
     let station = Station::new("linked", RUNS);
     let link = station.root.join("elsewhere");

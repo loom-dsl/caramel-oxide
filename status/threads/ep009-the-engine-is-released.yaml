@@ -8,6 +8,14 @@ next: 'st037-native-tool-calls: the members run caramel-oxide 6f5624e since 2026
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#329
+    text: An installer puts caramel-oxide's release in place and keeps the Go engine as air-apparent
+  - date: "2026-12-06"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#330
+    text: cargo xtask canary goes, now that the choosing program is part of the release
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/tpm#398
     text: control/policy.yaml declares the release gate of caramel-oxide
   - date: "2026-12-06"

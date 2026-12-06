@@ -32,7 +32,7 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use canary::signals::{Listen, PassingOn};
+use caramel_oxide_chooser::signals::{Listen, PassingOn};
 
 use super::binding::{Binding, Repointed};
 use super::engine::Engine;

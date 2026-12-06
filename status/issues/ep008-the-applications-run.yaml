@@ -22,4 +22,10 @@ issues:
     title: ep008 decides each row of the gap before it is built, and part two builds only what Loom 3.0 keeps
     who: mesh-intelligence-owner
     opened: "2026-12-06"
+    closed: "2026-12-06"
+    state: closed
+  mesh-intelligence/loom-examples#98:
+    url: https://github.com/mesh-intelligence/loom-examples/issues/98
+    title: 'The chatbot and rag-server declare tools: [], and the chatbot''s types unit imports the type it names'
+    opened: "2026-12-06"
     state: open

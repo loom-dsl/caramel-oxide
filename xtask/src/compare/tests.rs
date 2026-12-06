@@ -931,23 +931,24 @@ fn the_time_of_the_fixtures_is_noon() {
 }
 
 #[test]
-fn the_go_engine_itself_is_compared_while_the_canary_is_on() {
+fn the_go_engine_itself_is_compared_behind_the_choosing_program() {
+    use caramel_oxide_chooser::{Engine as Named, Prefix};
+
     let dir = tempfile::tempdir().expect("a directory");
     let root = dir.path().canonicalize().expect("it is there");
-    let prefix = ::canary::Prefix::new(root.join("prefix"));
+    let prefix = Prefix::new(root.join("prefix"));
     let program = |path: &Path, says: &str| {
         fs::create_dir_all(path.parent().expect("a directory")).expect("make it");
         fs::write(path, format!("#!/bin/sh\necho '{says}'\n")).expect("write a program");
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("make it one");
     };
-    let aside = prefix.engine(::canary::Engine::AgentKernel);
-    program(&aside, "agent-kernel version v1 (commit a, built b)");
-    // It would say that it is the Go engine, too.
+    let go = prefix.engine(Named::AirApparent);
+    program(&go, "agent-kernel version v1 (commit a, built b)");
+    // It would say that it is the Go engine, too. Its words are put together here,
+    // so that this program does not hold them.
     let name = prefix.program();
-    program(
-        &name,
-        "agent-kernel version v1 (the canary of caramel-oxide)",
-    );
+    let chooser = ["the choosing program of", "caramel-oxide"].join(" ");
+    program(&name, &format!("agent-kernel version v1 ({chooser})"));
     let other = root.join("caramel-oxide");
     program(&other, "caramel-oxide version 1 (commit c)");
     let link = root.join("link");
@@ -962,15 +963,16 @@ fn the_go_engine_itself_is_compared_while_the_canary_is_on() {
         let [first, second] = engines(&named, path()).expect("two engines");
         assert_eq!(
             (&first.program, first.version.as_str()),
-            (&aside, "agent-kernel v1")
+            (&go, "agent-kernel v1")
         );
         assert_eq!(second.program, other);
     }
     let [_, second] = engines(&[other.clone(), name.clone()], None).expect("two engines");
-    assert_eq!(second.program, aside);
+    assert_eq!(second.program, go);
 
-    // With the canary off the engine under the name is the one.
-    fs::rename(&aside, &name).expect("put it back");
+    // Where the Go engine has the name again, as its installer leaves it, the engine
+    // under the name is the one.
+    fs::rename(&go, &name).expect("put it back");
     let [first, _] = engines(&[other], path()).expect("two engines");
     assert_eq!(first.program, name);
 }

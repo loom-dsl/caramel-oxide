@@ -18,7 +18,7 @@ authors: petar-djukic
 - points: 5
 - rank: 52
 - depends_on:
-  1. st051-requests-run-machines
+  1. st048-data-words-and-the-models-inputs
 - architecture:
   1. engine
   1. host
@@ -53,7 +53,7 @@ This story is a part of the list's story 7, with the rows that moved from its st
 <!-- req: R1.3 -->
 ### R1.3
 
-Cohere's chat dialect and the response profile cohere do what srd025-an-agent-that-serves states after st045-the-applications-spec (M6, M4; agent-core's srd058 R1.5, R2.1, and R3.5, srd048 R4.6, R5.1, and R5.3, and srd017 R2.1, R2.4, and R2.8). The credential goes from the resolver to the header and nowhere else, and it is not in the run's record (srd023-the-run R7.2).
+Cohere's chat dialect and the response profile cohere do what srd024-the-tool-kinds states after st045-the-applications-spec (M6, M4; agent-core's srd058 R1.5, R2.1, and R3.5, srd048 R4.6, R5.1, and R5.3, and srd017 R2.1, R2.4, and R2.8). The credential goes from the resolver to the header and nowhere else, and it is not in the run's record (srd023-the-run R7.2).
 
 <!-- req: R1.4 -->
 ### R1.4
@@ -63,7 +63,7 @@ An operation's `params.headers` are sent as its declaration says (C8; agent-core
 <!-- req: R1.5 -->
 ### R1.5
 
-srd025-an-agent-that-serves states R1.1, R1.2, and R1.4 with the documents that they come from, before the code.
+srd023-the-run and srd024-the-tool-kinds state R1.1, R1.2, and R1.4 with the documents that they come from, before the code.
 
 <!-- req: R2 -->
 ## R2 - What it adds
@@ -71,12 +71,12 @@ srd025-an-agent-that-serves states R1.1, R1.2, and R1.4 with the documents that 
 <!-- req: R2.1 -->
 ### R2.1
 
-This story adds no agent to either list. 26 load and 21 run, as after st051, since every serving agent needs the views of st053 to run.
+This story adds no agent to either list: the seven agents that serve web requests stay on air-apparent (eng08-the-gap-of-the-applications). It makes their request machines run. The types units of the two chatbots import the types that they name, a clean form in loom-examples and cohere-demo-private that is merged before the comparison (L7).
 
 <!-- req: R2.2 -->
 ### R2.2
 
-The comparison runs machines without a model over fixtures for the six words and `pipeline`. A stub of Cohere's v2 chat replies with text blocks, with blocks that are no text, and with no text at all. It tests `text_required` and the `Authorization` header that a dummy key gives. A recording stub checks the header parameter. Then it posts the same request bodies to the routes of the two chatbots and of cohere-demo-private's rag-server, as st051 does for the other two.
+The comparison runs machines without a model over fixtures for the six words and `pipeline`. A stub of Cohere's v2 chat replies with text blocks, with blocks that are no text, and with no text at all. It tests `text_required` and the `Authorization` header that a dummy key gives. A recording stub checks the header parameter. Then it runs the request machines of the two chatbots and of cohere-demo-private's rag-server, each through a profile made for the test with a seed in place of a request, and sets side by side the requests that the stubs saw, the outputs, the signals, and the run's status.
 
 <!-- field: non_goals -->
 ## Non-goals

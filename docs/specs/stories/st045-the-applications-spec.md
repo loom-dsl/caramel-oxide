@@ -27,11 +27,11 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-The measure of 2026-12-04 found behaviour that the 28 agents need and that only a run of air-apparent shows. Loom 2.0 says nothing on `${}` expansion. No document states compose's `{{ json name }}` slot or its input `$.`, or `user_prompt_from`. `answer_only` is only named, in agent-core's srd058 R6.2. What each step of a parser profile does, only the run shows. Part two adds more: `tools:` with no value, what `max_request_bytes: 0` means, Cohere's text filter and `text_required`, `monitor_proxy` and `redirect`, and what `--validate-config` checks of a `machine_request`.
+The measure of 2026-12-04 found behaviour that the 28 agents need and that only a run of air-apparent shows. docs/engineering/eng08-the-gap-of-the-applications.md keeps it, with the verdict that the owner gave each row: build it, change the application to a clean form, or leave it unbuilt. This story specifies the rows that are built. Loom 2.0 says nothing on `${}` expansion. No document states compose's `{{ json name }}` slot or its input `$.`, or `user_prompt_from`. `answer_only` is only named, in agent-core's srd058 R6.2. What each step of a parser profile does, only the run shows. Part two adds Cohere's text filter and `text_required`.
 
-caramel-oxide's SRDs say otherwise in places. srd023-the-run R1.9 says that caramel-oxide does not expand `${}`, because no statement asks for it. Three statements, as they are written, refuse what air-apparent loads. R-MACH-001, R-MACH-011, and R-MACH-012 judge agent-core's templates alone, and these have no `name`, signals that they do not declare, and a `Done` without `run_status` (L3). R-TOOL-006 asks for a sequence where `tools:` has no value (L6). R-REST-002 puts `allow_public_listener` on the server, and rest-tool-format.md and the applications put it in `limits.network` (L8).
+caramel-oxide's SRDs say otherwise in places. srd023-the-run R1.9 says that caramel-oxide does not expand `${}`, because no statement asks for it. Three statements, as they are written, refuse what air-apparent loads. R-MACH-001, R-MACH-011, and R-MACH-012 judge agent-core's templates alone, and these have no `name`, signals that they do not declare, and a `Done` without `run_status` (L3). The two other statements that the applications break need no reading: `tools:` with no value against R-TOOL-006 becomes `tools: []` in the application (L6), and the address rule of R-REST-002 is a server's, which is not built (L8).
 
-R2 is part two's, and one of the two points. It leaves with part two.
+R2 is part two's.
 
 <!-- field: goals -->
 ## Goals
@@ -77,22 +77,17 @@ The non-goals of srd023-the-run and srd024-the-tool-kinds no longer leave out wh
 <!-- req: R2.1 -->
 ### R2.1
 
-A new SRD, srd025-an-agent-that-serves, holds what only the seven agents that serve web requests need. It is an SRD of its own, so that Loom 3.0's intake takes over its server and drops only the routes that an agent declares. The non-goals of srd023-the-run and srd024-the-tool-kinds that name servers, `mode: parallel`, Cohere's dialect, and the response profile cohere point to it.
+srd024-the-tool-kinds states Cohere's text selector with its filter `$.message.content.type=text.text` and `text_required` (M6), and each step of the parser profile cohere (M4), as air-apparent runs them. The non-goals of srd023-the-run and srd024-the-tool-kinds no longer leave out what part two builds: `mode: parallel` (S7), Cohere's dialect, the response profile cohere, an operation's header parameters (C8), and the request machines' words (D5 to D11).
 
 <!-- req: R2.2 -->
 ### R2.2
 
-It says how caramel-oxide reads R-TOOL-006 for `tools:` with no value, which air-apparent reads as an empty list (L6). It says how it reads R-REST-002 for `allow_public_listener` in `limits.network`, where the applications put it (L8). The owner agrees to both readings, and they go on the list for loom-specification.
+srd023-the-run's non-goals name what eng08 leaves unbuilt, with eng08 as the reason: the server that an agent declares and launches and its bindings, `exit_agent`, the `machine_request` binding, the views, the static files, the proxy, the redirect, and the observers' client.
 
 <!-- req: R2.3 -->
 ### R2.3
 
-It states, as air-apparent runs them, what `max_request_bytes: 0` means (C7), Cohere's text selector with its filter `$.message.content.type=text.text` and `text_required` (M6), each step of the parser profile cohere (M4), and the bindings `monitor_proxy` and `redirect` (S9).
-
-<!-- req: R2.4 -->
-### R2.4
-
-It states what `--validate-config` checks of a `machine_request` (S6). air-apparent resolves the request's profile and its machine, and does not check the `init` of the request's words: `no_such_init` passed. Its request profiles select only the machine's literal actions (agent-core's srd030 R2.6), and caramel-oxide refuses a profile that selects more ("a model can choose tool ... in no state"). The SRD says what caramel-oxide checks there, so that it agrees with air-apparent on the agents' request profiles.
+srd023-the-run says that a request machine is compared through a profile made for the test, which starts it with a seed in place of a request (S6).
 
 <!-- req: R3 -->
 ## R3 - The sources
@@ -110,7 +105,7 @@ AGENTS.md gives a session of ep008-the-applications-run what that epic's R1.4 sa
 <!-- req: R3.3 -->
 ### R3.3
 
-The measure of 2026-12-04 is kept as docs/engineering/eng08-the-gap-of-the-applications.md, with its rows, its stories, and its method, so that the ids that the epic and its stories cite have a home.
+Each requirement that this story writes cites its row of docs/engineering/eng08-the-gap-of-the-applications.md.
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -152,7 +147,7 @@ local
 <!-- ac: AC2 -->
 ### AC2
 
-srd025-an-agent-that-serves states what part two needs and no document states, each requirement names its source, and the owner agreed to the two readings.
+srd023-the-run and srd024-the-tool-kinds state what part two needs and no document states, each requirement names its source, and their non-goals name what is not built.
 
 <!-- field: traces -->
 #### Traces
@@ -160,13 +155,11 @@ srd025-an-agent-that-serves states what part two needs and no document states, e
 - [R2.1](#r21)
 - [R2.2](#r22)
 - [R2.3](#r23)
-- [R2.4](#r24)
 
 <!-- field: tests -->
 #### Tests
 
-- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R2.1, R2.3, R2.4)
-- owner review (R2.2)
+- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R2.1, R2.2, R2.3)
 
 <!-- field: applicability -->
 #### Applicability
@@ -176,7 +169,7 @@ local
 <!-- ac: AC3 -->
 ### AC3
 
-AGENTS.md says what a session of the epic may read and run, and the list of the measure is in docs/engineering.
+AGENTS.md says what a session of the epic may read and run, and each requirement that this story writes cites its row of eng08.
 
 <!-- field: traces -->
 #### Traces
@@ -188,7 +181,7 @@ AGENTS.md says what a session of the epic may read and run, and the list of the 
 #### Tests
 
 - owner review (R3.2)
-- agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R3.3)
+- a review of each requirement for its row (R3.3)
 
 <!-- field: applicability -->
 #### Applicability

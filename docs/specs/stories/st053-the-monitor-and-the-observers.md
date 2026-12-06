@@ -1,7 +1,7 @@
 ---
 id: st053-the-monitor-and-the-observers
 title: "A serving agent shows its run, and the observers watch it, as on air-apparent"
-status: to_be_agreed
+status: retired
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
@@ -25,6 +25,8 @@ authors: petar-djukic
 
 <!-- field: problem -->
 ## Problem
+
+**Retired on 2026-12-05** (caramel-oxide#323). Loom 3.0 drops an agent's routes and views (R-REST-002), and an observer, which only watches, becomes an ordinary program and no agent (loom-specification's eng04-loom-3-0-review, question 3). The observers and the other serving agents stay on air-apparent until their applications move to 3.0, so this story's rows, S8, S9, C5, C6, and C7, are not built (eng08-the-gap-of-the-applications). What follows is the story as it was written.
 
 Each of the seven serving agents answers the views of `read_state` and `stream_events`, and the observers an OpenAPI document too (S8). The chatbots and the observers serve static files, proxy to a monitor, and redirect (S9). The observers take their files from a bundle that air-apparent compiles into its program.
 

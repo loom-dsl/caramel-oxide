@@ -65,6 +65,12 @@ fn environment() -> Variables {
 pub(crate) fn load(paths: &[String], roots: &Roots) -> Loaded {
     let mut loading = Loading::new();
     loading.environment(environment());
+    if let Some(working) = std::env::current_dir()
+        .ok()
+        .and_then(|working| working.to_str().map(str::to_owned))
+    {
+        loading.working_directory(&working);
+    }
     for library in &roots.libraries {
         loading.library(&library.name, &library.path);
     }

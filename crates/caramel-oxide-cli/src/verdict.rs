@@ -222,6 +222,21 @@ fn unresolved(reference: &Reference, failures: &BTreeMap<String, Failure>) -> St
                 "{name}, which has no directory in this run; --core-root <dir> gives the standard library's"
             )
         }
+        Target::UnknownPackage(package) => {
+            format!(
+                "the package {package}, which no packages.yaml names, up the tree from the file or beside the core root"
+            )
+        }
+        Target::PackageSource { package, index } => {
+            format!(
+                "the package {package}, whose entry in {index} has a prefix that is not empty or more than one source"
+            )
+        }
+        Target::NotADependency { package, of } => {
+            format!(
+                "the package {package}, which is not among the dependencies of the package {of}"
+            )
+        }
     };
     format!("unresolved reference: {at} names {names}")
 }

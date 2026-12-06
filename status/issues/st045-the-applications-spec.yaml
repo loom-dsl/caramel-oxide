@@ -8,7 +8,8 @@ issues:
     title: srd023 states `${}` expansion as a proposal and how a template without a name is read, and AGENTS.md what a session of ep008 may read
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#338:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/338
     title: srd024 states compose's `{{ json }}` slot and `$.`, user_prompt_from and answer_only, and what granite changes

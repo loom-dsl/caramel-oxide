@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#347
+    text: A package's reference resolves through the nearest packages.yaml that names it
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#345
     text: The loader expands `${}` in tool declarations, REST definitions, and template paths, from the variables the program hands it
   - date: "2026-12-06"

@@ -8,6 +8,10 @@ next: 'st037-native-tool-calls: the members run caramel-oxide 6f5624e since 2026
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/tpm#398
+    text: control/policy.yaml declares the release gate of caramel-oxide
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#327
     text: ARCHITECTURE states caramel-oxide's release, its installer, and the end of the canary's task
   - date: "2026-12-06"

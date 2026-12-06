@@ -262,6 +262,8 @@ The runs for st037-native-tool-calls add how tools are sent and native calls are
 
 The runs of air-apparent for st045-the-applications-spec add compose's slot `{{ json name }}` and its input `$.` (R3.4, R3.5), what the response profile granite changes (R7.4), and `answer_only` and `user_prompt_from` (R7.12, R7.13). They come with two departures that the owner decided on 2026-12-06: a `json` slot whose name no input gives refuses the profile (R3.4), and a `user_prompt_from` that is no `$from(...)` refuses it, and one whose read fails ends the step (R7.13).
 
+The runs of air-apparent for st049-the-ollama-provider-granite-and-max-duration add `provider: ollama` in place of a dialect (R7.1).
+
 <!-- req: R6.2 -->
 ### R6.2
 
@@ -274,6 +276,8 @@ Where a text of agent-kernel names its own language or its own requirement, as R
 ### R7.1
 
 `invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, `num_ctx`, `native_tools`, `answer_only`, and `user_prompt_from`. The first six have to be there, and `temperature` is 0, `seed` 42, `system_prompt` empty, and `native_tools` and `answer_only` false where they are not (R7.12, R7.13). `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
+
+`provider: ollama` may stand in place of `dialect`. It names agent-core-tools' providers/ollama/chat-dialect.yaml beside the core root, with no `libraries` entry, and the request is the one that dialect sends. A config that names both refuses the profile with `invoke_llm config names both provider "<name>" and dialect "<path>"; a dialect replaces the provider`, and another provider refuses it with `unsupported invoke_llm provider "<name>"; name a dialect instead`, `cohere` among them until st052-the-request-words-and-cohere. A config with neither is refused too, where air-apparent takes Ollama, and no application has one. (air-apparent v0.20261203.0, against a stub of Ollama on loopback: the same request with `provider: ollama` and with the dialect, and the refusals as shown. agent-core's srd058 R3.2 and srd017 R2.7. eng08-the-gap-of-the-applications, row M3.)
 
 <!-- req: R7.2 -->
 ### R7.2

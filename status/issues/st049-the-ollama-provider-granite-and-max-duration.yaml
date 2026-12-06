@@ -8,7 +8,8 @@ issues:
     title: 'srd023 and srd024 state provider: ollama and max_duration, and st049 says granite is data'
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#360:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/360
     title: 'invoke_llm takes provider: ollama and the response profile granite'

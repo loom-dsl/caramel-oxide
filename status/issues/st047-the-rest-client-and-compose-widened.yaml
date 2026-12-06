@@ -20,5 +20,6 @@ issues:
   mesh-intelligence/caramel-oxide#356:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/356
     title: The REST client takes auth none, the body from the previous result, the number limits, and compensation, held to a record of air-apparent
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
     state: open

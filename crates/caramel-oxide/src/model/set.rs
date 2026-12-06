@@ -20,12 +20,13 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::finding::{Finding, NodePath, Step};
+use crate::finding::{Finding, NodePath, Statement, Step};
 use crate::syntax::{Node, Span};
 
 use super::assemble::{Assembled, Assembler};
 use super::compose::TEMPLATE;
-use super::document::{Body, Document, Kind, map};
+use super::document::{Body, Document, Kind, map_in};
+use super::environment::{self, Variables};
 use super::expand::{REST_UNIT, UNIT};
 use super::located::Located;
 use super::path::{Written, join, normalize, parent};
@@ -109,6 +110,9 @@ pub struct DocumentSet {
     assembled: Assembled,
     /// What a path that is no reference of the set resolves against.
     paths: Roots,
+    /// By file, the value of each set variable its text took in, with the
+    /// reference as it is written (srd023-the-run R11.4).
+    values: BTreeMap<String, Vec<(String, String)>>,
 }
 
 /// The exchange that gathers a declaration set.
@@ -125,6 +129,13 @@ pub struct Loading {
     requested: BTreeSet<Need>,
     /// The paths named as entries, files or directories.
     named: BTreeSet<String>,
+    /// The variables the program handed the core (srd023-the-run R11.7).
+    variables: Variables,
+    /// The default variants of paths with references, by the directory
+    /// whose listing says whether each exists (R11.6).
+    variants: BTreeMap<String, Vec<Variant>>,
+    /// The names of the files in each directory listed so far.
+    listed: BTreeMap<String, BTreeSet<String>>,
     /// Each reached directory's reference, whose files it accepts as kinds.
     reached: BTreeMap<String, Reference>,
 }
@@ -197,6 +208,17 @@ impl DocumentSet {
     #[must_use]
     pub fn references(&self) -> &[Reference] {
         &self.references
+    }
+
+    /// Puts each variable's value that a finding of `findings` quotes back
+    /// as the reference it came from, so that no value is in a finding
+    /// (srd023-the-run R11.4).
+    pub fn quote_as_written(&self, findings: &mut [Finding]) {
+        for finding in findings {
+            if let Some(values) = self.values.get(finding.file()) {
+                finding.quote_as_written(values);
+            }
+        }
     }
 
     /// Returns `document` as it is used: composed or expanded, with any
@@ -373,6 +395,14 @@ impl Loading {
         self.outstanding.pop_front()
     }
 
+    /// Hands the core the variables that `${}` references take their values
+    /// from, before the first read; with none handed in, each
+    /// `${NAME:-default}` takes its default and each `${NAME}` is the empty
+    /// text (srd023-the-run R11.7).
+    pub fn environment(&mut self, variables: Variables) {
+        self.variables = variables;
+    }
+
     /// Answers a read: the file's text, or `None` when it could not be read.
     pub fn read(&mut self, path: &str, text: Option<&str>) {
         let path = normalize(path);
@@ -383,7 +413,11 @@ impl Loading {
             self.set.unreadable.insert(path);
             return;
         };
-        let mut mapped = map(&path, text);
+        let mut mapped = map_in(&path, text, &self.variables);
+        let values = mapped.take_values();
+        if !values.is_empty() {
+            self.set.values.insert(path.clone(), values);
+        }
         let source = mapped.take_source();
         self.sources
             .extend(source.map(|source| (path.clone(), source)));
@@ -396,7 +430,17 @@ impl Loading {
                     self.follow(waiting);
                 }
             }
-            for written in references(&document) {
+            let Found {
+                waiting,
+                refused,
+                variants,
+                ..
+            } = references(&document, &self.variables);
+            self.set.findings.extend(refused);
+            for variant in variants {
+                self.probe(variant);
+            }
+            for written in waiting {
                 self.follow(written);
             }
             self.set.documents.insert(path, document);
@@ -408,6 +452,20 @@ impl Loading {
     /// begin with a dot, and its subdirectories are listed in turn.
     pub fn list(&mut self, directory: &str, entries: Option<&[Listed]>) {
         let directory = normalize(directory);
+        let files = entries
+            .into_iter()
+            .flatten()
+            .filter(|entry| !entry.directory);
+        let files: BTreeSet<String> = files.map(|entry| entry.name.clone()).collect();
+        let variants = self.variants.remove(&directory).unwrap_or_default();
+        let probed = !variants.is_empty();
+        for variant in &variants {
+            self.judge_variant(variant, &files);
+        }
+        self.listed.insert(directory.clone(), files);
+        if probed && !self.named.contains(&directory) && !self.reached.contains_key(&directory) {
+            return;
+        }
         let Some(entries) = entries else {
             if self.named.contains(&directory) {
                 self.set.entries.push(directory.clone());
@@ -485,6 +543,40 @@ impl Loading {
         self.set.roots = self.roots.directories();
         self.set.paths = self.roots;
         self.set
+    }
+
+    /// Asks whether a path's default variant exists, through the listing of
+    /// its directory (srd023-the-run R11.6).
+    fn probe(&mut self, variant: Variant) {
+        let target = self.roots.resolve(&variant.at.file, &variant.default);
+        let Target::Path(path) = target else {
+            return;
+        };
+        let directory = parent(&path).to_owned();
+        if let Some(files) = self.listed.get(&directory) {
+            let files = files.clone();
+            self.judge_variant(&variant, &files);
+            return;
+        }
+        self.variants
+            .entry(directory.clone())
+            .or_default()
+            .push(variant);
+        self.need(Need::List(directory));
+    }
+
+    /// Refuses a path whose default variant is not among `files`.
+    fn judge_variant(&mut self, variant: &Variant, files: &BTreeSet<String>) {
+        let target = self.roots.resolve(&variant.at.file, &variant.default);
+        let Target::Path(path) = target else {
+            return;
+        };
+        let name = path.rsplit('/').next().unwrap_or_default();
+        if !files.contains(name) {
+            let message = format!("`{}`: default variant {name} is missing", variant.at.value);
+            let finding = variant.at.finding(variant.statement, message);
+            self.set.findings.push(finding);
+        }
     }
 
     fn need(&mut self, need: Need) {
@@ -593,8 +685,13 @@ fn workspace(document: &Document) -> Option<&Located<String>> {
 /// Returns every reference `document` writes out, at the positions
 /// R-INTRO-004 lists. A path a parameter writes is followed where the
 /// parameter is bound.
-fn references(document: &Document) -> Vec<Waiting> {
-    let mut found = Found(Vec::new());
+fn references<'v>(document: &Document, variables: &'v Variables) -> Found<'v> {
+    let mut found = Found {
+        waiting: Vec::new(),
+        variables,
+        refused: Vec::new(),
+        variants: Vec::new(),
+    };
     match &document.body {
         Body::Application(application) => {
             for service in &application.services {
@@ -614,14 +711,14 @@ fn references(document: &Document) -> Vec<Waiting> {
         }
         Body::Machine(machine) => {
             let templates = machine.compose.iter().map(|entry| &entry.value.template);
-            found.paths(templates, TEMPLATE, false);
+            found.variants(templates, TEMPLATE, Statement::Model005);
         }
         Body::Declarations(unit) => {
             for import in &unit.imports {
                 found.push(import, import.value.written(), UNIT, false);
             }
             let fragments = unit.expand.iter().map(|entry| &entry.value.fragment);
-            found.paths(fragments, UNIT, false);
+            found.variants(fragments, UNIT, Statement::Model002);
             for tool in &unit.tools {
                 if let Some(ToolKind::Builtin(builtin)) = &tool.value.kind
                     && let Some(dialect) = builtin.dialect()
@@ -636,17 +733,61 @@ fn references(document: &Document) -> Vec<Waiting> {
                 found.push(import, import.value.written(), REST_UNIT, false);
             }
             let fragments = rest.expand.iter().map(|entry| &entry.value.fragment);
-            found.paths(fragments, REST_UNIT, false);
+            found.variants(fragments, REST_UNIT, Statement::Model002);
         }
         Body::Selection(_) | Body::Dialect(_) | Body::ChannelSchema(_) | Body::Deprecated => {}
     }
-    found.0
+    found
 }
 
 /// The references found in one document.
-struct Found(Vec<Waiting>);
+struct Found<'v> {
+    waiting: Vec<Waiting>,
+    /// The variables a template's or a fragment's path takes (R11.6).
+    variables: &'v Variables,
+    /// The refusal of each such path whose reference has another form.
+    refused: Vec<Finding>,
+    /// Each such path whose default variant has to exist.
+    variants: Vec<Variant>,
+}
 
-impl Found {
+/// A template's or a fragment's path with references, whose default variant
+/// has to exist although the variables chose another (srd023-the-run R11.6).
+#[derive(Debug)]
+struct Variant {
+    at: Located<String>,
+    default: Written,
+    statement: Statement,
+}
+
+impl Found<'_> {
+    /// Finds a template's or a fragment's path, the one its variables choose
+    /// when it holds `${NAME:-default}`, and refuses one with a reference of
+    /// another form, with `statement` (srd023-the-run R11.6).
+    fn variants<'p>(
+        &mut self,
+        paths: impl IntoIterator<Item = &'p Located<String>>,
+        accepts: &'static [Kind],
+        statement: Statement,
+    ) {
+        for path in paths {
+            match environment::variant(&path.value, self.variables) {
+                Ok(None) => self.push(path, Written::read(&path.value), accepts, false),
+                Ok(Some(variant)) => {
+                    self.push(path, Written::read(&variant.chosen), accepts, false);
+                    if variant.default != variant.chosen {
+                        self.variants.push(Variant {
+                            at: path.clone(),
+                            default: Written::read(&variant.default),
+                            statement,
+                        });
+                    }
+                }
+                Err(message) => self.refused.push(path.finding(statement, message)),
+            }
+        }
+    }
+
     fn paths<'p>(
         &mut self,
         paths: impl IntoIterator<Item = &'p Located<String>>,
@@ -666,7 +807,7 @@ impl Found {
         directory: bool,
     ) {
         if !written.is_open() {
-            self.0.push(Waiting {
+            self.waiting.push(Waiting {
                 at: at.with(()),
                 written,
                 accepts,

@@ -19,7 +19,7 @@ use saphyr_parser::{
 };
 
 use super::event::{Event, EventKind};
-use super::span::{Locator, Position, Span};
+use super::span::{Locator, Position, Replaced, Span};
 use super::tree::{Content, Entry, Node, Property, Scalar, ScalarStyle, Tree};
 
 /// The key a merge key is written as.
@@ -118,7 +118,28 @@ struct Written {
 /// Returns a [`SyntaxError`] when the text is not well-formed YAML, placed
 /// where the parser stopped (srd018-the-verdict R1.6).
 pub fn parse(text: &str) -> Result<Tree, SyntaxError> {
-    let mut builder = Builder::new(text);
+    fold(text, Locator::new(text))
+}
+
+/// Parses `text`, made from `written` by replacing each of `replaced` in
+/// order, into a tree whose spans, events, and errors are positions in
+/// `written`: one within a replaced stretch is the span of what it stands for
+/// (srd023-the-run R11.4).
+///
+/// # Errors
+///
+/// Returns a [`SyntaxError`] when `text` is not well-formed YAML, placed in
+/// `written`.
+pub fn parse_replaced(
+    text: &str,
+    written: &str,
+    replaced: &[Replaced],
+) -> Result<Tree, SyntaxError> {
+    fold(text, Locator::replaced(text, written, replaced))
+}
+
+fn fold(text: &str, locator: Locator) -> Result<Tree, SyntaxError> {
+    let mut builder = Builder::new(text, locator);
     for item in Parser::new_from_str(text) {
         let (event, span) = item.map_err(|error| builder.scan_error(&error))?;
         builder.on_event(event, span)?;
@@ -148,10 +169,10 @@ impl SyntaxError {
 }
 
 impl<'t> Builder<'t> {
-    fn new(text: &'t str) -> Self {
+    fn new(text: &'t str, locator: Locator) -> Self {
         Self {
             text,
-            locator: Locator::new(text),
+            locator,
             stack: Vec::new(),
             documents: 0,
             root: None,
@@ -268,7 +289,7 @@ impl<'t> Builder<'t> {
         // block collection's covers a character: a block collection ends with
         // the last node it holds.
         let last = if end > start {
-            self.locator.position(end)
+            self.locator.position_end(end)
         } else {
             frame.end
         };

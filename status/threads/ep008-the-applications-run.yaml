@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#354
+    text: srd024 states auth none, the body from the previous result, the number limits, and compensation, as the applications use them
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#355
     text: compose fills {{ json name }} and reads $., the whole previous output
   - date: "2026-12-06"

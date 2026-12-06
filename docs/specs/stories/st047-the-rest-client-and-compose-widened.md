@@ -1,7 +1,7 @@
 ---
 id: st047-the-rest-client-and-compose-widened
 title: "The REST client and compose take what the applications send"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

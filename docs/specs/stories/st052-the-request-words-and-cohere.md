@@ -1,7 +1,7 @@
 ---
 id: st052-the-request-words-and-cohere
 title: "The request machines' words run, and they ask Cohere as on air-apparent"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

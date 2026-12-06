@@ -1,7 +1,7 @@
 ---
 id: st048-data-words-and-the-models-inputs
 title: "The data words run, and the model step takes its timeout, its user turn, and its answer"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

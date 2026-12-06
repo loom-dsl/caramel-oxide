@@ -1,7 +1,7 @@
 ---
 id: st051-requests-run-machines
 title: "A loop runs its elements in parallel, as on air-apparent"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

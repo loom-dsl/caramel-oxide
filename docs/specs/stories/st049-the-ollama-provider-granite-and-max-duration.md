@@ -1,7 +1,7 @@
 ---
 id: st049-the-ollama-provider-granite-and-max-duration
 title: "writing-manager's editors name their provider, parse with granite, and end at max_duration"
-status: to_be_agreed
+status: agreed
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->

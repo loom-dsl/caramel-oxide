@@ -142,13 +142,13 @@ Table 7: The stories of ep008-the-applications-run.
 
 | story | rows | points | status |
 | --- | --- | ---: | --- |
-| st045-the-applications-spec | the SRDs for the rows that are built | 2 | to be agreed |
-| st046-the-loader-reads-the-applications | L1, L3, L4, L5 | 5 | to be agreed |
-| st047-the-rest-client-and-compose-widened | C1, C2, C3, C4, P1, P2 | 4 | to be agreed |
-| st048-data-words-and-the-models-inputs | D1, D2, D3, D4, M1, M2 | 5 | to be agreed |
-| st049-the-ollama-provider-granite-and-max-duration | M3, M4 (granite), M5 | 2 | to be agreed |
-| st051-requests-run-machines | S7 | 2 | to be agreed |
-| st052-the-request-words-and-cohere | D5 to D11, C8, M4 (cohere), M6 | 5 | to be agreed |
+| st045-the-applications-spec | the SRDs for the rows that are built | 2 | agreed |
+| st046-the-loader-reads-the-applications | L1, L3, L4, L5 | 5 | agreed |
+| st047-the-rest-client-and-compose-widened | C1, C2, C3, C4, P1, P2 | 4 | agreed |
+| st048-data-words-and-the-models-inputs | D1, D2, D3, D4, M1, M2 | 5 | agreed |
+| st049-the-ollama-provider-granite-and-max-duration | M3, M4 (granite), M5 | 2 | agreed |
+| st051-requests-run-machines | S7 | 2 | agreed |
+| st052-the-request-words-and-cohere | D5 to D11, C8, M4 (cohere), M6 | 5 | agreed |
 | st050-serve-and-await | S1 to S5, L6, L7, L8, S10 | 5 | retired |
 | st053-the-monitor-and-the-observers | S8, S9, C5, C6, C7 | 5 | retired |
 

@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: MIT
 
 document: ep006-every-repository-on-caramel-oxide
+mark:
+  state: done
+  date: "2026-12-05"
+  reason: 'Every member but kernel-of-truth runs its words on caramel-oxide since 2026-12-04 (eng06-the-roll); the engine''s release went to ep009-the-engine-is-released (#325), and the owner said: Yes, split it.'
 phase: build
 active: st037-native-tool-calls
 next: 'st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), in a clean room: caramel-oxide reads native tool calls, so that sdlc-manager can take the engine release that has them. All members have moved since 2026-12-04 (eng06-the-roll)'

@@ -377,6 +377,8 @@ pub(super) struct Program {
     types: BTreeMap<String, Located<TypeDecl>>,
     pub(super) max_iterations: u64,
     pub(super) command_timeout: Duration,
+    /// The most time of the whole run, when it has a limit.
+    pub(super) max_duration: Option<Duration>,
     /// The most tokens of a run with a model, when it has a limit.
     pub(super) max_tokens: Option<i64>,
     pub(super) summary_signal: Option<String>,
@@ -422,6 +424,7 @@ impl Program {
             tools,
             max_iterations,
             command_timeout,
+            max_duration: max_duration(budget)?,
             max_tokens: budget
                 .and_then(|budget| budget.max_tokens.as_ref())
                 .filter(|most| most.value > 0)
@@ -533,10 +536,6 @@ fn unsupported(agent: &Agent) -> Result<(), EngineError> {
         (
             machine.resume_signal.is_some(),
             "a machine that suspends for an approval",
-        ),
-        (
-            budget.is_some_and(|budget| budget.max_duration.is_some()),
-            "a budget with max_duration",
         ),
         (
             !agent.profile.action_channels.is_empty(),
@@ -698,6 +697,16 @@ fn limits(budget: Option<&Budget>) -> Result<(u64, Duration), EngineError> {
         iterations.ok_or(EngineError::Budget("max_iterations"))?,
         timeout.ok_or(EngineError::Budget("command_timeout"))?,
     ))
+}
+
+/// Returns the most time of a whole run, when the machine bounds it. A value
+/// that is no positive duration refuses the machine (srd023-the-run R4.10).
+fn max_duration(budget: Option<&Budget>) -> Result<Option<Duration>, EngineError> {
+    let Some(written) = budget.and_then(|budget| budget.max_duration.as_ref()) else {
+        return Ok(None);
+    };
+    let most = duration::parse(&written.value);
+    most.map(Some).ok_or(EngineError::Budget("max_duration"))
 }
 
 fn text(text: Option<&Located<String>>) -> Option<String> {

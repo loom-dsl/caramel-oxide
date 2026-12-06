@@ -16,6 +16,7 @@ use caramel_oxide::engine::{
 use thiserror::Error;
 use tokio::runtime;
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::child::ChildHost;
@@ -73,7 +74,8 @@ impl Host {
     ///
     /// From here on SIGINT and SIGTERM no longer end this process. They cancel
     /// the run: every process of the step that runs is ended, and the run ends
-    /// as `cancelled` (R4.9 there).
+    /// as `cancelled` (R4.9 there). The machine's `max_duration`, counted from
+    /// here, cancels it in the same way when it elapses (R4.10 there).
     ///
     /// # Errors
     ///
@@ -99,10 +101,18 @@ impl Host {
         let mut interrupted = signal(SignalKind::interrupt()).map_err(RunError::Start)?;
         let mut terminated = signal(SignalKind::terminate()).map_err(RunError::Start)?;
         let interrupt = CancellationToken::new();
+        let max_duration = engine.max_duration();
         let signalled = async {
+            let elapsed = async {
+                match max_duration {
+                    Some(most) => sleep(most).await,
+                    None => pending().await,
+                }
+            };
             tokio::select! {
                 _ = interrupted.recv() => {}
                 _ = terminated.recv() => {}
+                () = elapsed => {}
             }
             interrupt.cancel();
             pending::<Infallible>().await

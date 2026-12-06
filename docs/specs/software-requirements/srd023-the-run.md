@@ -132,7 +132,7 @@ A first segment `body` names the message's body and not a field (R-TOOL-001). So
 <!-- req: R3.5 -->
 ### R3.5
 
-`$.<path>` reads the output of the step that ended last, with the same paths. It knows no envelope, so `$.body` is the field `body`, and `$.$` is the whole object. A path that leads to nothing there is `operand "$.<path>" did not resolve against the previous result`. A text that begins with neither `$from(` nor `$.` is no selector and stands for itself where a declaration takes a literal. One that begins so and is no selector, as `$from(seed)` without a path, is refused when the profile is loaded. (agent-kernel v0.20261127.0: a `value_predicate` with `left: "$.s"` read the request, and one with `left: "$from(seed)"` was refused.)
+`$.<path>` reads the output of the step that ended last, with the same paths. It knows no envelope, so `$.body` is the field `body`, and `$.$` is the whole object. `$.` alone is that output as the text it is, unchanged, also where it is no JSON (air-apparent v0.20261203.0, in a `compose` input, srd024-the-tool-kinds R3.5). A path that leads to nothing there is `operand "$.<path>" did not resolve against the previous result`. A text that begins with neither `$from(` nor `$.` is no selector and stands for itself where a declaration takes a literal. One that begins so and is no selector, as `$from(seed)` without a path, is refused when the profile is loaded. (agent-kernel v0.20261127.0: a `value_predicate` with `left: "$.s"` read the request, and one with `left: "$from(seed)"` was refused.)
 
 <!-- req: R3.6 -->
 ### R3.6
@@ -352,7 +352,7 @@ An agent's listener refuses an item from a root that the application's manifest 
 ## Non-goals
 
 - Streaming, running several calls of one reply, and suspending a run in a conversation. The words with a model use none of them.
-- `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `max_duration`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them.
+- `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them. `max_duration` is built for ep008-the-applications-run (st049-the-ollama-provider-granite-and-max-duration).
 - agent-kernel's other flags: applications, channels, telemetry, and Dolt.
 - The wording of standard error before its last two lines.
 

@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#356
+    text: The REST client takes auth none, the body from the previous result, the number limits, and compensation, held to a record of air-apparent
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#359
     text: 'srd023 and srd024 state provider: ollama and max_duration, and st049 says granite is data'
   - date: "2026-12-06"

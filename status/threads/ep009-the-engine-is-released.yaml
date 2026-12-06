@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+document: ep009-the-engine-is-released
+phase: build
+active: st037-native-tool-calls
+next: 'st037-native-tool-calls: build caramel-oxide''s main, which reads native tool calls since #273, as the engine the members run, then compare the nine words with a model over a sprint-weaver checkout that vendors air-apparent''s agent-core with them'
+waiting:
+  - text: Rebuild the engine the members run from caramel-oxide's main, in place of build 0c6a226?
+    date: "2026-12-05"
+history:
+  - date: "2026-12-04"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#273
+    text: caramel-oxide accepts native tool calls before sdlc-manager takes them

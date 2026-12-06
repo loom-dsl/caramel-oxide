@@ -11,7 +11,7 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- parent: ep006-every-repository-on-caramel-oxide
+- parent: ep009-the-engine-is-released
 - as_a: owner of a sprint-weaver repository
 - i_want: the words with a model to run on caramel-oxide when they come with native tool calls
 - so_that: the coding agent's engine release does not stop them

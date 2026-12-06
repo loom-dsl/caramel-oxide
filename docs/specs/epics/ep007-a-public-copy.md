@@ -14,7 +14,7 @@ authors: petar-djukic
 - horizon: 2027-01-12..2027-12-31
 - parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.1/docs/specs/initiatives/in020-loom-dsl.md
 - depends_on:
-  1. ep006-every-repository-on-caramel-oxide
+  1. ep009-the-engine-is-released
 - architecture:
   1. engine
 

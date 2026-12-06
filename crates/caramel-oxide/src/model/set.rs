@@ -14,7 +14,9 @@
 //!
 //! The standard library's files are found through its root, the directory
 //! [`Loading::core_root`] takes: a path under `/opt/agent-core/` lies there,
-//! and the package `agent-core-tools` is its `tools` directory. Once nothing
+//! and the package `agent-core-tools` is its `tools` directory. Any other
+//! package is found through the indexes of packages, asked for as any file
+//! ([`super::packages`], srd023-the-run R13). Once nothing
 //! is outstanding the set's machines are composed and its units expanded
 //! ([`super::assemble`]).
 
@@ -29,6 +31,7 @@ use super::document::{Body, Document, Kind, map_in};
 use super::environment::{self, Variables};
 use super::expand::{REST_UNIT, UNIT};
 use super::located::Located;
+use super::packages::{self, INDEX, Index, Place};
 use super::path::{Written, join, normalize, parent};
 use super::profile::{Profile, STANDARD_LIBRARY};
 use super::tool::ToolKind;
@@ -79,6 +82,25 @@ pub enum Target {
     /// Nowhere: the standard library's root, or the package, is named by no
     /// directory in this run.
     NoDirectory(String),
+    /// Nowhere: no packages.yaml names the package, up the tree from the
+    /// referring file or beside the core root (srd023-the-run R13.3).
+    UnknownPackage(String),
+    /// Nowhere: the package's entry in the index at `index` has a prefix that
+    /// is not empty, or more than one source (R13.3).
+    PackageSource {
+        /// The package's name.
+        package: String,
+        /// The path of the packages.yaml that names it.
+        index: String,
+    },
+    /// Nowhere: a file of the package `of` names a package that is not among
+    /// `of`'s dependencies (R13.1).
+    NotADependency {
+        /// The package's name.
+        package: String,
+        /// The package whose file makes the reference.
+        of: String,
+    },
 }
 
 /// A reference one document makes to another, where it is written.
@@ -138,6 +160,43 @@ pub struct Loading {
     listed: BTreeMap<String, BTreeSet<String>>,
     /// Each reached directory's reference, whose files it accepts as kinds.
     reached: BTreeMap<String, Reference>,
+    /// The program's working directory, when it handed one in, and the core
+    /// root, which say where the indexes of packages are (R13.2).
+    working: Option<String>,
+    core: Option<String>,
+    /// The indexes of packages read, or that could not be read, by path, and
+    /// the ones asked for and not answered yet.
+    indexes: BTreeMap<String, Option<Index>>,
+    pending: BTreeSet<String>,
+    /// The paths asked for as indexes and not as documents.
+    index_only: BTreeSet<String>,
+    /// The package references that wait for indexes to be read.
+    searches: Vec<Search>,
+}
+
+/// A look-up of a package for the files of one directory, with the
+/// references that wait for it (R13.2).
+#[derive(Debug)]
+struct Search {
+    directory: String,
+    package: String,
+    indexes: Vec<String>,
+    waiting: Vec<Waiting>,
+}
+
+/// A package an index placed, and the packages its files may name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Placed {
+    directory: String,
+    dependencies: BTreeSet<String>,
+}
+
+/// The package a file belongs to, as a package's reference or a relative
+/// path from one of its files reached it (R13.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Owner {
+    package: String,
+    dependencies: BTreeSet<String>,
 }
 
 /// The directories that paths in a document's library and package forms
@@ -152,6 +211,11 @@ struct Roots {
     /// declare.
     directories: BTreeMap<String, String>,
     packages: BTreeSet<String>,
+    /// Where each package an index placed is, or why it is nowhere, by the
+    /// directory of the referring file and the package's name (R13.2).
+    places: BTreeMap<(String, String), Result<Placed, Target>>,
+    /// The package each file of a package belongs to (R13.1).
+    owners: BTreeMap<String, Owner>,
 }
 
 /// A reference as it was written, before it leads anywhere.
@@ -311,7 +375,11 @@ impl DocumentSet {
                     self.unreadable.contains(path) && !self.entries.contains(path)
                 }
                 Target::UndeclaredRoot(_) => !reference.is_import(),
-                Target::UndeclaredPackage(_) | Target::NoDirectory(_) => true,
+                Target::UndeclaredPackage(_)
+                | Target::NoDirectory(_)
+                | Target::UnknownPackage(_)
+                | Target::PackageSource { .. }
+                | Target::NotADependency { .. } => true,
             })
             .collect()
     }
@@ -355,6 +423,7 @@ impl Loading {
     /// `agent-core-tools` is its `tools` directory.
     pub fn core_root(&mut self, path: &str) {
         let path = normalize(path);
+        self.core = Some(path.clone());
         let tools = join(&path, CORE_PACKAGE_DIRECTORY);
         self.roots
             .directories
@@ -363,6 +432,13 @@ impl Loading {
             .overrides
             .entry(STANDARD_LIBRARY.to_owned())
             .or_insert(path);
+    }
+
+    /// Hands the core the program's working directory, an absolute path, so
+    /// that the indexes of packages are looked for above it as well, for a
+    /// reference in a file named by a relative path (srd023-the-run R13.2).
+    pub fn working_directory(&mut self, path: &str) {
+        self.working = Some(normalize(path));
     }
 
     /// Names a file as an entry document, whatever its name (R1.1).
@@ -406,6 +482,15 @@ impl Loading {
     /// Answers a read: the file's text, or `None` when it could not be read.
     pub fn read(&mut self, path: &str, text: Option<&str>) {
         let path = normalize(path);
+        if file_name(&path) == INDEX {
+            self.pending.remove(&path);
+            self.indexes
+                .insert(path.clone(), text.and_then(Index::read));
+            self.settle();
+        }
+        if self.index_only.contains(&path) {
+            return;
+        }
         if self.named.contains(&path) {
             self.set.entries.push(path.clone());
         }
@@ -478,8 +563,15 @@ impl Loading {
         };
         let named = self.named.contains(&directory);
         let reached = self.reached.get(&directory).cloned();
+        let owner = self.roots.owners.get(&directory).cloned();
         for entry in entries.iter().filter(|entry| !entry.name.starts_with('.')) {
             let path = join(&directory, &entry.name);
+            if let Some(owner) = &owner {
+                self.roots
+                    .owners
+                    .entry(path.clone())
+                    .or_insert_with(|| owner.clone());
+            }
             if entry.directory {
                 if named {
                     self.named.insert(path.clone());
@@ -508,6 +600,12 @@ impl Loading {
     /// answered counts as unreadable.
     #[must_use]
     pub fn finish(mut self) -> DocumentSet {
+        while !self.searches.is_empty() {
+            for index in std::mem::take(&mut self.pending) {
+                self.indexes.insert(index, None);
+            }
+            self.settle();
+        }
         for need in std::mem::take(&mut self.outstanding) {
             let (Need::Read(path) | Need::List(path)) = need;
             self.set.unreadable.insert(path);
@@ -580,8 +678,95 @@ impl Loading {
     }
 
     fn need(&mut self, need: Need) {
+        if let Need::Read(path) = &need
+            && self.index_only.remove(path)
+            && self.indexes.contains_key(path)
+        {
+            // Read as an index only so far: read it again as a document.
+            self.outstanding.push_back(need);
+            return;
+        }
         if self.requested.insert(need.clone()) {
             self.outstanding.push_back(need);
+        }
+    }
+
+    /// Asks for the index at `path`, unless it was read or asked for already.
+    fn need_index(&mut self, path: &str) {
+        if self.indexes.contains_key(path) || !self.pending.insert(path.to_owned()) {
+            return;
+        }
+        let read = Need::Read(path.to_owned());
+        if self.requested.insert(read.clone()) {
+            self.index_only.insert(path.to_owned());
+            self.outstanding.push_back(read);
+        }
+    }
+
+    /// Looks a package's reference up through the indexes of packages, or
+    /// joins the look-up already made for its directory (R13.2).
+    fn look_up(&mut self, written: Waiting, package: &str) {
+        let directory = parent(&written.at.file).to_owned();
+        let same =
+            |search: &&mut Search| search.directory == directory && search.package == package;
+        if let Some(search) = self.searches.iter_mut().find(same) {
+            search.waiting.push(written);
+            return;
+        }
+        let indexes = packages::indexes(&directory, self.working.as_deref(), self.core.as_deref());
+        for index in &indexes {
+            self.need_index(index);
+        }
+        let search = Search {
+            directory,
+            package: package.to_owned(),
+            indexes,
+            waiting: vec![written],
+        };
+        self.place(search);
+    }
+
+    /// Follows again the references of each look-up whose indexes say where
+    /// its package is.
+    fn settle(&mut self) {
+        for search in std::mem::take(&mut self.searches) {
+            self.place(search);
+        }
+    }
+
+    /// Places a look-up's package by the first of its indexes that names it,
+    /// once every nearer one is read, and follows its references; a look-up
+    /// that waits for an index is kept.
+    fn place(&mut self, search: Search) {
+        let mut placed = Err(Target::UnknownPackage(search.package.clone()));
+        for path in &search.indexes {
+            if self.pending.contains(path) {
+                self.searches.push(search);
+                return;
+            }
+            let index = self.indexes.get(path).and_then(Option::as_ref);
+            let Some(place) = index.and_then(|index| index.place(path, &search.package)) else {
+                continue;
+            };
+            placed = match place {
+                Place::Directory {
+                    directory,
+                    dependencies,
+                } => Ok(Placed {
+                    directory,
+                    dependencies,
+                }),
+                Place::Unsupported => Err(Target::PackageSource {
+                    package: search.package.clone(),
+                    index: path.clone(),
+                }),
+            };
+            break;
+        }
+        let key = (search.directory, search.package);
+        self.roots.places.insert(key, placed);
+        for written in search.waiting {
+            self.follow(written);
         }
     }
 
@@ -589,12 +774,20 @@ impl Loading {
     /// directory asks for its listing, and one with nowhere to lead waits for
     /// a profile to declare its root or package.
     fn follow(&mut self, written: Waiting) {
+        if let Written::Package { package, .. } = &written.written
+            && self.roots.must_look_up(&written.at.file, package)
+        {
+            let package = package.clone();
+            self.look_up(written, &package);
+            return;
+        }
         let target = self.roots.resolve(&written.at.file, &written.written);
         let Target::Path(path) = &target else {
             self.waiting.push(written);
             return;
         };
         let path = path.clone();
+        self.roots.own(&written.at.file, &written.written, &path);
         let reference = reference(&written.at, target, written.accepts);
         if written.directory {
             self.reached.insert(path.clone(), reference);
@@ -634,15 +827,73 @@ impl Roots {
                 }
             }
             Written::Package { package, below } => {
-                if !self.packages.contains(package) {
-                    return Target::UndeclaredPackage(package.clone());
+                if let Some(refusal) = self.undeclared(from, package) {
+                    return refusal;
                 }
-                match self.directories.get(package) {
-                    Some(directory) => Target::Path(join(directory, below)),
+                if let Some(directory) = self.directories.get(package) {
+                    return Target::Path(join(directory, below));
+                }
+                let key = (parent(from).to_owned(), package.clone());
+                match self.places.get(&key) {
+                    Some(Ok(placed)) => Target::Path(join(&placed.directory, below)),
+                    Some(Err(refusal)) => refusal.clone(),
                     None => Target::NoDirectory(package.clone()),
                 }
             }
         }
+    }
+
+    /// Returns the refusal of a reference that the file `from` makes to
+    /// `package` when the file may not name it: a package's file names its
+    /// package's dependencies, and any other file the packages a profile
+    /// declares (R13.1).
+    fn undeclared(&self, from: &str, package: &str) -> Option<Target> {
+        match self.owners.get(from) {
+            Some(owner) if !owner.dependencies.contains(package) => Some(Target::NotADependency {
+                package: package.to_owned(),
+                of: owner.package.clone(),
+            }),
+            None if !self.packages.contains(package) => {
+                Some(Target::UndeclaredPackage(package.to_owned()))
+            }
+            _ => None,
+        }
+    }
+
+    /// Reports whether a reference that `from` makes to `package` is to be
+    /// looked up through the indexes of packages: one the file may name,
+    /// other than the standard library's, and not looked up for its directory
+    /// yet (R13.2).
+    fn must_look_up(&self, from: &str, package: &str) -> bool {
+        let key = (parent(from).to_owned(), package.to_owned());
+        package != CORE_PACKAGE
+            && self.undeclared(from, package).is_none()
+            && !self.directories.contains_key(package)
+            && !self.places.contains_key(&key)
+    }
+
+    /// Records the package that the file at `path` belongs to: the package
+    /// that a package's reference names, or the one the referring file
+    /// belongs to for a relative path (R13.1).
+    fn own(&mut self, from: &str, written: &Written, path: &str) {
+        let owner = match written {
+            Written::Package { package, .. } => {
+                let key = (parent(from).to_owned(), package.clone());
+                let Some(Ok(placed)) = self.places.get(&key) else {
+                    return;
+                };
+                Owner {
+                    package: package.clone(),
+                    dependencies: placed.dependencies.clone(),
+                }
+            }
+            Written::Plain(_) => match self.owners.get(from) {
+                Some(owner) => owner.clone(),
+                None => return,
+            },
+            Written::Library { .. } => return,
+        };
+        self.owners.entry(path.to_owned()).or_insert(owner);
     }
 
     /// Resolves the workspace a profile names at `at`, as any path in it
@@ -670,6 +921,11 @@ impl Roots {
         directories.extend(self.overrides.clone());
         directories
     }
+}
+
+/// Returns the last step of `path`.
+fn file_name(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |(_, name)| name)
 }
 
 /// Returns the workspace `document` names when it is a profile that names one.
@@ -1075,5 +1331,180 @@ mod tests {
             .collect();
         assert_eq!(unresolved, ["/tools/0", "/tool_config_dirs/0"]);
         assert!(set.unreadable_entries().is_empty(), "it is no named path");
+    }
+
+    /// A declaration unit that imports `imports`.
+    fn importing(imports: &str) -> String {
+        format!(
+            "kind: tool-declaration\nschema_version: 1\nunit: u\nimports: [{imports}]\ntools: []\n"
+        )
+    }
+
+    /// Returns where the reference at `node` of the file `from` leads.
+    fn target_in(set: &DocumentSet, from: &str, node: &str) -> Target {
+        let at =
+            |reference: &&Reference| reference.from == from && reference.node.to_string() == node;
+        let Some(reference) = set.references().iter().find(at) else {
+            panic!("no reference at {from} {node}");
+        };
+        reference.target.clone()
+    }
+
+    #[test]
+    fn package_references() {
+        // The nearest packages.yaml that names the package, past a nearer one
+        // that does not and one that cannot be read; a file of the package
+        // names its dependency, which the profile does not declare, and so
+        // does a file it names by a relative path.
+        let text = profile("pk:declarations.yaml", "packages: [pk]");
+        let near = "image_packages:\n  - name: other\n    sources: [{source: o, prefix: \"\"}]\n";
+        let index = "image_packages:\n\
+                     \x20 - name: pk\n    dependencies: [dep]\n    sources: [{source: lib/pk, prefix: \"\"}]\n\
+                     \x20 - name: dep\n    sources: [{source: lib/dep, prefix: \"\", include: [x.yaml]}]\n";
+        let declarations = importing("types.yaml");
+        let types = importing("\"dep:shared.yaml\"");
+        let files = [
+            ("app/agents/x/profile.yaml", text.as_str()),
+            ("app/agents/x/packages.yaml", "a: ["),
+            ("app/agents/packages.yaml", near),
+            ("app/packages.yaml", index),
+            ("app/lib/pk/declarations.yaml", declarations.as_str()),
+            ("app/lib/pk/types.yaml", types.as_str()),
+            ("app/lib/dep/shared.yaml", UNIT),
+        ];
+        let set = gather("app/agents/x/profile.yaml", &files);
+        assert_eq!(
+            target(&set, "/tool_declarations/0"),
+            Target::Path("app/lib/pk/declarations.yaml".into())
+        );
+        assert_eq!(
+            target_in(&set, "app/lib/pk/types.yaml", "/imports/0"),
+            Target::Path("app/lib/dep/shared.yaml".into()),
+            "a file of the package names its dependency"
+        );
+        let held: Vec<&str> = set
+            .documents()
+            .map(|document| document.file.as_str())
+            .collect();
+        assert_eq!(
+            held,
+            [
+                "app/agents/x/profile.yaml",
+                "app/lib/dep/shared.yaml",
+                "app/lib/pk/declarations.yaml",
+                "app/lib/pk/types.yaml"
+            ],
+            "an index is no document of the set"
+        );
+        let unresolved: Vec<String> = set
+            .unresolved()
+            .iter()
+            .map(|reference| reference.node.to_string())
+            .collect();
+        assert_eq!(
+            unresolved,
+            ["/machine", "/tools/0"],
+            "only m.yaml and s.yaml are missing"
+        );
+
+        // The one beside the core root, when no index up the tree names it,
+        // found from a working directory above a relative path.
+        let text = profile("cp:u.yaml", "packages: [cp]");
+        let beside = "image_packages:\n  - name: cp\n    sources:\n      - source: apps/cp\n        prefix: \"\"\n";
+        let mut loading = Loading::new();
+        loading.core_root("ac/agent-core");
+        loading.working_directory("/w");
+        loading.name_file("p/profile.yaml");
+        let files = [
+            ("p/profile.yaml", text.as_str()),
+            ("/packages.yaml", near),
+            ("ac/packages.yaml", beside),
+            ("ac/apps/cp/u.yaml", UNIT),
+        ];
+        let set = answer(loading, &files);
+        assert_eq!(
+            target(&set, "/tool_declarations/0"),
+            Target::Path("ac/apps/cp/u.yaml".into())
+        );
+    }
+
+    #[test]
+    fn package_refusals() {
+        let index = "image_packages:\n\
+                     \x20 - name: pk\n    dependencies: [agent-core-tools]\n    sources: [{source: lib, prefix: \"\"}]\n\
+                     \x20 - name: other\n    sources: [{source: o, prefix: \"\"}]\n\
+                     \x20 - name: prefixed\n    sources: [{source: lib, prefix: sub}]\n\
+                     \x20 - name: twice\n    sources: [{source: a, prefix: \"\"}, {source: b, prefix: \"\"}]\n";
+        let fields = "packages: [pk, other, prefixed, twice, nope]\n\
+                      rest_definitions: [\"pk:missing.yaml\", \"prefixed:r.yaml\", \"twice:r.yaml\", \"nope:r.yaml\", \"gone:r.yaml\"]";
+        let text = profile("pk:u.yaml", fields);
+        let unit = importing("\"other:x.yaml\"");
+        let files = [
+            ("profile.yaml", text.as_str()),
+            ("packages.yaml", index),
+            ("lib/u.yaml", unit.as_str()),
+            ("o/x.yaml", UNIT),
+        ];
+        let set = gather("profile.yaml", &files);
+        let index = "packages.yaml".to_owned();
+        let refusals = [
+            (
+                "/rest_definitions/0",
+                Target::Path("lib/missing.yaml".into()),
+            ),
+            (
+                "/rest_definitions/1",
+                Target::PackageSource {
+                    package: "prefixed".into(),
+                    index: index.clone(),
+                },
+            ),
+            (
+                "/rest_definitions/2",
+                Target::PackageSource {
+                    package: "twice".into(),
+                    index,
+                },
+            ),
+            ("/rest_definitions/3", Target::UnknownPackage("nope".into())),
+            (
+                "/rest_definitions/4",
+                Target::UndeclaredPackage("gone".into()),
+            ),
+        ];
+        for (node, refusal) in refusals {
+            assert_eq!(target_in(&set, "profile.yaml", node), refusal, "{node}");
+        }
+        assert_eq!(
+            target_in(&set, "lib/u.yaml", "/imports/0"),
+            Target::NotADependency {
+                package: "other".into(),
+                of: "pk".into()
+            },
+            "a file of a package names only its dependencies"
+        );
+        let unresolved: Vec<String> = set
+            .unresolved()
+            .iter()
+            .map(|reference| format!("{} {}", reference.from, reference.node))
+            .collect();
+        let expected = [
+            "profile.yaml /machine",
+            "profile.yaml /tools/0",
+            "profile.yaml /rest_definitions/0",
+            "profile.yaml /rest_definitions/1",
+            "profile.yaml /rest_definitions/2",
+            "profile.yaml /rest_definitions/3",
+            "profile.yaml /rest_definitions/4",
+            "lib/u.yaml /imports/0",
+        ];
+        let mut unresolved = unresolved;
+        unresolved.sort();
+        let mut expected = expected.map(str::to_owned).to_vec();
+        expected.sort();
+        assert_eq!(
+            unresolved, expected,
+            "each refusal is an unresolved reference"
+        );
     }
 }

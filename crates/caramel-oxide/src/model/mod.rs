@@ -34,6 +34,7 @@ mod environment;
 mod expand;
 mod located;
 mod machine;
+mod packages;
 mod parameter;
 mod path;
 mod profile;

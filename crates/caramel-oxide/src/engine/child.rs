@@ -331,6 +331,17 @@ fn lost(written: &str, target: &Target) -> String {
         Target::NoDirectory(name) => {
             format!("{written}, and {name} has no directory in this run")
         }
+        Target::UnknownPackage(package) => {
+            format!("{written}, and no packages.yaml names the package {package}")
+        }
+        Target::PackageSource { package, index } => {
+            format!(
+                "{written}, and the package {package} has a prefix or more than one source in {index}"
+            )
+        }
+        Target::NotADependency { package, of } => {
+            format!("{written}, and {package} is not among the dependencies of the package {of}")
+        }
     }
 }
 

@@ -6,6 +6,10 @@ phase: build
 active: st037-native-tool-calls
 next: 'st037-native-tool-calls (mesh-intelligence/caramel-oxide#273), in a clean room: caramel-oxide reads native tool calls, so that sdlc-manager can take the engine release that has them. All members have moved since 2026-12-04 (eng06-the-roll)'
 history:
+  - date: "2026-12-06"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#325
+    text: ep006 ends with the move, and the engine's release is ep009
   - date: "2026-12-05"
     source: issue
     ref: mesh-intelligence/caramel-oxide#302
@@ -18,10 +22,6 @@ history:
     source: issue
     ref: mesh-intelligence/caramel-oxide#291
     text: Take sdlc-manager release sdlc-manager/v0.20261205.1
-  - date: "2026-12-04"
-    source: issue
-    ref: mesh-intelligence/caramel-oxide#273
-    text: caramel-oxide accepts native tool calls before sdlc-manager takes them
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#288

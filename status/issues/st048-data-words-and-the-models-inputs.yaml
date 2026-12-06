@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st048-data-words-and-the-models-inputs
+issues:
+  mesh-intelligence/caramel-oxide#366:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/366
+    title: srd024 states normalize_vector, the resource words, parse_structured, and llm_timeout
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#368:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/368
+    title: normalize_vector flattens an embedding vector
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#369:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/369
+    title: list_resource and read_resource read a corpus and stay inside it
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#370:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/370
+    title: parse_structured holds a text to the applications' JSON Schema keywords
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#371:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/371
+    title: invoke_llm takes llm_timeout, user_prompt_from, and answer_only
+    opened: "2026-12-06"
+    state: open
+  mesh-intelligence/caramel-oxide#372:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/372
+    title: st048's agents load, and the load comparison is taken again
+    opened: "2026-12-06"
+    state: open

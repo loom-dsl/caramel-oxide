@@ -46,12 +46,12 @@ This story is the list's story 4 without the rows that only the serving agents n
 <!-- req: R1.2 -->
 ### R1.2
 
-The response profiles are read from agent-core's YAML files and not built in. granite's steps do what srd024-the-tool-kinds states after st045-the-applications-spec, and qwen's do as before (M4; agent-core's srd017 R2.1, R2.4, and R2.8).
+The response profile granite is data, as srd024-the-tool-kinds R7.4 states it after st045-the-applications-spec: its text is qwen's without one sentence, and a reply is read as under qwen, with no step of a profile built (the owner's decision of 2026-12-06; M4; agent-core's srd017 R2.1, R2.4, and R2.8).
 
 <!-- req: R1.3 -->
 ### R1.3
 
-`max_duration` cancels the run when it elapses, the loop and the word that is running alike. The run ends with the status cancelled, and not with `BudgetExhausted` (M5; R-MACH-013; machine-format.md, max_duration).
+`max_duration` cancels the run when it elapses, the loop and the word that is running alike. The run ends with the status cancelled, and not with `BudgetExhausted`, as srd023-the-run R4.9 ends a run on SIGINT. A value that is no positive duration refuses the machine, where air-apparent runs without a bound (the owner's decision of 2026-12-06; M5; R-MACH-013; machine-format.md, max_duration).
 
 <!-- req: R1.4 -->
 ### R1.4

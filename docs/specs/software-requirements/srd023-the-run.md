@@ -87,7 +87,7 @@ Standard output holds the run's report and nothing else: the run's summary (R5.1
 <!-- req: R2.2 -->
 ### R2.2
 
-Standard error ends with two lines, `terminal state: <status>` and `final machine state: <state>`. The status is `succeeded`, `failed`, `budget_exceeded`, or `cancelled`, as R4.6, R4.7, and R4.9 decide it, and the state is the one the run ended in. sprint-weaver reads the second line. (agent-kernel v0.20261127.0: the two lines came last, also where telemetry was on, save for one line of the telemetry itself.)
+Standard error ends with two lines, `terminal state: <status>` and `final machine state: <state>`. The status is `succeeded`, `failed`, `budget_exceeded`, or `cancelled`, as R4.6, R4.7, R4.9, and R4.10 decide it, and the state is the one the run ended in. sprint-weaver reads the second line. (agent-kernel v0.20261127.0: the two lines came last, also where telemetry was on, save for one line of the telemetry itself.)
 
 <!-- req: R2.3 -->
 ### R2.3
@@ -196,6 +196,11 @@ A tool does not run on a message that lacks what its input requires (R-TOOL-003)
 
 A run is cancelled when the command gets the signal SIGINT or SIGTERM. The step that runs ends with `CommandError` and the output `cancelled: <tool>`. It is an iteration, and it takes a mark for the summary as any step does. No transition follows it. The run ends with the status `cancelled` in the state the transition led to, so the report, the last two lines, and the record are there as for any run (R2, R7). (agent-kernel v0.20261203.0: either signal during the second of two steps gave exit status 2, `terminal state: cancelled`, and `final machine state: S2`, the `next` of the transition that had started the step.)
 
+<!-- req: R4.10 -->
+### R4.10
+
+`budget.max_duration` bounds the whole run, counted from its start. It is written as `command_timeout` is (R4.5), and one without a unit, one of 0 or less, and any other text refuse the machine. When it elapses the run is cancelled as R4.9 says: the step that runs ends with `CommandError` and the output `cancelled: <tool>`, its processes are ended, and the run ends with the status `cancelled` in the state its transition led to, and not with `BudgetExhausted`. A machine without it has no such bound. air-apparent passes over a value that it cannot read and runs without a bound, and caramel-oxide refuses the machine by the owner's decision of 2026-12-06 (R8.1). (air-apparent v0.20261203.0, against a stub of Ollama on loopback: with `max_duration: 2s` a model step whose stub answered after 5 s, and an exec step of `sleep 5`, each ended after 2 s with exit status 2, `<tool> failed: cancelled: <tool>`, `terminal state: cancelled`, and the `next` of the step's transition as the final state; the exec step's process was ended before it wrote a file; `1.5s` and `1s500ms` bounded the run; `soon`, `2`, `0s`, and `-1s` let a step of 3 s end. machine-format.md, max_duration; R-MACH-013. eng08-the-gap-of-the-applications, row M5.)
+
 <!-- req: R5 -->
 ## R5 - The summary and a reported field
 
@@ -279,6 +284,8 @@ The runs for st023-the-first-words-run, the command's, add these: the reading of
 The runs for st032-the-model-step-spec add the output of `ArgumentsRejected` (R9.4), what counts as a parse error in a row and the words when the limit is reached (R9.5), and when `max_tokens` is looked at (R9.6). R-MACH-010 and R-MACH-013 hold the rest.
 
 The runs of air-apparent for st045-the-applications-spec add the grammar of `${}` and the files it is applied to, which go to loom-specification as a proposal of their own (R11), and two readings that the owner agreed to: R-MACH-001, R-MACH-011, and R-MACH-012 judge an included template's composed machine and not the template alone, and a final state that `exit` maps is not in the result, where R-MODEL-005 says nothing (R12). The runs for st046-the-loader-reads-the-applications add how a package's reference is found through packages.yaml, which air-apparent's applications state only in part (R13).
+
+The runs for st049-the-ollama-provider-granite-and-max-duration add the end of a run whose `max_duration` elapses (R4.10), with one departure that the owner decided on 2026-12-06: a `max_duration` that is no positive duration refuses the machine, where air-apparent runs without a bound.
 
 <!-- req: R8.2 -->
 ### R8.2
@@ -430,7 +437,7 @@ The package's entry has one source with an empty `prefix`, and the file `<path>`
 ## Non-goals
 
 - Streaming, running several calls of one reply, and suspending a run in a conversation. The words with a model use none of them.
-- `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them. `max_duration` is built for ep008-the-applications-run (st049-the-ollama-provider-granite-and-max-duration).
+- `mode: parallel`, a `for_each` with `body` or `order`, `expect`, `on_failure`, `AwaitApproval`, `action_channels`, the status `suspended`, resuming a run, undo, and checkpoints. No model-free word uses them, and ft002-the-scripted-run to ft004-the-declared-wire keep them.
 - agent-kernel's other flags: applications, channels, telemetry, and Dolt.
 - The wording of standard error before its last two lines.
 
@@ -514,6 +521,7 @@ The engine runs a machine, its budgets, its summary, and its loops as R4, R5, an
 - [R4.7](#r47)
 - [R4.8](#r48)
 - [R4.9](#r49)
+- [R4.10](#r410)
 - [R5.1](#r51)
 - [R5.2](#r52)
 - [R5.3](#r53)
@@ -529,6 +537,7 @@ The engine runs a machine, its budgets, its summary, and its loops as R4, R5, an
 - scripted runs of sprint-weaver's machines to each terminal state (R4.1, R4.2, R4.6, R4.7)
 - core tests of a message outside its type, of an input that lacks a field, of each budget, and of a timeout (R4.3, R4.4, R4.5, R4.8)
 - a core test of a run that is cancelled, and a command test of each of the two signals (R4.9)
+- host tests of a run whose `max_duration` elapses during a model step and during an exec step, and core tests of each value that is refused (R4.10)
 - core tests of the summary and the reported field (R5.1 to R5.3)
 - core tests of a for_each over no element, one, and several, with each failure policy and with dispatch (R6.1 to R6.5)
 

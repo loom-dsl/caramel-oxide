@@ -203,6 +203,7 @@ pub fn findings(set: &DocumentSet) -> Vec<Finding> {
             findings.extend(check(&index));
         }
     }
+    set.quote_as_written(&mut findings);
     findings.sort();
     findings.dedup();
     findings

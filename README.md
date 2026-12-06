@@ -83,7 +83,7 @@ crates/
   caramel-oxide-test-support/  what the tests share: the loading exchange they drive, a stand-in HTTP server, and xtask's stand-in model; a dev-dependency only
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
 chooser/                 the choosing program `caramel-oxide-chooser`: as `agent-kernel` it starts caramel-oxide for a word of a repository on its list and `air-apparent` for any other, and under its own name it moves a repository onto the list and back
-xtask/                   build automation: ci, advisories, vendor-spec, spec-pin, compare
+xtask/                   build automation: ci, advisories, vendor-spec, spec-pin, compare, release
 install.sh               the installer of a release, in POSIX sh (see Install)
 ```
 

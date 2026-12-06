@@ -29,7 +29,8 @@ issues:
     title: A package's reference resolves through the nearest packages.yaml that names it
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#348:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/348
     title: cargo xtask applications sets the two engines' loads of the applications' agents side by side

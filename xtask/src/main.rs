@@ -8,6 +8,7 @@
 //! external build tool installed. Native tasks stay plain cargo; this crate
 //! owns the composite gates only.
 
+mod applications;
 mod compare;
 mod git;
 mod release;
@@ -87,6 +88,11 @@ enum Command {
     /// runs do the same on both.
     Compare(compare::Options),
 
+    /// Set the two engines' loads of the applications' agents side by side:
+    /// their verdicts, the rows of eng08 that a refusal falls under, the
+    /// composed machines, and cut copies (st046 R2.2).
+    Applications(applications::Options),
+
     /// Try to leave the fence that `compare` puts around the suite, which starts
     /// this before any test.
     #[command(name = compare::TRIAL, hide = true)]
@@ -102,6 +108,7 @@ impl Command {
             Self::SpecPin => vendor::check_pin(),
             Self::Release { publish } => release::release(publish),
             Self::Compare(options) => compare::compare(&options),
+            Self::Applications(options) => applications::applications(&options),
             Self::TryTheFence => compare::try_from_behind(),
         }
     }

@@ -17,7 +17,7 @@ This SRD states the five kinds for st020-the-run-spec in R1 to R5 and the ten bu
 
 Native tool calls came later, for st037-native-tool-calls. R7.8 to R7.11 and the last part of R8.2 state them. They name what runs showed on 2026-12-04 of an agent-kernel that was built from the main branch of mesh-intelligence/air-apparent, with mesh-intelligence/air-apparent#1080 and before a release that has it. Here it is agent-kernel with #1080.
 
-ep008-the-applications-run came after that, so that the agents of writing-manager, loom-examples, and cohere-demo-private run. R3.4, R3.5, R7.12, R7.13, and the part of R7.4 on granite state what no document states and they need, for st045-the-applications-spec. Where these name air-apparent v0.20261203.0, which is the Go engine under the name the applications give it, the run was made offline on 2026-12-06 with small profiles and a stub of Ollama on the same machine, and nobody read its source (AGENTS.md, Clean room). Each cites its row of docs/engineering/eng08-the-gap-of-the-applications.md.
+ep008-the-applications-run came after that, so that the agents of writing-manager, loom-examples, and cohere-demo-private run. R3.4, R3.5, R7.12, R7.13, and the part of R7.4 on granite state what no document states and they need, for st045-the-applications-spec. Where these name air-apparent v0.20261203.0, which is the Go engine under the name the applications give it, the run was made offline on 2026-12-06 with small profiles and a stub of Ollama on the same machine, and nobody read its source (AGENTS.md, Clean room). Each cites its row of docs/engineering/eng08-the-gap-of-the-applications.md. R7.14 and R11 to R13 state, for st048-data-words-and-the-models-inputs, `llm_timeout` and the four data words that the applications' agents use, with runs of air-apparent made in the same way (rows M1 and D1 to D4).
 
 The program that an exec tool runs is outside every check (R-TOOL-009). So is what a server answers.
 
@@ -270,6 +270,8 @@ The runs of air-apparent for st047-the-rest-client-and-compose-widened add auth 
 
 The runs of air-apparent for st049-the-ollama-provider-granite-and-max-duration add `provider: ollama` in place of a dialect (R7.1).
 
+The runs of air-apparent for st048-data-words-and-the-models-inputs add `llm_timeout` (R7.14), `normalize_vector` (R11), `list_resource` and `read_resource` (R12), and `parse_structured` (R13). They come with departures that the owner decided on 2026-12-06: an empty list is `[]`, a list is read line by line also where its lines end in `\r\n`, a read without a path is denied as one of `.` is, and a pattern matches as a glob does (R12); and `parse_structured` checks the keywords of R13.2 alone and refuses any other, and gives the faults of several fields in one order (R13.3).
+
 <!-- req: R6.2 -->
 ### R6.2
 
@@ -281,7 +283,7 @@ Where a text of agent-kernel names its own language or its own requirement, as R
 <!-- req: R7.1 -->
 ### R7.1
 
-`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, `num_ctx`, `native_tools`, `answer_only`, and `user_prompt_from`. The first six have to be there, and `temperature` is 0, `seed` 42, `system_prompt` empty, and `native_tools` and `answer_only` false where they are not (R7.12, R7.13). `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
+`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `llm_timeout`, `system_prompt`, `temperature`, `seed`, `num_ctx`, `native_tools`, `answer_only`, and `user_prompt_from`. The first five have to be there, and `max_time` or `llm_timeout` (R7.14), and `temperature` is 0, `seed` 42, `system_prompt` empty, and `native_tools` and `answer_only` false where they are not (R7.12, R7.13). `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
 
 `provider: ollama` may stand in place of `dialect`. It names agent-core-tools' providers/ollama/chat-dialect.yaml beside the core root, with no `libraries` entry, and the request is the one that dialect sends. A config that names both refuses the profile with `invoke_llm config names both provider "<name>" and dialect "<path>"; a dialect replaces the provider`, and another provider refuses it with `unsupported invoke_llm provider "<name>"; name a dialect instead`, `cohere` among them until st052-the-request-words-and-cohere. A config with neither is refused too, where air-apparent takes Ollama, and no application has one. (air-apparent v0.20261203.0, against a stub of Ollama on loopback: the same request with `provider: ollama` and with the dialect, and the refusals as shown. agent-core's srd058 R3.2 and srd017 R2.7. eng08-the-gap-of-the-applications, row M3.)
 
@@ -366,6 +368,11 @@ An `invoke_llm` with it off sends them as any other messages. The one of the ass
 ### R7.13
 
 `user_prompt_from` is a selector `$from(...)` of srd023-the-run R3.3, and its value is the user's message that ends the request, in the place of the output of the step that ended last (R7.3). `$from(label)` without a path, which is no selector elsewhere (srd023-the-run R3.5), is that step's whole output as the text it is, as `$from(label).$`. A path gives the value as plain text (srd023-the-run R3.7). The conversation keeps the message as it was sent. The selector is judged before the run as every selector is (srd023-the-run R2.5), and a `user_prompt_from` that is no `$from(...)`, as `$.q` or a text, refuses the profile. A read that fails in the run ends the step with `CommandError` and the text of srd023-the-run R3.6, and the model is not asked. air-apparent then falls back in silence to the output of the step that ended last, and caramel-oxide does not, so a question that cannot be read is not replaced by another (owner, 2026-12-06). (air-apparent v0.20261203.0, against a stub of Ollama: `$from(ctx)` sent the output of the step `ctx` and `$from(ctx).q` the value of its field `q`, where the last step's output was another; `$from(nobody)`, `$from(ctx).nope`, a field of a text output, a literal text, and `$.q` each sent the last step's output. Row M2.)
+
+<!-- req: R7.14 -->
+### R7.14
+
+`llm_timeout` is written as `max_time` is and held to the same: a whole number of seconds above 0, below the `command_timeout` of the machine. Where both are there, each is held to it, and `llm_timeout` is the time that a call may take, in the place of `max_time` in R7.6. A call that takes longer ends the step as R7.6 says, and it is not made again. (air-apparent v0.20261203.0, against a stub of Ollama that answered after 3 s: `llm_timeout: 1` ended the step after 1 s with `CommandError` and `ollama chat request failed: Post "<URL>": context deadline exceeded`, and the stub had one request; `llm_timeout: 10` beside `max_time: 1` was answered, and `llm_timeout: 1` beside `max_time: 10` was not; 0, -1, 1.5, a text, and null were refused in either field, `llm_timeout: 0` beside `max_time: 5` too, and so was `max_time: 5` beside `llm_timeout: 1` under a `command_timeout` of 2s. agent-core's llm-config-format.md says that such a call is cancelled and retried, and no run made a second request. Every application that has `llm_timeout` has `max_time` of the same value. Row M1.)
 
 <!-- req: R8 -->
 ## R8 - parse_response
@@ -473,11 +480,65 @@ Two names of a file stand in the texts. A refusal of R10.2 and a text about a di
 
 caramel-oxide departs from agent-kernel once here too. It gives the query after `--regexp`, so a query that begins with `-` is a pattern, as the declaration says of every query. agent-kernel gives it alone, and `rg` takes it for an option. (agent-kernel v0.20261203.0: the query `--pre=sh` ran a file that the model had written as a script, and an option that follows links showed a file outside the workspace.) The owner decided this too on 2026-12-04 (mesh-intelligence/air-apparent#1064). Loom 2.0 has no statement on it, and R6.1 names it.
 
+<!-- req: R11 -->
+## R11 - normalize_vector
+
+<!-- req: R11.1 -->
+### R11.1
+
+`normalize_vector` reads the output of the step that ended last as one JSON object. Its `config` holds `path` and `signal`, texts that have to be there, and nothing else. `path` is keys joined by dots, none of them empty, and another form refuses the profile, as `a..b` and `a.b.` do. A `$` or a number in it is a key like any other. The value at the path is a vector, a list of numbers that is not empty, or a matrix of one row, a list that holds one such list. The step ends with `signal` and the whole object as srd023-the-run R3.7 writes JSON, with the vector at the path: the matrix's row, or the vector as it was. Every other field is kept. (air-apparent v0.20261203.0: `{"z":1,"mapped":{"embedding":[0.5,1,2],"a":"x"},"b":[1,2],"k":null}` gave `{"b":[1,2],"k":null,"mapped":{"a":"x","embedding":[0.5,1,2]},"z":1}`, and `[[0.1,2,-3.5]]` became `[0.1,2,-3.5]`; `a..b` gave `config path "a..b" is not a dotted map-key path`. The applications take the tool from agent-core's units embed-document-words and embed-query-words, with the path `mapped.embedding`. agent-core's srd022 R7.12. Row D1.)
+
+<!-- req: R11.2 -->
+### R11.2
+
+Any other value ends the step with `CommandError` and a text that begins with the tool's name and `: `. It goes on with `decode previous result object: ` and the fault of R8.3 for an output that is no JSON, `previous result is not an object` for JSON that is no object, `field "<path>" is absent` where a key is not there, `field "<path>" component "<key>" resolved to <type>, want object` where a value on the way is no object, and `field "<path>": resolved to <type>, want numeric vector or single-row matrix` for a value that is no list. For a list it goes on with `field "<path>": ` and `vector is empty`, `matrix row is empty`, `matrix has <n> rows, want exactly one` where the first member is a list and there are others, or `vector[<i>] resolved to <type>, want number` for the first member of the vector or of the row that is no number. `<type>` is Go's name of a type, as `%T` writes it: `<nil>`, `bool`, `float64`, `string`, `[]interface {}`, and `map[string]interface {}`. (air-apparent v0.20261203.0: as shown, for `[]`, `[[]]`, `[[1,2],[3,4]]`, `[[1],2]`, `[1,[2]]`, `[1,"2"]`, null, 5, a text, an object, a missing key at each depth, a list on the way, text that is no JSON, and a list as the output.)
+
+<!-- req: R12 -->
+## R12 - list_resource and read_resource
+
+<!-- req: R12.1 -->
+### R12.1
+
+`list_resource` and `read_resource` read a corpus, a directory that the profile names, and nothing outside it. Their `config` holds `resource`, a name, and `resources`, which maps the name to `root`, `include`, `extensions`, `modes`, `max_bytes`, and, for a list, `category_rules`, a list of a `pattern` and a `category` each. Another field refuses the profile, and so does a `resource` that `resources` does not name, which air-apparent refuses when the step runs. `root` is a directory, relative to the run's directory or absolute. `include` is a list of patterns (R12.4), and `extensions` a list of extensions, written with the dot or without it and compared with case; without `include` every path is included, and without `extensions` every extension. `modes` says what a read gives, and `raw` is the one mode, the file's text: another refuses the profile, since no application names one. `max_bytes` is the most bytes of a file that a read gives, and 0, less, and none set no limit. (air-apparent v0.20261203.0: writing-manager's corpus-ingest, which the corpus-ingest agents of loom-examples and cohere-demo-private take as a package, has `root: "."`, `include: ["**/*.md"]`, `extensions: [".md"]`, `modes: [raw]`, `max_bytes: 1048576`, and for the list `category_rules: [{pattern: "*.md", category: overview}]`; an unknown field gave `config: json: unknown field "<k>"`, and a resource that is not there `resource "<name>" is not configured`. agent-core's srd031 R2 to R5. Rows D2 and D3.)
+
+<!-- req: R12.2 -->
+### R12.2
+
+`list_resource` reads the output of the step that ended last as text without white space at its ends, and each of its lines as a path, without a `\r` at its end. An empty line is passed over. A path is made clean, so that `./a.md`, `sub/../a.md`, and `sub//a.md` are `a.md` and `sub/a.md`. An absolute path, or one that leaves the root, denies the whole list with `DocumentResourceDenied` and `resource_denied: invalid_path`, and one that is the root itself, as `.`, with `resource_denied: path_required`. A path that is not there, a directory, a path whose extension is not allowed, and one that no pattern of `include` matches are left out. The step ends with `DocumentListReady` and a JSON list of objects with `path`, `name`, `category`, `extension`, and `size`, in this order, sorted by path byte by byte, with a path that is given twice listed twice. `name` is the file's name without its extension, `extension` the extension without the dot as the name writes it, and `size` the file's bytes, a link's those of its target. `category` is that of the first of `category_rules` whose pattern matches the path, else `root` for a file at the root and the first directory for any other. An empty list is `[]`, where air-apparent writes `null`. (air-apparent v0.20261203.0: as shown, over a corpus of `Z.md`, `a.md`, `sub/b.md`, `sub/deep/c.md`, and `.hidden/h.md`; the corpus-ingest agents give it the paths of a program that runs `find` and `sort` before it. It took a line with `\r` at its end for a path that is not there, so that a list with `\r\n` kept its last line alone.)
+
+<!-- req: R12.3 -->
+### R12.3
+
+`read_resource` reads the output of the step that ended last as a JSON object, and its `path`, a text. Its `resource` is passed over, and the config's is read. An output that is no JSON object, and a path that is not there, empty, or no text, end the step with `DocumentResourceDenied` and `resource_denied: path_required`, where air-apparent ends it with `ToolFailed`, a signal that the tool does not declare, and `missing required parameter: path`. Then, in this order: an absolute path, one that leaves the root, and one with a NUL give `DocumentResourceDenied` and `resource_denied: invalid_path`; the root itself `resource_denied: path_required`; a path whose extension is not allowed or that no pattern of `include` matches `resource_denied: resource path is not allowed`; a directory `resource_denied: directory reads are not allowed`; a file that is not there `DocumentMissing` and `resource not found`; a file of more than `max_bytes` `CommandError` and `size_limit_exceeded: <path>`; and a file with a NUL in its first 512 bytes `DocumentResourceDenied` and `resource_denied: binary files are not allowed`. Otherwise the step ends with `DocumentReady` and an object with `path`, `raw`, `content_type`, `extension`, and `size`, in this order. `path` is the path as it was given, made clean. `raw` is the file's text, with a byte that is no UTF-8 as U+FFFD, and is left out where the file is empty. `content_type` is `text/plain; charset=utf-8` for `.md`, `.markdown`, `.txt`, and a file without an extension, `application/x-yaml` for `.yaml` and `.yml`, `application/json` for `.json`, and `text/html; charset=utf-8` for `.html`. `extension` and `size` are as a list gives them. (air-apparent v0.20261203.0: as shown, the checks in this order, `" a.md "` denied as not allowed, and a file of exactly `max_bytes` read.)
+
+<!-- req: R12.4 -->
+### R12.4
+
+A pattern of `include` or of `category_rules` matches a whole path, with case. `*` is any characters but `/`, `?` one of them, `[...]` one of a set, and `**`, as a part of the path between slashes, any number of directories, none among them. Braces are no part of a pattern's grammar. Names that begin with a dot are matched as others are. A path is held to the root after its links are followed: a link whose target leaves the root ends the step with `CommandError` and `path <path> is outside the workspace`, in a list and in a read, and a link inside the root is followed. `%2e%2e` is a name like any other, which cannot leave the root. (air-apparent v0.20261203.0, over `a.md`, `sub/b.md`, `sub/deep/c.md`, and `.hidden/h.md`: `**/*.md` matched all four and `*.md` `a.md` alone, as here. Its own matching took `**` alone for the files at the root only, and `sub/**/*.md` without `sub/b.md`, and caramel-oxide does not follow it there; no application has either. A link out of the root failed the whole list. agent-core's srd031 R3.)
+
+<!-- req: R13 -->
+## R13 - parse_structured
+
+<!-- req: R13.1 -->
+### R13.1
+
+`parse_structured` reads a text as JSON and holds it to a schema. Its `config` holds `source`, `schema`, `parsed`, and `unparsed`, all four, and nothing else. `source` is `$.output`, the output of the step that ended last, or a selector `$from(<label>).<path>` of srd023-the-run R3.3, in which the path `$` or `body` is the whole output and a path that begins with `body.` begins at its root. Any other form refuses the profile, compose's `$.` among them. `schema` is an object that is not empty (R13.2), and `parsed` and `unparsed` are the signals that the step ends with. A read that fails ends the step with `CommandError` and the text of srd023-the-run R3.6, after the tool's name and `: `. The value has to be a text, which is read as JSON with white space around it. A value that is no text ends the step with `unparsed` and `selected output is <type>, want string`, with Go's name of the type (R11.2). A text that is no JSON ends it with `unparsed`, `malformed JSON: `, and the fault of R8.3; a fenced block is no JSON. A value that the schema does not accept ends it with `unparsed` and the text of R13.3. Otherwise it ends with `parsed` and the value as srd023-the-run R3.7 writes JSON. (air-apparent v0.20261203.0: as shown; `$.`, `$.a`, and `$from(emit)` gave `config source must be $.output or a $from(label).path selector`. The 34 tools of the applications read `$.output`, `$from(<step>).body.response`, and `$from(<step>).$`. agent-core's srd022 R7.4. Row D4.)
+
+<!-- req: R13.2 -->
+### R13.2
+
+A schema is JSON Schema of draft 2020-12 with these keywords: `type`, a name or a list of names, `properties`, `required`, `items`, `additionalProperties`, `minLength`, `maxLength`, `pattern`, `const`, `enum`, `minimum`, `maximum`, `minItems`, `maxItems`, `contains`, `allOf`, `if`, and `then`, and `title` and `description`, which hold nothing to. Another keyword refuses the profile with its name, where air-apparent holds a value to all of draft 2020-12 and passes over `format`. So does a value that the draft does not allow, as a type that is none or a `minLength` of -1. A `pattern` is a regular expression as Go reads one, searched for anywhere in the text: `\d`, `\w`, `\s`, and `\b` hold to ASCII alone, `\d` the digits 0 to 9, `\w` those, the letters a to z and A to Z, and `_`, `\s` the tab, the newline, the form feed, the carriage return, and the space, and `\b` the border of such a word, while `.`, `\p{...}`, and a case-blind match are of Unicode. A pattern that Go cannot read, as a lookahead or a backreference, refuses the profile. A length counts characters, and 1.0 is an integer. (air-apparent v0.20261203.0: these are the keywords of the 34 schemas of the applications, with the type `[array, string, object]` in the four specialist editors of writing-manager and patterns such as `(?s)` and `\p{L}`; `ééé` passed a `maxLength` of 3; a lookahead was refused when the run started.)
+
+<!-- req: R13.3 -->
+### R13.3
+
+The text of a value that the schema does not accept is lines. The first is `schema validation failed: jsonschema validation failed with 'urn:declarative-agents:<tool>#'`. Each fault has a line `- at '<place>': <fault>`, where the place is a JSON pointer into the value, `''` for the whole of it, and the faults that cause one of `allOf` or `contains` follow it, two spaces further in. A fault of `then` stands alone, with no line of `if`. The faults are `additional properties '<name>' not allowed`; `missing property '<name>'`, or `missing properties '<name>', '<name>'` in the order of `required`; `got <type>, want <type>`, with ` or ` between the names of a list; `'allOf' failed`; `no items match contains schema`; `value must be <value>` for `const`, and `value must be one of <value>, <value>` for `enum`, a text written as `'x'` and a number as srd023-the-run R3.7 writes it, and `'const' failed` or `'enum' failed` where a value is an object or a list or the values are of several types; `'<text>' does not match pattern '<pattern>'`, a `'` in either written `\'`; and `minLength: got <n>, want <m>`, and so `maxLength`, `minItems`, `maxItems`, `minimum`, and `maximum`. The faults at one place come in the order of the keywords in the schema, and those of the fields of an object in the order of their names, where air-apparent's order changes from run to run. (air-apparent v0.20261203.0: as shown, for a fault of each keyword; the faults of `/m`, `/z`, and `/a` came as `/m /z /a` in one run and `/z /a /m` in five.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
 - `load_corpus` and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
-- The other builtins of agent-core, the other dialects of its providers, and the response profiles beside `qwen` and `granite`. No word and no agent that ep008-the-applications-run's part one runs uses them. That part builds `normalize_vector`, `list_resource`, `read_resource`, and `parse_structured` (st048-data-words-and-the-models-inputs).
+- The other builtins of agent-core, the other dialects of its providers, the response profiles beside `qwen` and `granite`, the modes of a read beside `raw` (R12.1), and the keywords of JSON Schema beside those of R13.2. No word and no agent that ep008-the-applications-run's part one runs uses them.
 - Streaming, and running more than the first of the native calls of one reply.
 - REST servers (R-REST-002), and `auth` of another type than `bearer` and `none`, the two that R5.5 states.
 - Undo, receipts, and a compensation that runs, which no word and no agent of ep008-the-applications-run's part one needs (R5.12).
@@ -649,6 +710,7 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 - [R7.11](#r711)
 - [R7.12](#r712)
 - [R7.13](#r713)
+- [R7.14](#r714)
 - [R8.1](#r81)
 - [R8.2](#r82)
 - [R8.3](#r83)
@@ -669,6 +731,7 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 - command tests of a word with a model against a stand-in for the provider, with a native call, a call in a text, both, two calls, and an empty reply, with other dialects and settings in one conversation, and with `native_tools` off, on caramel-oxide and on agent-kernel where there is one that has them (R7.8 to R7.11, R8.2)
 - host tests against a local server for the limits, the redirects, the proxy, and each way that a provider does not answer (R7.6, R7.7)
 - core tests of the system message under granite, of `answer_only` with and without tools, and of `user_prompt_from` with each form, a read that fails, and a form that is refused, against the requests that air-apparent sent to a stub (R7.4, R7.12, R7.13)
+- core tests of `llm_timeout` beside `max_time` and alone, and of each refusal, and a command test against a stand-in for the provider that answers late, on caramel-oxide and on air-apparent where it is installed (R7.14)
 
 <!-- field: applicability -->
 #### Applicability
@@ -697,6 +760,38 @@ The four file tools do what R10 says.
 - core tests of the texts, the lines, the ranges, and the refusals of each tool (R10.1, R10.3, R10.4, R10.6, R10.7)
 - host tests with a path that leaves the workspace in each way, and with a workspace that is a link and one that is relative (R10.2, R10.3)
 - the cases that agent-kernel was given, with its outputs and files, on caramel-oxide, and on agent-kernel where it is named as the engine, the three departures aside (R10.1 to R10.7)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC8 -->
+### AC8
+
+The four data words do what R11 to R13 say.
+
+<!-- field: traces -->
+#### Traces
+
+- [R11.1](#r111)
+- [R11.2](#r112)
+- [R12.1](#r121)
+- [R12.2](#r122)
+- [R12.3](#r123)
+- [R12.4](#r124)
+- [R13.1](#r131)
+- [R13.2](#r132)
+- [R13.3](#r133)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of each vector, each failure, and each refusal of `normalize_vector` (R11.1, R11.2)
+- host tests of a list and a read over a temporary corpus, with a path that leaves it in each way, a link out of it, each denial in its order, the size limit, and a binary file (R12.1 to R12.4)
+- core tests of each form of `source`, each keyword with a value that passes and one that fails, each refusal of a schema, and several faults in their order (R13.1 to R13.3)
+- a test that holds every `pattern` of the applications' 34 schemas, with texts that match it and texts that do not, among them digits, letters, and space of Unicode beyond ASCII, to the same answers on caramel-oxide and on air-apparent run as a black box (R13.2)
+- command tests of machines without a model over these cases, on caramel-oxide and on air-apparent where it is installed, with the outputs and signals set side by side, save the departures that R12 and R13 name (R11 to R13)
 
 <!-- field: applicability -->
 #### Applicability

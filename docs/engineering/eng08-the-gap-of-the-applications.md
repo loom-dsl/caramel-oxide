@@ -169,6 +169,59 @@ Only a run of air-apparent shows these, and st045 writes those that are built in
 
 What is not built needs no statement: `tools:` with no value (L6), what `max_request_bytes: 0` means (C7), `monitor_proxy` and `redirect` (S9), and what `--validate-config` checks of a `machine_request` (S6).
 
+<!-- section: load-comparison -->
+## The load comparison
+
+`cargo xtask applications` sets the two engines' loads of the 28 agents side by side (st046-the-loader-reads-the-applications R2.2). It runs where air-apparent and the three applications are checked out beside caramel-oxide. For each agent it takes both engines' `--validate-config` verdicts, first with every variable that the agent's files name unset and then with each set to the made-up value `made-up`, names the row of this document that caramel-oxide's first refusal falls under, and, where both accept, sets caramel-oxide's composed machine against `air-apparent --dump-config` by the names of its states and transitions. It then copies the files of an agent's set into a temporary directory, with a template's state removed, the profile's package renamed to one that no packages.yaml names, or the closing bracket of a flow sequence taken out, and takes both verdicts on each. A verdict reads files and sends no request, and no variable's value is printed (ep008-the-applications-run R1.5). The list of agents, with what each waits for, is xtask/src/applications/agents.tsv. The command fails where an agent that waits for nothing loads otherwise than on air-apparent with its variables unset, where a refusal of caramel-oxide falls under L1, L3, L4, or L5, where composed machines differ, or where a cut copy gets two verdicts.
+
+The first table was taken on 2026-12-06, with caramel-oxide at caramel-oxide#348's branch, which holds caramel-oxide#345 and caramel-oxide#347; air-apparent v0.20261203.0 (commit e0345dbf6577), whose agent-core is every agent's core root, from the checkout at 07597beff76b; loom-examples at 9b1528d3eee5; writing-manager at e8418dfed969; and cohere-demo-private at b0a3fe154e4f. "waits" is "-" for an agent that loads the same today, or the story, or part two, whose rows it waits for. Each pair of verdicts and the column "same" read unset, then made up.
+
+Table 8: The load comparison, 2026-12-06.
+
+| agent | waits | variables | caramel-oxide | air-apparent | same | row | machine |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| loom-examples issue-orchestrator/agents/issue-orchestrator/profile.yaml | - | 0 | accepts, accepts | accepts, accepts | yes, yes | - | same |
+| loom-examples issue-orchestrator/agents/work-issue/profile.yaml | - | 0 | accepts, accepts | accepts, accepts | yes, yes | - | same |
+| cohere-demo-private agents/exporter/export-profile.yaml | - | 3 | accepts, refuses | accepts, accepts | yes, no | L8 | same |
+| loom-examples chatbot-mesh/agents/rag-server/request-profile.yaml | st047 | 6 | refuses, refuses | accepts, refuses | no, yes | C2 | - |
+| loom-examples chatbot-mesh/datasets/arxiv-ingest/profile.yaml | st047 | 9 | refuses, refuses | accepts, refuses | no, yes | C1 | - |
+| loom-examples chatbot-mesh/agents/corpus-ingest/profile.yaml | st048 | 7 | refuses, refuses | accepts, refuses | no, yes | C4 | - |
+| loom-examples coding-agent/agents/work-executor/plan-profile.yaml | st048 | 1 | refuses, refuses | accepts, accepts | no, no | P2 | - |
+| writing-manager agents/corpus-ingest/profile.yaml | st048 | 4 | refuses, refuses | accepts, accepts | no, no | C4 | - |
+| writing-manager agents/catalog/knowledge-manager/corpus-ingest/profile.yaml | st048 | 2 | refuses, refuses | accepts, accepts | no, no | C4 | - |
+| writing-manager agents/catalog/knowledge-manager/corpus-reader/profile.yaml | st048 | 0 | refuses, refuses | accepts, accepts | no, no | C2 | - |
+| writing-manager agents/structure-rag/profile.yaml | st048 | 4 | refuses, refuses | accepts, refuses | no, yes | C2 | - |
+| writing-manager agents/tells-rag/profile.yaml | st048 | 4 | refuses, refuses | accepts, refuses | no, yes | C2 | - |
+| writing-manager agents/tightening-rag/profile.yaml | st048 | 4 | refuses, refuses | accepts, refuses | no, yes | C2 | - |
+| writing-manager agents/voice-rag/profile.yaml | st048 | 4 | refuses, refuses | accepts, refuses | no, yes | C2 | - |
+| cohere-demo-private agents/corpus-ingest/profile.yaml | st048 | 7 | refuses, refuses | accepts, refuses | no, yes | C4 | - |
+| writing-manager agents/specialist-editor/profile.yaml | st049 | 6 | refuses, refuses | accepts, refuses | no, yes | L2 | - |
+| writing-manager agents/specialist-editor/style/profile.yaml | st049 | 6 | refuses, refuses | accepts, refuses | no, yes | L2 | - |
+| writing-manager agents/specialist-editor/tells/profile.yaml | st049 | 6 | refuses, refuses | accepts, refuses | no, yes | L2 | - |
+| writing-manager agents/specialist-editor/voice/profile.yaml | st049 | 6 | refuses, refuses | accepts, refuses | no, yes | L2 | - |
+| writing-manager agents/voice-critic/profile.yaml | st049 | 2 | refuses, refuses | accepts, accepts | no, no | L2 | - |
+| writing-manager agents/workflow-orchestrator/profile.yaml | st049 | 0 | refuses, refuses | accepts, accepts | no, no | L2 | - |
+| loom-examples chatbot-mesh/agents/chatbot/profile.yaml | part-two | 14 | refuses, refuses | accepts, refuses | no, yes | C6 | - |
+| loom-examples chatbot-mesh/agents/observer/profile.yaml | part-two | 13 | refuses, refuses | accepts, refuses | no, yes | ? | - |
+| loom-examples chatbot-mesh/agents/rag-server/profile.yaml | part-two | 6 | refuses, refuses | accepts, refuses | no, yes | L6 | - |
+| cohere-demo-private agents/chatbot/profile.yaml | part-two | 16 | refuses, refuses | accepts, refuses | no, yes | L7 | - |
+| cohere-demo-private agents/observer/profile.yaml | part-two | 19 | refuses, refuses | accepts, refuses | no, yes | ? | - |
+| cohere-demo-private agents/rag-server/profile.yaml | part-two | 7 | refuses, refuses | accepts, refuses | no, yes | S3 | - |
+| cohere-demo-private agents/exporter/profile.yaml | part-two | 2 | refuses, refuses | accepts, accepts | no, no | S3 | - |
+
+The three agents of st046, issue-orchestrator, work-issue, and cohere-demo-private's export-profile, load on both engines, with the same composed machines, and no refusal of caramel-oxide falls under a row that st046 built. Each refusal falls under the row of a story still to come, or of part two, and L2 under writing-manager's clean form, writing-manager#171. With made-up values export-profile parts: caramel-oxide refuses the address `${EXPORTER_BIND_HOST:-127.0.0.1}:18120` with R-REST-002, since `made-up` is not loopback and the server carries no `allow_public_listener`, and air-apparent accepts it. That is the address rule, L8, which ep008 does not build, and caramel-oxide's refusal is the one that Loom 2.0 states. Most of air-apparent's refusals with made-up values are a number field that takes the text `made-up`.
+
+Table 9: The cut copies, 2026-12-06.
+
+| cut copy | of | caramel-oxide | air-apparent | same |
+| --- | --- | --- | --- | --- |
+| an uncut copy | loom-examples issue-orchestrator/agents/issue-orchestrator/profile.yaml | accepts | accepts | yes |
+| a template's state removed | loom-examples chatbot-mesh/agents/corpus-ingest/profile.yaml | refuses | refuses | yes |
+| an unknown package | loom-examples chatbot-mesh/agents/corpus-ingest/profile.yaml | refuses | refuses | yes |
+| a broken flow sequence | loom-examples issue-orchestrator/agents/issue-orchestrator/profile.yaml | refuses | refuses | yes |
+
+The uncut copy loads as the agent does, so the copies hold every file that a verdict reads. Each cut is refused by both engines: a template's state removed with R-MACH-011 on caramel-oxide and a transition into a state that is not declared on air-apparent, the unknown package as a reference that leads nowhere on caramel-oxide and a missing file under `/packages/` on air-apparent, and the broken flow sequence as text that is not YAML on both. Both cuts of corpus-ingest are judged before its compensation (C4), which st047 builds, so caramel-oxide's first refusal is the cut's own.
+
 <!-- field: references -->
 ## References
 

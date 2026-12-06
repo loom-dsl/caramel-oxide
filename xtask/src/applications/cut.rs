@@ -98,6 +98,10 @@ pub(super) fn copies(
             continue;
         };
         let _ = fs::remove_dir_all(&work);
+        fs::create_dir_all(&work).with_context(|| format!("cannot make {}", work.display()))?;
+        // The path the engines see, through any link the temporary directory
+        // has, so that the prefix comes off what they print.
+        let seen = fs::canonicalize(&work).unwrap_or_else(|_| work.clone());
         for (path, text) in &loaded.texts {
             if let Ok(below) = Path::new(path).strip_prefix(checkouts) {
                 write(&work.join(below), text)?;
@@ -106,11 +110,11 @@ pub(super) fn copies(
         if let Ok(below) = Path::new(&file).strip_prefix(checkouts) {
             write(&work.join(below), &text)?;
         }
-        let root = work.join(&agent.application);
-        let core = work.join(&agent.core_root);
+        let root = seen.join(&agent.application);
+        let core = seen.join(&agent.core_root);
         let named = variables(loaded.texts.values());
         let run =
-            |program: &Path| verdict(program, &root, &agent.profile, &core, &named, false, &work);
+            |program: &Path| verdict(program, &root, &agent.profile, &core, &named, false, &seen);
         cuts.push(Cut {
             what: kind.what().to_owned(),
             agent: format!("{} {}", agent.application, agent.profile),

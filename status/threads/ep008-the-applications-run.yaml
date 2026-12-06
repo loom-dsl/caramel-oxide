@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#361
+    text: A run whose max_duration elapses is cancelled as on SIGINT
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#360
     text: 'invoke_llm takes provider: ollama and the response profile granite'
   - date: "2026-12-06"

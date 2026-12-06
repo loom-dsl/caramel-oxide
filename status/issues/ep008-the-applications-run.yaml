@@ -24,6 +24,13 @@ issues:
     opened: "2026-12-06"
     closed: "2026-12-06"
     state: closed
+  mesh-intelligence/caramel-oxide#335:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/335
+    title: ep008 and its stories are agreed
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/loom-examples#98:
     url: https://github.com/mesh-intelligence/loom-examples/issues/98
     title: 'The chatbot and rag-server declare tools: [], and the chatbot''s types unit imports the type it names'

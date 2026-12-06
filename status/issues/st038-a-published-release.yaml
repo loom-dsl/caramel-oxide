@@ -36,3 +36,8 @@ issues:
     opened: "2026-12-06"
     closed: "2026-12-06"
     state: closed
+  mesh-intelligence/caramel-oxide#334:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/334
+    title: Release caramel-oxide, the first, with its installer
+    opened: "2026-12-06"
+    state: open

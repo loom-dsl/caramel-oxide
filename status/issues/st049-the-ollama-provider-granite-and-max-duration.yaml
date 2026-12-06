@@ -22,4 +22,5 @@ issues:
     title: A run whose max_duration elapses is cancelled as on SIGINT
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed

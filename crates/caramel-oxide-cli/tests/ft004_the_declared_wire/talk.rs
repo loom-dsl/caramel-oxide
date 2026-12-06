@@ -14,7 +14,7 @@ use std::iter;
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use caramel_oxide::engine::json::{self, Value};
 use tempfile::TempDir;
@@ -271,4 +271,104 @@ fn a_signal_ends_a_question_to_the_model() {
             }
         }
     }
+}
+
+/// The budget of the profile, and the same with a bound on the whole run.
+const UNBOUNDED: &str = "max_consecutive_parse_errors: 3}";
+const BOUNDED: &str = "max_consecutive_parse_errors: 3, max_duration: 1500ms}";
+/// How long a test waits for what is to come long before, so that it fails and
+/// does not hang.
+const HANG: Duration = Duration::from_mins(1);
+
+/// Waits for the end of `running`, and ends it after [`HANG`].
+fn ended(mut running: Child) -> Run {
+    let begun = Instant::now();
+    while running.try_wait().expect("a child to wait for").is_none() {
+        if begun.elapsed() > HANG {
+            running.kill().expect("it can be ended");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    Run::from(running.wait_with_output().expect("it ends"))
+}
+
+/// Reports whether the process `number` is there.
+fn is_there(number: &str) -> bool {
+    let asked = Command::new("kill")
+        .args(["-0", number])
+        .stderr(Stdio::null())
+        .status();
+    asked.expect("kill runs").success()
+}
+
+#[test]
+fn max_duration_cancels() {
+    let mut ends = Vec::new();
+    for program in programs() {
+        // A model that does not answer.
+        let talk = Talk::new();
+        talk.edit("machine.yaml", UNBOUNDED, BOUNDED);
+        let mut running = talk.command(program).spawn().expect("it starts");
+        let mut stream = talk.question(&mut running);
+        stream.set_read_timeout(Some(HANG)).expect("a time to wait");
+        // The connection ends, in whichever way.
+        let _ = stream.read(&mut [0]);
+        let asked = ended(running);
+        assert_eq!(asked.code, Some(2), "{program}: {}", asked.stderr);
+        let step = "ask failed: cancelled: ask\n";
+        assert!(
+            asked.stderr.starts_with(step),
+            "{program}: {}",
+            asked.stderr
+        );
+        let ending = "terminal state: cancelled\nfinal machine state: Work\n";
+        assert!(
+            asked.stderr.ends_with(ending),
+            "{program}: {}",
+            asked.stderr
+        );
+        if program == CARAMEL_OXIDE {
+            let record = talk.record();
+            assert!(record.contains(r#""status":"cancelled""#), "{record}");
+        }
+
+        // A program that does not end, and is ended.
+        let talk = Talk::new();
+        talk.edit("machine.yaml", UNBOUNDED, BOUNDED);
+        let sleeps = "binary: sh\n    args: ['-c', 'echo $$ > pid; exec sleep 60']";
+        talk.edit(
+            "words.yaml",
+            "binary: printf\n    args: ['%s', 'Echo a text.']",
+            sleeps,
+        );
+        let ran = ended(talk.command(program).spawn().expect("it starts"));
+        assert_eq!(ran.code, Some(2), "{program}: {}", ran.stderr);
+        let step = "start failed: cancelled: start\n";
+        assert!(ran.stderr.starts_with(step), "{program}: {}", ran.stderr);
+        let ending = "terminal state: cancelled\nfinal machine state: Begun\n";
+        assert!(ran.stderr.ends_with(ending), "{program}: {}", ran.stderr);
+        let number = talk.read("pid");
+        let begun = Instant::now();
+        while is_there(number.trim()) {
+            assert!(begun.elapsed() < HANG, "{program}: {number} is not ended");
+            thread::sleep(Duration::from_millis(10));
+        }
+
+        let last = |run: &Run| {
+            run.stderr
+                .lines()
+                .rev()
+                .take(2)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        ends.push([
+            asked.stdout.clone(),
+            last(&asked),
+            ran.stdout.clone(),
+            last(&ran),
+        ]);
+    }
+    // The two engines end alike.
+    assert!(ends.windows(2).all(|pair| pair[0] == pair[1]), "{ends:#?}");
 }

@@ -126,6 +126,14 @@ impl Engine {
         self.run.resume(&self.program, id, outcome, took)
     }
 
+    /// Returns how long the whole run may take, counted from its start, when the
+    /// machine bounds it. When that time has passed the host cancels the run, as
+    /// [`cancel`](Self::cancel) says (srd023-the-run R4.10).
+    #[must_use]
+    pub fn max_duration(&self) -> Option<Duration> {
+        self.program.max_duration
+    }
+
     /// Ends the run where it is, because the host was asked to stop it. The step
     /// that it waits for ends with `CommandError`, and no transition follows
     /// (srd023-the-run R4.9). A run that has ended stays as it was.

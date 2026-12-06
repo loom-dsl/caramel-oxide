@@ -324,6 +324,29 @@ fn the_request_is_the_step_seed() {
 }
 
 #[test]
+fn max_duration_refusals() {
+    let budget = |most: &str| {
+        format!("budget: {{command_timeout: 1m, max_iterations: 9, max_duration: {most}}}")
+    };
+    let refusal = "the machine's budget has no max_duration that bounds a run";
+    for most in ["soon", "2", "0s", "-1s", "''", "1d"] {
+        let refused = refused(small(&budget(most), TWO));
+        assert_eq!(refused.to_string(), refusal, "{most}");
+    }
+    for (most, bound) in [
+        ("1.5s", Duration::from_millis(1500)),
+        ("1s500ms", Duration::from_millis(1500)),
+        ("45m0s", Duration::from_mins(45)),
+    ] {
+        let engine = Engine::new(small(&budget(most), TWO), None).expect("the engine runs it");
+        assert_eq!(engine.max_duration(), Some(bound), "{most}");
+    }
+    // A machine without it has no such bound.
+    let engine = Engine::new(small(BUDGET, TWO), None).expect("the engine runs it");
+    assert_eq!(engine.max_duration(), None);
+}
+
+#[test]
 fn what_the_engine_does_not_run_is_refused_before_a_run() {
     let timeout =
         |timeout: &str| format!("budget: {{command_timeout: {timeout}, max_iterations: 9}}");
@@ -340,10 +363,6 @@ fn what_the_engine_does_not_run_is_refused_before_a_run() {
         (&timeout("90"), no_timeout),
         (&timeout("0s"), no_timeout),
         (&timeout("1d"), no_timeout),
-        (
-            "budget: {command_timeout: 1m, max_iterations: 9, max_duration: 1h}",
-            "the engine does not run a budget with max_duration",
-        ),
         (
             "budget: {command_timeout: 1m, max_iterations: 9}\non_failure: {rollback: true}",
             "the engine does not run on_failure with rollback",

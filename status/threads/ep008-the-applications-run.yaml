@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#348
+    text: cargo xtask applications sets the two engines' loads of the applications' agents side by side
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#347
     text: A package's reference resolves through the nearest packages.yaml that names it
   - date: "2026-12-06"

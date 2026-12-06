@@ -8,6 +8,14 @@ next: 'st037-native-tool-calls: the members run caramel-oxide 6f5624e since 2026
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#341
+    text: ARCHITECTURE says that the members run caramel-oxide's first release
+  - date: "2026-12-06"
+    source: release
+    ref: mesh-intelligence/caramel-oxide@caramel-oxide/v0.20261206.0
+    text: 'caramel-oxide/v0.20261206.0 released with #273, #327, #329, #330, #328'
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#328
     text: caramel-oxide's release is built, gated, and tagged under the date scheme
   - date: "2026-12-06"
@@ -30,6 +38,10 @@ history:
     source: decision
     ref: mesh-intelligence/caramel-oxide#327
     text: 'ARCHITECTURE decision 17 taken: caramel-oxide is installed from a release, and the choosing program is part of it'
+  - date: "2026-12-06"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#325
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R1.1, R1.2, R1.3, R2.1, R3.1: ep006 ends with the move, and the engine''s release is ep009'
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#273

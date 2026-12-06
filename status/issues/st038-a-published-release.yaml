@@ -20,7 +20,8 @@ issues:
     title: caramel-oxide's release is built, gated, and tagged under the date scheme
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#329:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/329
     title: An installer puts caramel-oxide's release in place and keeps the Go engine as air-apparent

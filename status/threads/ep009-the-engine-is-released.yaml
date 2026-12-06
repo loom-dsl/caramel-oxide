@@ -6,6 +6,14 @@ phase: build
 active: st037-native-tool-calls
 next: 'st037-native-tool-calls: the members run caramel-oxide 6f5624e since 2026-12-06 (96 of 96 words of sprint-weaver/v0.20261205.0 the same as on the Go engine); compare the nine words with a model over a sprint-weaver checkout that vendors air-apparent''s agent-core with native tool calls'
 history:
+  - date: "2026-12-06"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#327
+    text: ARCHITECTURE states caramel-oxide's release, its installer, and the end of the canary's task
+  - date: "2026-12-06"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#327
+    text: 'ARCHITECTURE decision 17 taken: caramel-oxide is installed from a release, and the choosing program is part of it'
   - date: "2026-12-04"
     source: issue
     ref: mesh-intelligence/caramel-oxide#273

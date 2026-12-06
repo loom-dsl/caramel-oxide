@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/units/review.yaml: R-MACH-008, a template declaring a parameter its action references"
 ---
 Document {
@@ -19,6 +20,7 @@ Document {
             name: Some(
                 "review" @ 8:7-8:13 /name,
             ),
+            unnamed: None,
             purpose: Some(
                 "Review a candidate and end approved or rejected." @ 9:10-9:58 /purpose,
             ),

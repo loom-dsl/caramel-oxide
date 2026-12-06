@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/specification/machine-for-each/valid.yaml: R-MACH-016, a bounded parallel fan-out collecting every outcome"
 ---
 Document {
@@ -17,6 +18,7 @@ Document {
             name: Some(
                 "fanner" @ 7:7-7:13 /name,
             ),
+            unnamed: None,
             purpose: None,
             params: [],
             initial_state: Some(

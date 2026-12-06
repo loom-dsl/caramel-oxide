@@ -80,7 +80,7 @@ const REGISTRY: &[(Statement, Implementation)] = &[
     (Statement::Model004, Implementation::Model),
     (Statement::Model005, Implementation::Check(compose::binding)),
     (Statement::Model007, Implementation::Model),
-    (Statement::Mach001, Implementation::Model),
+    (Statement::Mach001, Implementation::Check(names::named)),
     (Statement::Mach004, Implementation::Model),
     (
         Statement::Mach008,

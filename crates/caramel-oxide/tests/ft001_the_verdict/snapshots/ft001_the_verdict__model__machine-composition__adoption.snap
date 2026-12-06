@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/specification/machine-composition/adoption.yaml: R-MODEL-001, a machine adopting its one compose entry whole"
 ---
 Document {
@@ -17,6 +18,7 @@ Document {
             name: Some(
                 "control" @ 7:7-7:14 /name,
             ),
+            unnamed: None,
             purpose: Some(
                 "Serve a control endpoint until an exit request arrives." @ 8:10-8:65 /purpose,
             ),

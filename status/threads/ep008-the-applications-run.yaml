@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-06"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#346
+    text: A template without a name is composed, and its composed machine is checked
+  - date: "2026-12-06"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#344
     text: srd023 states how a package's reference is found through packages.yaml, and st046 no longer reads the old machine alias
   - date: "2026-12-06"

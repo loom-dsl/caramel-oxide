@@ -13,6 +13,7 @@ issues:
   mesh-intelligence/caramel-oxide#345:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/345
     title: The loader expands `${}` in tool declarations, REST definitions, and template paths, from the variables the program hands it
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
     state: open
   mesh-intelligence/caramel-oxide#346:
@@ -20,7 +21,8 @@ issues:
     title: A template without a name is composed, and its composed machine is checked
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#347:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/347
     title: A package's reference resolves through the nearest packages.yaml that names it

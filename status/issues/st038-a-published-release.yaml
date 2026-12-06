@@ -39,5 +39,14 @@ issues:
   mesh-intelligence/caramel-oxide#334:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/334
     title: Release caramel-oxide, the first, with its installer
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
+  mesh-intelligence/caramel-oxide#341:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/341
+    title: ARCHITECTURE says that the members run caramel-oxide's first release
+    who: mesh-intelligence-owner
+    opened: "2026-12-06"
+    closed: "2026-12-06"
+    state: closed

@@ -22,8 +22,14 @@ use super::template::Part;
 use super::url::{Base, is_path};
 
 const COMMAND_STATE: &str = "command_state";
+const PREVIOUS_RESULT: &str = "previous_result";
 const NONE: &str = "none";
 const BEARER: &str = "bearer";
+/// The field of an operation that names the one that would undo it.
+const COMPENSATION: &str = "compensation";
+/// The keywords of a property that hold a number to a bound.
+const MINIMUM: &str = "minimum";
+const MAXIMUM: &str = "maximum";
 /// The fields `params` may have.
 const PARAMS: [&str; 6] = [
     "body_source",
@@ -73,6 +79,10 @@ pub enum RestConfigError {
         "path {0:?} must begin with a slash and be written as in a URL, with no . or .. escaped"
     )]
     Path(String),
+    /// An entry of `input_mapping` under `body_source: previous_result` is no
+    /// `$.path`.
+    #[error("input_mapping selector {0:?} must use the $. prefix")]
+    Previous(String),
     /// An entry of `input_mapping` gives nothing a value it can have.
     #[error("input_mapping {name:?} {why}")]
     Mapped {
@@ -93,6 +103,17 @@ pub enum RestConfigError {
     /// An entry of `response.output` reads nothing.
     #[error("response output {0:?} must be a $.path selector")]
     Output(String),
+    /// A property's `minimum` or `maximum` is no number.
+    #[error("body_schema property {name:?} has a {keyword} that is no number")]
+    Bound {
+        /// The property's name.
+        name: String,
+        /// `minimum` or `maximum`.
+        keyword: &'static str,
+    },
+    /// A compensation names an operation the client does not have.
+    #[error("compensation target {0:?} is not defined in the same REST operation scope")]
+    Compensation(String),
 }
 
 /// An operation, with all that the profiles and the client give it.
@@ -136,7 +157,19 @@ pub(super) struct Params {
     pub(super) required: Vec<String>,
     /// The type `body_schema` holds each name to, when it names one.
     pub(super) types: BTreeMap<String, Option<String>>,
+    /// The bounds `body_schema` holds a number of each name to, when it has any.
+    pub(super) bounds: BTreeMap<String, Bounds>,
     pub(super) carried: BTreeSet<String>,
+    /// Whether the parameters are the fields of the previous output, by their
+    /// names: the step's explicit input, of an operation without `body_source`.
+    pub(super) explicit: bool,
+}
+
+/// A property's `minimum` and `maximum`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Bounds {
+    pub(super) minimum: Option<serde_json::Number>,
+    pub(super) maximum: Option<serde_json::Number>,
 }
 
 impl Operation {
@@ -155,7 +188,12 @@ impl Operation {
                 client: client_name.to_owned(),
                 operation: operation_name.to_owned(),
             })?;
-        nothing_other("an operation", &operation.other)?;
+        let other = operation.other.iter();
+        nothing_other(
+            "an operation",
+            other.filter(|(field, _)| field.value != COMPENSATION),
+        )?;
+        compensation(client, operation)?;
         let params = Params::read(operation.params.as_ref())?;
         let (statuses, denied) = signals(operation)?;
         Ok(Self {
@@ -180,14 +218,16 @@ impl Params {
         use RestConfigError::Field;
         let params = params.map_or(Value::Null, |params| json::declared(&params.value));
         known(&params, "params", &PARAMS)?;
-        let mapping = mapping(&params)?;
+        let (source, mapping) = mapping(&params)?;
         let path = names(params.get("path")).ok_or(Field("params.path"))?;
-        let (required, types) = schema(params.get("body_schema"))?;
+        let (required, types, bounds) = schema(params.get("body_schema"))?;
         let mut read = Self {
             path: path.into_keys().cloned().collect(),
             query: query(&params, &mapping)?,
             required,
             types,
+            bounds,
+            explicit: source.is_none(),
             ..Self::default()
         };
         let declared = read.declared();
@@ -199,9 +239,17 @@ impl Params {
             if !declared.contains(name) {
                 return Err(mapped("names no declared parameter"));
             }
-            let selector = selector.as_str().and_then(Selector::labelled);
-            let selector =
-                selector.ok_or_else(|| mapped("must be a $from(label).path selector"))?;
+            let text = selector.as_str();
+            let selector = if source == Some(PREVIOUS_RESULT) {
+                let previous = text
+                    .and_then(Selector::previous)
+                    .map(|(_, selector)| selector);
+                let written = || text.map_or_else(|| json::json(selector), str::to_owned);
+                previous.ok_or_else(|| RestConfigError::Previous(written()))?
+            } else {
+                let selector = text.and_then(Selector::labelled);
+                selector.ok_or_else(|| mapped("must be a $from(label).path selector"))?
+            };
             read.reads.insert(name.clone(), selector);
         }
         let name = |value: &Value| value.as_str().map(str::to_owned);
@@ -259,22 +307,35 @@ fn names(value: Option<&Value>) -> Option<BTreeMap<&String, &Value>> {
     }
 }
 
-/// Returns where `input_mapping` reads each parameter. An operation that reads
-/// none says so with `body_source: none`.
-fn mapping(params: &Value) -> Result<BTreeMap<&String, &Value>, RestConfigError> {
+/// The `body_source` of an operation, or `None` without one.
+type Source<'a> = Option<&'a str>;
+
+/// Returns the `body_source` and where `input_mapping` reads each parameter
+/// (srd024-the-tool-kinds R5.2). An operation that reads none says so with
+/// `body_source: none`, and one without `body_source` takes the fields of the
+/// previous output, so neither has a mapping.
+fn mapping(params: &Value) -> Result<(Source<'_>, BTreeMap<&String, &Value>), RestConfigError> {
     let mapping = names(params.get("input_mapping"));
     let mapping = mapping.ok_or(RestConfigError::Field("params.input_mapping"))?;
-    // Without a source agent-kernel takes the parameters from the last step's
-    // output, which srd024-the-tool-kinds R5.2 knows nothing of.
-    let source = params.get("body_source").and_then(Value::as_str);
-    match (source, mapping.first_key_value()) {
-        (Some(COMMAND_STATE), _) | (Some(NONE), None) => Ok(mapping),
-        (Some(NONE), Some((name, _))) => Err(RestConfigError::Mapped {
-            name: (*name).clone(),
-            why: "stands beside body_source none",
-        }),
-        _ => Err(RestConfigError::Field("params.body_source")),
+    let source = match params.get("body_source") {
+        None => None,
+        Some(source) => Some(
+            source
+                .as_str()
+                .ok_or(RestConfigError::Field("params.body_source"))?,
+        ),
+    };
+    let beside = |why| {
+        let name = mapping.first_key_value().map(|(name, _)| (*name).clone());
+        name.map_or(Ok(()), |name| Err(RestConfigError::Mapped { name, why }))
+    };
+    match source {
+        Some(COMMAND_STATE | PREVIOUS_RESULT) => {}
+        Some(NONE) => beside("stands beside body_source none")?,
+        None => beside("stands without a body_source")?,
+        Some(_) => return Err(RestConfigError::Field("params.body_source")),
     }
+    Ok((source, mapping))
 }
 
 /// Returns each query entry, with its text unless the `mapping` reads it.
@@ -293,11 +354,11 @@ fn query(
     entries.collect()
 }
 
-fn nothing_other(
+fn nothing_other<'a>(
     place: &'static str,
-    other: &[(Located<String>, Located<model::Value>)],
+    other: impl IntoIterator<Item = &'a (Located<String>, Located<model::Value>)>,
 ) -> Result<(), RestConfigError> {
-    match other.first() {
+    match other.into_iter().next() {
         None => Ok(()),
         Some((field, _)) => Err(unknown(place, &field.value)),
     }
@@ -364,6 +425,9 @@ fn limits(definition: &RestDefinition, client: &Client) -> Result<Value, RestCon
     profile(&definition.limits, name, "limits_ref")
 }
 
+/// Returns the variable that holds the credential, or `None` for a client that
+/// sends none: one without `auth_ref`, or whose auth profile is of type `none`
+/// (srd024-the-tool-kinds R5.5).
 fn credential(
     definition: &RestDefinition,
     client: &Client,
@@ -373,8 +437,10 @@ fn credential(
     };
     let auth = profile(&definition.auth, name, "auth_ref")?;
     known(&auth, "auth", &["type", "token_ref"])?;
-    if auth.get("type").and_then(Value::as_str) != Some(BEARER) {
-        return Err(RestConfigError::Field("auth.type"));
+    match auth.get("type").and_then(Value::as_str) {
+        Some(NONE) => return known(&auth, "auth", &["type"]).map(|()| None),
+        Some(BEARER) => {}
+        _ => return Err(RestConfigError::Field("auth.type")),
     }
     let variable = config::text(&auth, "token_ref");
     let variable = variable.ok_or(RestConfigError::Field("auth.token_ref"))?;
@@ -393,9 +459,13 @@ fn literal(value: &Value) -> Option<String> {
     }
 }
 
-/// What a `body_schema` requires, in its order, and the type it holds each of
-/// its names to.
-type Schema = (Vec<String>, BTreeMap<String, Option<String>>);
+/// What a `body_schema` requires, in its order, the type it holds each of its
+/// names to, and the bounds of a number.
+type Schema = (
+    Vec<String>,
+    BTreeMap<String, Option<String>>,
+    BTreeMap<String, Bounds>,
+);
 
 fn schema(schema: Option<&Value>) -> Result<Schema, RestConfigError> {
     names(schema).ok_or(RestConfigError::Field("params.body_schema"))?;
@@ -404,11 +474,56 @@ fn schema(schema: Option<&Value>) -> Result<Schema, RestConfigError> {
     let required = required.ok_or(RestConfigError::Field("params.body_schema.required"))?;
     let properties = names(field("properties"));
     let properties = properties.ok_or(RestConfigError::Field("params.body_schema.properties"))?;
-    let types = properties.into_iter().map(|(name, property)| {
+    let types = properties.iter().map(|(name, property)| {
         let held = property.get("type").and_then(Value::as_str);
-        (name.clone(), held.map(str::to_owned))
+        ((*name).clone(), held.map(str::to_owned))
     });
-    Ok((required, types.collect()))
+    let mut bounds = BTreeMap::new();
+    for (name, property) in &properties {
+        let bound = |keyword| match property.get(keyword) {
+            None => Ok(None),
+            Some(Value::Number(number)) => Ok(Some(number.clone())),
+            Some(_) => Err(RestConfigError::Bound {
+                name: (*name).clone(),
+                keyword,
+            }),
+        };
+        let held = Bounds {
+            minimum: bound(MINIMUM)?,
+            maximum: bound(MAXIMUM)?,
+        };
+        if held != Bounds::default() {
+            bounds.insert((*name).clone(), held);
+        }
+    }
+    Ok((required, types.collect(), bounds))
+}
+
+/// Holds an operation's `compensation` to the fields it has, `operation` and
+/// `reason`, and its `operation` to one of the same client. Nothing runs it
+/// (srd024-the-tool-kinds R5.12).
+fn compensation(client: &Client, operation: &model::Operation) -> Result<(), RestConfigError> {
+    use RestConfigError::Field;
+    let mut other = operation.other.iter();
+    let Some((_, compensation)) = other.find(|(field, _)| field.value == COMPENSATION) else {
+        return Ok(());
+    };
+    let compensation = json::declared(&compensation.value);
+    known(&compensation, COMPENSATION, &["operation", "reason"])?;
+    let target = config::text(&compensation, "operation");
+    let target = target.ok_or(Field("compensation.operation"))?;
+    if compensation
+        .get("reason")
+        .is_some_and(|reason| !reason.is_string())
+    {
+        return Err(Field("compensation.reason"));
+    }
+    let mut operations = client.operations.iter();
+    if operations.any(|operation| operation.value.name.value == target) {
+        Ok(())
+    } else {
+        Err(RestConfigError::Compensation(target.to_owned()))
+    }
 }
 
 /// Returns the body, or `None` for an operation that has none or an empty one.

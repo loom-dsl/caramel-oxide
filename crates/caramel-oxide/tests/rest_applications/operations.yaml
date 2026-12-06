@@ -1,0 +1,153 @@
+# Copyright (c) 2026 Nokia
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# The operations of the applications that the cases call, as the applications
+# declare them, for the client of the cases' REST definition.
+#
+# loom-examples, chatbot-mesh/agents/rag-server/rest.yaml:
+        rag_resolve_collection:
+          method: POST
+          path: /api/v2/tenants/default_tenant/databases/default_database/collections
+          params:
+            body_schema:
+              type: object
+              required: [query_embeddings, n_results]
+              properties:
+                query_embeddings: {type: array}
+                n_results: {type: integer, minimum: 1}
+            body_source: previous_result
+            input_mapping:
+              query_embeddings: $.query_embeddings
+              n_results: $.n_results
+            carry_forward: [query_embeddings, n_results]
+          body:
+            name: ${RAG_COLLECTION:-corpus}
+            get_or_create: true
+          success: {status: [200, 201], signal: CollectionReady}
+          response:
+            output:
+              collection_id: $.id
+          side_effects:
+            - kind: external_api
+              target: chroma.collection
+              state: collection_upserted
+          reversibility:
+            classification: reversible
+            undo: noop
+        rag_query:
+          method: POST
+          path: /api/v2/tenants/default_tenant/databases/default_database/collections/{collection}/query
+          params:
+            path:
+              collection: {type: string}
+            body_schema:
+              type: object
+              required: [query_embeddings, n_results]
+              properties:
+                query_embeddings: {type: array}
+                n_results: {type: integer, minimum: 1}
+            body_source: previous_result
+            input_mapping:
+              collection: $.mapped.collection_id
+              query_embeddings: $.carried.query_embeddings
+              n_results: $.carried.n_results
+          body:
+            query_embeddings: ["{{ params.query_embeddings }}"]
+            n_results: "{{ params.n_results }}"
+            include: ["documents", "distances", "metadatas"]
+          success: {status: [200], signal: QueryResponded}
+          failures:
+            - {status: [400, 422], signal: QueryRejected}
+          response:
+            output:
+              ids: $.ids
+              documents: $.documents
+              distances: $.distances
+              metadatas: $.metadatas
+          side_effects:
+            - kind: external_api
+              target: chroma.query
+              state: read_only
+          reversibility:
+            classification: reversible
+            undo: noop
+# loom-examples, chatbot-mesh/datasets/arxiv-ingest/rest.yaml:
+        query:
+          method: GET
+          path: /api/query
+          params:
+            body_source: none
+            query:
+              search_query: ${ARXIV_QUERY:-cat:cs.MA}
+              start: ${ARXIV_START:-0}
+              max_results: ${ARXIV_MAX_RESULTS:-10}
+              sortBy: ${ARXIV_SORT_BY:-submittedDate}
+              sortOrder: ${ARXIV_SORT_ORDER:-ascending}
+          success: {status: [200], signal: ArxivAnswered}
+          response:
+            output:
+              atom: $.raw
+          side_effects:
+            - kind: external_api
+              target: arxiv.query
+              state: read_only
+          reversibility:
+            classification: reversible
+            undo: noop
+# air-apparent, applications/catalog/agents/knowledge-manager/corpus-rest.yaml:
+        add_records:
+          method: POST
+          path: /api/v2/tenants/default_tenant/databases/default_database/collections/{collection}/add
+          params:
+            path:
+              collection: {type: string}
+            body_schema:
+              type: object
+              required: [embeddings, documents, ids]
+              properties:
+                embeddings: {type: array}
+                documents: {type: string}
+                ids: {type: string}
+            body_source: previous_result
+            input_mapping:
+              collection: $.mapped.collection_id
+              embeddings: $.carried.embeddings
+              documents: $.carried.documents
+              ids: $.carried.ids
+          body:
+            embeddings: ["{{ params.embeddings }}"]
+            documents: ["{{ params.documents }}"]
+            ids: ["{{ params.ids }}"]
+          success: {status: [200, 201], signal: DocumentAdded}
+          side_effects:
+            - kind: external_api
+              target: chroma.records
+              state: records_added
+          reversibility:
+            classification: compensatable
+            undo: delete_records
+          compensation:
+            operation: delete_records
+            reason: Delete the inserted record IDs from the trusted collection.
+        delete_records:
+          method: POST
+          path: /api/v2/tenants/default_tenant/databases/default_database/collections/{collection}/delete
+          params:
+            path:
+              collection: {type: string}
+            body_schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: {type: string}
+          body:
+            ids: ["{{ params.ids }}"]
+          success: {status: [200], signal: DocumentDeleted}
+          side_effects:
+            - kind: external_api
+              target: chroma.records
+              state: records_deleted
+          reversibility:
+            classification: irreversible
+            undo: irreversible
+            requires_confirmation: true

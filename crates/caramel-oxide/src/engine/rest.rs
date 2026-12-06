@@ -22,7 +22,7 @@ use crate::model::RestDefinition;
 use super::go;
 use super::json::{self, Value};
 use super::log::{Decided, StepLog};
-use super::selector::at;
+use super::selector::{ReadError, at};
 use super::signal::COMMAND_ERROR;
 
 pub use config::RestConfigError;
@@ -223,13 +223,40 @@ impl RestTool {
         self.failed(STATUS_MAPPING, &format!("status {status} is not mapped"))
     }
 
-    /// Reads each parameter. Of several that cannot be read, the first by its
-    /// name is the reason.
+    /// Reads each parameter (srd024-the-tool-kinds R5.2). Of several that
+    /// cannot be read, the first by its name is the reason. A `$.path` that
+    /// leads to nothing gives no value, and the parameter is not given.
     fn values(&self, log: &StepLog) -> Result<BTreeMap<&str, Value>, String> {
+        if self.operation.params.explicit {
+            return self.explicit(log);
+        }
         let reads = self.operation.params.reads.iter();
-        let values = reads.map(|(name, selector)| {
-            let read = selector.read(log).map_err(|error| error.to_string())?;
-            Ok((name.as_str(), read.value()))
+        let values = reads.filter_map(|(name, selector)| match selector.read(log) {
+            Ok(read) => Some(Ok((name.as_str(), read.value()))),
+            Err(ReadError::NotInPrevious { .. }) => None,
+            Err(error) => Some(Err(error.to_string())),
+        });
+        values.collect()
+    }
+
+    /// Reads the parameters of an operation without `body_source`: the fields of
+    /// the previous output, by their names. Of several fields it does not
+    /// declare, the first by its name is the reason, and an output that is no
+    /// JSON object gives none.
+    fn explicit(&self, log: &StepLog) -> Result<BTreeMap<&str, Value>, String> {
+        let output = log.last().and_then(|step| json::parse(&step.output));
+        let Some(Value::Object(fields)) = output else {
+            return Ok(BTreeMap::new());
+        };
+        let params = &self.operation.params;
+        let declared = params.path.iter().chain(params.query.keys());
+        let declared: Vec<&String> = declared.chain(params.types.keys()).collect();
+        let fields: BTreeMap<String, Value> = fields.into_iter().collect();
+        let values = fields.into_iter().map(|(name, value)| {
+            match declared.iter().find(|declared| ***declared == name) {
+                Some(declared) => Ok((declared.as_str(), value)),
+                None => Err(format!("runtime param {name:?} is not declared")),
+            }
         });
         values.collect()
     }
@@ -248,7 +275,9 @@ impl RestTool {
         Ok(url::without_dots(&path))
     }
 
-    /// Holds the parameters to `body_schema` (srd024-the-tool-kinds R5.4).
+    /// Holds the parameters to `body_schema` (srd024-the-tool-kinds R5.4): each
+    /// that it requires is there, then each has its type, then each number is
+    /// within its bounds.
     fn hold(&self, values: &BTreeMap<&str, Value>) -> Result<(), String> {
         let params = &self.operation.params;
         let absent = |name: &&String| !values.contains_key(name.as_str());
@@ -260,6 +289,24 @@ impl RestTool {
                 && !json::is_schema_type(value, held)
             {
                 return Err(format!("body field {name:?} must be {held}"));
+            }
+        }
+        for (name, bounds) in &params.bounds {
+            let Some(Value::Number(value)) = values.get(name.as_str()) else {
+                continue;
+            };
+            let value = json::float(value);
+            if let Some(minimum) = &bounds.minimum
+                && value < json::float(minimum)
+            {
+                let minimum = go::bare(&Value::Number(minimum.clone()));
+                return Err(format!("body field {name:?} must be at least {minimum}"));
+            }
+            if let Some(maximum) = &bounds.maximum
+                && value > json::float(maximum)
+            {
+                let maximum = go::bare(&Value::Number(maximum.clone()));
+                return Err(format!("body field {name:?} must be at most {maximum}"));
             }
         }
         Ok(())
@@ -412,11 +459,11 @@ mod tests {
     /// The fields of operations that are refused, each with the reason.
     const REFUSED: &[(&str, &str)] = &[
         (
-            "",
+            "params: {body_source: [none]}",
             r#"field "params.body_source" is missing or has another type"#,
         ),
         (
-            "params: {body_source: previous_result}",
+            "params: {body_source: request}",
             r#"field "params.body_source" is missing or has another type"#,
         ),
         (
@@ -520,7 +567,9 @@ mod tests {
     fn with(limits: &str, client: &str, operation: &str) -> Result<RestTool, RestConfigError> {
         let text = format!(
             "kind: rest-definition\nschema_version: 1\nrest:\n  version: v1\n  \
-             auth: {{a: {{type: bearer, token_ref: TOKEN}}, b: {{type: basic}}, d: [bearer]}}\n  \
+             auth: {{a: {{type: bearer, token_ref: TOKEN}}, b: {{type: basic}}, d: [bearer], \
+             n: {{type: none}}, nt: {{type: none, token_ref: TOKEN}}, nh: {{type: none, header: X}}, \
+             nc: {{type: None}}}}\n  \
              limits: {{l: {{{limits}}}}}\n  clients:\n    c:\n      \
              {{limits_ref: l, {client}, operations: {{o: {{side_effects: [], reversibility: {{}}, \
              {operation}}}}}}}\n"
@@ -847,6 +896,199 @@ mod tests {
         ] {
             let decided = tool.decide(&StepLog::new(None), end);
             assert_eq!(message(&decided), want);
+        }
+    }
+
+    /// What st047-the-rest-client-and-compose-widened adds: auth `none`, the
+    /// parameters from the previous result and from the explicit input, the
+    /// bounds of a number, and a compensation (srd024-the-tool-kinds R5.2, R5.4,
+    /// R5.5, R5.12). `tests/rest_applications` holds them to air-apparent's runs.
+    mod rest_applications {
+        use super::{LIMITS, RestConfigError, built, refused, tool, unsent, with};
+        use crate::engine::json;
+
+        /// The fields of operations that are refused, each with the reason.
+        const REFUSED: &[(&str, &str)] = &[
+            (
+                "params: {query: {q: 1}, input_mapping: {q: $.q}}",
+                r#"input_mapping "q" stands without a body_source"#,
+            ),
+            (
+                "params: {body_source: previous_result, query: {q: 1}, \
+                 input_mapping: {q: $from(seed).q}}",
+                r#"input_mapping selector "$from(seed).q" must use the $. prefix"#,
+            ),
+            (
+                "params: {body_source: previous_result, query: {q: 1}, input_mapping: {q: literal}}",
+                r#"input_mapping selector "literal" must use the $. prefix"#,
+            ),
+            (
+                "params: {body_source: previous_result, query: {q: 1}, input_mapping: {q: $.}}",
+                r#"input_mapping selector "$." must use the $. prefix"#,
+            ),
+            (
+                "params: {body_source: previous_result, query: {q: 1}, input_mapping: {q: [$.q]}}",
+                r#"input_mapping selector "[\"$.q\"]" must use the $. prefix"#,
+            ),
+            (
+                "params: {body_source: none, body_schema: {properties: {n: {minimum: x}}}}",
+                r#"body_schema property "n" has a minimum that is no number"#,
+            ),
+            (
+                "params: {body_source: none, body_schema: {properties: {n: {maximum: [1]}}}}",
+                r#"body_schema property "n" has a maximum that is no number"#,
+            ),
+            (
+                "params: {body_source: none}, compensation: {operation: undo, reason: r}",
+                r#"compensation target "undo" is not defined in the same REST operation scope"#,
+            ),
+            (
+                "params: {body_source: none}, compensation: {operation: o, reason: r, x: 1}",
+                r#"compensation has an unknown field "x""#,
+            ),
+            (
+                "params: {body_source: none}, compensation: {reason: r}",
+                r#"field "compensation.operation" is missing or has another type"#,
+            ),
+            (
+                "params: {body_source: none}, compensation: {operation: o, reason: [r]}",
+                r#"field "compensation.reason" is missing or has another type"#,
+            ),
+            (
+                "params: {body_source: none}, compensation: [o]",
+                r#"field "compensation" is missing or has another type"#,
+            ),
+        ];
+
+        #[test]
+        fn the_fields_that_the_applications_have_refuse_as_srd024_states() {
+            for (fields, reason) in REFUSED {
+                let operation = format!("method: GET, path: /x, {fields}");
+                assert_eq!(refused(LIMITS, "base_url: https://h", &operation), *reason);
+            }
+            let operation = "method: GET, path: /x, params: {body_source: none}";
+            // air-apparent passes over the fields beside `none`, and caramel-oxide
+            // refuses them.
+            for (auth, field) in [("nt", "token_ref"), ("nh", "header")] {
+                let fields = format!("base_url: https://h, auth_ref: {auth}");
+                assert_eq!(
+                    refused(LIMITS, &fields, operation),
+                    format!("auth has an unknown field {field:?}")
+                );
+            }
+            assert_eq!(
+                with(LIMITS, "base_url: https://h, auth_ref: nc", operation),
+                Err(RestConfigError::Field("auth.type"))
+            );
+        }
+
+        #[test]
+        fn auth_none_reads_no_credential() {
+            let operation = "method: GET, path: /x, params: {body_source: none}";
+            let tool = with(LIMITS, "base_url: http://h:1, auth_ref: n", operation);
+            let request = built(&tool.expect("a tool"), "{}");
+            assert_eq!(request.credential, None);
+            assert!(request.headers.is_empty(), "{:?}", request.headers);
+        }
+
+        /// air-apparent v0.20261203.0 read these as srd024-the-tool-kinds R5.2
+        /// states them.
+        #[test]
+        fn the_previous_result_gives_what_its_paths_lead_to() {
+            let tool = tool(
+                "method: POST, path: '/x/{p}', params: {body_source: previous_result, \
+                 path: {p: {}}, body_schema: {required: [n], properties: {n: {type: integer}, \
+                 v: {}}}, input_mapping: {p: $.deep.p, n: $.n, v: $.v}}, \
+                 body: {n: '{{ params.n }}', v: ['{{ params.v }}']}, \
+                 success: {status: [200], signal: Done}",
+            );
+            let request = built(
+                &tool,
+                r#"{"deep": {"p": "a b"}, "n": 5, "v": [0.5, 1, 2000]}"#,
+            );
+            assert_eq!(request.url, "http://h:1/x/a%20b");
+            let body = request.body.as_deref().map(json::text);
+            assert_eq!(body.as_deref(), Some(r#"{"n":5,"v":[[0.5,1,2000]]}"#));
+            let request = built(&tool, r#"{"deep": {"p": "a"}, "n": 5}"#);
+            let body = request.body.as_deref().map(json::text);
+            assert_eq!(body.as_deref(), Some(r#"{"n":5,"v":[null]}"#));
+            for (output, reason) in [
+                (
+                    r#"{"deep": {"p": "a"}}"#,
+                    r#"request_rendering: body field "n" is required"#,
+                ),
+                (
+                    r#"{"deep": {"p": "a"}, "n": null}"#,
+                    r#"request_rendering: body field "n" must be integer"#,
+                ),
+                ("a text", r#"request_rendering: path param "p" is required"#),
+            ] {
+                assert_eq!(unsent(&tool, output), reason, "{output}");
+            }
+        }
+
+        #[test]
+        fn without_a_body_source_the_previous_output_is_the_parameters() {
+            let tool = tool(
+                "method: POST, path: '/x/{p}', params: {path: {p: {}}, \
+                 body_schema: {properties: {a: {type: string}}}}, body: {a: ['{{ params.a }}']}, \
+                 success: {status: [200], signal: Done}",
+            );
+            let request = built(&tool, r#"{"a": "y", "p": "x"}"#);
+            assert_eq!(request.url, "http://h:1/x/x");
+            let body = request.body.as_deref().map(json::text);
+            assert_eq!(body.as_deref(), Some(r#"{"a":["y"]}"#));
+            for (output, reason) in [
+                (
+                    r#"{"p": "x", "c": 1, "b": 2}"#,
+                    r#"request_rendering: runtime param "b" is not declared"#,
+                ),
+                ("a text", r#"request_rendering: path param "p" is required"#),
+            ] {
+                assert_eq!(unsent(&tool, output), reason, "{output}");
+            }
+        }
+
+        /// air-apparent v0.20261203.0 holds no value to `minimum` or `maximum`, and
+        /// caramel-oxide does by the owner's decision of 2026-12-06
+        /// (srd024-the-tool-kinds R5.4).
+        #[test]
+        fn a_number_is_held_to_its_bounds_after_each_type() {
+            let tool = tool(
+                "method: GET, path: /x, params: {body_source: previous_result, body_schema: \
+                 {properties: {n: {type: integer, minimum: 1, maximum: 32}, \
+                 f: {type: number, minimum: 1.5, maximum: 1e21}, s: {type: string, minimum: 3}}}, \
+                 input_mapping: {n: $.n, f: $.f, s: $.s}}",
+            );
+            for output in [
+                r#"{"n": 1}"#,
+                r#"{"n": 32, "f": 1.5}"#,
+                r#"{"f": 1e21, "s": "a"}"#,
+            ] {
+                built(&tool, output);
+            }
+            for (output, reason) in [
+                (r#"{"n": 0}"#, r#"body field "n" must be at least 1"#),
+                (r#"{"n": -1}"#, r#"body field "n" must be at least 1"#),
+                (r#"{"n": 33}"#, r#"body field "n" must be at most 32"#),
+                (r#"{"n": 1e300}"#, r#"body field "n" must be at most 32"#),
+                (r#"{"n": 1.5}"#, r#"body field "n" must be integer"#),
+                (r#"{"f": 1.4}"#, r#"body field "f" must be at least 1.5"#),
+                (r#"{"f": 2e21}"#, r#"body field "f" must be at most 1e+21"#),
+                (r#"{"n": 0, "s": 1}"#, r#"body field "s" must be string"#),
+            ] {
+                let reason = format!("request_rendering: {reason}");
+                assert_eq!(unsent(&tool, output), reason, "{output}");
+            }
+        }
+
+        /// Nothing runs a compensation (srd024-the-tool-kinds R5.12).
+        #[test]
+        fn a_compensation_changes_no_request() {
+            let operation = "method: POST, path: /x, params: {body_source: none}, body: {a: 1}";
+            let with_one =
+                format!("{operation}, compensation: {{operation: o, reason: Undoes it.}}");
+            assert_eq!(built(&tool(&with_one), "{}"), built(&tool(operation), "{}"));
         }
     }
 

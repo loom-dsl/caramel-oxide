@@ -65,6 +65,11 @@ pub struct Machine {
     pub unit: Option<Located<String>>,
     /// The machine's name, which a machine declaring its body must carry.
     pub name: Option<Located<String>>,
+    /// Where a machine that declares its body and carries no `name` is
+    /// written: its root mapping. The model does not refuse it, since a
+    /// template that a compose entry includes needs no name (srd023-the-run
+    /// R12.1); the check judges it on each machine judged alone (R-MACH-001).
+    pub unnamed: Option<Located<()>>,
     /// Prose about the machine.
     pub purpose: Option<Located<String>>,
     /// The parameters a template declares.
@@ -197,7 +202,8 @@ pub(super) fn read(reader: &mut Reader, fields: &Fields<'_>) -> Machine {
     Machine {
         form,
         unit: prose_at(fields, "unit"),
-        name: name(reader, fields),
+        name: reader.text_at(fields, "name", Statement::Mach001),
+        unnamed: unnamed(reader, fields),
         purpose: prose_at(fields, "purpose"),
         params: params(reader, fields),
         initial_state: reader.text_at(fields, "initial_state", Statement::Mach012),
@@ -257,14 +263,12 @@ fn has_enter(entry: &Node) -> bool {
     }
 }
 
-/// Reads `name`, which a machine declaring its own body must carry (R-MACH-001).
-fn name(reader: &mut Reader, fields: &Fields<'_>) -> Option<Located<String>> {
+/// Returns the root mapping of a machine that declares its own body and
+/// carries no `name`, which R-MACH-001 asks of it unless a compose entry
+/// includes it (srd023-the-run R12.1).
+fn unnamed(reader: &Reader, fields: &Fields<'_>) -> Option<Located<()>> {
     let declares_body = fields.has("states") || fields.has("transitions");
-    if declares_body {
-        let what = "a machine that declares its body";
-        return reader.required_text(fields, "name", Statement::Mach001, what);
-    }
-    reader.text_at(fields, "name", Statement::Mach001)
+    (declares_body && !fields.has("name")).then(|| reader.located(fields.node, &fields.path, ()))
 }
 
 fn states(reader: &mut Reader, fields: &Fields<'_>) -> Vec<Located<State>> {

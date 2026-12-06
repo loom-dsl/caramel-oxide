@@ -12,6 +12,19 @@ use crate::model::Located;
 use super::facts::{AWAIT_APPROVAL, Facts, judge};
 use super::index::Index;
 
+/// R-MACH-001: a machine that declares its body carries `name`. A template
+/// that a compose entry includes is not judged alone, so it needs none, and
+/// its host is judged with its own (srd023-the-run R12.1).
+pub(super) fn named(index: &Index<'_>) -> Vec<Finding> {
+    judge(index, |facts| {
+        let message = "a machine that declares its body lacks `name`";
+        let unnamed = facts.machine.unnamed.iter();
+        unnamed
+            .map(|at| at.finding(Statement::Mach001, message.to_owned()))
+            .collect()
+    })
+}
+
 /// R-MACH-011: each transition names declared states and signals, no two
 /// leave one state on one signal, and one without an action moves to a final
 /// state unless it fans out or leaves on `AwaitApproval`. A compose `enter`
@@ -148,6 +161,184 @@ fn repeated<'n>(names: impl Iterator<Item = &'n Located<String>>, what: &str) ->
 mod tests {
     use super::super::tests_support::{MACHINE, found};
     use crate::finding::Statement;
+    use crate::model::{Body, gather};
+
+    /// agent-core's templates without a name, as sprint-weaver vendors them.
+    const EMBED_QUERY: &str =
+        include_str!("../../../../.sprint-weaver/agent-core/tools/machines/embed-query.yaml");
+    const EMBED_DOCUMENT: &str =
+        include_str!("../../../../.sprint-weaver/agent-core/tools/machines/embed-document.yaml");
+    const RERANK: &str =
+        include_str!("../../../../.sprint-weaver/agent-core/tools/machines/rerank.yaml");
+
+    /// The template signals a host declares, as the applications' hosts do.
+    const SIGNALS: &str = "Seed, Ran, QueryEmbedded, ProviderUnauthorized, ProviderThrottled, \
+                           ProviderUnavailable, ProviderRefused, CommandError, \
+                           QueryEmbeddingNormalized, DocumentEmbedded, DocumentEmbeddingNormalized, Reranked";
+
+    /// A host that composes the three templates as corpus-reader, corpus-ingest,
+    /// and chatbot do, without a prefix, each `exit` mapping `Done` and
+    /// `Failed`; `signals` is the host's own list.
+    fn host(signals: &str) -> String {
+        format!(
+            "kind: machine\nschema_version: 1\nname: h\ninitial_state: Idle\n\
+             states: [Idle, AfterQuery, AfterDocument, {{name: Shown, run_status: succeeded}}, \
+             {{name: Failed, run_status: failed}}]\nterminal_states: [Shown, Failed]\n\
+             signals: [{signals}]\ntransitions:\n  \
+             - {{state: AfterQuery, signal: Ran, next: AfterDocument, action: show}}\n  \
+             - {{state: AfterQuery, signal: CommandError, next: Failed}}\n  \
+             - {{state: AfterDocument, signal: CommandError, next: Failed}}\ncompose:\n  \
+             - {{template: eq.yaml, args: {{next_action: show}}, enter: {{from: Idle, on: Seed, action: show}}, \
+             exit: {{Done: AfterQuery, Failed: Failed}}}}\n  \
+             - {{template: ed.yaml, args: {{next_action: show}}, enter: {{from: AfterDocument, on: Ran, action: show}}, \
+             exit: {{Done: Reranking, Failed: Failed}}}}\n  \
+             - {{template: rr.yaml, exit: {{Done: Shown, Failed: Failed}}}}\n"
+        )
+    }
+
+    #[test]
+    fn compose_unnamed_templates() {
+        let host = host(SIGNALS);
+        let files = [
+            ("h.yaml", host.as_str()),
+            ("eq.yaml", EMBED_QUERY),
+            ("ed.yaml", EMBED_DOCUMENT),
+            ("rr.yaml", RERANK),
+        ];
+        let set = gather("h.yaml", &files);
+        let findings: Vec<String> = crate::check::findings(&set)
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{} {} {}",
+                    finding.statement(),
+                    finding.file(),
+                    finding.message()
+                )
+            })
+            .collect();
+        assert_eq!(
+            findings, [""; 0],
+            "the templates are judged within their host"
+        );
+        let Some(document) = set.document("h.yaml") else {
+            panic!("the host is in the set");
+        };
+        let Body::Machine(machine) = &set.assembled(document).body else {
+            panic!("the host is a machine");
+        };
+        let states: Vec<&str> = machine
+            .states
+            .iter()
+            .map(|s| s.value.name.value.as_str())
+            .collect();
+        let terminal: Vec<&str> = machine
+            .terminal_states
+            .iter()
+            .map(|s| s.value.as_str())
+            .collect();
+        let transitions: Vec<String> = machine
+            .transitions
+            .iter()
+            .map(|t| {
+                format!(
+                    "{} -{}-> {}",
+                    t.value.state.value, t.value.signal.value, t.value.next.value
+                )
+            })
+            .collect();
+        // air-apparent v0.20261203.0's `--dump-config` of the same host, with
+        // the templates at agent-core-tools:machines/ (srd023-the-run R12.2).
+        let dumped_states = [
+            "Idle",
+            "AfterQuery",
+            "AfterDocument",
+            "Shown",
+            "Failed",
+            "EmbeddingQuery",
+            "NormalizingQueryEmbedding",
+            "EmbeddingDocument",
+            "NormalizingDocumentEmbedding",
+            "Reranking",
+        ];
+        let dumped_transitions = [
+            "AfterQuery -Ran-> AfterDocument",
+            "AfterQuery -CommandError-> Failed",
+            "AfterDocument -CommandError-> Failed",
+            "EmbeddingQuery -QueryEmbedded-> NormalizingQueryEmbedding",
+            "EmbeddingQuery -ProviderUnauthorized-> Failed",
+            "EmbeddingQuery -ProviderThrottled-> Failed",
+            "EmbeddingQuery -ProviderUnavailable-> Failed",
+            "EmbeddingQuery -ProviderRefused-> Failed",
+            "EmbeddingQuery -CommandError-> Failed",
+            "NormalizingQueryEmbedding -QueryEmbeddingNormalized-> AfterQuery",
+            "NormalizingQueryEmbedding -CommandError-> Failed",
+            "Idle -Seed-> EmbeddingQuery",
+            "EmbeddingDocument -DocumentEmbedded-> NormalizingDocumentEmbedding",
+            "EmbeddingDocument -ProviderUnauthorized-> Failed",
+            "EmbeddingDocument -ProviderThrottled-> Failed",
+            "EmbeddingDocument -ProviderUnavailable-> Failed",
+            "EmbeddingDocument -ProviderRefused-> Failed",
+            "EmbeddingDocument -CommandError-> Failed",
+            "NormalizingDocumentEmbedding -DocumentEmbeddingNormalized-> Reranking",
+            "NormalizingDocumentEmbedding -CommandError-> Failed",
+            "AfterDocument -Ran-> EmbeddingDocument",
+            "Reranking -Reranked-> Shown",
+            "Reranking -ProviderUnauthorized-> Failed",
+            "Reranking -ProviderThrottled-> Failed",
+            "Reranking -ProviderUnavailable-> Failed",
+            "Reranking -ProviderRefused-> Failed",
+            "Reranking -CommandError-> Failed",
+        ];
+        assert_eq!(states, dumped_states);
+        assert_eq!(terminal, ["Shown", "Failed"]);
+        assert_eq!(transitions, dumped_transitions);
+    }
+
+    #[test]
+    fn compose_unnamed_refusals() {
+        // A template's own final state that `exit` does not map stays, and
+        // one without `run_status` is refused on the composed machine.
+        let template = "kind: machine\nschema_version: 1\ninitial_state: W\nstates: [W, Done, Gone]\n\
+                        terminal_states: [Done, Gone]\ntransitions: [{state: W, signal: S, next: Done}, \
+                        {state: W, signal: F, next: Gone}]\n";
+        let own = format!(
+            "{MACHINE}signals: [S, F, R]\ntransitions: []\n\
+             compose: [{{template: t.yaml, enter: {{from: A, on: R, action: go}}, exit: {{Done: B}}}}]\n"
+        );
+        let files = [("h.yaml", own.as_str()), ("t.yaml", template)];
+        assert_eq!(
+            found(Statement::Mach012, "h.yaml", &files),
+            ["t.yaml 4:19 /states/2"],
+            "the unmapped `Gone` lacks `run_status`, and the mapped `Done` is gone"
+        );
+        assert_eq!(found(Statement::Mach001, "h.yaml", &files), [""; 0]);
+        // A host that leaves a signal of the template undeclared.
+        let host = host(
+            "Seed, Ran, CommandError, QueryEmbedded, QueryEmbeddingNormalized, \
+                         ProviderUnauthorized, ProviderThrottled, ProviderUnavailable, \
+                         DocumentEmbedded, DocumentEmbeddingNormalized, Reranked",
+        );
+        let files = [
+            ("h.yaml", host.as_str()),
+            ("eq.yaml", EMBED_QUERY),
+            ("ed.yaml", EMBED_DOCUMENT),
+            ("rr.yaml", RERANK),
+        ];
+        let refused = found(Statement::Mach011, "h.yaml", &files);
+        assert_eq!(
+            refused.len(),
+            3,
+            "`ProviderRefused`, once in each template: {refused:?}"
+        );
+        assert!(refused.iter().all(|at| !at.starts_with("h.yaml")));
+        // The same template, checked alone, is judged alone.
+        let files = [("t.yaml", template)];
+        assert_eq!(
+            found(Statement::Mach001, "t.yaml", &files),
+            ["t.yaml 1:1 /"]
+        );
+    }
 
     #[test]
     fn a_host_names_a_composed_state_by_its_prefix() {

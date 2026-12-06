@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/units/expect/machine-valid-quarantine.yaml: R-MACH-021, an expectation with refinements and a quarantine"
 ---
 Document {
@@ -17,6 +18,7 @@ Document {
             name: Some(
                 "planner" @ 7:7-7:14 /name,
             ),
+            unnamed: None,
             purpose: None,
             params: [],
             initial_state: Some(

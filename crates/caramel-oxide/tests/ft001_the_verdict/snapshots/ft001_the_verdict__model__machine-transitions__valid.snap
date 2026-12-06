@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/specification/machine-transitions/valid.yaml: R-MACH-011, transitions with and without actions, a label, a budget"
 ---
 Document {
@@ -17,6 +18,7 @@ Document {
             name: Some(
                 "worker" @ 7:7-7:13 /name,
             ),
+            unnamed: None,
             purpose: None,
             params: [],
             initial_state: Some(

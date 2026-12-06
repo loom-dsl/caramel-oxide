@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Body, Document, DocumentSet, Machine, is_open};
+use crate::model::{Body, Document, DocumentSet, Machine, Target, is_open};
 
 use super::closure::{Closure, Types, closures};
 use super::facts::Facts;
@@ -20,7 +20,9 @@ use super::facts::Facts;
 ///
 /// It holds each machine as the checks judge it: every machine document as it
 /// is used, composed, and, where it differs, as a profile runs it, with its
-/// parameters at their defaults. Each comes with its states, the transitions
+/// parameters at their defaults. A template that a compose entry includes,
+/// and no profile runs, is judged only within its hosts (srd023-the-run
+/// R12.1). Each comes with its states, the transitions
 /// that leave each one, and the signals they route. Beside them it holds the
 /// closure of each agent-profile and the types the set's units declare.
 pub struct Index<'s> {
@@ -41,7 +43,11 @@ impl<'s> Index<'s> {
     pub fn new(set: &'s DocumentSet) -> Self {
         let mut machines = Vec::new();
         let mut by_file: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        let included = included(set);
         for document in set.documents() {
+            if included.contains(document.file.as_str()) {
+                continue;
+            }
             let used = set.assembled(document);
             let run = Some(set.run(document)).filter(|run| !std::ptr::eq(*run, used));
             for document in [used].into_iter().chain(run) {
@@ -92,6 +98,27 @@ impl<'s> Index<'s> {
         let mut facts = indexed.iter().map(|at| &self.machines[*at]);
         facts.find(|facts| std::ptr::eq(facts.document, document))
     }
+}
+
+/// Returns the machine documents that a compose entry of `set` includes and
+/// no profile runs. Each is judged only within the machines that compose it,
+/// whose findings reach its own text, and alone only for its shape, which the
+/// model refuses (srd023-the-run R12.1).
+fn included(set: &DocumentSet) -> BTreeSet<&str> {
+    let mut included = BTreeSet::new();
+    let mut run = BTreeSet::new();
+    for reference in set.references() {
+        let Target::Path(path) = &reference.target else {
+            continue;
+        };
+        match set.document(&reference.from).map(|document| &document.body) {
+            Some(Body::Machine(_)) => included.insert(path.as_str()),
+            Some(Body::Profile(_)) => run.insert(path.as_str()),
+            _ => false,
+        };
+    }
+    included.retain(|path| !run.contains(path));
+    included
 }
 
 /// One machine's states with the transitions that leave them and the signals

@@ -12,8 +12,10 @@ issues:
   mesh-intelligence/caramel-oxide#338:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/338
     title: srd024 states compose's `{{ json }}` slot and `$.`, user_prompt_from and answer_only, and what granite changes
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#339:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/339
     title: srd023 and srd024 state what part two of ep008 needs, and name what is not built

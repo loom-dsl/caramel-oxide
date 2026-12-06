@@ -17,6 +17,8 @@ This SRD states the five kinds for st020-the-run-spec in R1 to R5 and the ten bu
 
 Native tool calls came later, for st037-native-tool-calls. R7.8 to R7.11 and the last part of R8.2 state them. They name what runs showed on 2026-12-04 of an agent-kernel that was built from the main branch of mesh-intelligence/air-apparent, with mesh-intelligence/air-apparent#1080 and before a release that has it. Here it is agent-kernel with #1080.
 
+ep008-the-applications-run came after that, so that the agents of writing-manager, loom-examples, and cohere-demo-private run. R3.4, R3.5, R7.12, R7.13, and the part of R7.4 on granite state what no document states and they need, for st045-the-applications-spec. Where these name air-apparent v0.20261203.0, which is the Go engine under the name the applications give it, the run was made offline on 2026-12-06 with small profiles and a stub of Ollama on the same machine, and nobody read its source (AGENTS.md, Clean room). Each cites its row of docs/engineering/eng08-the-gap-of-the-applications.md.
+
 The program that an exec tool runs is outside every check (R-TOOL-009). So is what a server answers.
 
 <!-- field: goals -->
@@ -136,6 +138,16 @@ The step ends with the signal `config.signal` names, and with `Composed` without
 
 A value that cannot be read is its entry in `config.fallbacks`, and the empty text without one (R-MACH-009 states the fallback). That holds for a step or a field that is absent and also for a field of an output that is no JSON object, so a composed text never fails. An empty text and a null are values and take no fallback. A fallback for a name that `inputs` lacks is refused when the profile is loaded. (agent-kernel v0.20261127.0: as shown.)
 
+<!-- req: R3.4 -->
+### R3.4
+
+A slot `{{ json name }}`, with the white space of R3.1 at its ends and one space between `json` and the name, puts in the value as JSON, in the form of srd023-the-run R3.7: a text as a JSON string with `<` and `>` escaped, a number as the shortest decimal of its 64-bit float, and an object compact with its fields sorted. A null and a value that cannot be read give `""`, the JSON of an empty text, and a fallback, which is a text, gives that text as a JSON string. `{{json name}}` is the same slot. Any other spelling, as `{{  json name }}`, `{{ json  name }}`, `{{ JSON name }}`, and `{{ jsonx name }}`, stays as it is written, as R3.1 says. What a slot puts in is not searched for slots. A `json` slot whose name `inputs` lacks refuses the profile, where air-apparent leaves it in the text: a slot that caramel-oxide cannot fill is not left for a model to read (owner, 2026-12-06). (air-apparent v0.20261203.0: `"a\"<b>é\n"` for a text with a quote, `<b>`, and a newline; `12345678901234567000` for 12345678901234567890 and `1.5` for 1.50; `{"a":[1,{"c":2,"d":1}],"b":2}`; `""` for a null and for a field that is not there; `"{\"x\": 1}"` for that fallback; `{{ json undeclared }}` stayed in the text. eng08-the-gap-of-the-applications, row P1.)
+
+<!-- req: R3.5 -->
+### R3.5
+
+An input `$.` is the output of the step that ended last as the text it is, unchanged, which srd023-the-run R3.5 states. `{{ name }}` puts that text in, and `{{ json name }}` puts it in as one JSON string. `$.$` is that output read as JSON, so `{{ json name }}` writes it again in the form of R3.4, and on an output that is no JSON object `$.` is the text and `$.$` is a value that cannot be read (R3.3). (air-apparent v0.20261203.0: on the output `{"s":"a\"<b>é\n","n":1.50,...}`, `$.` gave it unchanged and as `"{\"s\":\"a\\\"<b>é\\n\",\"n\":1.50,...}"`, and `$.$` gave `{"arr":[1,"x",2000],...,"n":1.5,...}`; on a text output `$.` gave the text, and `{{ json name }}` of `$.$` gave `""`. Row P2.)
+
 <!-- req: R4 -->
 ## R4 - self_invoke
 
@@ -248,6 +260,8 @@ The runs for st032-the-model-step-spec add the messages of a request, the text o
 
 The runs for st037-native-tool-calls add how tools are sent and native calls are read and kept (R7.8 to R7.11), and the call that is read whole (R8.2). For these R-MODEL-007 has to change too. It says that a dialect carries no other key than those it names, and `native_tools` is none of them.
 
+The runs of air-apparent for st045-the-applications-spec add compose's slot `{{ json name }}` and its input `$.` (R3.4, R3.5), what the response profile granite changes (R7.4), and `answer_only` and `user_prompt_from` (R7.12, R7.13). They come with two departures that the owner decided on 2026-12-06: a `json` slot whose name no input gives refuses the profile (R3.4), and a `user_prompt_from` that is no `$from(...)` refuses it, and one whose read fails ends the step (R7.13).
+
 <!-- req: R6.2 -->
 ### R6.2
 
@@ -259,7 +273,7 @@ Where a text of agent-kernel names its own language or its own requirement, as R
 <!-- req: R7.1 -->
 ### R7.1
 
-`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, `num_ctx`, and `native_tools`. The first six have to be there, and `temperature` is 0, `seed` 42, `system_prompt` empty, and `native_tools` false where they are not. `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
+`invoke_llm` sends the conversation (srd023-the-run R9.1) to a model and ends with `LLMResponded` and the reply's text, unchanged. `config` holds `model`, `provider_url`, `dialect`, `manifest_state`, `response_profile`, `max_time`, `system_prompt`, `temperature`, `seed`, `num_ctx`, `native_tools`, `answer_only`, and `user_prompt_from`. The first six have to be there, and `temperature` is 0, `seed` 42, `system_prompt` empty, and `native_tools` and `answer_only` false where they are not (R7.12, R7.13). `max_time` is a whole number of seconds above 0, and the `command_timeout` of the machine has to be longer. A field that this requirement does not name refuses the profile, and so does a value of another type. A text in `config` stands for itself, with no selector and no slot read in it. (agent-kernel v0.20261203.0: `invoke_llm config requires model`, `requires provider_url`, `json: unknown field "top_p"`, and `operation duration must be strictly below command_timeout`; without `dialect` it sent the same request and without `response_profile` it chose one by the model's name. caramel-oxide refuses both, because all nine words name them.)
 
 <!-- req: R7.2 -->
 ### R7.2
@@ -274,7 +288,9 @@ Where a text of agent-kernel names its own language or its own requirement, as R
 <!-- req: R7.4 -->
 ### R7.4
 
-This is the system message without native tool calls, and R7.9 states the one with them. It starts with `system_prompt` as it is written. After it comes this text, in which `\n` is a newline: `\n\n\n\n## Available Tools\n\nIMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] tags. Call one tool at a time. Do not include any other text. The format is:\n\n[tool_call]\n{"tool": "<tool_name>", "parameters": {<parameters>}}\n[/tool_call]\n\nWhen you have completed the task, call the done tool:\n\n[tool_call]\n{"tool": "done", "parameters": {"summary": "<brief summary of what you did>"}}\n[/tool_call]\n\nThe available tools and their parameter schemas are listed below.`. It is the text of the `response_profile` with the name `qwen`, and another one refuses the profile.
+This is the system message without native tool calls, and R7.9 states the one with them. It starts with `system_prompt` as it is written. After it comes this text, in which `\n` is a newline: `\n\n\n\n## Available Tools\n\nIMPORTANT: Every response must be exactly one tool call. Wrap it in [tool_call] / [/tool_call] tags. Call one tool at a time. Do not include any other text. The format is:\n\n[tool_call]\n{"tool": "<tool_name>", "parameters": {<parameters>}}\n[/tool_call]\n\nWhen you have completed the task, call the done tool:\n\n[tool_call]\n{"tool": "done", "parameters": {"summary": "<brief summary of what you did>"}}\n[/tool_call]\n\nThe available tools and their parameter schemas are listed below.`. It is the text of the `response_profile` with the name `qwen`.
+
+`response_profile` names one of two profiles, `qwen` and `granite`, and another one refuses the profile. A response profile is data: its name, the envelope `[tool_call]` and `[/tool_call]` that a call is asked for in, and whether its format is strict. qwen's is strict, and its text is the one above. granite's is not, and its text is the same without ` Do not include any other text.`, the sentence and the space before it. Nothing else differs. The manifest is the same, and `parse_response` reads a reply under granite as R8.2 says, as it does under qwen. air-apparent's YAML of the two profiles names steps for reading a reply, and granite's has two more, `strip_code_fences` and `extract_braces`. On every reply that the runs tried, the reading was the same under both, so caramel-oxide reads a reply in one way and builds no step of a profile (owner, 2026-12-06). (air-apparent v0.20261203.0, against a stub of Ollama: the two system messages differed in that sentence alone; twelve replies were read the same under both, among them an envelope, a fenced envelope, a fenced call, text around an envelope, a bare call, text around a bare call, a think block, two calls, an unclosed envelope, prose, and text around braces with more braces after; `response_profile: nosuch` gave `invoke_llm response_profile "nosuch" not found`. agent-core's srd017 R2.1, R2.4, and R2.8, and its profiles granite.yaml and qwen.yaml. Row M4.)
 
 Then comes the manifest, one part for each tool that the model may choose in `manifest_state` (srd023-the-run R9.3), sorted by name. `done` is not among them. A part is ``\n\n### <name>\n<description>\n\n```json\n<schema>\n``` ``, without a newline at the end. The description is the tool's as it is written. The schema is that of the body of the tool's input, as JSON with the types that it names put in, the fields sorted by name, each level two spaces further in, an empty list and an empty object on one line, and the characters of srd023-the-run R3.7 escaped. An input that carries nothing has `{"properties": {}, "type": "object"}`. In a machine without a `$tool` transition the model may choose every external tool. Without any tool to choose the system message is `system_prompt` alone, without the newlines at its end. (agent-kernel v0.20261203.0: as shown, for the tools of agent-core and for small ones; it has profiles for other models as well, which no word names.)
 
@@ -330,6 +346,16 @@ The conversation holds a native call with the text that the reply had, and the m
 An `invoke_llm` with `native_tools` on sends the two as its own dialect's `call_message` and `result_message`. `call` is the first call with all its fields, as JSON with the names sorted, the numbers as they were written, and the characters of srd023-the-run R3.7 escaped. The other calls of the reply are not in it. `content` is the reply's text, empty without one, and in the result what the model is told, with the cap of R7.3. `name` is the call's. `id` is its `id` as a text, and has no value when that is missing, null, or empty, so the entry is left out. When the reply made more calls than one, an empty line and this text follow in the result: `Your last reply made <n> tool calls. Only the first, <name>, was taken, and the others did not run. Make one tool call in a reply.`. The white space at the ends of the whole is then left out.
 
 An `invoke_llm` with it off sends them as any other messages. The one of the assistant is the reply's text, a newline, and the call as the step's output has it, without the white space at the ends. The one of the user is what the model was told, and nothing is said there of further calls. A reply without a native call, and what follows it, is sent as in R7.3 by both. (agent-kernel with #1080: as shown. `{"content":"","role":"assistant","tool_calls":[{"function":{"arguments":{"text":"a"},"name":"echo_it"},"id":"c1"}]}` and `{"content":"a","role":"tool","tool_call_id":"c1","tool_name":"echo_it"}` for the dialect of Ollama; a second part with another dialect sent the calls of the first part in its own form, and one with `native_tools` off sent `A\n{"tool":"echo_it","parameters":{"text":"a"}}`.)
+
+<!-- req: R7.12 -->
+### R7.12
+
+`answer_only: true` asks the model for an answer and not for a call. The system message is `system_prompt` as it is written and nothing after it: no text of a response profile and no manifest, also where the model has external tools to choose. The step ends with `LLMResponded` and the reply's text, unchanged, as without it, and the step that reads it, as a `parse_structured`, says what the text has to be. The rest of the request is as R7.2 and R7.3 say. No application has it beside `native_tools`. (air-apparent v0.20261203.0, against a stub of Ollama: the system message was `SYS` alone for the prompt `SYS`, with an external tool in `manifest_state`, and the reply was the output as it came. agent-core's srd058 R6.2 names it. Row M2.)
+
+<!-- req: R7.13 -->
+### R7.13
+
+`user_prompt_from` is a selector `$from(...)` of srd023-the-run R3.3, and its value is the user's message that ends the request, in the place of the output of the step that ended last (R7.3). `$from(label)` without a path, which is no selector elsewhere (srd023-the-run R3.5), is that step's whole output as the text it is, as `$from(label).$`. A path gives the value as plain text (srd023-the-run R3.7). The conversation keeps the message as it was sent. The selector is judged before the run as every selector is (srd023-the-run R2.5), and a `user_prompt_from` that is no `$from(...)`, as `$.q` or a text, refuses the profile. A read that fails in the run ends the step with `CommandError` and the text of srd023-the-run R3.6, and the model is not asked. air-apparent then falls back in silence to the output of the step that ended last, and caramel-oxide does not, so a question that cannot be read is not replaced by another (owner, 2026-12-06). (air-apparent v0.20261203.0, against a stub of Ollama: `$from(ctx)` sent the output of the step `ctx` and `$from(ctx).q` the value of its field `q`, where the last step's output was another; `$from(nobody)`, `$from(ctx).nope`, a field of a text output, a literal text, and `$.q` each sent the last step's output. Row M2.)
 
 <!-- req: R8 -->
 ## R8 - parse_response
@@ -440,10 +466,10 @@ caramel-oxide departs from agent-kernel once here too. It gives the query after 
 <!-- field: non_goals -->
 ## Non-goals
 
-- `read_resource`, `load_corpus`, and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
-- The other builtins of agent-core, the other dialects of its providers, and the response profiles beside `qwen`. No word uses them.
+- `load_corpus` and the other builtins of `corpus-read` and `corpus-critic`, which a command replaces (ep003-runs-sdlc-manager-words R1).
+- The other builtins of agent-core, the other dialects of its providers, and the response profiles beside `qwen` and `granite`. No word and no agent that ep008-the-applications-run's part one runs uses them. That part builds `normalize_vector`, `list_resource`, `read_resource`, and `parse_structured` (st048-data-words-and-the-models-inputs).
 - Streaming, and running more than the first of the native calls of one reply.
-- REST servers (R-REST-002), and `auth` of another type than `bearer`.
+- REST servers (R-REST-002), and `auth` of another type than `bearer` and `none` (st047-the-rest-client-and-compose-widened builds `none`).
 - Undo, receipts, and compensation, which no model-free word runs.
 
 <!-- field: acceptance_criteria -->
@@ -498,12 +524,15 @@ The core decides a predicate and composes a text as R2 and R3 say.
 - [R3.1](#r31)
 - [R3.2](#r32)
 - [R3.3](#r33)
+- [R3.4](#r34)
+- [R3.5](#r35)
 
 <!-- field: tests -->
 #### Tests
 
 - core tests of each operator with each kind of operand, a missing one among them (R2.1 to R2.7)
 - core tests of the slots, the values, and the fallbacks (R3.1 to R3.3)
+- core tests of a `json` slot over each kind of value, a null, a value that cannot be read, and a fallback, of each spelling, of a slot that names no input, and of `$.` and `$.$` over an object and a text, with the texts that air-apparent composed (R3.4, R3.5)
 
 <!-- field: applicability -->
 #### Applicability
@@ -607,6 +636,8 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 - [R7.9](#r79)
 - [R7.10](#r710)
 - [R7.11](#r711)
+- [R7.12](#r712)
+- [R7.13](#r713)
 - [R8.1](#r81)
 - [R8.2](#r82)
 - [R8.3](#r83)
@@ -626,6 +657,7 @@ A run asks a model with the request that R7 states, and reads its reply as R7 an
 - core tests of a dialect that native calls cannot be made with, and of each odd form of a call (R7.8, R7.10, R8.2)
 - command tests of a word with a model against a stand-in for the provider, with a native call, a call in a text, both, two calls, and an empty reply, with other dialects and settings in one conversation, and with `native_tools` off, on caramel-oxide and on agent-kernel where there is one that has them (R7.8 to R7.11, R8.2)
 - host tests against a local server for the limits, the redirects, the proxy, and each way that a provider does not answer (R7.6, R7.7)
+- core tests of the system message under granite, of `answer_only` with and without tools, and of `user_prompt_from` with each form, a read that fails, and a form that is refused, against the requests that air-apparent sent to a stub (R7.4, R7.12, R7.13)
 
 <!-- field: applicability -->
 #### Applicability

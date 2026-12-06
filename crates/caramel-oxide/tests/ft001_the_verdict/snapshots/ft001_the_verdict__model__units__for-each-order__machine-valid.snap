@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/units/for-each-order/machine-valid.yaml: R-MACH-018 and R-MACH-020, a dispatching fan-out with a sequence contract"
 ---
 Document {
@@ -17,6 +18,7 @@ Document {
             name: Some(
                 "step-runner" @ 7:7-7:18 /name,
             ),
+            unnamed: None,
             purpose: None,
             params: [],
             initial_state: Some(

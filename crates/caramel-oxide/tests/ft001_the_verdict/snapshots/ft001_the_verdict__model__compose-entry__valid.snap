@@ -1,5 +1,6 @@
 ---
 source: crates/caramel-oxide/tests/ft001_the_verdict/model.rs
+assertion_line: 489
 description: "fixtures/specification/compose-entry/valid.yaml: R-MODEL-004, a compose entry with a prefix, arguments, an enter, and an exit"
 ---
 Document {
@@ -17,6 +18,7 @@ Document {
             name: Some(
                 "review-host" @ 7:7-7:18 /name,
             ),
+            unnamed: None,
             purpose: None,
             params: [],
             initial_state: Some(

@@ -13,8 +13,10 @@
 //! directly before the name, so `Tag` and `Tree` make `TagTree`; a key of
 //! `exit` is the final state's own name in the template; and the host's
 //! transitions name a composed state by its prefixed name. A final state that
-//! `exit` maps stays declared, since the statement declares every state of
-//! the template, though no transition of the template leads into it any more.
+//! `exit` maps is no state of the result, as air-apparent composes it
+//! (srd023-the-run R12.2): each transition into it leads to the mapped state,
+//! and nothing else is left of it. A final state that `exit` does not map
+//! stays a final state of the result.
 //!
 //! Refused here, under R-MODEL-005: a state name two sources declare, and an
 //! `exit` or an `enter.from` naming a state the result lacks. What an entry
@@ -108,10 +110,27 @@ impl Assembler<'_> {
     }
 
     /// Declares the template's states and signals in the host, refusing a
-    /// state another source declared; a signal both declare is one signal.
+    /// state another source declared; a signal both declare is one signal. A
+    /// final state that the entry's `exit` maps is left out (srd023-the-run
+    /// R12.2).
     fn declare(&mut self, host: &mut Machine, entry: &Located<Compose>, template: &Machine) {
+        let mapped = |name: &str| {
+            let last = template
+                .terminal_states
+                .iter()
+                .any(|last| last.value == name);
+            let prefix = entry.value.prefix.as_ref();
+            last && entry
+                .value
+                .exit
+                .iter()
+                .any(|exit| prefixed(prefix, &exit.from.value) == name)
+        };
         for state in &template.states {
             let name = &state.value.name;
+            if mapped(&name.value) {
+                continue;
+            }
             if declares(&host.states, &name.value) {
                 let message = format!(
                     "the template {} brings the state `{}`, which the machine has already, and one \
@@ -126,7 +145,7 @@ impl Assembler<'_> {
         }
         for last in &template.terminal_states {
             let known = host.terminal_states.iter().any(|s| s.value == last.value);
-            if !known {
+            if !known && !mapped(&last.value) {
                 host.terminal_states.push(last.clone());
             }
         }
@@ -361,7 +380,17 @@ mod tests {
         assert_eq!(refused(&set), [""; 0]);
         let machine = machine(&set, "h.yaml");
         assert!(machine.compose.is_empty());
-        assert_eq!(states(machine), ["A", "B", "TWork", "TGood", "TBad"]);
+        assert_eq!(
+            states(machine),
+            ["A", "B", "TWork"],
+            "a final state that `exit` maps is no state of the result (srd023-the-run R12.2)"
+        );
+        let terminal: Vec<&str> = machine
+            .terminal_states
+            .iter()
+            .map(|s| s.value.as_str())
+            .collect();
+        assert_eq!(terminal, ["B"]);
         assert_eq!(
             transitions(machine),
             [

@@ -278,7 +278,7 @@ The runs for st023-the-first-words-run, the command's, add these: the reading of
 
 The runs for st032-the-model-step-spec add the output of `ArgumentsRejected` (R9.4), what counts as a parse error in a row and the words when the limit is reached (R9.5), and when `max_tokens` is looked at (R9.6). R-MACH-010 and R-MACH-013 hold the rest.
 
-The runs of air-apparent for st045-the-applications-spec add the grammar of `${}` and the files it is applied to, which go to loom-specification as a proposal of their own (R11), and two readings that the owner agreed to: R-MACH-001, R-MACH-011, and R-MACH-012 judge an included template's composed machine and not the template alone, and a final state that `exit` maps is not in the result, where R-MODEL-005 says nothing (R12).
+The runs of air-apparent for st045-the-applications-spec add the grammar of `${}` and the files it is applied to, which go to loom-specification as a proposal of their own (R11), and two readings that the owner agreed to: R-MACH-001, R-MACH-011, and R-MACH-012 judge an included template's composed machine and not the template alone, and a final state that `exit` maps is not in the result, where R-MODEL-005 says nothing (R12). The runs for st046-the-loader-reads-the-applications add how a package's reference is found through packages.yaml, which air-apparent's applications state only in part (R13).
 
 <!-- req: R8.2 -->
 ### R8.2
@@ -402,6 +402,29 @@ A machine that a `compose` entry includes as its `template` is checked alone onl
 ### R12.2
 
 A final state of a template that the entry's `exit` maps is no state of the composed machine: each transition into it leads to the mapped state, and nothing else is left of it. R-MODEL-005 redirects the transitions and says nothing of the state. A final state that `exit` does not map stays a final state of the composed machine, where R-MODEL-005 declares it, with its `run_status`, and one without `run_status` is refused there by R-MACH-012. (air-apparent v0.20261203.0, `--dump-config`: with `exit: {Done: Shown}` the result held no `Done` of the template, and the template's `Failed` stayed among the terminal states; an unmapped `Done` without `run_status` was refused with `required machine policy missing: [states.Done.run_status]`. agent-core's srd064 R2.3. Row L4.)
+
+<!-- req: R13 -->
+## R13 - A package's reference
+
+<!-- req: R13.1 -->
+### R13.1
+
+A reference `<package>:<path>` to a package other than agent-core-tools (R1.2) names the file `<path>` of that package. The package has to be in the `packages` of the profile whose file makes the reference. A file that a package's reference reaches belongs to that package, and so does each file that it names by a relative path. A reference that such a file makes may name the package's `dependencies`, which the profile need not declare. Any other package refuses the profile. (air-apparent's applications srd014 R3.1: "A profile's packages list governs the references its own files make; a reference inside a package belongs to that package's dependencies." air-apparent v0.20261203.0: `pk:declarations.yaml: package "pk" is not declared by the profile`. eng08-the-gap-of-the-applications, row L5.)
+
+<!-- req: R13.2 -->
+### R13.2
+
+A package is found through a packages.yaml, an index whose `image_packages` lists packages, each with its `dependencies` and its `sources`. The core asks for the file packages.yaml in the directory of the file that makes the reference and then in each directory above it, through the loading exchange, as it asks for any file (docs/ARCHITECTURE.md, Documents and Findings), and the first whose `image_packages` names the package gives it. One that does not name it, and one that cannot be read, are passed over. When none names it, the core asks for the packages.yaml beside the core root, in the directory that holds the root. The index's `packages` list is not looked at. (srd014 R3.1: "the nearest packages.yaml that names it"; loom-examples' packages.yaml: "the nearest packages.yaml above the referring profile ... and then through the packages.yaml beside its core root". air-apparent v0.20261203.0: a nearer packages.yaml that did not name the package was passed over for one that did; a package that only the `packages` list named was not found; loom-examples' corpus-ingest, which names `corpus-ingest:machine.yaml` and three files more of that package, was valid with the core root at air-apparent's agent-core, and a copy of its profile with no index above it found `corpus-ingest` in air-apparent's packages.yaml too. Row L5.)
+
+<!-- req: R13.3 -->
+### R13.3
+
+The package's entry has one source with an empty `prefix`, and the file `<path>` is `<path>` under the source's directory, from the directory of the packages.yaml. The entry's `include` and `exclude` say what the image of a release holds, and they are not looked at. A file that the source does not have is missing at that path, as any missing file is. The load is refused, with the package's name, for a package that no packages.yaml names and for an entry with a `prefix` that is not empty or with more than one source. air-apparent falls back in these cases to `/packages/<name>/<path>`, where a cluster mounts the package, and fails there as a missing file. caramel-oxide builds no such mount, which is the operator's (srd014 R3.2), so it names the reason in place of a path that cannot be there. (air-apparent v0.20261203.0: `pk:declarations.yaml` with the source `lib` and the prefix "" was `lib/declarations.yaml` beside the packages.yaml; with `include: ["declarations.yaml"]`, `pk:other.yaml` loaded as well; a package that no index named, and one whose source had the prefix `sub`, failed with `open /packages/<name>/<path>: no such file or directory`. Row L5.)
+
+<!-- req: R13.4 -->
+### R13.4
+
+`--core-root` names agent-core-tools as R1.2 says, and the command has no flag for an index of packages (st046-the-loader-reads-the-applications R1.4).
 
 <!-- field: non_goals -->
 ## Non-goals
@@ -653,6 +676,31 @@ A template without `name` is composed and checked as R12 says, and the composed 
 
 - core tests that compose agent-core's embed-query, embed-document, and rerank, and a template whose final state that `exit` does not map lacks `run_status` (R12.1, R12.2)
 - owner review of the reading (R12.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC10 -->
+### AC10
+
+A reference to a package other than agent-core-tools is found and refused as R13 says.
+
+<!-- field: traces -->
+#### Traces
+
+- [R13.1](#r131)
+- [R13.2](#r132)
+- [R13.3](#r133)
+- [R13.4](#r134)
+
+<!-- field: tests -->
+#### Tests
+
+- core tests of a reference through the nearest packages.yaml that names its package, past one that does not, and through the one beside the core root, and of a reference that a package's file makes to its dependency (R13.1, R13.2)
+- core tests of each refusal, and of a file that the source lacks (R13.1, R13.3)
+- owner review (R13.3)
 
 <!-- field: applicability -->
 #### Applicability

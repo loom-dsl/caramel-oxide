@@ -30,7 +30,7 @@ authors: petar-djukic
 
 25 of the 28 agents use `${NAME}` or `${NAME:-default}`: in base URLs, hosts, ports, addresses, models, paths, timeouts, credentials' references, a CA file, and a fragment's or an exec tool's arguments (L1). caramel-oxide does not expand them, and most of its first refusals come from that. Thirteen are R-REST-002's, since a `${HOST:-127.0.0.1}` is no loopback address before it is expanded. writing-manager's `ports: [11434, ${...}]` is not even YAML until then.
 
-Six agents of writing-manager say `kind: machine-profile` (L2). Nine include agent-core's templates embed-query, embed-document, and rerank, which have no `name` (L3), and keep a final state that `exit` maps (L4). Five name a package other than agent-core-tools, which air-apparent finds through packages.yaml (L5).
+Six agents of writing-manager say `kind: machine-profile` (L2), and writing-manager#171 changes them to `kind: machine`. Nine include agent-core's templates embed-query, embed-document, and rerank, which have no `name` (L3), and keep a final state that `exit` maps (L4). Five name a package other than agent-core-tools, which air-apparent finds through packages.yaml (L5).
 
 This story is the list's story 1.
 
@@ -50,7 +50,7 @@ The loader expands `${}` as srd023-the-run states it after st045-the-application
 <!-- req: R1.2 -->
 ### R1.2
 
-The loader reads `kind: machine-profile` as `kind: machine` (L2; agent-core's srd062, srd064 R4.1 and R6.2).
+The loader does not read `kind: machine-profile`. writing-manager declares `kind: machine` in its place, which air-apparent loads too (L2, a clean form, writing-manager#171; eng08-the-gap-of-the-applications).
 
 <!-- req: R1.3 -->
 ### R1.3
@@ -60,12 +60,12 @@ A template without `name` is checked only as far as it can be when it is include
 <!-- req: R1.4 -->
 ### R1.4
 
-`<package>:<path>` names a file of a package other than agent-core-tools through the nearest packages.yaml. A reference inside a package resolves among that package's dependencies (L5; the applications' srd014 R3.1 in air-apparent). `--core-root` still names agent-core-tools, and no flag is added.
+`<package>:<path>` names a file of a package other than agent-core-tools through the nearest packages.yaml, as srd023-the-run R13 states it. A reference inside a package resolves among that package's dependencies (L5; the applications' srd014 R3.1 in air-apparent). `--core-root` still names agent-core-tools, and no flag is added.
 
 <!-- req: R1.5 -->
 ### R1.5
 
-srd023-the-run states R1.2 and R1.4 with the documents that they come from, before the code.
+srd023-the-run states R1.4 with the documents that it comes from, before the code (R13).
 
 <!-- req: R2 -->
 ## R2 - What it adds
@@ -106,7 +106,8 @@ The loader does what R1 says, for each row and each refusal.
 <!-- field: tests -->
 #### Tests
 
-- core tests with a case for each rule of expansion, the alias, a template without a name, and a package's reference (R1.1, R1.2, R1.3, R1.4)
+- core tests with a case for each rule of expansion, a template without a name, and a package's reference (R1.1, R1.3, R1.4)
+- a core test that refuses `kind: machine-profile` (R1.2)
 - agent-kernel --profile .sprint-weaver/agents/check/profile.yaml (R1.5)
 
 <!-- field: applicability -->

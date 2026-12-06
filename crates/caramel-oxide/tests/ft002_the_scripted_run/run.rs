@@ -336,7 +336,7 @@ fn max_duration_refusals() {
     for (most, bound) in [
         ("1.5s", Duration::from_millis(1500)),
         ("1s500ms", Duration::from_millis(1500)),
-        ("45m0s", Duration::from_secs(45 * 60)),
+        ("45m0s", Duration::from_mins(45)),
     ] {
         let engine = Engine::new(small(&budget(most), TWO), None).expect("the engine runs it");
         assert_eq!(engine.max_duration(), Some(bound), "{most}");

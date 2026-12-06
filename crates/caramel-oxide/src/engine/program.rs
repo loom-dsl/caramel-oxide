@@ -525,7 +525,6 @@ impl Program {
 /// transition's own.
 fn unsupported(agent: &Agent) -> Result<(), EngineError> {
     let machine = &agent.machine;
-    let budget = machine.budget.as_ref().map(|budget| &budget.value);
     let rollback = machine
         .on_failure
         .as_ref()

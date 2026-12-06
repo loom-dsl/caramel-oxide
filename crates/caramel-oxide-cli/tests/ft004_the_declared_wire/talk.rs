@@ -278,7 +278,7 @@ const UNBOUNDED: &str = "max_consecutive_parse_errors: 3}";
 const BOUNDED: &str = "max_consecutive_parse_errors: 3, max_duration: 1500ms}";
 /// How long a test waits for what is to come long before, so that it fails and
 /// does not hang.
-const HANG: Duration = Duration::from_secs(60);
+const HANG: Duration = Duration::from_mins(1);
 
 /// Waits for the end of `running`, and ends it after [`HANG`].
 fn ended(mut running: Child) -> Run {
@@ -294,7 +294,10 @@ fn ended(mut running: Child) -> Run {
 
 /// Reports whether the process `number` is there.
 fn is_there(number: &str) -> bool {
-    let asked = Command::new("kill").args(["-0", number]).stderr(Stdio::null()).status();
+    let asked = Command::new("kill")
+        .args(["-0", number])
+        .stderr(Stdio::null())
+        .status();
     asked.expect("kill runs").success()
 }
 
@@ -313,9 +316,17 @@ fn max_duration_cancels() {
         let asked = ended(running);
         assert_eq!(asked.code, Some(2), "{program}: {}", asked.stderr);
         let step = "ask failed: cancelled: ask\n";
-        assert!(asked.stderr.starts_with(step), "{program}: {}", asked.stderr);
+        assert!(
+            asked.stderr.starts_with(step),
+            "{program}: {}",
+            asked.stderr
+        );
         let ending = "terminal state: cancelled\nfinal machine state: Work\n";
-        assert!(asked.stderr.ends_with(ending), "{program}: {}", asked.stderr);
+        assert!(
+            asked.stderr.ends_with(ending),
+            "{program}: {}",
+            asked.stderr
+        );
         if program == CARAMEL_OXIDE {
             let record = talk.record();
             assert!(record.contains(r#""status":"cancelled""#), "{record}");
@@ -325,7 +336,11 @@ fn max_duration_cancels() {
         let talk = Talk::new();
         talk.edit("machine.yaml", UNBOUNDED, BOUNDED);
         let sleeps = "binary: sh\n    args: ['-c', 'echo $$ > pid; exec sleep 60']";
-        talk.edit("words.yaml", "binary: printf\n    args: ['%s', 'Echo a text.']", sleeps);
+        talk.edit(
+            "words.yaml",
+            "binary: printf\n    args: ['%s', 'Echo a text.']",
+            sleeps,
+        );
         let ran = ended(talk.command(program).spawn().expect("it starts"));
         assert_eq!(ran.code, Some(2), "{program}: {}", ran.stderr);
         let step = "start failed: cancelled: start\n";
@@ -339,8 +354,20 @@ fn max_duration_cancels() {
             thread::sleep(Duration::from_millis(10));
         }
 
-        let last = |run: &Run| run.stderr.lines().rev().take(2).collect::<Vec<_>>().join("\n");
-        ends.push([asked.stdout.clone(), last(&asked), ran.stdout.clone(), last(&ran)]);
+        let last = |run: &Run| {
+            run.stderr
+                .lines()
+                .rev()
+                .take(2)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        ends.push([
+            asked.stdout.clone(),
+            last(&asked),
+            ran.stdout.clone(),
+            last(&ran),
+        ]);
     }
     // The two engines end alike.
     assert!(ends.windows(2).all(|pair| pair[0] == pair[1]), "{ends:#?}");

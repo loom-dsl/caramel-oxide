@@ -8,7 +8,8 @@ issues:
     title: srd023 states how a package's reference is found through packages.yaml, and st046 no longer reads the old machine alias
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-06"
+    state: closed
   mesh-intelligence/caramel-oxide#345:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/345
     title: The loader expands `${}` in tool declarations, REST definitions, and template paths, from the variables the program hands it

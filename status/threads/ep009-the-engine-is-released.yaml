@@ -4,7 +4,7 @@
 document: ep009-the-engine-is-released
 phase: build
 active: st037-native-tool-calls
-next: 'st037-native-tool-calls: the members run caramel-oxide 6f5624e since 2026-12-06 (96 of 96 words of sprint-weaver/v0.20261205.0 the same as on the Go engine); compare the nine words with a model over a sprint-weaver checkout that vendors air-apparent''s agent-core with native tool calls'
+next: 'st037-native-tool-calls: the members run caramel-oxide/v0.20261206.0 from its installer since 2026-12-06 (st038, caramel-oxide#334); compare the nine words with a model on it over a sprint-weaver checkout that vendors air-apparent''s agent-core with native tool calls. st038 AC2 waits on sprint-weaver#543 and air-apparent#1098'
 history:
   - date: "2026-12-06"
     source: issue

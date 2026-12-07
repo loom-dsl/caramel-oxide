@@ -15,7 +15,8 @@ issues:
     title: normalize_vector flattens an embedding vector
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#369:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/369
     title: list_resource and read_resource read a corpus and stay inside it

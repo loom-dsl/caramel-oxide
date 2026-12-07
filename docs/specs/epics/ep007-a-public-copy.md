@@ -11,13 +11,14 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- horizon: 2026-12-06..2026-12-15
+- horizon: 2026-12-06..2027-01-12
 - parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.1/docs/specs/initiatives/in020-loom-dsl.md
 - architecture:
   1. engine
 - plan:
   1. "2026-12-08: st043-the-tree-is-audited"
   1. "2026-12-08: st044-the-public-copy"
+  1. "2027-01-12: st054-the-linux-image"
 
 <!-- field: problem -->
 ## Problem
@@ -30,12 +31,15 @@ Nothing was audited yet. The tree names the program's private repositories in it
 
 On 2026-12-06 the owner put this epic in the sprint that ends on 2026-12-08, to be worked after the bake-off. What the audit and the copy need is a published release, and caramel-oxide/v0.20261206.0 is one, so the epic no longer waits on ep009-the-engine-is-released. The sprint ends at the private copy, verified from a clone. Going public waits on the clearance (in020 R3.1), and st003-results-in-the-shared-format waits on loom-specification's results format (#112).
 
+On 2026-12-06 the owner also chose petar-djukic/ows-examples for the Open Workflow applications that the owner's articles point to (tpm's ep010-ows-examples). Those whose steps are Loom agents run them on caramel-oxide in a kind cluster, so the copy also publishes an image for Linux of each release, by 2027-01-12, when kettle-corps's chart is due (st054-the-linux-image).
+
 <!-- field: goals -->
 ## Goals
 
 - G1: A public repository, petar-djukic/caramel-oxide, holds each release of the engine, with nothing private in its text and none of the private history.
 - G2: It builds and passes its tests for a reader who has no access to a private repository.
 - G3: Each release says, in the format that all engines share, which Loom statements and examples pass on it.
+- G4: Each release in the copy has an image for Linux, pulled by its version, that runs the engine's agents in a cluster.
 
 <!-- req: R1 -->
 ## R1 - Before the copy
@@ -67,6 +71,11 @@ It becomes public only once in020 R3.1's clearance is recorded, and on the owner
 ### R2.3
 
 Each later release is published to the copy in the same way, as one commit more, by one command.
+
+<!-- req: R2.4 -->
+### R2.4
+
+Each release in the copy has an image for Linux on amd64 and arm64, built in the copy from the release's tag and pushed to ghcr.io/petar-djukic/caramel-oxide at its version, private while the copy is (st054-the-linux-image).
 
 <!-- req: R3 -->
 ## R3 - What a release says
@@ -147,6 +156,26 @@ A release's results file validates against loom-specification's format.
 #### Tests
 
 - format validation of the results file (R3.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC4 -->
+### AC4
+
+The image of each release in the copy is pulled by its version and checks a Loom 2.0 fixture.
+
+<!-- field: traces -->
+#### Traces
+
+- [R2.4](#r24)
+
+<!-- field: tests -->
+#### Tests
+
+- docker run of the pulled image on amd64 and arm64 (R2.4)
 
 <!-- field: applicability -->
 #### Applicability

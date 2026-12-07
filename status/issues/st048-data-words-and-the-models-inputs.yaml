@@ -29,7 +29,8 @@ issues:
     title: parse_structured holds a text to the applications' JSON Schema keywords
     who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#371:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/371
     title: invoke_llm takes llm_timeout, user_prompt_from, and answer_only

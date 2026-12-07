@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: structured
+purpose: Parses the output of a step.
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 5}
+states:
+  - {name: Idle, meaning: Nothing has run.}
+  - {name: Emitted, meaning: The seed is out.}
+  - {name: Filled, meaning: The second output is out.}
+  - {name: Testing, meaning: The word runs.}
+  - {name: Parsed, run_status: succeeded, meaning: Parsed.}
+  - {name: Unparsed, run_status: failed, meaning: ParseFailed.}
+  - {name: Errored, run_status: failed, meaning: CommandError.}
+  - {name: Broken, run_status: failed, meaning: A seed step failed.}
+terminal_states: [Parsed, Unparsed, Errored, Broken]
+signals: [{name: Seed}, {name: Ran}, {name: Broke}, {name: Parsed}, {name: ParseFailed}, {name: CommandError}]
+transitions:
+  - {state: Idle, signal: Seed, next: Emitted, action: emit}
+  - {state: Emitted, signal: Ran, next: Filled, action: filler}
+  - {state: Emitted, signal: Broke, next: Broken}
+  - {state: Emitted, signal: CommandError, next: Broken}
+  - {state: Filled, signal: Ran, next: Testing, action: ps, summary: true}
+  - {state: Filled, signal: Broke, next: Broken}
+  - {state: Filled, signal: CommandError, next: Broken}
+  - {state: Testing, signal: Parsed, next: Parsed}
+  - {state: Testing, signal: ParseFailed, next: Unparsed}
+  - {state: Testing, signal: CommandError, next: Errored}

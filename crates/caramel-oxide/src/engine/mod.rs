@@ -19,7 +19,7 @@
 //! with a model, of which one alone needs a host (R7 to R9), and
 //! [`file`](mod@file) the four tools that work on files (R10). [`vector`] makes
 //! a vector flat (R11), and [`resource`] lists and reads the files of a corpus
-//! (R12).
+//! (R12). [`structured`] reads a text as JSON and holds it to a schema (R13).
 
 mod argv;
 pub mod chat;
@@ -45,6 +45,7 @@ pub mod rest;
 mod run;
 pub mod selector;
 mod signal;
+pub mod structured;
 pub mod vector;
 
 #[cfg(test)]

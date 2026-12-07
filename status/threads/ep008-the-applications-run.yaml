@@ -5,6 +5,10 @@ document: ep008-the-applications-run
 history:
   - date: "2026-12-07"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#370
+    text: parse_structured holds a text to the applications' JSON Schema keywords
+  - date: "2026-12-07"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#369
     text: list_resource and read_resource read a corpus and stay inside it
   - date: "2026-12-07"

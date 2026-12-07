@@ -1,0 +1,2121 @@
+{
+ "cases": [
+  {
+   "name": "valid-obj",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"x\",\"kind\":\"k1\",\"list\":[1,2,3],\"n\":5}\n"
+   }
+  },
+  {
+   "name": "malformed",
+   "seed": "{\"a\": \"x\",}",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character '}' looking for beginning of object key string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character '}' looking for beginning of object key string"
+   }
+  },
+  {
+   "name": "text",
+   "seed": "hello",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 'h' looking for beginning of value\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 'h' looking for beginning of value"
+   }
+  },
+  {
+   "name": "empty",
+   "seed": "",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: unexpected end of JSON input\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: unexpected end of JSON input"
+   }
+  },
+  {
+   "name": "trailing",
+   "seed": "{\"a\":\"x\"} tail",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 't' after top-level value\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 't' after top-level value"
+   }
+  },
+  {
+   "name": "fenced",
+   "seed": "```json\n{\"a\":\"x\"}\n```",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character '`' looking for beginning of value\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character '`' looking for beginning of value"
+   }
+  },
+  {
+   "name": "ws",
+   "seed": "  {\"a\":\"x\"}  \n",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"x\"}\n"
+   }
+  },
+  {
+   "name": "twoobjs",
+   "seed": "{\"a\":1}{\"b\":2}",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character '{' after top-level value\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character '{' after top-level value"
+   }
+  },
+  {
+   "name": "dup",
+   "seed": "{\"a\":\"x\",\"a\":\"y\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"y\"}\n"
+   }
+  },
+  {
+   "name": "arr-vs-object",
+   "seed": "[1,2]",
+   "config": "      source: $.output\n      schema:\n        type: object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': got array, want object\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "arr-any",
+   "seed": "[1,2]",
+   "config": "      source: $.output\n      schema: {}\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires schema"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires schema"
+   }
+  },
+  {
+   "name": "str-any",
+   "seed": "\"just a string\"",
+   "config": "      source: $.output\n      schema: {}\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires schema"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires schema"
+   }
+  },
+  {
+   "name": "num-any",
+   "seed": "42",
+   "config": "      source: $.output\n      schema: {}\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires schema"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires schema"
+   }
+  },
+  {
+   "name": "null-any",
+   "seed": "null",
+   "config": "      source: $.output\n      schema: {}\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires schema"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires schema"
+   }
+  },
+  {
+   "name": "k-any-arr",
+   "seed": "[1,2]",
+   "config": "      source: $.output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[1,2]\n"
+   }
+  },
+  {
+   "name": "k-any-str",
+   "seed": "\"s\"",
+   "config": "      source: $.output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "\"s\"\n"
+   }
+  },
+  {
+   "name": "k-any-null",
+   "seed": "null",
+   "config": "      source: $.output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "null\n"
+   }
+  },
+  {
+   "name": "k-addprops",
+   "seed": "{\"a\":1,\"b\":2}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: integer\n        additionalProperties: false\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': additional properties 'b' not allowed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-addprops-schema",
+   "seed": "{\"a\":1,\"b\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: integer\n        additionalProperties:\n          type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/b': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-required",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required:\n        - a\n        - b\n        - c\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing properties 'b', 'c'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-type-int",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got number, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-type-int-ok",
+   "seed": "{\"a\":1.0}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":1}\n"
+   }
+  },
+  {
+   "name": "k-type-list",
+   "seed": "{\"a\":true}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - array\n            - string\n            - object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got boolean, want string or array or object\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-type-list-ok",
+   "seed": "{\"a\":\"s\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - array\n            - string\n            - object\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"s\"}\n"
+   }
+  },
+  {
+   "name": "k-allof",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        allOf:\n        - type: object\n        - required:\n          - b\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': 'allOf' failed\n  - at '': missing property 'b'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-ifthen",
+   "seed": "{\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        if:\n          properties:\n            kind:\n              const: k1\n        then:\n          required:\n          - extra\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing property 'extra'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-ifthen-ok",
+   "seed": "{\"kind\":\"k2\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        if:\n          properties:\n            kind:\n              const: k1\n        then:\n          required:\n          - extra\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"kind\":\"k2\"}\n"
+   }
+  },
+  {
+   "name": "k-contains",
+   "seed": "{\"list\":[1,2,3]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          list:\n            type: array\n            contains:\n              const: 9\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/list': no items match contains schema\n  - at '/list/0': value must be 9\n  - at '/list/1': value must be 9\n  - at '/list/2': value must be 9\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-const",
+   "seed": "{\"a\":\"y\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const: x\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be 'x'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-enum",
+   "seed": "{\"a\":\"z\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum:\n            - x\n            - y\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', 'y'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-pattern",
+   "seed": "{\"a\":\"abc\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            pattern: ^[0-9]+$\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'abc' does not match pattern '^[0-9]+$'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-pattern-partial",
+   "seed": "{\"a\":\"x123y\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            pattern: '[0-9]+'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"x123y\"}\n"
+   }
+  },
+  {
+   "name": "k-pattern-s",
+   "seed": "{\"a\":\"line1\\nline2\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            pattern: (?s)^line1.line2$\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"line1\\nline2\"}\n"
+   }
+  },
+  {
+   "name": "k-minlength",
+   "seed": "{\"a\":\"ab\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            minLength: 3\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': minLength: got 2, want 3\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-minlength-utf",
+   "seed": "{\"a\":\"éé\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            minLength: 3\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': minLength: got 2, want 3\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-maxlength",
+   "seed": "{\"a\":\"abcd\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            maxLength: 3\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': maxLength: got 4, want 3\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-maxlength-utf",
+   "seed": "{\"a\":\"ééé\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            maxLength: 3\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"ééé\"}\n"
+   }
+  },
+  {
+   "name": "k-minitems",
+   "seed": "{\"l\":[1]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          l:\n            type: array\n            minItems: 2\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/l': minItems: got 1, want 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-maxitems",
+   "seed": "{\"l\":[1,2,3]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          l:\n            type: array\n            maxItems: 2\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/l': maxItems: got 3, want 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-minimum",
+   "seed": "{\"n\":0}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          n:\n            type: number\n            minimum: 1\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/n': minimum: got 0, want 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-maximum",
+   "seed": "{\"n\":11}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          n:\n            type: number\n            maximum: 10\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/n': maximum: got 11, want 10\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-items",
+   "seed": "{\"l\":[1,\"x\",3]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          l:\n            type: array\n            items:\n              type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/l/1': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-nested-multi",
+   "seed": "{\"a\":\"zz\",\"l\":[1],\"n\":0}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required:\n        - q\n        properties:\n          a:\n            enum:\n            - x\n          l:\n            minItems: 2\n          n:\n            minimum: 1\n        additionalProperties: false\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing property 'q'\n- at '/a': value must be 'x'\n- at '/l': minItems: got 1, want 2\n- at '/n': minimum: got 0, want 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing property 'q'\n- at '/n': minimum: got 0, want 1\n- at '/a': value must be 'x'\n- at '/l': minItems: got 1, want 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-deep-path",
+   "seed": "{\"o\":{\"p\":[{\"q\":\"bad\"}]}}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          o:\n            type: object\n            properties:\n              p:\n                type: array\n                items:\n                  type: object\n                  properties:\n                    q:\n                      type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/o/p/0/q': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "k-order",
+   "seed": "{\"z\":\"bad\",\"a\":\"bad\",\"m\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required:\n        - q\n        properties:\n          z:\n            type: integer\n          m:\n            type: string\n          a:\n            type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing property 'q'\n- at '/a': got string, want integer\n- at '/m': got number, want string\n- at '/z': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing property 'q'\n- at '/z': got string, want integer\n- at '/a': got string, want integer\n- at '/m': got number, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-format-email",
+   "seed": "{\"a\":\"not-an-email\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            format: email\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"format\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"a\":\"not-an-email\"}\n"
+   }
+  },
+  {
+   "name": "x-format-datetime",
+   "seed": "{\"a\":\"yesterday\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            format: date-time\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"format\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"a\":\"yesterday\"}\n"
+   }
+  },
+  {
+   "name": "x-format-unknown",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            format: nosuchformat\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"format\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"a\":\"x\"}\n"
+   }
+  },
+  {
+   "name": "x-oneof",
+   "seed": "{\"a\":5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            oneOf:\n            - type: integer\n            - type: number\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"oneOf\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'oneOf' failed, subschemas 0, 1 matched\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-anyof",
+   "seed": "{\"a\":true}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            anyOf:\n            - type: integer\n            - type: string\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"anyOf\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'anyOf' failed\n  - at '/a': got boolean, want integer\n  - at '/a': got boolean, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-not",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            not:\n              type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"not\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'not' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-ref-defs",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        $defs:\n          n:\n            type: integer\n        properties:\n          a:\n            $ref: '#/$defs/n'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"$defs\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-ref-definitions",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        definitions:\n          n:\n            type: integer\n        properties:\n          a:\n            $ref: '#/definitions/n'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"definitions\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-ref-missing",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            $ref: '#/$defs/none'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"$ref\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: json-pointer in \"urn:declarative-agents:ps#/$defs/none\" not found"
+   }
+  },
+  {
+   "name": "x-ref-remote",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            $ref: http://127.0.0.1:9/s.json\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"$ref\" at \"/properties/a\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: failing loading \"http://127.0.0.1:9/s.json\": invalid file url: http://127.0.0.1:9/s.json"
+   }
+  },
+  {
+   "name": "x-uniqueitems",
+   "seed": "{\"l\":[1,1]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          l:\n            type: array\n            uniqueItems: true\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"uniqueItems\" at \"/properties/l\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/l': items at 0 and 1 are equal\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-multipleof",
+   "seed": "{\"n\":7}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          n:\n            type: number\n            multipleOf: 2\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"multipleOf\" at \"/properties/n\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/n': multipleOf: got 7, want 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-exclmin",
+   "seed": "{\"n\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          n:\n            type: number\n            exclusiveMinimum: 1\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"exclusiveMinimum\" at \"/properties/n\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/n': exclusiveMinimum: got 1, want 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-exclmin-bool",
+   "seed": "{\"n\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          n:\n            type: number\n            minimum: 1\n            exclusiveMinimum: true\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"exclusiveMinimum\" at \"/properties/n\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-patternprops",
+   "seed": "{\"x1\":\"s\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        patternProperties:\n          ^x:\n            type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"patternProperties\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/x1': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-propertynames",
+   "seed": "{\"Bad\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        propertyNames:\n          pattern: ^[a-z]+$\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"propertyNames\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': invalid propertyName 'Bad'\n  - at '': 'Bad' does not match pattern '^[a-z]+$'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-dependentrequired",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        dependentRequired:\n          a:\n          - b\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"dependentRequired\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': properties 'b' required, if 'a' exists\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-prefixitems",
+   "seed": "{\"l\":[\"x\"]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          l:\n            type: array\n            prefixItems:\n            - type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"prefixItems\" at \"/properties/l\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/l/0': got string, want integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-items-array",
+   "seed": "{\"l\":[\"x\"]}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          l:\n            type: array\n            items:\n            - type: integer\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: the schema at \"/properties/l/items\" is no object and no boolean"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-minprops",
+   "seed": "{}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        minProperties: 1\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"minProperties\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': minProperties: got 0, want 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-unknown-kw",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        foo: bar\n        properties:\n          a:\n            type: integer\n            bar: 1\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"foo\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"a\":1}\n"
+   }
+  },
+  {
+   "name": "x-schema-draft7",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        $schema: http://json-schema.org/draft-07/schema#\n        type: object\n        properties:\n          a:\n            type: string\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"$schema\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got number, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-schema-2020",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        $schema: https://json-schema.org/draft/2020-12/schema\n        type: object\n        properties:\n          a:\n            type: string\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"$schema\" at \"\" is none that caramel-oxide holds a value to"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got number, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-bad-type",
+   "seed": "{\"a\":1}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: integerx\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-bad-pattern",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            pattern: (?=x)\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: pattern \"(?=x)\" at \"/properties/a/pattern\" is no regular expression of Go: regex parse error:"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-bad-pattern2",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            pattern: '[a-'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: pattern \"[a-\" at \"/properties/a/pattern\" is no regular expression of Go: regex parse error:"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-pattern-lookbehind",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            pattern: \\p{L}+\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"x\"}\n"
+   }
+  },
+  {
+   "name": "x-bad-minlength",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            minLength: -1\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"minLength\" at \"/properties/a/minLength\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-bad-minlength-str",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: string\n            minLength: '3'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"minLength\" at \"/properties/a/minLength\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-bad-required",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required: a\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"required\" at \"/required\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x-bool-schema",
+   "seed": "{\"a\":\"x\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a: false\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': false schema\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-enum-mixed",
+   "seed": "{\"a\":3}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum:\n            - 1\n            - two\n            - null\n            - k: 1\n            - - 1\n            - true\n            - 2.5\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-const-num",
+   "seed": "{\"a\":3}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const: 2.5\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be 2.5\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-const-obj",
+   "seed": "{\"a\":3}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const:\n              k: v\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'const' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-min-float",
+   "seed": "{\"n\":0.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          n:\n            minimum: 1.25\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/n': minimum: got 0.5, want 1.25\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-pattern-quote",
+   "seed": "{\"a\":\"it's\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            pattern: ^[a-z]+$\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'it\\'s' does not match pattern '^[a-z]+$'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x-many-required",
+   "seed": "{}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required:\n        - z\n        - a\n        - m\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '': missing properties 'z', 'a', 'm'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "src-output",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $.output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 'o' in literal null (expecting 'u')\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 'o' in literal null (expecting 'u')"
+   }
+  },
+  {
+   "name": "src-from-whole",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).$\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"{\\\"x\\\":1}\",\"body\":{\"response\":\"{\\\"r\\\":true}\"},\"n\":7,\"obj\":{\"b\":[3],\"x\":2},\"s\":\"plain\"}\n"
+   }
+  },
+  {
+   "name": "src-from-str",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"x\":1}\n"
+   }
+  },
+  {
+   "name": "src-from-obj",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).obj\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "selected output is map[string]interface {}, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: selected output is map[string]interface {}, want string"
+   }
+  },
+  {
+   "name": "src-from-num",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).n\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "selected output is float64, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: selected output is float64, want string"
+   }
+  },
+  {
+   "name": "src-from-plain",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).s\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 'p' looking for beginning of value\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 'p' looking for beginning of value"
+   }
+  },
+  {
+   "name": "src-from-body",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).body.response\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "ps: selector \"$from(emit).body.response\": path \"response\" not found in step \"emit\" output\n",
+    "line": "run failed at ps: Filled -> Testing on CommandError: ps: selector \"$from(emit).body.response\": path \"response\" not found in step \"emit\" output"
+   }
+  },
+  {
+   "name": "src-from-missing",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).nosuch\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "ps: selector \"$from(emit).nosuch\": path \"nosuch\" not found in step \"emit\" output\n",
+    "line": "run failed at ps: Filled -> Testing on CommandError: ps: selector \"$from(emit).nosuch\": path \"nosuch\" not found in step \"emit\" output"
+   }
+  },
+  {
+   "name": "src-from-nostep",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(nosuch).a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: unresolved selector labels: tool \"ps\" selector \"$from(nosuch).a\" names label \"nosuch\", which no transition publishes"
+   }
+  },
+  {
+   "name": "src-from-index",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).obj.b.0\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "selected output is float64, want string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: selected output is float64, want string"
+   }
+  },
+  {
+   "name": "src-from-filler",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(filler).$\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 'o' in literal null (expecting 'u')\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 'o' in literal null (expecting 'u')"
+   }
+  },
+  {
+   "name": "src-dollar-dot",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $.\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-dollar",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-output-field",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $.output.a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-field",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $.a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-bare",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-empty",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $.output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 'o' in literal null (expecting 'u')\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 'o' in literal null (expecting 'u')"
+   }
+  },
+  {
+   "name": "src-from-nopath",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit)\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-from-dot",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "src-from-text-step",
+   "seed": "not json at all",
+   "config": "      source: $from(emit).$\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "malformed JSON: invalid character 'o' in literal null (expecting 'u')\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: malformed JSON: invalid character 'o' in literal null (expecting 'u')"
+   }
+  },
+  {
+   "name": "src-from-text-field",
+   "seed": "not json at all",
+   "config": "      source: $from(emit).a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "ps: selector \"$from(emit).a\": step \"emit\" output is not a JSON object\n",
+    "line": "run failed at ps: Filled -> Testing on CommandError: ps: selector \"$from(emit).a\": step \"emit\" output is not a JSON object"
+   }
+  },
+  {
+   "name": "src-from-body-a",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).body.a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"x\":1}\n"
+   }
+  },
+  {
+   "name": "src-from-body-2",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).body\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"{\\\"x\\\":1}\",\"body\":{\"response\":\"{\\\"r\\\":true}\"},\"n\":7,\"obj\":{\"b\":[3],\"x\":2},\"s\":\"plain\"}\n"
+   }
+  },
+  {
+   "name": "src-from-body-body",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).body.body.response\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"r\":true}\n"
+   }
+  },
+  {
+   "name": "src-from-output",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).output\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "ps: selector \"$from(emit).output\": path \"output\" not found in step \"emit\" output\n",
+    "line": "run failed at ps: Filled -> Testing on CommandError: ps: selector \"$from(emit).output\": path \"output\" not found in step \"emit\" output"
+   }
+  },
+  {
+   "name": "src-from-dollar-a",
+   "seed": "{\"a\":\"{\\\"x\\\":1}\",\"obj\":{\"x\":2,\"b\":[3]},\"n\":7,\"s\":\"plain\",\"body\":{\"response\":\"{\\\"r\\\":true}\"}}",
+   "seed2": "not json at all",
+   "config": "      source: $from(emit).$.a\n      schema:\n        description: any\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "ps: selector \"$from(emit).$.a\": path \"$.a\" not found in step \"emit\" output\n",
+    "line": "run failed at ps: Filled -> Testing on CommandError: ps: selector \"$from(emit).$.a\": path \"$.a\" not found in step \"emit\" output"
+   }
+  },
+  {
+   "name": "c-nosource",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      schema: {type: object}\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config source must be $.output or a $from(label).path selector"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config source must be $.output or a $from(label).path selector"
+   }
+  },
+  {
+   "name": "c-noparsed",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: {type: object}\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires parsed signal"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires parsed signal"
+   }
+  },
+  {
+   "name": "c-nounparsed",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: {type: object}\n      parsed: Parsed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires unparsed signal"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires unparsed signal"
+   }
+  },
+  {
+   "name": "c-noschema",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config requires schema"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config requires schema"
+   }
+  },
+  {
+   "name": "c-extra",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: {type: object}\n      parsed: Parsed\n      unparsed: ParseFailed\n      bogus: 1\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config: unknown field \"bogus\""
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config: json: unknown field \"bogus\""
+   }
+  },
+  {
+   "name": "c-samesig",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: {type: object}\n      parsed: Parsed\n      unparsed: Parsed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":\"x\",\"kind\":\"k1\",\"list\":[1,2,3],\"n\":5}\n"
+   }
+  },
+  {
+   "name": "c-undeclared",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: {type: object}\n      parsed: Elsewhere\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "{\"a\":\"x\",\"kind\":\"k1\",\"list\":[1,2,3],\"n\":5}\n",
+    "line": "run failed at ps: Filled -> Testing on Elsewhere: {\"a\":\"x\",\"kind\":\"k1\",\"list\":[1,2,3],\"n\":5}"
+   }
+  },
+  {
+   "name": "c-schema-true",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: true\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config field \"schema\" is no object"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config: json: cannot unmarshal bool into Go struct field ParseStructuredConfig.schema of type map[string]interface {}"
+   }
+  },
+  {
+   "name": "c-schema-str",
+   "seed": "{\"a\":\"x\",\"n\":5,\"list\":[1,2,3],\"kind\":\"k1\"}",
+   "config": "      source: $.output\n      schema: \"object\"\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: config field \"schema\" is no object"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" config: json: cannot unmarshal string into Go struct field ParseStructuredConfig.schema of type map[string]interface {}"
+   }
+  },
+  {
+   "name": "x2-enum1num",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [2.5]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be 2.5\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enum1arr",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [[1]]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enum1null",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be <nil>\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enum2num",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [1, 2]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 1, 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enum0",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: []\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of \n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enumdup",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, x]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', 'x'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-constnull",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const: null\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be <nil>\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-type5",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: 5\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-pat5",
+   "seed": "{\"a\":\"5\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            pattern: 5\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"pattern\" at \"/properties/a/pattern\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-title5",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            title: 5\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"title\" at \"/properties/a/title\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-descbool",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            description: true\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"description\" at \"/properties/a/description\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-reqdup",
+   "seed": "{}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required: [a, a]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"required\" at \"/required\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-req0",
+   "seed": "{}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required: []\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{}\n"
+   }
+  },
+  {
+   "name": "x2-reqnum",
+   "seed": "{}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        required: [5]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"required\" at \"/required\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-allof0",
+   "seed": "{}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        allOf: []\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"allOf\" at \"/allOf\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-minlen20",
+   "seed": "{\"a\":\"z\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            minLength: 2.0\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': minLength: got 1, want 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-minstr",
+   "seed": "{\"a\":0}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            minimum: '1'\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"minimum\" at \"/properties/a/minimum\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-enum1str",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: \"string\"\n            enum: [\"x\"]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be 'x'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-rev",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - \"object\"\n            - \"array\"\n            - \"string\"\n            - \"boolean\"\n            - \"null\"\n            - \"integer\"\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got number, want null or boolean or integer or string or array or object\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-rev2",
+   "seed": "{\"a\":true}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - \"object\"\n            - \"array\"\n            - \"string\"\n            - \"null\"\n            - \"integer\"\n            - \"number\"\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got boolean, want null or number or integer or string or array or object\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-fwd",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - \"null\"\n            - \"boolean\"\n            - \"integer\"\n            - \"string\"\n            - \"array\"\n            - \"object\"\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got number, want null or boolean or integer or string or array or object\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-ynull",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - null\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-dupt",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - \"string\"\n            - \"string\"\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-emptyt",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type: []\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-tl0",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - object\n            - array\n            - string\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got number, want string or array or object\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-tl1",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - integer\n            - null\n            - boolean\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-tl2",
+   "seed": "{\"a\":true}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - number\n            - string\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got boolean, want number or string\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-tl3",
+   "seed": "{\"a\":1.5}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - null\n            - object\n            - array\n            - string\n            - boolean\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-tl4",
+   "seed": "{\"a\":true}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - integer\n            - number\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': got boolean, want number or integer\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-tl5",
+   "seed": "{\"a\":\"s\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            type:\n            - number\n            - integer\n            - boolean\n            - null\n            - object\n            - array\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool ps: schema: keyword \"type\" at \"/properties/a/type\" has a value that draft 2020-12 does not allow"
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"ps\" init: tool \"ps\" schema: \"urn:declarative-agents:ps#\" is not valid against metaschema: jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'"
+   }
+  },
+  {
+   "name": "x2-enumnums",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [1, 2.5]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 1, 2.5\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enumbools",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [true, false]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of true, false\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enumxnull",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', <nil>\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enumtrue",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enumnulls",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [null, null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of <nil>, <nil>\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-enumquote",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [\"it's\", \"a\\nb\"]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'it\\'s', 'a\\nb'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-constarr",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const: [1]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'const' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-constfalse",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const: false\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be false\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-const1e3",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            const: 1e3\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be 1000\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--1--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, 1]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--1--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, 1]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--true--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--true--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--1--true--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [1, true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 1, true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--1--true--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [1, true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 1, true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--null--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', <nil>\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--null--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":null}\n"
+   }
+  },
+  {
+   "name": "x2-e--null--1--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [null, 1]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of <nil>, 1\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--null--1--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [null, 1]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":null}\n"
+   }
+  },
+  {
+   "name": "x2-e--x---1---v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, [1]]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x---1---v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, [1]]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x---b--1---v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, {b: 1}]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x---b--1---v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, {b: 1}]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e---1----2---v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [[1], [2]]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e---1----2---v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [[1], [2]]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': 'enum' failed\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--y--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, y]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', 'y'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--x--y--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [x, y]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 'x', 'y'\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--1--2--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [1, 2]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 1, 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--1--2--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [1, 2]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be one of 1, 2\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--null--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be <nil>\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--null--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [null]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"a\":null}\n"
+   }
+  },
+  {
+   "name": "x2-e--true--v--zz",
+   "seed": "{\"a\":\"zz\"}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  },
+  {
+   "name": "x2-e--true--v-null",
+   "seed": "{\"a\":null}",
+   "config": "      source: $.output\n      schema:\n        type: object\n        properties:\n          a:\n            enum: [true]\n      parsed: Parsed\n      unparsed: ParseFailed\n",
+   "ours": {
+    "code": 2,
+    "stdout": "schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'\n- at '/a': value must be true\n",
+    "line": "run failed at ps: Filled -> Testing on ParseFailed: schema validation failed: jsonschema validation failed with 'urn:declarative-agents:ps#'"
+   }
+  }
+ ]
+}

@@ -18,6 +18,7 @@
 //! it is composed with its parameters open.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::finding::{Finding, Statement};
 use crate::syntax::Node;
@@ -134,8 +135,8 @@ impl<'s> Assembler<'s> {
     fn body(&mut self, body: Body, open: bool) -> Option<(Body, bool)> {
         match body {
             Body::Machine(machine) if !machine.compose.is_empty() => {
-                let (machine, whole) = self.compose(*machine, open, 0);
-                Some((Body::Machine(Box::new(machine)), whole))
+                let (machine, whole) = self.compose(Arc::unwrap_or_clone(machine), open, 0);
+                Some((Body::Machine(Arc::new(machine)), whole))
             }
             Body::Declarations(unit) if !unit.expand.is_empty() => {
                 let (unit, whole) = self.expand_unit(*unit, open);

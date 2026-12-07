@@ -205,7 +205,7 @@ pub(super) fn fan_outs(machine: &Machine) -> Vec<(&Located<Transition>, &Located
                 .value
                 .for_each
                 .as_ref()
-                .map(|each| (transition, each))
+                .map(|each| (transition, &**each))
         })
         .collect()
 }

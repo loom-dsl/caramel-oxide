@@ -4,6 +4,8 @@
 //! Support for the model's unit tests: a text's findings written compactly,
 //! and the heads of the documents the cases complete.
 
+use std::sync::Arc;
+
 use crate::finding::Finding;
 
 use super::document::{Body, map};
@@ -49,7 +51,7 @@ pub(super) fn machine(text: &str) -> Machine {
         .0
         .map(|document| document.body)
     {
-        Some(Body::Machine(machine)) => *machine,
+        Some(Body::Machine(machine)) => Arc::unwrap_or_clone(machine),
         other => panic!("expected a machine, found {other:?}"),
     }
 }

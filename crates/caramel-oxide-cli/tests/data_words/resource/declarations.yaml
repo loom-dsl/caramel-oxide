@@ -1,0 +1,44 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: resource
+imports: [types.yaml]
+tools:
+  - name: emit
+    type: exec
+    binary: cat
+    args: [../seed]
+    description: Prints the seed beside the corpus.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: cat, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: INIT
+    type: builtin
+    init: INIT
+    category: boundary
+    visibility: internal
+    description: The word under test.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: DocumentListReady, message: builtin.Message<resource-types.ListResourceOutput>}
+        - {signal: DocumentReady, message: builtin.Message<resource-types.ReadResourceOutput>}
+        - {signal: DocumentMissing, message: builtin.Message<builtin.Text>}
+        - {signal: DocumentResourceDenied, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects:
+      - {kind: filesystem_read, target: configured_document_resource, state: read_only}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: Read-only.}
+    config:
+CONFIG

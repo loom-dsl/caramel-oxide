@@ -27,3 +27,7 @@ pub(super) const TASK_COMPLETED: &str = "TaskCompleted";
 pub(super) const PARSE_FAILED: &str = "ParseFailed";
 /// The signal of a call whose arguments do not fit the tool's input.
 pub(super) const ARGUMENTS_REJECTED: &str = "ArgumentsRejected";
+pub(super) const DOCUMENT_LIST_READY: &str = "DocumentListReady";
+pub(super) const DOCUMENT_READY: &str = "DocumentReady";
+pub(super) const DOCUMENT_MISSING: &str = "DocumentMissing";
+pub(super) const DOCUMENT_RESOURCE_DENIED: &str = "DocumentResourceDenied";

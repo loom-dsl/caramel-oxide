@@ -7,10 +7,13 @@
 //!
 //! [`FileHost::perform`] takes the [`FileRequest`] the core built and gives back
 //! the [`FileEnd`] the core decides the step from. `place` says where a path
-//! leads, and `disk` reads and writes there.
+//! leads, and `disk` reads and writes there. [`FileHost::look`] does the same
+//! for `list_resource` and `read_resource` (R12), in the corpus that `resource`
+//! holds them to.
 
 mod disk;
 mod place;
+mod resource;
 
 use std::ffi::OsStr;
 use std::panic::resume_unwind;
@@ -19,6 +22,7 @@ use std::time::Duration;
 
 use caramel_oxide::engine::exec::ExecEnd;
 use caramel_oxide::engine::file::{FileEnd, FileRequest};
+use caramel_oxide::engine::resource::{ResourceEnd, ResourceRequest};
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
@@ -65,6 +69,33 @@ impl FileHost {
         match self.run(request, &bounds).await {
             Ok(end) => Ok(end),
             Err(Stopped::AtLimit) => Ok(FileEnd::TimedOut),
+            Err(Stopped::Interrupted) => Err(Interrupted),
+        }
+    }
+
+    /// Looks at the paths of a corpus, or reads a file of it, for as long as
+    /// `limit`, as [`FileHost::perform`] does the work on a file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Interrupted`] when `interrupt` is cancelled before the end.
+    ///
+    /// # Panics
+    ///
+    /// Panics outside a tokio runtime that has its time enabled.
+    pub async fn look(
+        &self,
+        request: &ResourceRequest,
+        limit: Duration,
+        interrupt: &CancellationToken,
+    ) -> Result<ResourceEnd, Interrupted> {
+        let bounds = Bounds::new(limit, interrupt);
+        let workspace = self.programs.workspace().to_owned();
+        let request = request.clone();
+        let look = move |_: &Disk| resource::look(&workspace, request);
+        match self.on_disk(&bounds, look).await {
+            Ok(end) => Ok(end),
+            Err(Stopped::AtLimit) => Ok(ResourceEnd::TimedOut),
             Err(Stopped::Interrupted) => Err(Interrupted),
         }
     }

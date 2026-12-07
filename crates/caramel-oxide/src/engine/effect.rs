@@ -11,6 +11,7 @@ use super::chat::{ChatEnd, ChatRequest};
 use super::child::{ChildEnd, ChildRequest};
 use super::exec::{ExecEnd, ExecRequest};
 use super::file::{FileEnd, FileRequest};
+use super::resource::{ResourceEnd, ResourceRequest};
 use super::rest::{RestEnd, RestRequest};
 
 /// Names one effect of a run, so that a result reaches the step it is of.
@@ -46,6 +47,8 @@ pub enum Request {
     Child(ChildRequest),
     /// Work on a file, or search the files (srd024-the-tool-kinds R10).
     File(FileRequest),
+    /// List or read the files of a corpus (srd024-the-tool-kinds R12).
+    Resource(ResourceRequest),
     /// Send a REST request (srd024-the-tool-kinds R5).
     Rest(RestRequest),
     /// Ask a model (srd024-the-tool-kinds R7).
@@ -61,6 +64,8 @@ pub enum Outcome {
     Child(ChildEnd),
     /// What became of the work on a file, for [`Request::File`].
     File(FileEnd),
+    /// What is at the paths of a corpus, for [`Request::Resource`].
+    Resource(ResourceEnd),
     /// How a request ended, for [`Request::Rest`].
     Rest(RestEnd),
     /// How the request to a model ended, for [`Request::Chat`].

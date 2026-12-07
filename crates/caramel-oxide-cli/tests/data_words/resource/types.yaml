@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types that the corpus-ingest agent of writing-manager gives the two words.
+kind: tool-declaration
+schema_version: 1
+unit: resource-types
+types:
+  - name: ListResourceOutput
+    schema:
+      items:
+        properties:
+          path:
+            type: string
+        type: object
+      type: array
+  - name: ReadResourceOutput
+    schema:
+      properties:
+        path:
+          type: string
+        raw:
+          type: string
+      type: object

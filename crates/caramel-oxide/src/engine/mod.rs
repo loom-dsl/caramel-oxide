@@ -17,7 +17,9 @@
 //! same with the child (R4), and for one that calls a REST operation [`rest`] does
 //! with a request and its answer (R5). [`chat`] has the builtins of a conversation
 //! with a model, of which one alone needs a host (R7 to R9), and
-//! [`file`](mod@file) the four tools that work on files (R10).
+//! [`file`](mod@file) the four tools that work on files (R10). [`vector`] makes
+//! a vector flat (R11), and [`resource`] lists and reads the files of a corpus
+//! (R12).
 
 mod argv;
 pub mod chat;
@@ -38,6 +40,7 @@ mod message;
 pub mod predicate;
 mod program;
 mod record;
+pub mod resource;
 pub mod rest;
 mod run;
 pub mod selector;

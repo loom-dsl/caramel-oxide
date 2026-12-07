@@ -13,6 +13,7 @@ use super::exec::ExecConfigError;
 use super::file::FileConfigError;
 use super::json::Value;
 use super::predicate::PredicateConfigError;
+use super::resource::ResourceConfigError;
 use super::rest::RestConfigError;
 use super::vector::VectorConfigError;
 
@@ -45,6 +46,10 @@ pub enum ConfigError {
     /// A `normalize_vector`, whose `config` names no vector.
     #[error(transparent)]
     Vector(#[from] VectorConfigError),
+    /// A `list_resource` or a `read_resource`, whose `config` names no corpus
+    /// that it reads.
+    #[error(transparent)]
+    Resource(#[from] ResourceConfigError),
 }
 
 /// Refuses a `config` with a field that is none of `fields`, by the field's

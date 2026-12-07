@@ -1,0 +1,38 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: resource
+purpose: Runs a resource word after a step that prints its input.
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 4}
+states:
+  - {name: Idle, meaning: Nothing has run.}
+  - {name: Emitted, meaning: The input is out.}
+  - {name: Testing, meaning: The word runs.}
+  - {name: ListReady, run_status: succeeded, meaning: DocumentListReady.}
+  - {name: Ready, run_status: succeeded, meaning: DocumentReady.}
+  - {name: Missing, run_status: failed, meaning: DocumentMissing.}
+  - {name: Denied, run_status: failed, meaning: DocumentResourceDenied.}
+  - {name: Errored, run_status: failed, meaning: CommandError.}
+  - {name: Broken, run_status: failed, meaning: The input step failed.}
+terminal_states: [ListReady, Ready, Missing, Denied, Errored, Broken]
+signals:
+  - {name: Seed}
+  - {name: Ran}
+  - {name: Broke}
+  - {name: DocumentListReady}
+  - {name: DocumentReady}
+  - {name: DocumentMissing}
+  - {name: DocumentResourceDenied}
+  - {name: CommandError}
+transitions:
+  - {state: Idle, signal: Seed, next: Emitted, action: emit}
+  - {state: Emitted, signal: Ran, next: Testing, action: INIT, summary: true}
+  - {state: Emitted, signal: Broke, next: Broken}
+  - {state: Emitted, signal: CommandError, next: Broken}
+  - {state: Testing, signal: DocumentListReady, next: ListReady}
+  - {state: Testing, signal: DocumentReady, next: Ready}
+  - {state: Testing, signal: DocumentMissing, next: Missing}
+  - {state: Testing, signal: DocumentResourceDenied, next: Denied}
+  - {state: Testing, signal: CommandError, next: Errored}

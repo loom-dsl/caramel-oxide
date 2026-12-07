@@ -12,4 +12,5 @@
 
 #[path = "../../../caramel-oxide/tests/go_engine/mod.rs"]
 mod go_engine;
+mod resource;
 mod vector;

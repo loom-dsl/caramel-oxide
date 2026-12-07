@@ -1,0 +1,1847 @@
+{
+ "defaults": {
+  "list_resource": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n          category_rules:\n            - {pattern: \"*.md\", category: overview}\n",
+  "read_resource": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n"
+ },
+ "configs": {
+  "l-nosuch": "      resource: nosuch\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-nocat": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-rules": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\", \"*.txt\", \"**/*.yaml\"]\n          extensions: [\".md\", \".txt\", \"yaml\"]\n          modes: [raw]\n          max_bytes: 1048576\n          category_rules:\n            - {pattern: \"sub/*\", category: first}\n            - {pattern: \"sub/**\", category: second}\n            - {pattern: \"**/*.md\", category: third}\n            - {pattern: \"*.txt\", category: text}\n",
+  "l-include": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-unknownkey": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n          follow_symlinks: true\n",
+  "l-unknowntop": "      resource: corpus\n      bogus: 1\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-noresource": "      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-noresources": "      resource: corpus\n",
+  "l-emptyconfig": "      {}\n",
+  "l-noinclude": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-noext": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-nomodes": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          max_bytes: 1048576\n",
+  "l-nomax": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n",
+  "l-noroot": "      resource: corpus\n      resources:\n        corpus:\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-rootsub": "      resource: corpus\n      resources:\n        corpus:\n          root: \"sub\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-rootup": "      resource: corpus\n      resources:\n        corpus:\n          root: \"..\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-rootabs": "      resource: corpus\n      resources:\n        corpus:\n          root: \"{corpus}\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "l-badmode": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [fancy]\n          max_bytes: 1048576\n",
+  "l-max0": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 0\n",
+  "l-maxneg": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: -1\n",
+  "l-max10": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 10\n",
+  "l-rootmissing": "      resource: corpus\n      resources:\n        corpus:\n          root: \"nosuchroot\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n          category_rules:\n            - {pattern: \"*.md\", category: overview}\n",
+  "l-inc__": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**\"]\n          extensions: [\".md\"]\n",
+  "l-inc_____md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n",
+  "l-inc____md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"*/*.md\"]\n          extensions: [\".md\"]\n",
+  "l-inc___b_md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/b.md\"]\n          extensions: [\".md\"]\n",
+  "l-inc___c_md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/c.md\"]\n          extensions: [\".md\"]\n",
+  "l-inc__md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"*.md\"]\n          extensions: [\".md\"]\n",
+  "l-inc_a_Z__md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"{a,Z}.md\"]\n          extensions: [\".md\"]\n",
+  "l-inc_az__md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"[az].md\"]\n          extensions: [\".md\"]\n",
+  "l-inca_md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"a.md\"]\n          extensions: [\".md\"]\n",
+  "l-incsub___": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/**\"]\n          extensions: [\".md\"]\n",
+  "l-incsub______md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/**/*.md\"]\n          extensions: [\".md\"]\n",
+  "l-incsub____b_md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/**/b.md\"]\n          extensions: [\".md\"]\n",
+  "l-incsub____c_md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/**/c.md\"]\n          extensions: [\".md\"]\n",
+  "l-incsub___md": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/*.md\"]\n          extensions: [\".md\"]\n",
+  "l-bare": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n",
+  "l-extcase": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          extensions: [\"MD\", \"txt\"]\n",
+  "l-inccase": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"*.MD\"]\n",
+  "r-bare": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n\n",
+  "r-max20": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 20\n",
+  "r-max21": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 21\n",
+  "r-max0": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 0\n",
+  "r-maxneg": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: -1\n",
+  "r-nomax": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n",
+  "r-nomodes": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          max_bytes: 1048576\n",
+  "r-rootmissing": "      resource: corpus\n      resources:\n        corpus:\n          root: \"nosuchroot\"\n          include: [\"**/*.md\"]\n          extensions: [\".md\"]\n          modes: [raw]\n          max_bytes: 1048576\n",
+  "r-incsub": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          include: [\"sub/**\"]\n          extensions: [\".md\"]\n          modes: [raw]\n",
+  "r-mode-parsed_yaml": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          modes: [parsed_yaml]\n",
+  "r-mode-fancy": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          modes: [fancy]\n",
+  "r-mode-raw_yaml": "      resource: corpus\n      resources:\n        corpus:\n          root: \".\"\n          modes: [raw_yaml]\n"
+ },
+ "cases": [
+  {
+   "name": "l-unsorted",
+   "init": "list_resource",
+   "seed": "sub/b.md\na.md\nZ.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"Z.md\",\"name\":\"Z\",\"category\":\"overview\",\"extension\":\"md\",\"size\":4},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-dup",
+   "init": "list_resource",
+   "seed": "a.md\na.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-blank",
+   "init": "list_resource",
+   "seed": "a.md\n\n   \nsub/b.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-spaces",
+   "init": "list_resource",
+   "seed": "  a.md  \n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-dot",
+   "init": "list_resource",
+   "seed": "./a.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-crlf",
+   "init": "list_resource",
+   "seed": "a.md\r\nsub/b.md\r\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-crlf2",
+   "init": "list_resource",
+   "seed": "sub/b.md\r\na.md\r\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-crlf3",
+   "init": "list_resource",
+   "seed": "a.md\r\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-crlf4",
+   "init": "list_resource",
+   "seed": "a.md\r\nZ.md\r\nsub/b.md\r\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"Z.md\",\"name\":\"Z\",\"category\":\"overview\",\"extension\":\"md\",\"size\":4},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-cr",
+   "init": "list_resource",
+   "seed": "a.md\rZ.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-midspace",
+   "init": "list_resource",
+   "seed": "sub/b.md\n  a.md  \nZ.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"Z.md\",\"name\":\"Z\",\"category\":\"overview\",\"extension\":\"md\",\"size\":4},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-tab",
+   "init": "list_resource",
+   "seed": "a.md\t\nZ.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"Z.md\",\"name\":\"Z\",\"category\":\"overview\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-crmid",
+   "init": "list_resource",
+   "seed": "Z.md\na.md\r\nsub/b.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"Z.md\",\"name\":\"Z\",\"category\":\"overview\",\"extension\":\"md\",\"size\":4},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"Z.md\",\"name\":\"Z\",\"category\":\"overview\",\"extension\":\"md\",\"size\":4},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-encdir",
+   "init": "list_resource",
+   "seed": "%2e%2e/x.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"%2e%2e/x.md\",\"name\":\"x\",\"category\":\"%2e%2e\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-abs",
+   "init": "list_resource",
+   "seed": "/etc/hosts\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "l-absin",
+   "init": "list_resource",
+   "seed": "{corpus}/a.md\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "l-parent",
+   "init": "list_resource",
+   "seed": "../outside.md\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "l-parentin",
+   "init": "list_resource",
+   "seed": "sub/../a.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-enc",
+   "init": "list_resource",
+   "seed": "%2e%2e/outside.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-encin",
+   "init": "list_resource",
+   "seed": "sub/%2e%2e/a.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-encup",
+   "init": "list_resource",
+   "seed": "%2E%2E/outside.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-txt",
+   "init": "list_resource",
+   "seed": "notes.txt\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-txtmix",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-missing",
+   "init": "list_resource",
+   "seed": "missing.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-missingmix",
+   "init": "list_resource",
+   "seed": "a.md\nmissing.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-dir",
+   "init": "list_resource",
+   "seed": "dir.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-empty",
+   "init": "list_resource",
+   "seed": "",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-nl",
+   "init": "list_resource",
+   "seed": "\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-backslash",
+   "init": "list_resource",
+   "seed": "sub\\\\b.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-slashslash",
+   "init": "list_resource",
+   "seed": "sub//b.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-trailslash",
+   "init": "list_resource",
+   "seed": "sub/\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-json",
+   "init": "list_resource",
+   "seed": "[\"a.md\"]",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-dotonly",
+   "init": "list_resource",
+   "seed": ".\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   }
+  },
+  {
+   "name": "l-nonl",
+   "init": "list_resource",
+   "seed": "a.md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-yaml",
+   "init": "list_resource",
+   "seed": "good.yaml\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-esc2",
+   "init": "list_resource",
+   "seed": "sub/../../outside.md\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "l-subdotdot",
+   "init": "list_resource",
+   "seed": "sub/..\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   }
+  },
+  {
+   "name": "l-dotslash",
+   "init": "list_resource",
+   "seed": "./\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   }
+  },
+  {
+   "name": "l-tilde",
+   "init": "list_resource",
+   "seed": "~/x.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-absmix",
+   "init": "list_resource",
+   "seed": "a.md\n/etc/hosts\n",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at list_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "l-dotdotname",
+   "init": "list_resource",
+   "seed": "..foo.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"..foo.md\",\"name\":\"..foo\",\"category\":\"overview\",\"extension\":\"md\",\"size\":5}]\n"
+   }
+  },
+  {
+   "name": "l-win",
+   "init": "list_resource",
+   "seed": "C:\\\\x.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-dangling",
+   "init": "list_resource",
+   "seed": "dangling.md\na.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"overview\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-linkabs",
+   "init": "list_resource",
+   "seed": "a.md\nlink-abs.md\n",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: path link-abs.md is outside the workspace"
+   }
+  },
+  {
+   "name": "l-linktxt",
+   "init": "list_resource",
+   "seed": "link-txt.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"link-txt.md\",\"name\":\"link-txt\",\"category\":\"overview\",\"extension\":\"md\",\"size\":5}]\n"
+   }
+  },
+  {
+   "name": "l-linkup-ws",
+   "init": "list_resource",
+   "seed": "sub/link-up.md\n",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/link-up.md\",\"name\":\"link-up\",\"category\":\"sub\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-linkout",
+   "init": "list_resource",
+   "seed": "a.md\nlink-out.md\n",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: path link-out.md is outside the workspace"
+   }
+  },
+  {
+   "name": "l-nosuch",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-nosuch",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: resource \"nosuch\" is not configured"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: resource \"nosuch\" is not configured"
+   }
+  },
+  {
+   "name": "l-nocat",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-nocat",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-rules",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-rules",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\"third\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"third\",\"extension\":\"md\",\"size\":21},{\"path\":\"good.yaml\",\"name\":\"good\",\"category\":\"root\",\"extension\":\"yaml\",\"size\":10},{\"path\":\"notes.txt\",\"name\":\"notes\",\"category\":\"text\",\"extension\":\"txt\",\"size\":5},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"first\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"second\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-include",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-include",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-unknownkey",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-unknownkey",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: config: unknown field \"follow_symlinks\""
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"list_resource\" init: tool \"list_resource\" config: json: unknown field \"follow_symlinks\""
+   }
+  },
+  {
+   "name": "l-unknowntop",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-unknowntop",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: config: unknown field \"bogus\""
+   },
+   "theirs": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: register tools: builtin tool \"list_resource\" init: tool \"list_resource\" config: json: unknown field \"bogus\""
+   }
+  },
+  {
+   "name": "l-noresource",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-noresource",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: resource \"\" is not configured"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: resource \"\" is not configured"
+   }
+  },
+  {
+   "name": "l-noresources",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-noresources",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: resource \"corpus\" is not configured"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: resource \"corpus\" is not configured"
+   }
+  },
+  {
+   "name": "l-emptyconfig",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-emptyconfig",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: resource \"\" is not configured"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: resource \"\" is not configured"
+   }
+  },
+  {
+   "name": "l-noinclude",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-noinclude",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-noext",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-noext",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-nomodes",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-nomodes",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-nomax",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-nomax",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-noroot",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-noroot",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-rootsub",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-rootsub",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-rootup",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-rootup",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-rootabs",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-rootabs",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-badmode",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-badmode",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool list_resource: resource mode \"fancy\" is none that caramel-oxide reads: raw is the one"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-max0",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-max0",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-maxneg",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-maxneg",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-max10",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-max10",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-rootmissing",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-rootmissing",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-rootsub-rel",
+   "init": "list_resource",
+   "seed": "b.md\ndeep/c.md\n",
+   "config": "l-rootsub",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"b.md\",\"name\":\"b\",\"category\":\"root\",\"extension\":\"md\",\"size\":9},{\"path\":\"deep/c.md\",\"name\":\"c\",\"category\":\"deep\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-rootup-rel",
+   "init": "list_resource",
+   "seed": "corpus/a.md\noutside.md\n",
+   "config": "l-rootup",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"corpus/a.md\",\"name\":\"a\",\"category\":\"corpus\",\"extension\":\"md\",\"size\":21},{\"path\":\"outside.md\",\"name\":\"outside\",\"category\":\"root\",\"extension\":\"md\",\"size\":10}]\n"
+   }
+  },
+  {
+   "name": "l-rootsub-linkup",
+   "init": "list_resource",
+   "seed": "link-up.md\n",
+   "config": "l-rootsub",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: path link-up.md is outside the workspace"
+   }
+  },
+  {
+   "name": "l-inc__",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc__",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-inc_____md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc_____md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-inc____md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc____md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\".hidden/h.md\",\"name\":\"h\",\"category\":\".hidden\",\"extension\":\"md\",\"size\":2},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-inc___b_md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc___b_md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-inc___c_md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc___c_md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-inc__md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc__md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-inc_a_Z__md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc_a_Z__md",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-inc_az__md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inc_az__md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-inca_md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-inca_md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21}]\n"
+   }
+  },
+  {
+   "name": "l-incsub___",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-incsub___",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-incsub______md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-incsub______md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9},{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-incsub____b_md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-incsub____b_md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-incsub____c_md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-incsub____c_md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/deep/c.md\",\"name\":\"c\",\"category\":\"sub\",\"extension\":\"md\",\"size\":4}]\n"
+   }
+  },
+  {
+   "name": "l-incsub___md",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\nsub/b.md\nsub/deep/c.md\ngood.yaml\n.hidden/h.md\n",
+   "config": "l-incsub___md",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-bare-l-all",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\ngood.yaml\nsub/b.md\nbin.md\nempty.md\ndir.md\n",
+   "config": "l-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"bin.md\",\"name\":\"bin\",\"category\":\"root\",\"extension\":\"md\",\"size\":4},{\"path\":\"empty.md\",\"name\":\"empty\",\"category\":\"root\",\"extension\":\"md\",\"size\":0},{\"path\":\"good.yaml\",\"name\":\"good\",\"category\":\"root\",\"extension\":\"yaml\",\"size\":10},{\"path\":\"notes.txt\",\"name\":\"notes\",\"category\":\"root\",\"extension\":\"txt\",\"size\":5},{\"path\":\"sub/b.md\",\"name\":\"b\",\"category\":\"sub\",\"extension\":\"md\",\"size\":9}]\n"
+   }
+  },
+  {
+   "name": "l-bare-l-up2",
+   "init": "list_resource",
+   "seed": "UP.MD\na.md\nnoext\n",
+   "config": "l-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"UP.MD\",\"name\":\"UP\",\"category\":\"root\",\"extension\":\"MD\",\"size\":6},{\"path\":\"a.md\",\"name\":\"a\",\"category\":\"root\",\"extension\":\"md\",\"size\":21},{\"path\":\"noext\",\"name\":\"noext\",\"category\":\"root\",\"extension\":\"\",\"size\":2}]\n"
+   }
+  },
+  {
+   "name": "l-extcase-l-all",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\ngood.yaml\nsub/b.md\nbin.md\nempty.md\ndir.md\n",
+   "config": "l-extcase",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"notes.txt\",\"name\":\"notes\",\"category\":\"root\",\"extension\":\"txt\",\"size\":5}]\n"
+   }
+  },
+  {
+   "name": "l-extcase-l-up2",
+   "init": "list_resource",
+   "seed": "UP.MD\na.md\nnoext\n",
+   "config": "l-extcase",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"UP.MD\",\"name\":\"UP\",\"category\":\"root\",\"extension\":\"MD\",\"size\":6}]\n"
+   }
+  },
+  {
+   "name": "l-inccase-l-all",
+   "init": "list_resource",
+   "seed": "a.md\nnotes.txt\ngood.yaml\nsub/b.md\nbin.md\nempty.md\ndir.md\n",
+   "config": "l-inccase",
+   "ours": {
+    "code": 0,
+    "stdout": "[]\n"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected\n",
+    "line": "run failed at list_resource: Emitted -> Testing on CommandError: tool list_resource sent a DocumentListReady message that does not conform to its type: the value is null where array is expected"
+   }
+  },
+  {
+   "name": "l-inccase-l-up2",
+   "init": "list_resource",
+   "seed": "UP.MD\na.md\nnoext\n",
+   "config": "l-inccase",
+   "ours": {
+    "code": 0,
+    "stdout": "[{\"path\":\"UP.MD\",\"name\":\"UP\",\"category\":\"root\",\"extension\":\"MD\",\"size\":6}]\n"
+   }
+  },
+  {
+   "name": "r-a",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-sub",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"sub/b.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"sub/b.md\",\"raw\":\"# B\\nbeta\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":9}\n"
+   }
+  },
+  {
+   "name": "r-empty",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "missing required parameter: path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on ToolFailed: missing required parameter: path"
+   }
+  },
+  {
+   "name": "r-dot",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\".\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   }
+  },
+  {
+   "name": "r-abs",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"/etc/hosts\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "r-absin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"{corpus}/a.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "r-parent",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"../outside.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "r-parentin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"sub/../a.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-enc",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"%2e%2e/outside.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource not found\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentMissing: resource not found"
+   }
+  },
+  {
+   "name": "r-encdir",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"%2e%2e/x.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"%2e%2e/x.md\",\"raw\":\"enc\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":4}\n"
+   }
+  },
+  {
+   "name": "r-encup",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"%2E%2E/outside.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource not found\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentMissing: resource not found"
+   }
+  },
+  {
+   "name": "r-encslash",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"..%2foutside.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource not found\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentMissing: resource not found"
+   }
+  },
+  {
+   "name": "r-linkup",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"sub/link-up.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"sub/link-up.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-linkin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"link-in.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"link-in.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-linkout",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"link-out.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: path link-out.md is outside the workspace"
+   }
+  },
+  {
+   "name": "r-linkabs",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"link-abs.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: path link-abs.md is outside the workspace"
+   }
+  },
+  {
+   "name": "r-linktxt",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"link-txt.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"link-txt.md\",\"raw\":\"text\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-dangling",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"dangling.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource not found\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentMissing: resource not found"
+   }
+  },
+  {
+   "name": "r-dir",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"dir.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: directory reads are not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: directory reads are not allowed"
+   }
+  },
+  {
+   "name": "r-dir2",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"sub\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: resource path is not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: resource path is not allowed"
+   }
+  },
+  {
+   "name": "r-txt",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"notes.txt\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: resource path is not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: resource path is not allowed"
+   }
+  },
+  {
+   "name": "r-noext",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"noext\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: resource path is not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: resource path is not allowed"
+   }
+  },
+  {
+   "name": "r-missing",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"missing.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource not found\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentMissing: resource not found"
+   }
+  },
+  {
+   "name": "r-missingtxt",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"missing.txt\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: resource path is not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: resource path is not allowed"
+   }
+  },
+  {
+   "name": "r-big",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"big.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"big.md\",\"raw\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":2000}\n"
+   }
+  },
+  {
+   "name": "r-bin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"bin.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: binary files are not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: binary files are not allowed"
+   }
+  },
+  {
+   "name": "r-latin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"latin.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"latin.md\",\"raw\":\"bad �� utf8\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":12}\n"
+   }
+  },
+  {
+   "name": "r-utf",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"utf.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"utf.md\",\"raw\":\"café \\u2028 \\t tab\\r\\nline2\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":23}\n"
+   }
+  },
+  {
+   "name": "r-emptyfile",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"empty.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"empty.md\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":0}\n"
+   }
+  },
+  {
+   "name": "r-front",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"front.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"front.md\",\"raw\":\"---\\ntitle: T\\n---\\n# Front\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":25}\n"
+   }
+  },
+  {
+   "name": "r-nosuch",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"nosuch\",\"path\":\"a.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-noresource",
+   "init": "read_resource",
+   "seed": "{\"path\":\"a.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-nopath",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "missing required parameter: path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on ToolFailed: missing required parameter: path"
+   }
+  },
+  {
+   "name": "r-text",
+   "init": "read_resource",
+   "seed": "a.md",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "missing required parameter: path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on ToolFailed: missing required parameter: path"
+   }
+  },
+  {
+   "name": "r-extra",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\",\"x\":1}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-pathnum",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":5}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: path_required\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: path_required"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "missing required parameter: path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on ToolFailed: missing required parameter: path"
+   }
+  },
+  {
+   "name": "r-backslash",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"sub\\\\b.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource not found\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentMissing: resource not found"
+   }
+  },
+  {
+   "name": "r-slashslash",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"sub//b.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"sub/b.md\",\"raw\":\"# B\\nbeta\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":9}\n"
+   }
+  },
+  {
+   "name": "r-spaces",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\" a.md \"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: resource path is not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: resource path is not allowed"
+   }
+  },
+  {
+   "name": "r-hidden",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\".hidden/h.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\".hidden/h.md\",\"raw\":\"h\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":2}\n"
+   }
+  },
+  {
+   "name": "r-nul",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\\u0000x\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: invalid_path\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: invalid_path"
+   }
+  },
+  {
+   "name": "r-nul511",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"nul511.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: binary files are not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: binary files are not allowed"
+   }
+  },
+  {
+   "name": "r-nul512",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"nul512.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"nul512.md\",\"raw\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\u0000\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":513}\n"
+   }
+  },
+  {
+   "name": "r-ctl",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ctl.md\"}",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ctl.md\",\"raw\":\"a\\u0001\\u0002\\u0003b\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":6}\n"
+   }
+  },
+  {
+   "name": "r-notdir",
+   "init": "read_resource",
+   "seed": "{\"path\":\"a.md/x.md\"}",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: cannot resolve path a.md/x.md: not a directory"
+   }
+  },
+  {
+   "name": "r-ct-MD",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.MD\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.MD\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"MD\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-ct-f.md",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.md\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.md\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-ct-go",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.go\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.go\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"go\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-ct-html",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.html\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.html\",\"content_type\":\"text/html; charset=utf-8\",\"extension\":\"html\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-ct-json",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.json\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.json\",\"content_type\":\"application/json\",\"extension\":\"json\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-ct-markdown",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.markdown\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.markdown\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"markdown\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-ct-s.yaml",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/s.yaml\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/s.yaml\",\"content_type\":\"application/x-yaml\",\"extension\":\"yaml\",\"size\":10}\n"
+   }
+  },
+  {
+   "name": "r-ct-yml",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"ct/f.yml\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"ct/f.yml\",\"content_type\":\"application/x-yaml\",\"extension\":\"yml\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-max20",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-max20",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: size_limit_exceeded: a.md"
+   }
+  },
+  {
+   "name": "r-max21",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-max21",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-max0",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-max0",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-maxneg",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-maxneg",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-nomax",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-nomax",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-nomodes",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-nomodes",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-rootmissing",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-rootmissing",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: cannot resolve workspace root: lstat {tmp}/corpus/nosuchroot: no such file or directory"
+   }
+  },
+  {
+   "name": "r-max20-b21",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"b21.md\"}",
+   "config": "r-max20",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: size_limit_exceeded: b21.md"
+   }
+  },
+  {
+   "name": "r-max20-bigbin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"bigbin.md\"}",
+   "config": "r-max20",
+   "ours": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: size_limit_exceeded: bigbin.md"
+   }
+  },
+  {
+   "name": "r-max20-bin",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"bin.md\"}",
+   "config": "r-max20",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: binary files are not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: binary files are not allowed"
+   }
+  },
+  {
+   "name": "r-incsub-a",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-incsub",
+   "ours": {
+    "code": 2,
+    "stdout": "resource_denied: resource path is not allowed\n",
+    "line": "run failed at read_resource: Emitted -> Testing on DocumentResourceDenied: resource_denied: resource path is not allowed"
+   }
+  },
+  {
+   "name": "r-bare-txt",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"notes.txt\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"notes.txt\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"txt\",\"size\":5}\n"
+   }
+  },
+  {
+   "name": "r-bare-noext",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"noext\"}",
+   "config": "r-bare",
+   "ours": {
+    "code": 0,
+    "stdout": "{\"path\":\"noext\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"\",\"size\":2}\n"
+   }
+  },
+  {
+   "name": "r-mode-parsed_yaml",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-mode-parsed_yaml",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool read_resource: resource mode \"parsed_yaml\" is none that caramel-oxide reads: raw is the one"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-mode-fancy",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-mode-fancy",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool read_resource: resource mode \"fancy\" is none that caramel-oxide reads: raw is the one"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-mode-raw_yaml",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "r-mode-raw_yaml",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool read_resource: resource mode \"raw_yaml\" is none that caramel-oxide reads: raw is the one"
+   },
+   "theirs": {
+    "code": 0,
+    "stdout": "{\"path\":\"a.md\",\"raw\":\"# A\\n\\nalpha \\u003cb\\u003e \\u0026 \\\"q\\\"\\n\",\"content_type\":\"text/plain; charset=utf-8\",\"extension\":\"md\",\"size\":21}\n"
+   }
+  },
+  {
+   "name": "r-nosuchcfg",
+   "init": "read_resource",
+   "seed": "{\"resource\":\"corpus\",\"path\":\"a.md\"}",
+   "config": "l-nosuch",
+   "ours": {
+    "code": 1,
+    "stdout": "",
+    "line": "Error: profile.yaml is refused: tool read_resource: resource \"nosuch\" is not configured"
+   },
+   "theirs": {
+    "code": 2,
+    "stdout": "",
+    "line": "run failed at read_resource: Emitted -> Testing on CommandError: resource \"nosuch\" is not configured"
+   }
+  }
+ ]
+}

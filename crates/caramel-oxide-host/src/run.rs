@@ -174,6 +174,9 @@ impl Host {
             Request::File(request) => {
                 Outcome::File(self.files.perform(request, effect.limit, interrupt).await?)
             }
+            Request::Resource(request) => {
+                Outcome::Resource(self.files.look(request, effect.limit, interrupt).await?)
+            }
         })
     }
 }

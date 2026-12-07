@@ -34,6 +34,7 @@ use super::json;
 use super::lines;
 use super::log::{Decided, StepLog};
 use super::predicate::Predicate;
+use super::resource::{ResourceKind, ResourceTool};
 use super::rest::RestTool;
 use super::selector::Selector;
 use super::signal::COMMAND_ERROR;
@@ -151,6 +152,8 @@ pub(super) enum Runner {
     File(FileTool),
     /// The core makes a vector flat.
     Vector(NormalizeVector),
+    /// A host lists or reads the files of a corpus.
+    Resource(ResourceTool),
 }
 
 impl Runner {
@@ -206,6 +209,9 @@ impl Runner {
                         builtin.output_cap.as_ref(),
                     )?)));
                 }
+                if let Some(kind) = ResourceKind::of(init) {
+                    return Ok(Some(Self::Resource(ResourceTool::new(kind, &config)?)));
+                }
                 let budget = agent.machine.budget.as_ref();
                 let limit = budget.and_then(|at| at.value.max_consecutive_parse_errors.as_ref());
                 let limit = limit.map_or(0, |most| most.value);
@@ -229,7 +235,8 @@ impl Runner {
             | Self::Predicate(_)
             | Self::Compose(_)
             | Self::File(_)
-            | Self::Vector(_) => None,
+            | Self::Vector(_)
+            | Self::Resource(_) => None,
         }
     }
 
@@ -256,6 +263,7 @@ impl Runner {
                 request.map(Request::Chat)
             }
             Self::File(file) => file.request(log).map(Request::File),
+            Self::Resource(resource) => resource.request(log).map(Request::Resource),
         }
     }
 
@@ -275,12 +283,16 @@ impl Runner {
             (Outcome::Rest(end), Self::Rest(rest)) => rest.decide(log, end),
             (Outcome::Chat(end), Self::Chat(chat)) => chat.decide(conversation, end),
             (Outcome::File(end), Self::File(file)) => return file.decide(log, end, limit),
+            (Outcome::Resource(end), Self::Resource(resource)) => {
+                return resource.decide(log, end, limit);
+            }
             (
                 Outcome::Exec(_)
                 | Outcome::Child(_)
                 | Outcome::Rest(_)
                 | Outcome::Chat(_)
-                | Outcome::File(_),
+                | Outcome::File(_)
+                | Outcome::Resource(_),
                 _,
             ) => return None,
             (Outcome::Raised { signal, output }, _) if signal == COMMAND_ERROR => {

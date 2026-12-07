@@ -155,7 +155,7 @@ impl Disk {
 
 /// Opens a path whose links were followed. One that has become a link since is
 /// refused.
-fn open(real: &Path, options: &mut OpenOptions) -> io::Result<File> {
+pub(super) fn open(real: &Path, options: &mut OpenOptions) -> io::Result<File> {
     let not_a_link = OFlags::NOFOLLOW.bits().cast_signed();
     options.custom_flags(not_a_link).open(real)
 }

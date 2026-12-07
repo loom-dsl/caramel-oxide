@@ -60,6 +60,23 @@ issues:
     title: 'Loading a branching machine checks its reads slowly: 43 s and 3.7 GB at 10,001 steps'
     opened: "2026-12-07"
     state: open
+  mesh-intelligence/caramel-oxide#383:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/383
+    title: srd018 R7 says what loading keeps for a state, and that R7.1 holds where roads branch and meet
+    who: mesh-intelligence-owner
+    opened: "2026-12-07"
+    closed: "2026-12-07"
+    state: closed
+  mesh-intelligence/caramel-oxide#384:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/384
+    title: 'A loaded machine keeps about a third of the bytes a state: boxed rare parts and one shared machine'
+    opened: "2026-12-07"
+    state: open
+  mesh-intelligence/caramel-oxide#385:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/385
+    title: The label-reach check grows with the machine where roads branch and meet
+    opened: "2026-12-07"
+    state: open
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
     title: st004, st005, and st006 are agreed for caramel-oxide's first sprint

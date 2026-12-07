@@ -3,6 +3,10 @@
 
 document: ep008-the-applications-run
 history:
+  - date: "2026-12-07"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#371
+    text: invoke_llm takes llm_timeout, user_prompt_from, and answer_only
   - date: "2026-12-06"
     source: issue
     ref: mesh-intelligence/caramel-oxide#366

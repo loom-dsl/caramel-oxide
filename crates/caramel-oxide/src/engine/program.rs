@@ -38,6 +38,7 @@ use super::resource::{ResourceKind, ResourceTool};
 use super::rest::RestTool;
 use super::selector::Selector;
 use super::signal::COMMAND_ERROR;
+use super::structured::ParseStructured;
 use super::vector::NormalizeVector;
 
 use EngineError::{Incomplete, Unsupported};
@@ -47,6 +48,7 @@ const VALUE_PREDICATE: &str = "value_predicate";
 const COMPOSE: &str = "compose";
 const REST_CLIENT_INVOKE: &str = "rest_client_invoke";
 const NORMALIZE_VECTOR: &str = "normalize_vector";
+const PARSE_STRUCTURED: &str = "parse_structured";
 
 /// Why the engine does not run a checked agent. The profile is refused, as one
 /// with a finding is (srd023-the-run R2.5).
@@ -154,6 +156,8 @@ pub(super) enum Runner {
     Vector(NormalizeVector),
     /// A host lists or reads the files of a corpus.
     Resource(ResourceTool),
+    /// The core reads a text as JSON and holds it to a schema.
+    Structured(Box<ParseStructured>),
 }
 
 impl Runner {
@@ -200,6 +204,10 @@ impl Runner {
             VALUE_PREDICATE => Self::Predicate(Predicate::new(name, &config)?),
             COMPOSE => Self::Compose(Compose::new(&config)?),
             NORMALIZE_VECTOR => Self::Vector(NormalizeVector::new(name, &config)?),
+            PARSE_STRUCTURED => {
+                let declared = builtin.config.as_ref();
+                Self::Structured(Box::new(ParseStructured::new(name, &config, declared)?))
+            }
             SELF_INVOKE => Self::Child(ChildTool::new(name, &config, agent.children.get(name))?),
             REST_CLIENT_INVOKE => Self::Rest(Box::new(RestTool::new(name, &config, &agent.rest)?)),
             init => {
@@ -236,7 +244,8 @@ impl Runner {
             | Self::Compose(_)
             | Self::File(_)
             | Self::Vector(_)
-            | Self::Resource(_) => None,
+            | Self::Resource(_)
+            | Self::Structured(_) => None,
         }
     }
 
@@ -255,6 +264,7 @@ impl Runner {
             Self::Predicate(predicate) => Err(predicate.decide(log)),
             Self::Compose(compose) => Err(compose.decide(log)),
             Self::Vector(vector) => Err(vector.decide(log)),
+            Self::Structured(structured) => Err(structured.decide(log)),
             Self::Exec(exec) => exec.request(log).map(Request::Exec),
             Self::Child(child) => child.request(log).map(Request::Child),
             Self::Rest(rest) => rest.request(log).map(Request::Rest),

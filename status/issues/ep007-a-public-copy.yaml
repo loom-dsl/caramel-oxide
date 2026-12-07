@@ -10,3 +10,10 @@ issues:
     opened: "2026-12-07"
     closed: "2026-12-07"
     state: closed
+  mesh-intelligence/caramel-oxide#391:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/391
+    title: 'st054: each release in the public copy has a Linux image for agents in a cluster'
+    who: mesh-intelligence-owner
+    opened: "2026-12-07"
+    closed: "2026-12-07"
+    state: closed

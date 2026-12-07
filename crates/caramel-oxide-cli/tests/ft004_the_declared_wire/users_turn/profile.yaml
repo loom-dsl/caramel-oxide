@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: agent-profile
+schema_version: 1
+name: users-turn
+machine: machine.yaml
+tools: [tools.yaml]
+tool_declarations: [declarations.yaml]
+packages: [agent-core-tools]
+libraries:
+  providers: agent-core-tools:providers/ollama

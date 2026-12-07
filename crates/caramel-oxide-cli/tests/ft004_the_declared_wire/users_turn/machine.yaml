@@ -1,0 +1,27 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: users-turn
+purpose: Asks the model with the user's turn taken from a step.
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 6}
+states:
+  - {name: Idle, meaning: Nothing has run.}
+  - {name: Ctx, meaning: The context is out.}
+  - {name: Other, meaning: Another step ran.}
+  - {name: Asked, meaning: The model was asked.}
+  - {name: Done, run_status: succeeded, meaning: Answered.}
+  - {name: Broken, run_status: failed, meaning: Failed.}
+terminal_states: [Done, Broken]
+signals: [{name: Seed}, {name: Ran}, {name: Broke}, {name: LLMResponded}, {name: CommandError}]
+transitions:
+  - {state: Idle, signal: Seed, next: Ctx, action: ctx}
+  - {state: Ctx, signal: Ran, next: Other, action: other}
+  - {state: Other, signal: Ran, next: Asked, action: ask, summary: true}
+  - {state: Other, signal: Broke, next: Broken}
+  - {state: Other, signal: CommandError, next: Broken}
+  - {state: Ctx, signal: Broke, next: Broken}
+  - {state: Ctx, signal: CommandError, next: Broken}
+  - {state: Asked, signal: LLMResponded, next: Done}
+  - {state: Asked, signal: CommandError, next: Broken}

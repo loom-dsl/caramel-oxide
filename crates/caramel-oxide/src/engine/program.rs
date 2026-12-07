@@ -242,7 +242,7 @@ impl Runner {
             Self::Child(child) => child.request(log).map(Request::Child),
             Self::Rest(rest) => rest.request(log).map(Request::Rest),
             Self::Chat(chat) => {
-                let request = chat.request(name, conversation, log.last(), cap);
+                let request = chat.request(name, conversation, log, cap);
                 request.map(Request::Chat)
             }
             Self::File(file) => file.request(log).map(Request::File),

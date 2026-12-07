@@ -188,6 +188,13 @@ The conformance run writes the results file from the same findings, in loom-spec
 
 Loading and checking a set grows about in proportion to the number of its states and transitions. The checker builds one index of the set before any check runs (ARCHITECTURE decision 5), and no check searches every transition again for each state or transition it looks at. (caramel-oxide#298: on 2026-12-04 a generated chain of 1,000 states loaded with the release build in about 364 ms, and one of 5,000 states in about 9 s, 25 times the time for 5 times the states.)
 
+It does so for a machine whose roads branch and meet again as for a chain, also where a read names a signal that the newest step to publish its label does not end with. No check keeps or works out again, at each place where roads meet or for each read, what every step before it published. (caramel-oxide#377: on 2026-12-06 taste-test's `branch`, whose roads part and meet at each of its N decisions, loaded in 4.5 s and 4.1 GB at N = 2,560, with time and memory growing as N², nearly all of it in the check of R-MACH-009.)
+
+<!-- req: R7.2 -->
+### R7.2
+
+What loading keeps grows in proportion to the number of states and transitions too: the bytes a state stay about the same as the machine grows, and loading holds no second copy of the machine. A part of the declarations that few transitions or few nodes of the text have takes no room in those that lack it. (caramel-oxide#373: on 2026-12-06 a chain loaded with `--validate-config` kept about 37.5 KB a state, 3.0 GB at 81,920 states, most of it room for parts that the chain's transitions do not have and a second copy of the machine.)
+
 <!-- field: non_goals -->
 ## Non-goals
 
@@ -374,6 +381,46 @@ A generated chain machine of 5,000 states loads and checks in about five times t
 #### Tests
 
 - a test that generates chain machines of 1,000 and 5,000 states, loads and checks each with the release build, and fails when the second takes far more than five times the first: a check of behaviour, not a deadline (R7.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC8 -->
+### AC8
+
+A generated machine whose roads part and meet at each of 400 decisions allocates, in all and at the most at once, about twice the bytes of one of 200 decisions, where each decision reads the label that the steps before it publish, and where it reads it with a signal that only an older step ends with.
+
+<!-- field: traces -->
+#### Traces
+
+- [R7.1](#r71)
+
+<!-- field: tests -->
+#### Tests
+
+- a test that generates branching machines of 200 and 400 decisions, in both forms, loads and checks each, counts the bytes with an allocator that counts, and fails when the larger allocates or keeps far more than twice the smaller's: a check of behaviour, not a deadline (R7.1)
+
+<!-- field: applicability -->
+#### Applicability
+
+local
+
+<!-- ac: AC9 -->
+### AC9
+
+A generated chain of 2,000 states and one of 4,000 each keep under a bound of bytes a state at the largest point of loading, checking, and taking the agent of the profile, and the larger keeps about twice the bytes of the smaller.
+
+<!-- field: traces -->
+#### Traces
+
+- [R7.2](#r72)
+
+<!-- field: tests -->
+#### Tests
+
+- a test that generates chains of 2,000 and 4,000 states, loads and checks each and takes its agent, counts the bytes kept at the largest point with an allocator that counts, and fails when either keeps more bytes a state than the bound or the larger far more than twice the smaller's (R7.2)
 
 <!-- field: applicability -->
 #### Applicability

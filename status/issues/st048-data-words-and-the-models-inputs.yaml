@@ -13,6 +13,7 @@ issues:
   mesh-intelligence/caramel-oxide#368:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/368
     title: normalize_vector flattens an embedding vector
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
     state: open
   mesh-intelligence/caramel-oxide#369:
@@ -28,8 +29,10 @@ issues:
   mesh-intelligence/caramel-oxide#371:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/371
     title: invoke_llm takes llm_timeout, user_prompt_from, and answer_only
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#372:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/372
     title: st048's agents load, and the load comparison is taken again

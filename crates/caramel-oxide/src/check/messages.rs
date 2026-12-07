@@ -4,12 +4,14 @@
 //! What a step a label addresses may end with: its signals, and the fields of
 //! each one's message (R-MACH-009, R-TOOL-001).
 
+use std::collections::BTreeSet;
+
 use crate::model::{Action, DispatchRow, Located, Part, Selector, Transition};
 
 use super::closure::{Closure, Types, message};
 use super::facts::{COMMAND_ERROR, Facts, SEED};
 use super::fields::Form;
-use super::reach::{ARGUMENTS_REJECTED, Published, Reach, Source, signals};
+use super::reach::{ARGUMENTS_REJECTED, Kept, Published, Reach, Source, signals};
 use super::reads::operation;
 
 /// The label of a run's request.
@@ -62,9 +64,27 @@ pub(super) struct Messages<'s> {
     pub(super) facts: &'s Facts<'s>,
     pub(super) types: &'s Types<'s>,
     pub(super) reach: &'s Reach<'s>,
+    /// What the reads that name a signal found along the roads.
+    pub(super) found: Kept<'s>,
 }
 
 impl<'s> Messages<'s> {
+    /// Returns every step that publishes `label` on some path to where
+    /// `published` is kept and may end with `signal`, as `ends` says, whether
+    /// or not a newer step publishes it after.
+    pub(super) fn older(
+        &self,
+        published: &Published<'s>,
+        label: &str,
+        signal: &str,
+        depth: usize,
+        ends: impl Fn(Source<'s>) -> bool,
+    ) -> BTreeSet<Source<'s>> {
+        let found = &self.found;
+        self.reach
+            .older(found, published, label, signal, depth, ends)
+    }
+
     /// Returns what the step that `source` published `label` with ends with.
     pub(super) fn ends(&self, label: &str, source: Source<'s>) -> Ends<'s> {
         self.ends_below(label, source, 0)
@@ -87,23 +107,31 @@ impl<'s> Messages<'s> {
         selector: &Selector,
         depth: usize,
     ) -> Vec<(Source<'s>, Message<'s>)> {
-        let Some(sources) = published.sources(&selector.label) else {
+        let Some(newest) = published.newest(&selector.label) else {
             return Vec::new();
         };
-        let ended = |newest: bool| {
-            let sources = sources.iter().filter(move |(_, at)| **at || !newest);
-            let messages = sources.flat_map(|(source, _)| {
+        let ended = |sources: &BTreeSet<Source<'s>>| {
+            let messages = sources.iter().flat_map(|source| {
                 let ends = self.ends_below(&selector.label, *source, depth);
                 let read = self.read(ends.messages, selector.signal.as_deref());
                 read.into_iter().map(|message| (*source, message))
             });
             messages.collect::<Vec<_>>()
         };
-        let newest = ended(true);
-        if newest.is_empty() && selector.signal.is_some() {
-            return ended(false);
+        let found = ended(&newest);
+        if let Some(signal) = selector.signal.as_deref()
+            && found.is_empty()
+        {
+            // An older step that ends with the signal is read where no newest
+            // one does. One that cannot end with it gives no message.
+            let ends = |source| {
+                self.ends_below(&selector.label, source, depth)
+                    .emits(signal)
+            };
+            let older = self.older(published, &selector.label, signal, depth, ends);
+            return ended(&older);
         }
-        newest
+        found
     }
 
     /// Returns the messages of one step that a read is held against: the one of

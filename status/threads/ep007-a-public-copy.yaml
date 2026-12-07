@@ -8,8 +8,16 @@ next: 'Nothing before caramel-oxide has its first published release (st038-a-pub
 history:
   - date: "2026-12-07"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#391
+    text: 'st054: each release in the public copy has a Linux image for agents in a cluster'
+  - date: "2026-12-07"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#379
     text: 'ep007 is planned into the sprint that ends 2026-12-08: the audit and a private copy'
+  - date: "2026-12-06"
+    source: decision
+    ref: mesh-intelligence/caramel-oxide#327
+    text: 'ARCHITECTURE decision 17 taken: caramel-oxide is installed from a release, and the choosing program is part of it'
   - date: "2026-12-05"
     source: requirement
     ref: mesh-intelligence/caramel-oxide#293

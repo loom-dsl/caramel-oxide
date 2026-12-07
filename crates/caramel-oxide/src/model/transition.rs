@@ -91,10 +91,13 @@ pub struct Transition {
     pub summary: Option<Located<bool>>,
     /// What of its action's output the run reports, as written.
     pub report_output: Option<Located<Value>>,
-    /// The fan-out it runs in place of one action.
-    pub for_each: Option<Located<ForEach>>,
-    /// What its result is held to beyond its type.
-    pub expect: Option<Located<Expect>>,
+    /// The fan-out it runs in place of one action, in a box of its own, so
+    /// that a transition without one keeps no room for it (srd018-the-verdict
+    /// R7.2).
+    pub for_each: Option<Box<Located<ForEach>>>,
+    /// What its result is held to beyond its type, in a box of its own as
+    /// the fan-out is.
+    pub expect: Option<Box<Located<Expect>>>,
     /// Every other keyname the transition carries, such as `metric_labels`,
     /// as written.
     pub other: Vec<(Located<String>, Located<Value>)>,
@@ -339,8 +342,8 @@ pub(super) fn transition(
         label: label_at(reader, &entry),
         summary: reader.boolean_at(&entry, "summary", STATEMENT),
         report_output: entry.written_at("report_output"),
-        for_each: for_each(reader, &entry),
-        expect: expect(reader, &entry),
+        for_each: for_each(reader, &entry).map(Box::new),
+        expect: expect(reader, &entry).map(Box::new),
         other: entry.others(&KEYS),
         state: state?,
         signal: signal?,

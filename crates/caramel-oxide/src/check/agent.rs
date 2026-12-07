@@ -11,10 +11,11 @@
 //! (srd018-the-verdict R5.3). Nothing is checked or read again here.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::model::{
-    Body, Dialect, DocumentSet, Located, Machine, Profile, RestDefinition, Target, Tool, ToolKind,
-    TypeDecl, normalize,
+    Body, Dialect, Document, DocumentSet, Located, Machine, Profile, RestDefinition, Target, Tool,
+    ToolKind, TypeDecl, normalize,
 };
 
 use super::closure::Closure;
@@ -36,8 +37,9 @@ pub struct Agent {
     /// one: empty for the directory the run starts in (R-PROF-007).
     pub workspace: Option<String>,
     /// The machine it names, composed: its states and transitions are the
-    /// host's and every template's, and it has no compose entry.
-    pub machine: Machine,
+    /// host's and every template's, and it has no compose entry. It is the
+    /// set's own, shared and not copied (srd018-the-verdict R7.2).
+    pub machine: Arc<Machine>,
     /// Each tool its selections list, by name.
     pub tools: BTreeMap<String, Located<Tool>>,
     /// Where the profile leads that each of them names which runs a child, by
@@ -84,7 +86,17 @@ impl Checked<Agent> {
     /// is built from.
     #[must_use]
     pub fn machine(&self) -> Checked<Machine> {
-        self.part(|agent| agent.machine.clone())
+        self.part(|agent| (*agent.machine).clone())
+    }
+}
+
+/// Returns the machine of `document` as the set holds it, shared and not
+/// copied, when it is `machine` (srd018-the-verdict R7.2); any other machine,
+/// one that was composed, is copied.
+fn shared(document: &Document, machine: &Machine) -> Arc<Machine> {
+    match &document.body {
+        Body::Machine(held) if std::ptr::eq(Arc::as_ptr(held), machine) => Arc::clone(held),
+        _ => Arc::new(machine.clone()),
     }
 }
 
@@ -136,7 +148,7 @@ fn agent(set: &DocumentSet, closure: &Closure<'_>) -> Option<Agent> {
         file: closure.profile.file.clone(),
         profile: profile.as_ref().clone(),
         workspace: named.and_then(|at| set.workspace(at)).map(str::to_owned),
-        machine: machine.clone(),
+        machine: shared(document, machine),
         tools,
         children,
         dialects,

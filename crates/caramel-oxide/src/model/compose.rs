@@ -25,6 +25,7 @@
 //! partial, and then no name it might declare is refused.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::finding::Statement;
 
@@ -102,7 +103,7 @@ impl Assembler<'_> {
         let Body::Machine(machine) = self.bound(document, &values, open) else {
             return None;
         };
-        let (mut machine, whole) = self.compose(*machine, open, depth + 1);
+        let (mut machine, whole) = self.compose(Arc::unwrap_or_clone(machine), open, depth + 1);
         if let Some(prefix) = &entry.prefix {
             rename_states(&mut machine, &prefix.value);
         }

@@ -37,6 +37,7 @@ use super::predicate::Predicate;
 use super::rest::RestTool;
 use super::selector::Selector;
 use super::signal::COMMAND_ERROR;
+use super::vector::NormalizeVector;
 
 use EngineError::{Incomplete, Unsupported};
 
@@ -44,6 +45,7 @@ use EngineError::{Incomplete, Unsupported};
 const VALUE_PREDICATE: &str = "value_predicate";
 const COMPOSE: &str = "compose";
 const REST_CLIENT_INVOKE: &str = "rest_client_invoke";
+const NORMALIZE_VECTOR: &str = "normalize_vector";
 
 /// Why the engine does not run a checked agent. The profile is refused, as one
 /// with a finding is (srd023-the-run R2.5).
@@ -147,6 +149,8 @@ pub(super) enum Runner {
     Chat(ChatTool),
     /// A host works on a file, or searches the files.
     File(FileTool),
+    /// The core makes a vector flat.
+    Vector(NormalizeVector),
 }
 
 impl Runner {
@@ -192,6 +196,7 @@ impl Runner {
         Ok(Some(match init {
             VALUE_PREDICATE => Self::Predicate(Predicate::new(name, &config)?),
             COMPOSE => Self::Compose(Compose::new(&config)?),
+            NORMALIZE_VECTOR => Self::Vector(NormalizeVector::new(name, &config)?),
             SELF_INVOKE => Self::Child(ChildTool::new(name, &config, agent.children.get(name))?),
             REST_CLIENT_INVOKE => Self::Rest(Box::new(RestTool::new(name, &config, &agent.rest)?)),
             init => {
@@ -220,7 +225,11 @@ impl Runner {
             Self::Child(_) => Some(ChildTool::limit()),
             Self::Rest(rest) => Some(rest.longest()),
             Self::Chat(chat) => chat.limit(),
-            Self::Exec(_) | Self::Predicate(_) | Self::Compose(_) | Self::File(_) => None,
+            Self::Exec(_)
+            | Self::Predicate(_)
+            | Self::Compose(_)
+            | Self::File(_)
+            | Self::Vector(_) => None,
         }
     }
 
@@ -238,6 +247,7 @@ impl Runner {
         match self {
             Self::Predicate(predicate) => Err(predicate.decide(log)),
             Self::Compose(compose) => Err(compose.decide(log)),
+            Self::Vector(vector) => Err(vector.decide(log)),
             Self::Exec(exec) => exec.request(log).map(Request::Exec),
             Self::Child(child) => child.request(log).map(Request::Child),
             Self::Rest(rest) => rest.request(log).map(Request::Rest),

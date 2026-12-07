@@ -42,6 +42,7 @@ pub mod rest;
 mod run;
 pub mod selector;
 mod signal;
+pub mod vector;
 
 #[cfg(test)]
 mod tests_support;

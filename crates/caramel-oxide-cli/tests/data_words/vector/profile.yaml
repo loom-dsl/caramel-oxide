@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: agent-profile
+schema_version: 1
+name: vector
+machine: machine.yaml
+tools: [tools.yaml]
+tool_declarations: [declarations.yaml]

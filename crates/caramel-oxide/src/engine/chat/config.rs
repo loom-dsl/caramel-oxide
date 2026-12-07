@@ -314,7 +314,7 @@ fn whole(config: &Value, field: &'static str) -> Result<Option<i64>, ChatConfigE
 mod tests {
     use serde_json::json;
 
-    use super::{ChatConfigError, Config, Value, only, parse_response};
+    use super::{ChatConfigError, Config, Selector, Value, only, parse_response};
 
     /// The fields an `invoke_llm` has to have, with those of `more` in their
     /// places.
@@ -458,7 +458,7 @@ mod tests {
             match want {
                 Some(text) => {
                     let read = config.expect("a config").user_prompt_from;
-                    assert_eq!(read.as_ref().map(|read| read.text()), Some(text));
+                    assert_eq!(read.as_ref().map(Selector::text), Some(text));
                 }
                 None => assert_eq!(
                     config,

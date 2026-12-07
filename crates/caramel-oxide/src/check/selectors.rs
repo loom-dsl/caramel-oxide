@@ -27,7 +27,7 @@ use crate::model::{
 use super::closure::{Closure, Types};
 use super::index::Index;
 use super::messages::{Messages, REQUEST};
-use super::reach::{Published, Reach, Source, fan_out_tools, tools};
+use super::reach::{Kept, Published, Reach, Source, fan_out_tools, tools};
 use super::reads::{ToolRead, reads as tool_reads};
 
 /// The machine's keyname for the labels that whoever runs it publishes.
@@ -62,12 +62,13 @@ pub(super) fn reads(index: &Index<'_>) -> Vec<Finding> {
         }
         let types = Types::of(&closure.units);
         let seeds = seeds(set, closure, machine);
-        let reach = Reach::new(closure, facts, &seeds);
+        let reach = Reach::new(closure, facts, &seeds, followed(closure, machine));
         let messages = Messages {
             closure,
             facts,
             types: &types,
             reach: &reach,
+            found: Kept::default(),
         };
         let judge = Judge {
             messages,
@@ -82,6 +83,22 @@ pub(super) fn reads(index: &Index<'_>) -> Vec<Finding> {
         }
     }
     findings
+}
+
+/// Returns the labels that some read of the machine, or of a tool in its
+/// closure, reads: the labels whose paths the reach follows.
+fn followed(closure: &Closure<'_>, machine: &Machine) -> BTreeSet<String> {
+    let tools = closure.tools.values();
+    let reads = tools.flat_map(|tool| tool_reads(closure, &tool.value));
+    let mut followed: BTreeSet<String> = reads.map(|read| read.selector.value.label).collect();
+    for transition in &machine.transitions {
+        let Some(each) = &transition.value.for_each else {
+            continue;
+        };
+        let selectors = [&each.value.items, &each.value.body].into_iter().flatten();
+        followed.extend(selectors.map(|selector| selector.value.label.clone()));
+    }
+    followed
 }
 
 /// Returns the labels that are published before a run's first step: the
@@ -151,7 +168,7 @@ impl<'s> Judge<'s> {
                 let each = &each.value;
                 found.extend(self.own(&site, each.items.as_ref()));
                 for (row, tool) in fan_out_tools(step, each) {
-                    let bound = bound(published, index, row, each);
+                    let bound = bound(self.messages.reach, published, index, row, each);
                     let mut site = Site {
                         published: &bound,
                         ..site
@@ -198,7 +215,9 @@ impl<'s> Judge<'s> {
         let selector = &read.selector.value;
         let (label, place) = (&selector.label, site.place());
         let fault = |fault, message| vec![(read.selector.clone(), fault, message)];
-        let Some(sources) = site.published.sources(label) else {
+        let reach = self.messages.reach;
+        debug_assert!(reach.follows(label), "no read was found for `{label}`");
+        let Some(newest) = site.published.newest(label) else {
             let message = format!(
                 "no step on a path to {place} publishes `{label}`, which {} reads with `{selector}`",
                 site.reader()
@@ -206,8 +225,10 @@ impl<'s> Judge<'s> {
             return fault(Fault::Label, message);
         };
         if let Some(signal) = &selector.signal {
-            let mut sources = sources.keys();
-            if !sources.any(|source| self.messages.ends(label, *source).emits(signal)) {
+            let ends = |source: Source<'s>| self.messages.ends(label, source).emits(signal);
+            // An older step is looked for only where no newest one ends so.
+            let older = || self.messages.older(site.published, label, signal, 0, ends);
+            if !newest.iter().any(|source| ends(*source)) && older().is_empty() {
                 let message = format!(
                     "no step that publishes `{label}` ends with `{signal}`, which {} reads with \
                      `{selector}` in {place}",
@@ -276,13 +297,16 @@ impl Site<'_, '_> {
 /// Returns what a fan-out's action reads from: what was published before, and
 /// the element under its own label.
 fn bound<'s>(
+    reach: &Reach<'s>,
     before: &Published<'s>,
     transition: usize,
     row: Option<usize>,
     each: &'s ForEach,
 ) -> Published<'s> {
     let mut bound = before.clone();
-    if let Some(binding) = &each.binding {
+    if let Some(binding) = &each.binding
+        && reach.follows(&binding.value)
+    {
         bound.publish(&binding.value, Source::Item { transition, row });
     }
     bound
@@ -750,6 +774,41 @@ mod tests {
         ];
         assert_eq!(faults("$from(l).x", &either), NONE);
         assert_eq!(faults("$from(l).y", &either), ["path"]);
+    }
+
+    #[test]
+    fn a_read_with_a_signal_finds_an_older_step() {
+        // The newest step of `l` is `y`, which ends with `Ok` alone, so a read
+        // of `Other` is held against the older step of `xy`.
+        let machine = [
+            "state: A, signal: Seed, next: B, action: xy, label: l",
+            "state: B, signal: Ok, next: C, action: y, label: l",
+            "state: C, signal: Ok, next: D, action: read",
+        ];
+        let cases: [(&str, Option<&str>); 4] = [
+            ("$from(l:Other).y", None),
+            ("$from(l:Ok).x", None),
+            (
+                "$from(l:Other).o.p",
+                Some(
+                    "the message of `xy` with `Other` has no `o.p`, which `read` reads with \
+                     `$from(l:Other).o.p` in `C` on `Ok`",
+                ),
+            ),
+            (
+                "$from(l:Never).x",
+                Some(
+                    "no step that publishes `l` ends with `Never`, which `read` reads with \
+                     `$from(l:Never).x` in `C` on `Ok`",
+                ),
+            ),
+        ];
+        for (selector, want) in cases {
+            let read = program(&format!("source: \"{selector}\""));
+            let found = findings("", &read, "a", &machine);
+            let messages: Vec<&str> = found.iter().map(Finding::message).collect();
+            assert_eq!(messages, want.into_iter().collect::<Vec<_>>(), "{selector}");
+        }
     }
 
     #[test]

@@ -79,7 +79,8 @@ issues:
     title: The label-reach check grows with the machine where roads branch and meet
     who: mesh-intelligence-owner
     opened: "2026-12-07"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#389:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/389
     title: ARCHITECTURE names cap as the allocator that counts in the core's growth tests

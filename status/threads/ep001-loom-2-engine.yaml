@@ -5,6 +5,10 @@ document: ep001-loom-2-engine
 history:
   - date: "2026-12-07"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#389
+    text: ARCHITECTURE names cap as the allocator that counts in the core's growth tests
+  - date: "2026-12-07"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#383
     text: srd018 R7 says what loading keeps for a state, and that R7.1 holds where roads branch and meet
   - date: "2026-12-06"

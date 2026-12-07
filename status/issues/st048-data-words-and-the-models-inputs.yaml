@@ -20,11 +20,14 @@ issues:
   mesh-intelligence/caramel-oxide#369:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/369
     title: list_resource and read_resource read a corpus and stay inside it
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#370:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/370
     title: parse_structured holds a text to the applications' JSON Schema keywords
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
     state: open
   mesh-intelligence/caramel-oxide#371:

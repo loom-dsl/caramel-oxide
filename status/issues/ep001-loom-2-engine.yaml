@@ -55,6 +55,11 @@ issues:
     title: Where a loaded machine's memory goes, about 35 KB a state
     opened: "2026-12-06"
     state: open
+  mesh-intelligence/caramel-oxide#377:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/377
+    title: 'Loading a branching machine checks its reads slowly: 43 s and 3.7 GB at 10,001 steps'
+    opened: "2026-12-07"
+    state: open
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90
     title: st004, st005, and st006 are agreed for caramel-oxide's first sprint

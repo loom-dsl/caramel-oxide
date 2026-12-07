@@ -15,6 +15,7 @@ use super::json::Value;
 use super::predicate::PredicateConfigError;
 use super::resource::ResourceConfigError;
 use super::rest::RestConfigError;
+use super::structured::StructuredConfigError;
 use super::vector::VectorConfigError;
 
 /// Why a tool's declaration is refused when the profile is loaded, by the kind
@@ -50,6 +51,10 @@ pub enum ConfigError {
     /// that it reads.
     #[error(transparent)]
     Resource(#[from] ResourceConfigError),
+    /// A `parse_structured`, whose `config` names no source, or whose schema
+    /// has what caramel-oxide does not hold a value to.
+    #[error(transparent)]
+    Structured(#[from] StructuredConfigError),
 }
 
 /// Refuses a `config` with a field that is none of `fields`, by the field's

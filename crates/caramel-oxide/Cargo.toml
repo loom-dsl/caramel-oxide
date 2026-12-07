@@ -22,6 +22,10 @@ saphyr-parser = "=0.4.1"
 # 64-bit float.
 serde_json = { version = "=1.0.154", default-features = false, features = ["std", "float_roundtrip"] }
 thiserror = "=2.0.20"
+# Reads the `pattern` of a schema that parse_structured holds a value to
+# (srd024-the-tool-kinds R13.2), in the syntax of Go's, with the four escapes
+# that differ written out first (engine/structured/pattern.rs).
+regex = { version = "=1.13.1", default-features = false, features = ["std", "unicode", "perf"] }
 
 [dev-dependencies]
 # The loading exchange and the HTTP server the tests share (GH-310). It depends

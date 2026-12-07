@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: machine
+schema_version: 1
+name: vector
+purpose: Normalizes a vector the step before printed.
+initial_state: Idle
+budget: {command_timeout: 1m, max_iterations: 4}
+states:
+  - {name: Idle, meaning: Nothing has run.}
+  - {name: Emitted, meaning: The seed is out.}
+  - {name: Testing, meaning: The word runs.}
+  - {name: Normalized, run_status: succeeded, meaning: VectorNormalized.}
+  - {name: Errored, run_status: failed, meaning: CommandError.}
+  - {name: Broken, run_status: failed, meaning: The seed failed.}
+terminal_states: [Normalized, Errored, Broken]
+signals: [{name: Seed}, {name: Ran}, {name: Broke}, {name: VectorNormalized}, {name: CommandError}]
+transitions:
+  - {state: Idle, signal: Seed, next: Emitted, action: emit}
+  - {state: Emitted, signal: Ran, next: Testing, action: norm, summary: true}
+  - {state: Emitted, signal: Broke, next: Broken}
+  - {state: Emitted, signal: CommandError, next: Broken}
+  - {state: Testing, signal: VectorNormalized, next: Normalized}
+  - {state: Testing, signal: CommandError, next: Errored}

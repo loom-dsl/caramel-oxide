@@ -19,7 +19,7 @@ mod manifest;
 mod native;
 mod provider;
 mod reply;
-mod scan;
+pub(super) mod scan;
 mod template;
 mod written;
 

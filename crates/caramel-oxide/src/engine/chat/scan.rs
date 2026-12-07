@@ -19,7 +19,7 @@ const END: &str = "unexpected end of JSON input";
 
 /// What kind of value a JSON text holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(in crate::engine) enum Kind {
     Null,
     Bool,
     Number,
@@ -29,7 +29,7 @@ pub(super) enum Kind {
 }
 
 /// Returns the kind of the value that the JSON `text` begins with.
-pub(super) fn kind(text: &str) -> Kind {
+pub(in crate::engine) fn kind(text: &str) -> Kind {
     match text.trim_start_matches(WHITE).as_bytes().first() {
         Some(b'{') => Kind::Object,
         Some(b'[') => Kind::Array,
@@ -41,18 +41,18 @@ pub(super) fn kind(text: &str) -> Kind {
 }
 
 /// The characters between the parts of a JSON text.
-pub(super) const WHITE: [char; 4] = [' ', '\t', '\r', '\n'];
+pub(in crate::engine) const WHITE: [char; 4] = [' ', '\t', '\r', '\n'];
 
 /// Returns the first fault of `text`, or `None` when it is JSON. A half of a
 /// surrogate pair is no fault.
-pub(super) fn fault(text: &str) -> Option<String> {
+pub(in crate::engine) fn fault(text: &str) -> Option<String> {
     Scanner::new(text).scan(&mut Vec::new()).err()
 }
 
 /// Returns the members of the object that the JSON `text` is, each one's name
 /// with its escapes read and its value as it is written, in their order and
 /// also those of a name that stands twice. Another value has none.
-pub(super) fn members(text: &str) -> Vec<(String, &str)> {
+pub(in crate::engine) fn members(text: &str) -> Vec<(String, &str)> {
     let spans = spans(text, Kind::Object).into_iter();
     spans
         .map(|[name, from, to]| (unquoted(&text[name..]), &text[from..to]))
@@ -61,7 +61,7 @@ pub(super) fn members(text: &str) -> Vec<(String, &str)> {
 
 /// Returns the items of the array that the JSON `text` is, as they are written.
 /// Another value has none.
-pub(super) fn items(text: &str) -> Vec<&str> {
+pub(in crate::engine) fn items(text: &str) -> Vec<&str> {
     let spans = spans(text, Kind::Array).into_iter();
     spans.map(|[_, from, to]| &text[from..to]).collect()
 }

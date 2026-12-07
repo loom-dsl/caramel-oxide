@@ -1,0 +1,352 @@
+[
+  {
+    "name": "flat",
+    "seed": "flat",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[0.1,2,-3.5]},\"status\":200}\n"
+  },
+  {
+    "name": "order",
+    "seed": "order",
+    "code": 0,
+    "stdout": "{\"b\":[1,2],\"k\":null,\"mapped\":{\"a\":\"x\",\"embedding\":[0.5,1,2]},\"z\":1}\n"
+  },
+  {
+    "name": "row",
+    "seed": "row",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[0.1,2,-3.5]}}\n"
+  },
+  {
+    "name": "empty",
+    "seed": "empty",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector is empty\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector is empty"
+  },
+  {
+    "name": "emptyrow",
+    "seed": "emptyrow",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": matrix row is empty\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": matrix row is empty"
+  },
+  {
+    "name": "tworows",
+    "seed": "tworows",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": matrix has 2 rows, want exactly one\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": matrix has 2 rows, want exactly one"
+  },
+  {
+    "name": "mixed1",
+    "seed": "mixed1",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector[1] resolved to []interface {}, want number\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector[1] resolved to []interface {}, want number"
+  },
+  {
+    "name": "mixed2",
+    "seed": "mixed2",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": matrix has 2 rows, want exactly one\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": matrix has 2 rows, want exactly one"
+  },
+  {
+    "name": "deep3",
+    "seed": "deep3",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector[0] resolved to []interface {}, want number\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector[0] resolved to []interface {}, want number"
+  },
+  {
+    "name": "nonnum",
+    "seed": "nonnum",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector[1] resolved to string, want number\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector[1] resolved to string, want number"
+  },
+  {
+    "name": "nullmem",
+    "seed": "nullmem",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector[1] resolved to <nil>, want number\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector[1] resolved to <nil>, want number"
+  },
+  {
+    "name": "boolmem",
+    "seed": "boolmem",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector[0] resolved to bool, want number\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector[0] resolved to bool, want number"
+  },
+  {
+    "name": "rownonnum",
+    "seed": "rownonnum",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": vector[1] resolved to string, want number\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": vector[1] resolved to string, want number"
+  },
+  {
+    "name": "missing",
+    "seed": "missing",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\" is absent\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\" is absent"
+  },
+  {
+    "name": "missingtop",
+    "seed": "missingtop",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\" is absent\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\" is absent"
+  },
+  {
+    "name": "notobj_mid",
+    "seed": "notobj_mid",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\" component \"mapped\" resolved to []interface {}, want object\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\" component \"mapped\" resolved to []interface {}, want object"
+  },
+  {
+    "name": "vecnull",
+    "seed": "vecnull",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": resolved to <nil>, want numeric vector or single-row matrix\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": resolved to <nil>, want numeric vector or single-row matrix"
+  },
+  {
+    "name": "vecnum",
+    "seed": "vecnum",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": resolved to float64, want numeric vector or single-row matrix\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": resolved to float64, want numeric vector or single-row matrix"
+  },
+  {
+    "name": "vecstr",
+    "seed": "vecstr",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": resolved to string, want numeric vector or single-row matrix\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": resolved to string, want numeric vector or single-row matrix"
+  },
+  {
+    "name": "vecobj",
+    "seed": "vecobj",
+    "code": 2,
+    "stdout": "norm: field \"mapped.embedding\": resolved to map[string]interface {}, want numeric vector or single-row matrix\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.embedding\": resolved to map[string]interface {}, want numeric vector or single-row matrix"
+  },
+  {
+    "name": "text",
+    "seed": "text",
+    "code": 2,
+    "stdout": "norm: decode previous result object: invalid character 'h' looking for beginning of value\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: decode previous result object: invalid character 'h' looking for beginning of value"
+  },
+  {
+    "name": "arr",
+    "seed": "arr",
+    "code": 2,
+    "stdout": "norm: previous result is not an object\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: previous result is not an object"
+  },
+  {
+    "name": "str",
+    "seed": "str",
+    "code": 2,
+    "stdout": "norm: previous result is not an object\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: previous result is not an object"
+  },
+  {
+    "name": "num",
+    "seed": "num",
+    "code": 2,
+    "stdout": "norm: previous result is not an object\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: previous result is not an object"
+  },
+  {
+    "name": "emptyinput",
+    "seed": "emptyinput",
+    "code": 2,
+    "stdout": "norm: decode previous result object: unexpected end of JSON input\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: decode previous result object: unexpected end of JSON input"
+  },
+  {
+    "name": "trailing",
+    "seed": "trailing",
+    "code": 2,
+    "stdout": "norm: decode previous result object: invalid character 't' after top-level value\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: decode previous result object: invalid character 't' after top-level value"
+  },
+  {
+    "name": "twoobjs",
+    "seed": "twoobjs",
+    "code": 2,
+    "stdout": "norm: decode previous result object: invalid character '{' after top-level value\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: decode previous result object: invalid character '{' after top-level value"
+  },
+  {
+    "name": "numfmt",
+    "seed": "numfmt",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[1,1000,1e-7,0.1,-0,-0,12345678901234567000,1.5e+300,3]},\"o\":{\"big\":12345678901234567000,\"e\":1000,\"f\":0.1,\"i\":1}}\n"
+  },
+  {
+    "name": "numfmtrow",
+    "seed": "numfmtrow",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[1,1000,1e-7,0.1,-0,12345678901234567000]}}\n"
+  },
+  {
+    "name": "ints",
+    "seed": "ints",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[1,2,3]}}\n"
+  },
+  {
+    "name": "escapes",
+    "seed": "escapes",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[1]},\"t\":\"\\u003ca\\u0026b\\u003e é é \\u2028 /\"}\n"
+  },
+  {
+    "name": "spaces",
+    "seed": "spaces",
+    "code": 0,
+    "stdout": "{\"a\":\"x\",\"b\":1,\"mapped\":{\"embedding\":[1,2]}}\n"
+  },
+  {
+    "name": "dupkeys",
+    "seed": "dupkeys",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[2,3]}}\n"
+  },
+  {
+    "name": "arrpath",
+    "seed": "arrpath",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[1,2],\"list\":[{\"v\":[1]}]}}\n"
+  },
+  {
+    "name": "bigrow",
+    "seed": "bigrow",
+    "code": 2,
+    "stdout": "norm: decode previous result object: json: cannot unmarshal number 1e400 into .mapped.embedding.0.0 of type float64\n",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: decode previous result object: json: cannot unmarshal number 1e400 into .mapped.embedding.0.0 of type float64"
+  },
+  {
+    "name": "nl",
+    "seed": "nl",
+    "code": 0,
+    "stdout": "{\"mapped\":{\"embedding\":[1,2]}}\n"
+  },
+  {
+    "name": "deep",
+    "seed": "deep",
+    "code": 0,
+    "stdout": "{\"a\":{\"b\":{\"c\":{\"d\":[4,5]}},\"z\":0},\"y\":1}\n",
+    "config": "      path: a.b.c.d\n      signal: VectorNormalized"
+  },
+  {
+    "name": "toppath",
+    "seed": "top",
+    "code": 0,
+    "stdout": "{\"embedding\":[7,8],\"x\":1}\n",
+    "config": "      path: embedding\n      signal: VectorNormalized"
+  },
+  {
+    "name": "cfg-dollar",
+    "seed": "ints",
+    "code": 2,
+    "stdout": "norm: field \"$.mapped.embedding\" is absent\n",
+    "config": "      path: $.mapped.embedding\n      signal: VectorNormalized",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"$.mapped.embedding\" is absent"
+  },
+  {
+    "name": "cfg-empty",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      path: \"\"\n      signal: VectorNormalized",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"\" is not a dotted map-key path"
+  },
+  {
+    "name": "cfg-nopath",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      signal: VectorNormalized",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"\" is not a dotted map-key path"
+  },
+  {
+    "name": "cfg-nosignal",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      path: mapped.embedding",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config requires signal",
+    "ours": "Error: profile.yaml is refused: tool norm: config field \"signal\" is missing, empty, or of another type"
+  },
+  {
+    "name": "cfg-dots",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      path: mapped..embedding\n      signal: VectorNormalized",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"mapped..embedding\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"mapped..embedding\" is not a dotted map-key path"
+  },
+  {
+    "name": "cfg-trailingdot",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      path: mapped.embedding.\n      signal: VectorNormalized",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"mapped.embedding.\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"mapped.embedding.\" is not a dotted map-key path"
+  },
+  {
+    "name": "cfg-index",
+    "seed": "arrpath",
+    "code": 2,
+    "stdout": "norm: field \"mapped.list.0.v\" component \"list\" resolved to []interface {}, want object\n",
+    "config": "      path: mapped.list.0.v\n      signal: VectorNormalized",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"mapped.list.0.v\" component \"list\" resolved to []interface {}, want object"
+  },
+  {
+    "name": "cfg-extra",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      path: mapped.embedding\n      signal: VectorNormalized\n      foo: 1",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\" config: json: unknown field \"foo\"",
+    "ours": "Error: profile.yaml is refused: tool norm: config field \"foo\" is none a normalize_vector has"
+  },
+  {
+    "name": "cfg-undeclared-signal",
+    "seed": "ints",
+    "code": 2,
+    "stdout": "{\"mapped\":{\"embedding\":[1,2,3]}}\n",
+    "config": "      path: mapped.embedding\n      signal: Other",
+    "failed": "run failed at norm: Emitted -> Testing on Other: {\"mapped\":{\"embedding\":[1,2,3]}}"
+  },
+  {
+    "name": "cfg-pathnum",
+    "seed": "ints",
+    "code": 1,
+    "stdout": "",
+    "config": "      path: 5\n      signal: VectorNormalized",
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\" config: json: cannot unmarshal number into Go struct field NormalizeVectorConfig.path of type string",
+    "ours": "Error: profile.yaml is refused: tool norm: config field \"path\" is missing, empty, or of another type"
+  },
+  {
+    "name": "cfg-from",
+    "seed": "ints",
+    "code": 2,
+    "stdout": "norm: field \"$from(emit).mapped.embedding\" is absent\n",
+    "config": "      path: $from(emit).mapped.embedding\n      signal: VectorNormalized",
+    "failed": "run failed at norm: Emitted -> Testing on CommandError: norm: field \"$from(emit).mapped.embedding\" is absent"
+  }
+]

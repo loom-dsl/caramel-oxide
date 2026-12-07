@@ -14,6 +14,7 @@ use super::file::FileConfigError;
 use super::json::Value;
 use super::predicate::PredicateConfigError;
 use super::rest::RestConfigError;
+use super::vector::VectorConfigError;
 
 /// Why a tool's declaration is refused when the profile is loaded, by the kind
 /// of the tool, in the kind's own words.
@@ -41,6 +42,9 @@ pub enum ConfigError {
     /// A tool that works on files.
     #[error(transparent)]
     File(#[from] FileConfigError),
+    /// A `normalize_vector`, whose `config` names no vector.
+    #[error(transparent)]
+    Vector(#[from] VectorConfigError),
 }
 
 /// Refuses a `config` with a field that is none of `fields`, by the field's

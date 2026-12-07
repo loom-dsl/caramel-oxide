@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: vector
+tools:
+  - name: emit
+    type: exec
+    binary: cat
+    args: [seed.json]
+    description: Prints the seed.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: cat, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: norm
+    type: builtin
+    init: normalize_vector
+    category: word
+    visibility: internal
+    description: Normalizes the vector.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: VectorNormalized, message: builtin.Message}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      path: mapped.embedding
+      signal: VectorNormalized

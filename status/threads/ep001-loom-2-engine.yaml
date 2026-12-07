@@ -3,6 +3,14 @@
 
 document: ep001-loom-2-engine
 history:
+  - date: "2026-12-07"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#383
+    text: srd018 R7 says what loading keeps for a state, and that R7.1 holds where roads branch and meet
+  - date: "2026-12-06"
+    source: release
+    ref: mesh-intelligence/caramel-oxide@caramel-oxide/v0.20261206.0
+    text: 'caramel-oxide/v0.20261206.0 released with #53, #55, #59, #67, #69, #71, #73, #75, #79, #81, #83, #90, #94, #96, #99, #100, #117, #101, #102, #103, #121, #104, #105, #106, #107, #108, #109, #131, #110, #111, #134, #136, #145, #307, #308, #298, #309, #310, #321'
   - date: "2026-12-05"
     source: issue
     ref: mesh-intelligence/caramel-oxide#321
@@ -136,6 +144,10 @@ history:
     ref: mesh-intelligence/caramel-oxide#83
     text: ft006 serves requests; a run can write a timing file
   - date: "2026-11-26"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#83
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R3.3: ft006 serves requests; a run can write a timing file'
+  - date: "2026-11-26"
     source: issue
     ref: mesh-intelligence/caramel-oxide#81
     text: 'ft002 to ft005: each differential portion is what caramel-oxide controls'
@@ -143,6 +155,10 @@ history:
     source: issue
     ref: mesh-intelligence/caramel-oxide#79
     text: ft001's differential portion is what caramel-oxide controls
+  - date: "2026-11-26"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#77
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R3.2: touchstone is the differential suite; an example passes by its expected trace'
   - date: "2026-11-26"
     source: issue
     ref: mesh-intelligence/caramel-oxide#75
@@ -188,10 +204,22 @@ history:
     ref: mesh-intelligence/caramel-oxide#59
     text: Fill the Markdown foundation documents from the YAML corpus
   - date: "2026-11-24"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#57
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R1.1: Use the invented flavour names: air-apparent, butter-believe-it, caramel-oxide'
+  - date: "2026-11-24"
     source: issue
     ref: mesh-intelligence/caramel-oxide#55
     text: 'Take the name caramel: ep001 and the repository''s own documents'
   - date: "2026-11-24"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#55
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R3.1: Take the name caramel: ep001 and the repository''s own documents'
+  - date: "2026-11-24"
     source: issue
     ref: mesh-intelligence/caramel-oxide#53
     text: 'Plan ep001: loom-engine implements Loom 2.0'
+  - date: "2026-11-24"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#53
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R1.2, R2.1, R2.2: Plan ep001: loom-engine implements Loom 2.0'

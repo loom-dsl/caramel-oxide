@@ -15,7 +15,7 @@ authors: petar-djukic
 - as_a: author of the Rust engine
 - i_want: a list of all that the tree says about the program and takes from others
 - so_that: the public copy reveals nothing that the program keeps private
-- points: 3
+- points: 5
 - rank: 43
 - depends_on:
   1. st038-a-published-release
@@ -26,6 +26,8 @@ authors: petar-djukic
 ## Problem
 
 On 2026-12-04 about 300 lines of 84 files name mesh-intelligence, Nokia, or Cohere: the README, the docs, the choosing program and its tests, and the comparison with the Go engine. `status/` is the program's tracker, and `.sdlc-manager` is vendored from a repository that has a public copy of its own. Loom 2.0 is vendored from loom-specification, and `trials/` has a trial over outside code.
+
+On 2026-12-06, 97 files outside `.sprint-weaver` and `status/` name them, 183 lines of them in the code, its tests, the installer, and the README. The largest are the recorded REST fixture (70 lines) and the choosing program's list of repositories (37). The tests over the vendored words read `.sprint-weaver` and fail without it (#310), and sprint-weaver carries no licence yet (tpm's in020 R3.4). One test of ft003 reads a report under `status/`. The story's 5 points count the rewording issues of R2.1 with the audit.
 
 <!-- field: goals -->
 ## Goals
@@ -48,7 +50,7 @@ It lists each file that comes from elsewhere with its licence: `.sprint-weaver`,
 <!-- req: R1.3 -->
 ### R1.3
 
-For each kind of finding it recommends to reword it here or to leave the file out of the copy. `status/` is left out, as in air-apparent's copy (in020 R3.4).
+For each kind of finding it recommends to reword it here or to leave the file out of the copy. `status/` is left out, as in air-apparent's copy (in020 R3.4). For `.sprint-weaver` it says what becomes of the tests that read it, while sprint-weaver has no licence, and it says the same of the test that reads `status/`.
 
 <!-- req: R2 -->
 ## R2 - The decision

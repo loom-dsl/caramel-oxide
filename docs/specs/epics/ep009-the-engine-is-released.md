@@ -57,7 +57,7 @@ caramel-oxide has a published release, with an installer. `agent-kernel` starts 
 <!-- req: R1.3 -->
 ### R1.3
 
-caramel-oxide is built, tested, and compared on macOS alone. The owner said on 2026-12-04 that Linux is not needed, so st039-caramel-oxide-on-linux is retired. sprint-weaver's image, which is a Linux one, keeps the Go engine.
+caramel-oxide is built, tested, and compared on macOS alone. The owner said on 2026-12-04 that Linux is not needed, so st039-caramel-oxide-on-linux is retired. sprint-weaver's image, which is a Linux one, keeps the Go engine. An image for Linux comes back on 2026-12-06 for agents in a cluster, with petar-djukic/ows-examples (st054-the-linux-image in ep007-a-public-copy), and the tests stay on macOS.
 
 <!-- req: R2 -->
 ## R2 - The check goes with each release

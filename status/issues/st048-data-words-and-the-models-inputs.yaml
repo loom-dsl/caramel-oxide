@@ -41,5 +41,7 @@ issues:
   mesh-intelligence/caramel-oxide#372:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/372
     title: st048's agents load, and the load comparison is taken again
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-07"
+    state: closed

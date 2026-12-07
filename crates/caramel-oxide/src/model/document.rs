@@ -10,6 +10,8 @@
 //! the document's position in a set accepts, needs the set, and is the
 //! loading exchange's.
 
+use std::sync::Arc;
+
 use crate::finding::{Finding, NodePath, Statement};
 use crate::syntax::{self, Content, EventKind, Node, Position, Span, Tree};
 
@@ -113,8 +115,9 @@ pub enum Body {
     Application(Box<Application>),
     /// An agent-profile.
     Profile(Box<Profile>),
-    /// A machine.
-    Machine(Box<Machine>),
+    /// A machine, which the agents checked from the set share
+    /// (srd018-the-verdict R7.2).
+    Machine(Arc<Machine>),
     /// A tool-selection.
     Selection(Box<Selection>),
     /// A tool-declaration: a declaration unit.
@@ -315,7 +318,7 @@ fn body(reader: &mut Reader, fields: &Fields<'_>, kind: Kind) -> Body {
     match kind {
         Kind::ApplicationProfile => Body::Application(Box::new(application::read(reader, fields))),
         Kind::AgentProfile => Body::Profile(Box::new(profile::read(reader, fields))),
-        Kind::Machine => Body::Machine(Box::new(machine::read(reader, fields))),
+        Kind::Machine => Body::Machine(Arc::new(machine::read(reader, fields))),
         Kind::ToolSelection => Body::Selection(Box::new(profile::selection(reader, fields))),
         Kind::ToolDeclaration => Body::Declarations(Box::new(tool::read(reader, fields))),
         Kind::RestDefinition => Body::Rest(Box::new(rest::read(reader, fields))),

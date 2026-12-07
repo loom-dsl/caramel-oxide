@@ -23,8 +23,10 @@ pub struct Tree {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Node {
     span: Span,
-    anchor: Option<Property>,
-    tag: Option<Property>,
+    // Few nodes have an anchor or a tag, so each is in a box of its own and
+    // a node without one keeps no room for it (srd018-the-verdict R7.2).
+    anchor: Option<Box<Property>>,
+    tag: Option<Box<Property>>,
     content: Content,
 }
 
@@ -106,8 +108,8 @@ impl Node {
     ) -> Self {
         Self {
             span,
-            anchor,
-            tag,
+            anchor: anchor.map(Box::new),
+            tag: tag.map(Box::new),
             content,
         }
     }
@@ -122,14 +124,14 @@ impl Node {
     /// Returns the anchor written on the node, named without its `&`.
     #[must_use]
     pub fn anchor(&self) -> Option<&Property> {
-        self.anchor.as_ref()
+        self.anchor.as_deref()
     }
 
     /// Returns the tag written on the node, named as YAML resolves it:
     /// `tag:yaml.org,2002:str` for `!!str`, `!local` for `!local`.
     #[must_use]
     pub fn tag(&self) -> Option<&Property> {
-        self.tag.as_ref()
+        self.tag.as_deref()
     }
 
     /// Returns what the node holds.

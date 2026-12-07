@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: MIT
 
 document: ep008-the-applications-run
+phase: build
+next: 'Part one is done (st045 to st049, last #370 d65313d and #372 3c6c943). Part two, st051 (the parallel loop), st052 and its spec #339, waits for the owner''s go-ahead.'
+waiting:
+  - text: 'Start ep008 part two (st051, st052, #339) now, or after the bake-off''s round 2 run'
+    date: "2026-12-06"
 history:
   - date: "2026-12-07"
     source: issue

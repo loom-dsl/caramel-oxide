@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: structured
+imports:
+  - agent-core-tools:units/types-core.yaml
+tools:
+  - name: emit
+    type: exec
+    binary: cat
+    args: [seed]
+    description: Prints the seed.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: cat, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: filler
+    type: exec
+    binary: cat
+    args: [seed2]
+    description: Prints the second seed.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: cat, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: ps
+    type: builtin
+    init: parse_structured
+    category: word
+    visibility: internal
+    description: Parses and validates.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Parsed, message: builtin.Message<builtin-types-core.AnyValue>}
+        - {signal: ParseFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+CONFIG

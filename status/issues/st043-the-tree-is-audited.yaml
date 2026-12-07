@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: st043-the-tree-is-audited
+issues:
+  mesh-intelligence/caramel-oxide#381:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/381
+    title: The audit of caramel-oxide/v0.20261206.0's tree is recorded, with the owner's decision on each kind
+    opened: "2026-12-07"
+    state: open
+  mesh-intelligence/caramel-oxide#382:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/382
+    title: A check finds a name the owner decided against in the files the public copy holds
+    opened: "2026-12-07"
+    state: open

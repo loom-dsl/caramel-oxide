@@ -24,8 +24,8 @@ use super::json::{self, Value};
 use super::log::{Decided, StepLog};
 use super::selector::{Read, Selector};
 
-pub use schema::SchemaError;
 use schema::Schema;
+pub use schema::SchemaError;
 
 /// The fields a `config` has, all four.
 const FIELDS: [&str; 4] = [SOURCE, SCHEMA, PARSED, UNPARSED];
@@ -120,7 +120,11 @@ impl ParseStructured {
     #[must_use]
     pub fn decide(&self, log: &StepLog) -> Decided {
         let value = match &self.source {
-            None => Read::Output(log.last().map(|step| step.output.clone()).unwrap_or_default()),
+            None => Read::Output(
+                log.last()
+                    .map(|step| step.output.clone())
+                    .unwrap_or_default(),
+            ),
             Some(selector) => match selector.read(log) {
                 Ok(read) => read,
                 Err(error) => return Decided::failed(format!("{}: {error}", self.name)),

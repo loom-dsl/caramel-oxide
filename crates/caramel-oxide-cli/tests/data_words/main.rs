@@ -10,7 +10,9 @@
 //! offline runs of 2026-12-06, made as a black box: nobody read its source.
 //! Where there is a Go engine, it goes through the same cases.
 
+mod applications;
 #[path = "../../../caramel-oxide/tests/go_engine/mod.rs"]
 mod go_engine;
 mod resource;
+mod structured;
 mod vector;

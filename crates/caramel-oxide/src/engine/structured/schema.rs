@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 
 use thiserror::Error;
 
-use crate::model::Value as Declared;
+use crate::model::{ScalarKind, Value as Declared};
 
 use super::super::go;
 use super::super::json::{self, Value};
@@ -92,9 +92,10 @@ pub(super) enum Keyword {
     Note,
 }
 
-/// The names of the types of JSON Schema.
+/// The names of the types of JSON Schema, in the order air-apparent lists
+/// them in a fault whatever order the schema gives.
 const TYPES: [&str; 7] = [
-    "array", "boolean", "integer", "null", "number", "object", "string",
+    "null", "boolean", "number", "integer", "string", "array", "object",
 ];
 
 /// A value that the schema does not accept, at a place.
@@ -147,30 +148,22 @@ impl Keyword {
             keyword: name.to_owned(),
         };
         let schema = |value| Schema::new(value, place).map(Box::new);
-        let count = || {
-            let number = json::declared(value);
-            let number = number.as_f64().filter(|n| *n >= 0.0 && n.fract() == 0.0);
-            // A count that a u64 does not hold is one no text reaches.
-            number.map(|n| n as u64).ok_or_else(wrong)
-        };
         let number = || {
             let number = json::declared(value);
             number.as_f64().map(|_| number).ok_or_else(wrong)
         };
-        let texts = || -> Result<Vec<String>, SchemaError> {
-            let items = value.items().iter().map(|item| item.value.text().map(str::to_owned));
-            let texts: Option<Vec<_>> = items.collect();
-            texts.filter(|_| matches!(value, Declared::Sequence(_))).ok_or_else(wrong)
-        };
+        let count = || count(value).ok_or_else(wrong);
+        let texts = || texts(value).ok_or_else(wrong);
         Ok(match name {
             "type" => {
-                let names = match value.text() {
+                let mut names = match text(value) {
                     Some(name) => vec![name.to_owned()],
                     None => texts()?,
                 };
                 if names.is_empty() || !names.iter().all(|name| TYPES.contains(&name.as_str())) {
                     return Err(wrong());
                 }
+                names.sort_by_key(|name| TYPES.iter().position(|one| one == name));
                 Self::Type(names)
             }
             "properties" => {
@@ -197,7 +190,7 @@ impl Keyword {
             "minimum" => Self::Minimum(number()?),
             "maximum" => Self::Maximum(number()?),
             "pattern" => {
-                let text = value.text().ok_or_else(wrong)?;
+                let text = text(value).ok_or_else(wrong)?;
                 Self::Pattern(Pattern::new(text).map_err(|reason| SchemaError::Pattern {
                     place: place.to_owned(),
                     pattern: text.to_owned(),
@@ -211,9 +204,11 @@ impl Keyword {
             },
             "contains" => Self::Contains(schema(value)?),
             "allOf" => {
-                let schemas = value.items().iter().enumerate().map(|(at, item)| {
-                    Schema::new(&item.value, &format!("{place}/{at}"))
-                });
+                let schemas = value
+                    .items()
+                    .iter()
+                    .enumerate()
+                    .map(|(at, item)| Schema::new(&item.value, &format!("{place}/{at}")));
                 let schemas = schemas.collect::<Result<Vec<_>, _>>()?;
                 if schemas.is_empty() || !matches!(value, Declared::Sequence(_)) {
                     return Err(wrong());
@@ -223,12 +218,15 @@ impl Keyword {
             "if" => Self::If(schema(value)?),
             "then" => Self::Then(schema(value)?),
             "title" | "description" => {
-                value.text().ok_or_else(wrong)?;
+                text(value).ok_or_else(wrong)?;
                 Self::Note
             }
             keyword => {
                 return Err(SchemaError::Keyword {
-                    place: place.rsplit_once('/').map_or("", |(above, _)| above).to_owned(),
+                    place: place
+                        .rsplit_once('/')
+                        .map_or("", |(above, _)| above)
+                        .to_owned(),
                     keyword: keyword.to_owned(),
                 });
             }
@@ -238,21 +236,40 @@ impl Keyword {
     /// Returns the faults of `value` at `place` under this keyword, of which
     /// `siblings` are the schema's keywords.
     fn faults(&self, siblings: &[Self], value: &Value, place: &str) -> Vec<Fault> {
+        match self {
+            Self::Properties(_) | Self::Required(_) | Self::AdditionalProperties(_) => {
+                let Value::Object(object) = value else {
+                    return Vec::new();
+                };
+                self.of_object(siblings, object, place)
+            }
+            Self::Items(_) | Self::Contains(_) | Self::AllOf(_) | Self::Then(_) => {
+                self.of_parts(siblings, value, place)
+            }
+            _ => self
+                .of_value(value)
+                .map(|text| vec![Fault::new(place, text)])
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Returns the faults of the fields of `object`, at `place`, under a
+    /// keyword of an object.
+    fn of_object(
+        &self,
+        siblings: &[Self],
+        object: &serde_json::Map<String, Value>,
+        place: &str,
+    ) -> Vec<Fault> {
         let one = |text: String| vec![Fault::new(place, text)];
         let below = |name: &str| format!("{place}/{}", pointer(name));
-        match (self, value) {
-            (Self::Type(names), value) => {
-                if names.iter().any(|name| is_of(value, name)) {
-                    return Vec::new();
-                }
-                one(format!("got {}, want {}", type_of(value), names.join(" or ")))
-            }
-            (Self::Properties(fields), Value::Object(object)) => fields
+        match self {
+            Self::Properties(fields) => fields
                 .iter()
                 .filter_map(|(name, schema)| Some(schema.faults(object.get(name)?, &below(name))))
                 .flatten()
                 .collect(),
-            (Self::Required(names), Value::Object(object)) => {
+            Self::Required(names) => {
                 let missing: Vec<_> = names
                     .iter()
                     .filter(|name| !object.contains_key(name.as_str()))
@@ -264,7 +281,7 @@ impl Keyword {
                     names => one(format!("missing properties {}", names.join(", "))),
                 }
             }
-            (Self::AdditionalProperties(schema), Value::Object(object)) => {
+            Self::AdditionalProperties(schema) => {
                 let declared = siblings.iter().find_map(|keyword| match keyword {
                     Self::Properties(fields) => Some(fields.as_slice()),
                     _ => None,
@@ -278,80 +295,45 @@ impl Keyword {
                     if names.is_empty() {
                         return Vec::new();
                     }
-                    return one(format!("additional properties {} not allowed", names.join(", ")));
+                    return one(format!(
+                        "additional properties {} not allowed",
+                        names.join(", ")
+                    ));
                 }
                 more.flat_map(|(name, field)| schema.faults(field, &below(name)))
                     .collect()
             }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Returns the faults of `value` at `place` under a keyword that holds
+    /// its parts to schemas, or the whole of it to several.
+    fn of_parts(&self, siblings: &[Self], value: &Value, place: &str) -> Vec<Fault> {
+        let below = |at: usize| format!("{place}/{at}");
+        let failed = |text: &str, causes: Vec<Fault>| {
+            vec![Fault {
+                place: place.to_owned(),
+                text: text.to_owned(),
+                causes,
+            }]
+        };
+        match (self, value) {
             (Self::Items(schema), Value::Array(items)) => items
                 .iter()
                 .enumerate()
-                .flat_map(|(at, item)| schema.faults(item, &below(&at.to_string())))
+                .flat_map(|(at, item)| schema.faults(item, &below(at)))
                 .collect(),
-            (Self::MinLength(most), Value::String(text)) => {
-                bound("minLength", text.chars().count(), *most, |got, want| got < want)
-                    .map_or_else(Vec::new, one)
-            }
-            (Self::MaxLength(most), Value::String(text)) => {
-                bound("maxLength", text.chars().count(), *most, |got, want| got > want)
-                    .map_or_else(Vec::new, one)
-            }
-            (Self::MinItems(most), Value::Array(items)) => {
-                bound("minItems", items.len(), *most, |got, want| got < want)
-                    .map_or_else(Vec::new, one)
-            }
-            (Self::MaxItems(most), Value::Array(items)) => {
-                bound("maxItems", items.len(), *most, |got, want| got > want)
-                    .map_or_else(Vec::new, one)
-            }
-            (Self::Pattern(pattern), Value::String(text)) if !pattern.is_found(text) => one(
-                format!("{} does not match pattern {}", quoted(text), quoted(pattern.text())),
-            ),
-            (Self::Minimum(least), Value::Number(number)) => {
-                let (got, least) = (number_of(number), least.as_f64().unwrap_or_default());
-                if got < least {
-                    return one(format!("minimum: got {}, want {}", json::number(got), json::number(least)));
-                }
-                Vec::new()
-            }
-            (Self::Maximum(most), Value::Number(number)) => {
-                let (got, most) = (number_of(number), most.as_f64().unwrap_or_default());
-                if got > most {
-                    return one(format!("maximum: got {}, want {}", json::number(got), json::number(most)));
-                }
-                Vec::new()
-            }
-            (Self::Const(held), value) if !same(held, value) => match held {
-                Value::Array(_) | Value::Object(_) => one("'const' failed".to_owned()),
-                held => one(format!("value must be {}", shown(held))),
-            },
-            (Self::Enum(held), value) if !held.iter().any(|one| same(one, value)) => {
-                let mut kinds = held.iter().map(type_of);
-                let first = kinds.next();
-                let several = kinds.any(|kind| Some(kind) != first);
-                let composite = held
-                    .iter()
-                    .any(|one| matches!(one, Value::Array(_) | Value::Object(_)));
-                if several || composite {
-                    return one("'enum' failed".to_owned());
-                }
-                let shown: Vec<_> = held.iter().map(shown).collect();
-                one(format!("value must be one of {}", shown.join(", ")))
-            }
             (Self::Contains(schema), Value::Array(items)) => {
                 let mut causes = Vec::new();
                 for (at, item) in items.iter().enumerate() {
-                    let faults = schema.faults(item, &below(&at.to_string()));
+                    let faults = schema.faults(item, &below(at));
                     if faults.is_empty() {
                         return Vec::new();
                     }
                     causes.extend(faults);
                 }
-                vec![Fault {
-                    place: place.to_owned(),
-                    text: "no items match contains schema".to_owned(),
-                    causes,
-                }]
+                failed("no items match contains schema", causes)
             }
             (Self::AllOf(schemas), value) => {
                 let causes: Vec<_> = schemas
@@ -361,11 +343,7 @@ impl Keyword {
                 if causes.is_empty() {
                     return Vec::new();
                 }
-                vec![Fault {
-                    place: place.to_owned(),
-                    text: "'allOf' failed".to_owned(),
-                    causes,
-                }]
+                failed("'allOf' failed", causes)
             }
             (Self::Then(schema), value) => {
                 let condition = siblings.iter().find_map(|keyword| match keyword {
@@ -380,6 +358,60 @@ impl Keyword {
                 }
             }
             _ => Vec::new(),
+        }
+    }
+
+    /// Returns the fault of `value` under a keyword that holds it alone.
+    fn of_value(&self, value: &Value) -> Option<String> {
+        let below = |got, want| got < want;
+        let above = |got, want| got > want;
+        match (self, value) {
+            (Self::Type(names), value) => (!names.iter().any(|name| is_of(value, name)))
+                .then(|| format!("got {}, want {}", type_of(value), names.join(" or "))),
+            (Self::MinLength(least), Value::String(text)) => {
+                bound("minLength", text.chars().count(), *least, below)
+            }
+            (Self::MaxLength(most), Value::String(text)) => {
+                bound("maxLength", text.chars().count(), *most, above)
+            }
+            (Self::MinItems(least), Value::Array(items)) => {
+                bound("minItems", items.len(), *least, below)
+            }
+            (Self::MaxItems(most), Value::Array(items)) => {
+                bound("maxItems", items.len(), *most, above)
+            }
+            (Self::Pattern(pattern), Value::String(text)) => (!pattern.is_found(text)).then(|| {
+                let (text, pattern) = (quoted(text), quoted(pattern.text()));
+                format!("{text} does not match pattern {pattern}")
+            }),
+            (Self::Minimum(least), Value::Number(number)) => {
+                let (got, least) = (number_of(number), least.as_f64().unwrap_or_default());
+                let (shown_got, shown_least) = (json::number(got), json::number(least));
+                (got < least).then(|| format!("minimum: got {shown_got}, want {shown_least}"))
+            }
+            (Self::Maximum(most), Value::Number(number)) => {
+                let (got, most) = (number_of(number), most.as_f64().unwrap_or_default());
+                let (shown_got, shown_most) = (json::number(got), json::number(most));
+                (got > most).then(|| format!("maximum: got {shown_got}, want {shown_most}"))
+            }
+            (Self::Const(held), value) if !same(held, value) => Some(match held {
+                Value::Array(_) | Value::Object(_) => "'const' failed".to_owned(),
+                held => format!("value must be {}", shown(held)),
+            }),
+            (Self::Enum(held), value) if !held.iter().any(|one| same(one, value)) => {
+                let composite = held
+                    .iter()
+                    .any(|one| matches!(one, Value::Array(_) | Value::Object(_)));
+                Some(match held.as_slice() {
+                    _ if composite => "'enum' failed".to_owned(),
+                    [held] => format!("value must be {}", shown(held)),
+                    held => {
+                        let shown: Vec<_> = held.iter().map(shown).collect();
+                        format!("value must be one of {}", shown.join(", "))
+                    }
+                })
+            }
+            _ => None,
         }
     }
 }
@@ -408,18 +440,18 @@ pub(super) fn written(tool: &str, faults: &[Fault]) -> String {
 fn write_faults(text: &mut String, faults: &[Fault], depth: usize) {
     for fault in faults {
         let indent = "  ".repeat(depth);
-        let _ = write!(text, "\n{indent}- at {}: {}", quoted(&fault.place), fault.text);
+        let _ = write!(
+            text,
+            "\n{indent}- at {}: {}",
+            quoted(&fault.place),
+            fault.text
+        );
         write_faults(text, &fault.causes, depth + 1);
     }
 }
 
 /// Returns the fault of a count that `fails` against its bound.
-fn bound(
-    keyword: &str,
-    got: usize,
-    want: u64,
-    fails: impl Fn(u64, u64) -> bool,
-) -> Option<String> {
+fn bound(keyword: &str, got: usize, want: u64, fails: impl Fn(u64, u64) -> bool) -> Option<String> {
     let got = u64::try_from(got).unwrap_or(u64::MAX);
     fails(got, want).then(|| format!("{keyword}: got {got}, want {want}"))
 }
@@ -451,6 +483,8 @@ fn type_of(value: &Value) -> &'static str {
 
 /// Whether two values are equal as JSON Schema has it: numbers by their
 /// values.
+// Two numbers are the same value or not; JSON Schema has no margin.
+#[allow(clippy::float_cmp)]
 fn same(one: &Value, other: &Value) -> bool {
     match (one, other) {
         (Value::Number(one), Value::Number(other)) => number_of(one) == number_of(other),
@@ -468,12 +502,51 @@ fn same(one: &Value, other: &Value) -> bool {
 }
 
 /// Writes a value of `const` or `enum` in a fault: a text quoted, and a
-/// number as srd023-the-run R3.7 writes it.
+/// number as srd023-the-run R3.7 writes it, and null as Go's `%v` writes
+/// it.
 fn shown(value: &Value) -> String {
     match value {
+        Value::Null => "<nil>".to_owned(),
         Value::String(text) => quoted(text),
         Value::Number(number) => json::number(number_of(number)),
         value => json::json(value),
+    }
+}
+
+/// Returns a count of a schema: a whole number not below 0.
+// A count that a u64 does not hold is one that no text reaches, so the cast
+// may cut it.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn count(value: &Declared) -> Option<u64> {
+    let number = json::declared(value).as_f64();
+    let number = number.filter(|number| *number >= 0.0 && number.fract() == 0.0);
+    number.map(|number| number as u64)
+}
+
+/// Returns a list of texts, none twice, as draft 2020-12 has `type` and
+/// `required`.
+fn texts(value: &Declared) -> Option<Vec<String>> {
+    if !matches!(value, Declared::Sequence(_)) {
+        return None;
+    }
+    let items = value
+        .items()
+        .iter()
+        .map(|item| text(&item.value).map(str::to_owned));
+    let texts: Vec<_> = items.collect::<Option<_>>()?;
+    let once = texts
+        .iter()
+        .enumerate()
+        .all(|(at, one)| !texts[..at].contains(one));
+    once.then_some(texts)
+}
+
+/// Returns the text of a scalar that YAML reads as text, and nothing for a
+/// number, a boolean, or null, which a keyword that wants a text refuses.
+fn text(value: &Declared) -> Option<&str> {
+    match value {
+        Declared::Scalar(scalar) if scalar.kind == ScalarKind::Text => Some(&scalar.text),
+        _ => None,
     }
 }
 

@@ -6,7 +6,8 @@
 //!
 //! The test reads the tool declarations of the checkouts of loom-examples,
 //! writing-manager, and cohere-demo-private beside caramel-oxide's, as the
-//! loader maps them, and holds each schema to caramel-oxide's rules. It then
+//! loader maps them, with the stages of their pipelines, and holds each
+//! schema to caramel-oxide's rules. It then
 //! runs the profile of `structured/` with a schema that holds each item of a
 //! list to one of their patterns, over texts with digits, letters, and space
 //! of ASCII and of Unicode, on caramel-oxide and on air-apparent, and the two
@@ -87,7 +88,10 @@ fn declarations(directory: &Path, found: &mut Vec<(String, Located<Value>)>) {
         .collect();
     entries.sort();
     for path in entries {
-        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("");
         if path.is_dir() {
             if ![".git", ".sprint-weaver", "target", "tests", "node_modules"].contains(&name) {
                 declarations(&path, found);
@@ -97,7 +101,10 @@ fn declarations(directory: &Path, found: &mut Vec<(String, Located<Value>)>) {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
-        if !name.ends_with(".yaml") || !text.contains("init: parse_structured") {
+        let yaml = path
+            .extension()
+            .is_some_and(|extension| extension == "yaml");
+        if !yaml || !text.contains("init: parse_structured") {
             continue;
         }
         let file = path.to_string_lossy();
@@ -111,9 +118,34 @@ fn declarations(directory: &Path, found: &mut Vec<(String, Located<Value>)>) {
                 continue;
             };
             let init = builtin.init.as_ref().map(|init| init.value.as_str());
-            if let (Some("parse_structured"), Some(config)) = (init, &builtin.config) {
-                found.push((format!("{file}: {}", tool.value.name.value), config.clone()));
+            let name = &tool.value.name.value;
+            match (init, &builtin.config) {
+                (Some("parse_structured"), Some(config)) => {
+                    found.push((format!("{file}: {name}"), config.clone()));
+                }
+                (Some("pipeline"), Some(config)) => {
+                    stages(&format!("{file}: {name}"), config, found);
+                }
+                _ => {}
             }
+        }
+    }
+}
+
+/// Collects the `parse_structured` stages of the pipeline `tool`.
+fn stages(tool: &str, config: &Located<Value>, found: &mut Vec<(String, Located<Value>)>) {
+    let Some(stages) = config.value.get("stages") else {
+        return;
+    };
+    for stage in stages.value.items() {
+        let init = stage.value.get("init").and_then(|init| init.value.text());
+        let name = stage
+            .value
+            .get("name")
+            .and_then(|name| name.value.text())
+            .unwrap_or("");
+        if let (Some("parse_structured"), Some(config)) = (init, stage.value.get("config")) {
+            found.push((format!("{tool}.{name}"), config.clone()));
         }
     }
 }

@@ -10,8 +10,10 @@
 //! ended on caramel-oxide: the exit status, what the run printed, and the last
 //! line of a run that failed or of a profile that was refused. `theirs` holds
 //! air-apparent's, where it differs. That is where R13 departs from it: a
-//! keyword of JSON Schema beside R13.2's refuses the profile, and so does a
-//! config that air-apparent refuses with Go's words, in caramel-oxide's.
+//! keyword of JSON Schema beside R13.2's refuses the profile, a schema or a
+//! config that air-apparent refuses with Go's words is refused in
+//! caramel-oxide's, and the faults of several fields come in the order of
+//! their names (R13.3).
 
 use std::fs;
 use std::path::Path;
@@ -29,7 +31,7 @@ const CORE_ROOT: &str = concat!(
     "/../../.sprint-weaver/agent-core"
 );
 /// How many cases the file has, so one that reads as empty is no pass.
-const CASES: usize = 116;
+const CASES: usize = 180;
 
 /// The cases of the file.
 #[derive(Deserialize)]
@@ -93,7 +95,9 @@ fn run(program: &str, case: &Case, top: &Path) -> Ended {
         .expect("it runs");
     let stderr = String::from_utf8_lossy(&output.stderr);
     let said = |line: &str| {
-        let at = line.find("run failed at ").or_else(|| line.find("Error: "))?;
+        let at = line
+            .find("run failed at ")
+            .or_else(|| line.find("Error: "))?;
         Some(line[at..].replace(top_text, "{tmp}"))
     };
     Ended {
@@ -103,15 +107,32 @@ fn run(program: &str, case: &Case, top: &Path) -> Ended {
     }
 }
 
+/// Returns the lines of what a run printed, sorted: air-apparent gives the
+/// faults of several fields in an order that changes from run to run, which
+/// R13.3 fixes (k-order and k-nested-multi), so its faults are held to the
+/// cases as a set.
+fn in_any_order(ended: &Ended) -> Vec<&str> {
+    let mut lines: Vec<_> = ended.stdout.lines().collect();
+    lines.sort_unstable();
+    lines
+}
+
 /// Returns how each case that `program` runs differs from what `expected`
-/// says of it.
-fn differences(program: &str, expected: impl Fn(&Case) -> &Ended) -> Vec<String> {
+/// says of it, in the order of its lines where `ordered` is false.
+fn differences(program: &str, ordered: bool, expected: impl Fn(&Case) -> &Ended) -> Vec<String> {
     let directory = TempDir::new().expect("a temporary directory");
     let top = directory.path().canonicalize().expect("it is there");
     let mut problems = Vec::new();
     for case in &cases() {
         let ended = run(program, case, &top);
-        if ended != *expected(case) {
+        let wanted = expected(case);
+        let same = if ordered {
+            ended == *wanted
+        } else {
+            (ended.code, &ended.line) == (wanted.code, &wanted.line)
+                && in_any_order(&ended) == in_any_order(wanted)
+        };
+        if !same {
             problems.push(format!("{}: {ended:?}", case.name));
         }
     }
@@ -120,10 +141,12 @@ fn differences(program: &str, expected: impl Fn(&Case) -> &Ended) -> Vec<String>
 
 #[test]
 fn parse_structured_cases() {
-    let problems = differences(CARAMEL_OXIDE, |case| &case.ours);
+    let problems = differences(CARAMEL_OXIDE, true, |case| &case.ours);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     if let Some(program) = go_engine() {
-        let problems = differences(program, |case| case.theirs.as_ref().unwrap_or(&case.ours));
+        let problems = differences(program, false, |case| {
+            case.theirs.as_ref().unwrap_or(&case.ours)
+        });
         assert!(problems.is_empty(), "{program}: {}", problems.join("\n"));
     }
 }

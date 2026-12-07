@@ -165,8 +165,8 @@ mod tests {
         assert!(found(r"^\s+$", "\t\n\u{c}\r "));
         assert!(found(r"^[^\s#]", "\u{a0}x"));
         assert!(!found(r"^[^\s#]", " x"));
-        assert!(found(r"\bé", " é"));
-        assert!(!found(r"a\b", "aé") && found(r"a\B", "ab"));
+        assert!(!found(r"\bé", " é") && found(r"\bé", "aé"));
+        assert!(found(r"a\b", "aé") && found(r"a\B", "ab") && !found(r"a\B", "aé"));
     }
 
     #[test]

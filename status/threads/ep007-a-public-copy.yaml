@@ -5,4 +5,12 @@ document: ep007-a-public-copy
 phase: plan
 active: st043-the-tree-is-audited
 next: 'Nothing before caramel-oxide has its first published release (st038-a-published-release, in the sprint that ends 2026-12-15). Then st043-the-tree-is-audited: the audit of that release, with the owner''s decision on each kind of finding. The copy becomes public only after the clearance of in020 R3.1'
-history: []
+history:
+  - date: "2026-12-07"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#379
+    text: 'ep007 is planned into the sprint that ends 2026-12-08: the audit and a private copy'
+  - date: "2026-12-05"
+    source: requirement
+    ref: mesh-intelligence/caramel-oxide#293
+    text: 'The document''s first requirements at caramel-oxide/v0.20261206.0, R1.1, R1.2, R2.1, R2.2, R2.3, R3.1: caramel-oxide gets a public copy under petar-djukic in place of the move to loom-dsl'

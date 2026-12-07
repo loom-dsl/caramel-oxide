@@ -11,12 +11,13 @@ authors: petar-djukic
 ## Context
 
 - owner: Product Owner, Loom engines
-- horizon: 2027-01-12..2027-12-31
+- horizon: 2026-12-06..2026-12-15
 - parent: https://github.com/mesh-intelligence/tpm/blob/corpus/v0.20261203.1/docs/specs/initiatives/in020-loom-dsl.md
-- depends_on:
-  1. ep009-the-engine-is-released
 - architecture:
   1. engine
+- plan:
+  1. "2026-12-08: st043-the-tree-is-audited"
+  1. "2026-12-08: st044-the-public-copy"
 
 <!-- field: problem -->
 ## Problem
@@ -25,7 +26,9 @@ The program's plan for going public has snapshots without history under petar-dj
 
 The plan that this repository had, ep002-move-to-loom-dsl, is of 2026-11-25. It moves the repository to the organization loom-dsl, which went dark on 2026-11-28. The owner decided on 2026-12-04 that caramel-oxide goes public by the same route as the other three, and this epic takes the place of ep002.
 
-Nothing was audited yet. The tree names the program's private repositories in its README, its docs, its tests, and the choosing program, and it has the records of the program's tracker under `status/`. It also holds Loom 2.0 itself, vendored from loom-specification under `crates/caramel-oxide/tests/loom-specification`, so the copy makes that text public with it.
+Nothing was audited yet. The tree names the program's private repositories in its README, its docs, its tests, and the choosing program, and it has the records of the program's tracker under `status/`. It also holds Loom 2.0 itself, vendored from loom-specification under `crates/caramel-oxide/tests/loom-specification`, so the copy makes that text public with it. On 2026-12-06, 97 files outside `.sprint-weaver` and `status/` named mesh-intelligence, Nokia, or Cohere. The tests over the vendored words read `.sprint-weaver`, and sprint-weaver carries no licence yet (in020 R3.4); one test reads a report under `status/`.
+
+On 2026-12-06 the owner put this epic in the sprint that ends on 2026-12-08, to be worked after the bake-off. What the audit and the copy need is a published release, and caramel-oxide/v0.20261206.0 is one, so the epic no longer waits on ep009-the-engine-is-released. The sprint ends at the private copy, verified from a clone. Going public waits on the clearance (in020 R3.1), and st003-results-in-the-shared-format waits on loom-specification's results format (#112).
 
 <!-- field: goals -->
 ## Goals

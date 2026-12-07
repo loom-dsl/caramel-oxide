@@ -25,7 +25,7 @@ authors: petar-djukic
 <!-- field: problem -->
 ## Problem
 
-There is no repository petar-djukic/caramel-oxide. The copies of air-apparent, sprint-weaver, and kernel-of-truth have the same shape: one commit for a release, with its tag, its notes, and its files, and none of the private history (in020 R3.3). Nothing becomes public before the clearance that in020 R3.1 asks for.
+There is no repository petar-djukic/caramel-oxide. The copies of air-apparent, sprint-weaver, and kernel-of-truth have the same shape: one commit for a release, with its tag, its notes, and its files, and none of the private history (in020 R3.3). Nothing becomes public before the clearance that in020 R3.1 asks for. `cargo xtask release --publish` makes the GitHub release of mesh-intelligence/caramel-oxide alone (st038-a-published-release).
 
 <!-- field: goals -->
 ## Goals
@@ -56,7 +56,7 @@ The copy's README says what the engine is, how it is built and tested, under whi
 <!-- req: R2.1 -->
 ### R2.1
 
-From a clone of the copy, with no credential for GitHub, the engine builds and its tests pass. What needs the Go engine or a private repository says that it was skipped.
+From a clone of the copy, with no credential for GitHub, the engine builds and its tests pass. What needs the Go engine or a private repository says that it was skipped. It says so in the copy alone: in this repository, a missing part still fails the gates (#310).
 
 <!-- req: R2.2 -->
 ### R2.2

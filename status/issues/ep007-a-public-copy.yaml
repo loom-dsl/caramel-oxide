@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+
+id: ep007-a-public-copy
+issues:
+  mesh-intelligence/caramel-oxide#379:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/379
+    title: 'ep007 is planned into the sprint that ends 2026-12-08: the audit and a private copy'
+    who: mesh-intelligence-owner
+    opened: "2026-12-07"
+    closed: "2026-12-07"
+    state: closed

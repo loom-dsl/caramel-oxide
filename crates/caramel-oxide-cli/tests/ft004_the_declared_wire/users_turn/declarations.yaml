@@ -1,0 +1,79 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+kind: tool-declaration
+schema_version: 1
+unit: users-turn
+tools:
+  - name: ctx
+    type: exec
+    binary: printf
+    args: ['{"q": "the question"}']
+    description: Prints the context.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: printf, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: other
+    type: exec
+    binary: printf
+    args: ['other output']
+    description: Prints the context.
+    category: boundary
+    visibility: internal
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: printf, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: look
+    type: exec
+    binary: printf
+    args: ['{"q": "the question"}']
+    description: Looks at a thing.
+    category: boundary
+    visibility: external
+    phases: [Asked]
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Ran, message: builtin.Message<builtin.Text>}
+        - {signal: Broke, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes: [{exit: 0, signal: Ran}, {default: Broke}]
+    side_effects: [{kind: subprocess, target: printf, description: Prints.}]
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: None.}
+  - name: ask
+    type: builtin
+    init: invoke_llm
+    visibility: internal
+    category: boundary
+    description: Asks the model.
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: LLMResponded, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    side_effects: []
+    reversibility: {classification: reversible}
+    config:
+      model: m1
+      dialect: /opt/providers/chat-dialect.yaml
+      provider_url: http://localhost:11434/
+      manifest_state: Asked
+      response_profile: qwen
+      max_time: 30
+      system_prompt: "SYS"

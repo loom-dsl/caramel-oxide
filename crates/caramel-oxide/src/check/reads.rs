@@ -15,18 +15,24 @@
 //! - Every other builtin reads whatever value of its `config` is a selector as
 //!   a whole, at any depth: the operands of a `value_predicate`, and the
 //!   parameters of a child's `seed` and its `request_from`.
+//! - `invoke_llm` reads its `user_prompt_from` also when it is a
+//!   `$from(label)` without a path, as `$from(label).$`
+//!   (srd024-the-tool-kinds R7.13).
 //!
 //! A text that opens as a selector and is none is refused where it is read, and
 //! a `$.path` addresses no label.
 
 use crate::model::{
-    Body, Builtin, Client, Exec, Located, Operation, Selector, Tool, ToolKind, Value,
+    Body, Builtin, Client, Exec, INVOKE_LLM, Located, Operation, Selector, Tool, ToolKind, Value,
 };
 
 use super::closure::Closure;
 
 /// The builtin that renders a template from its inputs.
 const COMPOSE: &str = "compose";
+
+/// The field of `invoke_llm` that names the step of the user's turn.
+const USER_PROMPT_FROM: &str = "user_prompt_from";
 
 /// The builtin that calls an operation of a REST client.
 const REST_CLIENT_INVOKE: &str = "rest_client_invoke";
@@ -60,6 +66,11 @@ pub(super) fn reads(closure: &Closure<'_>, tool: &Tool) -> Vec<ToolRead> {
             let mapping = params.and_then(|params| params.value.get("input_mapping"));
             for value in builtin.config.iter().chain(mapping) {
                 config_reads(value, &mut reads);
+            }
+            if init(builtin) == Some(INVOKE_LLM) {
+                let config = builtin.config.as_ref();
+                let from = config.and_then(|config| config.value.get(USER_PROMPT_FROM));
+                reads.extend(from.and_then(whole_output));
             }
         }
         None => {}
@@ -133,6 +144,20 @@ fn compose_reads(builtin: &Builtin, reads: &mut Vec<ToolRead>) {
         let fallback = fallbacks.and_then(|named| named.value.get(&name.value));
         reads.extend(ToolRead::of(input, fallback.is_some()));
     }
+}
+
+/// Returns the read of a `$from(label)` without a path, which reads the step's
+/// whole output.
+fn whole_output(value: &Located<Value>) -> Option<ToolRead> {
+    let text = value.value.text()?;
+    if Selector::parse(text).is_some() {
+        return None;
+    }
+    let selector = value.with(Selector::parse(&format!("{text}.$"))?);
+    Some(ToolRead {
+        selector,
+        optional: false,
+    })
 }
 
 /// Collects the selectors at `value` and below it.

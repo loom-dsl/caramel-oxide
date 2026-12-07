@@ -103,7 +103,9 @@ impl NormalizeVector {
                     "{field} component {component} resolved to {kind}, want object"
                 ));
             }
-            at = at.get_mut(key).ok_or_else(|| format!("{field} is absent"))?;
+            at = at
+                .get_mut(key)
+                .ok_or_else(|| format!("{field} is absent"))?;
             component = Some(key);
         }
         let vector = flat(at).map_err(|reason| format!("{field}: {reason}"))?;
@@ -156,7 +158,9 @@ fn too_large(text: &str, at: &mut Vec<String>) -> Option<(String, String)> {
         Kind::Object => scan::members(text),
         Kind::Array => {
             let items = scan::items(text).into_iter().enumerate();
-            items.map(|(index, item)| (index.to_string(), item)).collect()
+            items
+                .map(|(index, item)| (index.to_string(), item))
+                .collect()
         }
         Kind::Number => {
             let number = text.trim_matches(scan::WHITE);

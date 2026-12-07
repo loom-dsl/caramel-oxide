@@ -268,7 +268,8 @@
     "code": 1,
     "stdout": "",
     "config": "      path: \"\"\n      signal: VectorNormalized",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"\" is not a dotted map-key path"
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"\" is not a dotted map-key path"
   },
   {
     "name": "cfg-nopath",
@@ -276,7 +277,8 @@
     "code": 1,
     "stdout": "",
     "config": "      signal: VectorNormalized",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"\" is not a dotted map-key path"
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"\" is not a dotted map-key path"
   },
   {
     "name": "cfg-nosignal",
@@ -284,7 +286,8 @@
     "code": 1,
     "stdout": "",
     "config": "      path: mapped.embedding",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config requires signal"
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config requires signal",
+    "ours": "Error: profile.yaml is refused: tool norm: config field \"signal\" is missing, empty, or of another type"
   },
   {
     "name": "cfg-dots",
@@ -292,7 +295,8 @@
     "code": 1,
     "stdout": "",
     "config": "      path: mapped..embedding\n      signal: VectorNormalized",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"mapped..embedding\" is not a dotted map-key path"
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"mapped..embedding\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"mapped..embedding\" is not a dotted map-key path"
   },
   {
     "name": "cfg-trailingdot",
@@ -300,7 +304,8 @@
     "code": 1,
     "stdout": "",
     "config": "      path: mapped.embedding.\n      signal: VectorNormalized",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"mapped.embedding.\" is not a dotted map-key path"
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\": config path \"mapped.embedding.\" is not a dotted map-key path",
+    "ours": "Error: profile.yaml is refused: tool norm: config path \"mapped.embedding.\" is not a dotted map-key path"
   },
   {
     "name": "cfg-index",
@@ -316,7 +321,8 @@
     "code": 1,
     "stdout": "",
     "config": "      path: mapped.embedding\n      signal: VectorNormalized\n      foo: 1",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\" config: json: unknown field \"foo\""
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\" config: json: unknown field \"foo\"",
+    "ours": "Error: profile.yaml is refused: tool norm: config field \"foo\" is none a normalize_vector has"
   },
   {
     "name": "cfg-undeclared-signal",
@@ -332,7 +338,8 @@
     "code": 1,
     "stdout": "",
     "config": "      path: 5\n      signal: VectorNormalized",
-    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\" config: json: cannot unmarshal number into Go struct field NormalizeVectorConfig.path of type string"
+    "theirs": "Error: register tools: builtin tool \"norm\" init: tool \"norm\" config: json: cannot unmarshal number into Go struct field NormalizeVectorConfig.path of type string",
+    "ours": "Error: profile.yaml is refused: tool norm: config field \"path\" is missing, empty, or of another type"
   },
   {
     "name": "cfg-from",

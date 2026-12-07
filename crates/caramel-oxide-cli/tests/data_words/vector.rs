@@ -5,7 +5,7 @@
 //!
 //! The profile of `vector/` prints a seed with `cat`, and its tool `norm`
 //! normalizes the vector at `mapped.embedding` of it, or at the path of the
-//! case's `config`. normalize_vector.json holds the seed of each case, how the
+//! case's `config`. `normalize_vector.json` holds the seed of each case, how the
 //! run ended, what it printed, the line of a run that failed, and for a
 //! profile that is refused air-apparent's text and caramel-oxide's.
 
@@ -63,7 +63,12 @@ fn cases() -> Vec<Case> {
 /// Runs `program` over the profile with the case's seed and config.
 fn run(program: &str, case: &Case) -> Ran {
     let directory = TempDir::new().expect("a temporary directory");
-    for file in ["profile.yaml", "machine.yaml", "tools.yaml", "declarations.yaml"] {
+    for file in [
+        "profile.yaml",
+        "machine.yaml",
+        "tools.yaml",
+        "declarations.yaml",
+    ] {
         let text = fs::read_to_string(format!("{VECTOR}/{file}")).expect("a document");
         let text = match &case.config {
             Some(config) => text.replace(CONFIG, &format!("{config}\n")),

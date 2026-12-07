@@ -171,6 +171,17 @@ impl Selector {
         Some(Self::declared(&model::Selector::parse(text)?))
     }
 
+    /// Parses a `$from(label)` without a path, which reads the step's whole
+    /// output as `$from(label).$` does, and keeps it as it is written. It is a
+    /// selector in `user_prompt_from` alone (srd024-the-tool-kinds R7.13).
+    pub(super) fn whole(text: &str) -> Option<Self> {
+        let selector = Self::labelled(&format!("{text}.{WHOLE}"))?;
+        Some(Self {
+            text: text.to_owned(),
+            ..selector
+        })
+    }
+
     /// Creates the selector that a declaration holds, as it is written there.
     pub(super) fn declared(selector: &model::Selector) -> Self {
         Self {

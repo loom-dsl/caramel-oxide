@@ -52,13 +52,18 @@ pub struct Run {
 
 impl Talk {
     pub fn new() -> Self {
+        Self::of(TALK)
+    }
+
+    /// The profile of `folder` in a directory of its own.
+    pub fn of(folder: &str) -> Self {
         let provider = TcpListener::bind(("127.0.0.1", 0)).expect("a free port");
         provider
             .set_nonblocking(true)
             .expect("one that does not wait");
         let address = provider.local_addr().expect("an address");
         let directory = TempDir::new().expect("a temporary directory");
-        for file in fs::read_dir(TALK).expect("the profile's files") {
+        for file in fs::read_dir(folder).expect("the profile's files") {
             let file = file.expect("a file");
             let text = fs::read_to_string(file.path()).expect("a document");
             let text = text.replace(PROVIDER, &format!("http://{address}/"));
@@ -100,7 +105,7 @@ impl Talk {
     }
 
     /// Returns `program` with the profile, and caramel-oxide with a record.
-    fn command(&self, program: &str) -> Command {
+    pub fn command(&self, program: &str) -> Command {
         let mut command = Command::new(program);
         command
             .current_dir(self.directory.path())
@@ -118,14 +123,14 @@ impl Talk {
 
     /// Waits for the next question of a run, which ends the test when the run
     /// ends without one.
-    fn question(&self, running: &mut Child) -> TcpStream {
+    pub fn question(&self, running: &mut Child) -> TcpStream {
         let asked = self.asked(running);
         asked.expect("the run asks further")
     }
 
     /// Waits for the next question of a run, or returns how the run ended without
     /// one.
-    fn asked(&self, running: &mut Child) -> Result<TcpStream, ExitStatus> {
+    pub fn asked(&self, running: &mut Child) -> Result<TcpStream, ExitStatus> {
         loop {
             match self.provider.accept() {
                 Ok((stream, _)) => return Ok(stream),
@@ -281,7 +286,7 @@ const BOUNDED: &str = "max_consecutive_parse_errors: 3, max_duration: 1500ms}";
 const HANG: Duration = Duration::from_mins(1);
 
 /// Waits for the end of `running`, and ends it after [`HANG`].
-fn ended(mut running: Child) -> Run {
+pub fn ended(mut running: Child) -> Run {
     let begun = Instant::now();
     while running.try_wait().expect("a child to wait for").is_none() {
         if begun.elapsed() > HANG {
@@ -371,4 +376,88 @@ fn max_duration_cancels() {
     }
     // The two engines end alike.
     assert!(ends.windows(2).all(|pair| pair[0] == pair[1]), "{ends:#?}");
+}
+
+/// The time of the model's calls in the profile.
+const MAX_TIME: &str = "max_time: 20\n";
+
+/// Returns the profile with `times` in the place of each `max_time`.
+fn timed(times: &str) -> Talk {
+    let talk = Talk::new();
+    let times = times.replace('\n', "\n      ");
+    talk.edit("model.yaml", MAX_TIME, &format!("{}\n", times.trim_end()));
+    talk
+}
+
+#[test]
+fn llm_timeout_bounds_a_call() {
+    for program in programs() {
+        // A model that does not answer is given llm_timeout, and not max_time,
+        // and asked once.
+        let talk = timed("max_time: 50\nllm_timeout: 1");
+        let begun = Instant::now();
+        let mut running = talk.command(program).spawn().expect("it starts");
+        let mut stream = talk.question(&mut running);
+        stream.set_read_timeout(Some(HANG)).expect("a time to wait");
+        let done = ended(running);
+        let took = begun.elapsed();
+        assert!(talk.provider.accept().is_err(), "{program}: asked again");
+        // The connection ends, in whichever way.
+        let _ = stream.read(&mut [0]);
+        assert_eq!(done.code, Some(2), "{program}: {}", done.stderr);
+        assert!(took >= Duration::from_secs(1), "{program}: {took:?}");
+        assert!(took < Duration::from_secs(50), "{program}: {took:?}");
+        let step = "ask failed: ollama chat request failed: Post \"http://127.0.0.1:";
+        assert!(done.stderr.starts_with(step), "{program}: {}", done.stderr);
+        let ending = "terminal state: failed\nfinal machine state: Failed\n";
+        assert!(done.stderr.ends_with(ending), "{program}: {}", done.stderr);
+
+        // A model that answers after max_time, and within llm_timeout: the
+        // conversation goes on to its next question.
+        let talk = timed("max_time: 1\nllm_timeout: 20");
+        let mut running = talk.command(program).spawn().expect("it starts");
+        let first = talk.question(&mut running);
+        thread::sleep(Duration::from_millis(1500));
+        serve(&first, &answer("Wait."));
+        let next = talk.asked(&mut running);
+        running.kill().expect("it can be ended");
+        let done = Run::from(running.wait_with_output().expect("it ends"));
+        assert!(next.is_ok(), "{program}: {}", done.stderr);
+    }
+
+    // Each field is held to whole seconds above 0, below the machine's
+    // command_timeout of 1m, and one of the two has to be there.
+    let field = |name: &str| {
+        format!("tool ask: config field \"{name}\" is missing, empty, or of another type")
+    };
+    let longer = |own: &str| {
+        format!("tool ask may take {own}, and the command_timeout of 1m0s has to be longer")
+    };
+    let neither = "tool ask: config field \"max_time\" or \"llm_timeout\" has to be there";
+    for (times, reason) in [
+        ("max_time: 20\nllm_timeout: 0", field("llm_timeout")),
+        ("max_time: 20\nllm_timeout: -1", field("llm_timeout")),
+        ("max_time: 20\nllm_timeout: 1.5", field("llm_timeout")),
+        ("max_time: 20\nllm_timeout: 1s", field("llm_timeout")),
+        ("max_time: 20\nllm_timeout: '1'", field("llm_timeout")),
+        ("max_time: 20\nllm_timeout: null", field("llm_timeout")),
+        ("max_time: 0\nllm_timeout: 5", field("max_time")),
+        ("max_time: 20\nllm_timeout: 60", longer("1m0s")),
+        ("max_time: 61\nllm_timeout: 1", longer("1m1s")),
+        ("llm_timeout: 61", longer("1m1s")),
+        ("native_tools: false", neither.to_owned()),
+    ] {
+        for program in programs() {
+            let talk = timed(times);
+            let mut running = talk.command(program).spawn().expect("it starts");
+            let asked = talk.asked(&mut running);
+            assert!(asked.is_err(), "{program}: {times}: asked");
+            let done = ended(running);
+            assert_eq!(done.code, Some(1), "{program}: {times}: {}", done.stderr);
+            if program == CARAMEL_OXIDE {
+                let refused = format!("Error: profile.yaml is refused: {reason}\n");
+                assert!(done.stderr.contains(&refused), "{times}: {}", done.stderr);
+            }
+        }
+    }
 }

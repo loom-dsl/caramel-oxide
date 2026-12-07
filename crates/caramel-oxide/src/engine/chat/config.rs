@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! The `config` of the tools of a conversation, and why one is refused
-//! (srd024-the-tool-kinds R7.1, R8.1, R9).
+//! (srd024-the-tool-kinds R7.1, R7.12 to R7.14, R8.1, R9).
 
 use std::time::Duration;
 
@@ -12,23 +12,31 @@ use crate::model::{INVOKE_LLM, Tool, ToolKind};
 
 use super::super::config as tool_config;
 use super::super::json::{self, Value};
+use super::super::selector::Selector;
 
 /// The fields of an `invoke_llm`.
-const INVOKE: [&str; 12] = [
+const INVOKE: [&str; 15] = [
     "model",
     "provider_url",
     DIALECT,
     PROVIDER,
     "manifest_state",
     "response_profile",
-    "max_time",
+    MAX_TIME,
+    LLM_TIMEOUT,
     "system_prompt",
     "temperature",
     "seed",
     "num_ctx",
     NATIVE_TOOLS,
+    ANSWER_ONLY,
+    USER_PROMPT_FROM,
 ];
+const MAX_TIME: &str = "max_time";
+const LLM_TIMEOUT: &str = "llm_timeout";
 const NATIVE_TOOLS: &str = "native_tools";
+const ANSWER_ONLY: &str = "answer_only";
+const USER_PROMPT_FROM: &str = "user_prompt_from";
 const MANIFEST_STATE: &str = "manifest_state";
 const DIALECT: &str = "dialect";
 const PROVIDER: &str = "provider";
@@ -68,6 +76,12 @@ pub enum ChatConfigError {
     /// A field is missing, empty, or of another type.
     #[error("config field {0:?} is missing, empty, or of another type")]
     Field(&'static str),
+    /// Neither `max_time` nor `llm_timeout` is there.
+    #[error("config field \"max_time\" or \"llm_timeout\" has to be there")]
+    Time,
+    /// The user's turn is to be read from no step.
+    #[error("config field \"user_prompt_from\" is {0:?}, which is no $from(label) selector")]
+    UserPromptFrom(String),
     /// A field is none of the tool's.
     #[error("config field {0:?} is none the tool has")]
     Unknown(String),
@@ -120,7 +134,11 @@ pub(super) struct Config {
     pub(super) model: String,
     pub(super) provider_url: String,
     pub(super) manifest_state: String,
-    pub(super) max_time: Duration,
+    /// How long a call may take: `llm_timeout`, or `max_time` without it.
+    pub(super) call_time: Duration,
+    /// The longer of the two, which the machine's `command_timeout` has to
+    /// pass.
+    pub(super) longest: Duration,
     pub(super) system_prompt: String,
     pub(super) profile: ResponseProfile,
     /// The numbers of a request, as JSON.
@@ -129,6 +147,10 @@ pub(super) struct Config {
     pub(super) num_ctx: Option<String>,
     /// Whether the model makes native tool calls.
     pub(super) native_tools: bool,
+    /// Whether the system message is the prompt alone.
+    pub(super) answer_only: bool,
+    /// The step whose output is the user's turn, in place of the last one's.
+    pub(super) user_prompt_from: Option<Selector>,
 }
 
 impl Config {
@@ -154,21 +176,24 @@ impl Config {
                 .as_f64()
                 .ok_or(ChatConfigError::Field("temperature"))?,
         };
-        let max_time = whole(config, "max_time")?;
-        let max_time = max_time.and_then(|seconds| u64::try_from(seconds).ok());
-        let max_time = max_time.filter(|seconds| *seconds > 0);
+        let max_time = seconds(config, MAX_TIME)?;
+        let llm_timeout = seconds(config, LLM_TIMEOUT)?;
+        let call_time = llm_timeout.or(max_time).ok_or(ChatConfigError::Time)?;
         let num_ctx = whole(config, "num_ctx")?.filter(|number| *number > 0);
         Ok(Self {
             model: text(config, "model")?,
             provider_url: text(config, "provider_url")?,
             manifest_state: manifest_state(config)?,
-            max_time: Duration::from_secs(max_time.ok_or(ChatConfigError::Field("max_time"))?),
+            call_time,
+            longest: max_time.max(llm_timeout).unwrap_or(call_time),
             system_prompt: prompt.to_owned(),
             profile,
             temperature: json::number(temperature),
             seed: whole(config, "seed")?.unwrap_or(SEED).to_string(),
             num_ctx: num_ctx.map(|number| number.to_string()),
             native_tools: native_tools(config)?,
+            answer_only: flag(config, ANSWER_ONLY)?,
+            user_prompt_from: user_prompt_from(config)?,
         })
     }
 }
@@ -214,9 +239,41 @@ fn dialect(config: &Value) -> Result<(), ChatConfigError> {
 }
 
 fn native_tools(config: &Value) -> Result<bool, ChatConfigError> {
-    let on = given(config, NATIVE_TOOLS).map(Value::as_bool);
+    flag(config, NATIVE_TOOLS)
+}
+
+/// Returns a flag, which is off where it is not there.
+fn flag(config: &Value, field: &'static str) -> Result<bool, ChatConfigError> {
+    let on = given(config, field).map(Value::as_bool);
     on.unwrap_or(Some(false))
-        .ok_or(ChatConfigError::Field(NATIVE_TOOLS))
+        .ok_or(ChatConfigError::Field(field))
+}
+
+/// Returns a time of a call, a whole number of seconds above 0. Unlike other
+/// fields, a null is there and refused (srd024-the-tool-kinds R7.14).
+fn seconds(config: &Value, field: &'static str) -> Result<Option<Duration>, ChatConfigError> {
+    if config.get(field).is_some_and(Value::is_null) {
+        return Err(ChatConfigError::Field(field));
+    }
+    let Some(seconds) = whole(config, field)? else {
+        return Ok(None);
+    };
+    let seconds = u64::try_from(seconds).ok().filter(|seconds| *seconds > 0);
+    let seconds = seconds.ok_or(ChatConfigError::Field(field))?;
+    Ok(Some(Duration::from_secs(seconds)))
+}
+
+/// Returns the selector of the user's turn: `$from(label).path`, or
+/// `$from(label)` for that step's whole output (srd024-the-tool-kinds R7.13).
+fn user_prompt_from(config: &Value) -> Result<Option<Selector>, ChatConfigError> {
+    if given(config, USER_PROMPT_FROM).is_none() {
+        return Ok(None);
+    }
+    let text = text(config, USER_PROMPT_FROM)?;
+    let selector = Selector::labelled(&text).or_else(|| Selector::whole(&text));
+    selector
+        .map(Some)
+        .ok_or(ChatConfigError::UserPromptFrom(text))
 }
 
 fn manifest_state(config: &Value) -> Result<String, ChatConfigError> {
@@ -257,7 +314,7 @@ fn whole(config: &Value, field: &'static str) -> Result<Option<i64>, ChatConfigE
 mod tests {
     use serde_json::json;
 
-    use super::{ChatConfigError, Config, Value, only, parse_response};
+    use super::{ChatConfigError, Config, Selector, Value, only, parse_response};
 
     /// The fields an `invoke_llm` has to have, with those of `more` in their
     /// places.
@@ -297,7 +354,7 @@ mod tests {
             assert_eq!(config.temperature, temperature, "{more}");
             assert_eq!(config.seed, seed);
             assert_eq!(config.num_ctx.as_deref(), num_ctx);
-            assert_eq!(config.max_time.as_secs(), 600);
+            assert_eq!(config.call_time.as_secs(), 600);
         }
     }
 
@@ -352,6 +409,74 @@ mod tests {
         ] {
             assert_eq!(config(&more), Err(want), "{more}");
         }
+    }
+
+    #[test]
+    fn a_call_takes_llm_timeout_in_the_place_of_max_time() {
+        let seconds = |config: Config| (config.call_time.as_secs(), config.longest.as_secs());
+        for (more, want) in [
+            (json!({}), (600, 600)),
+            (json!({"llm_timeout": 30}), (30, 600)),
+            (json!({"llm_timeout": 900}), (900, 900)),
+            (json!({"max_time": null, "llm_timeout": 30}), (0, 0)),
+            (json!({"max_time": 600.0, "llm_timeout": 30.0}), (30, 600)),
+        ] {
+            let config = config(&more);
+            if want == (0, 0) {
+                assert_eq!(config, Err(ChatConfigError::Field("max_time")), "{more}");
+            } else {
+                assert_eq!(config.map(seconds), Ok(want), "{more}");
+            }
+        }
+        let mut alone = json!({"llm_timeout": 5});
+        alone["max_time"] = Value::Null;
+        let field = ChatConfigError::Field;
+        for (more, want) in [
+            (json!({"llm_timeout": 0}), field("llm_timeout")),
+            (json!({"llm_timeout": -1}), field("llm_timeout")),
+            (json!({"llm_timeout": 1.5}), field("llm_timeout")),
+            (json!({"llm_timeout": "1"}), field("llm_timeout")),
+            (json!({"llm_timeout": null}), field("llm_timeout")),
+        ] {
+            assert_eq!(config(&more), Err(want), "{more}");
+        }
+    }
+
+    #[test]
+    fn the_users_turn_is_read_from_a_step() {
+        for (from, want) in [
+            ("$from(ctx)", Some("$from(ctx)")),
+            ("$from(ctx).$", Some("$from(ctx).$")),
+            ("$from(ctx).body.q", Some("$from(ctx).body.q")),
+            ("$from(ctx:Ran).q", Some("$from(ctx:Ran).q")),
+            ("$.q", None),
+            ("$from(ctx).", None),
+            ("$from()", None),
+            ("the question", None),
+        ] {
+            let config = config(&json!({"user_prompt_from": from}));
+            match want {
+                Some(text) => {
+                    let read = config.expect("a config").user_prompt_from;
+                    assert_eq!(read.as_ref().map(Selector::text), Some(text));
+                }
+                None => assert_eq!(
+                    config,
+                    Err(ChatConfigError::UserPromptFrom(from.to_owned()))
+                ),
+            }
+        }
+        let read = |more| config(&more).map(|config| config.user_prompt_from.is_some());
+        assert_eq!(read(json!({})), Ok(false));
+        assert_eq!(read(json!({"user_prompt_from": null})), Ok(false));
+        let field = Err(ChatConfigError::Field("user_prompt_from"));
+        assert_eq!(read(json!({"user_prompt_from": ""})), field);
+        assert_eq!(read(json!({"user_prompt_from": 5})), field);
+        let only = |more| config(&more).map(|config| config.answer_only);
+        assert_eq!(only(json!({"answer_only": true})), Ok(true));
+        assert_eq!(only(json!({})), Ok(false));
+        let field = Err(ChatConfigError::Field("answer_only"));
+        assert_eq!(only(json!({"answer_only": "true"})), field);
     }
 
     #[test]

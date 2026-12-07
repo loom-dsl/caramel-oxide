@@ -30,7 +30,7 @@ use crate::model::{Classification, Dialect, INVOKE_LLM, Tool};
 
 use super::go;
 use super::json::{self, Value};
-use super::log::{Decided, LogStep, SEED};
+use super::log::{Decided, LogStep, SEED, StepLog};
 use super::signal::{
     ARGUMENTS_REJECTED, BUDGET_EXHAUSTED, LLM_RESPONDED, PARSE_FAILED, TASK_COMPLETED, TOOL_DONE,
 };
@@ -201,7 +201,7 @@ impl ChatTool {
     /// Returns how long the tool may take by itself, when it waits for a model.
     pub(super) fn limit(&self) -> Option<Duration> {
         match self {
-            Self::Invoke(invoke) => Some(invoke.config.max_time),
+            Self::Invoke(invoke) => Some(invoke.config.longest),
             _ => None,
         }
     }
@@ -216,19 +216,28 @@ impl ChatTool {
     }
 
     /// Returns the request the step needs a host for, or how the step ended.
-    /// `arrived` is the step before it, whose output a model is told at most
-    /// `cap` lines of.
+    /// The step that ended last in `log` is the one before it, whose output a
+    /// model is told at most `cap` lines of.
     pub(super) fn request(
         &self,
         tool: &str,
         conversation: &mut Conversation,
-        arrived: Option<&LogStep>,
+        log: &StepLog,
         cap: Option<usize>,
     ) -> Result<ChatRequest, Decided> {
+        let arrived = log.last();
         let output = arrived.map_or(&[][..], |step| &step.output);
         Err(match self {
             Self::Invoke(invoke) => {
-                conversation.user(told(arrived), cap);
+                // The user's turn read from another step is told whole, and a
+                // read that fails asks no model (srd024-the-tool-kinds R7.13).
+                match &invoke.config.user_prompt_from {
+                    None => conversation.user(told(arrived), cap),
+                    Some(from) => match from.read(log) {
+                        Ok(read) => conversation.user(&read.plain(), None),
+                        Err(error) => return Err(Decided::failed(error.to_string())),
+                    },
+                }
                 return Ok(invoke.request(conversation));
             }
             Self::Parse(parse) => parse.decide(tool, conversation, output),
@@ -315,6 +324,13 @@ impl Invoke {
             provider.native = None;
             (manifest::system(prompt, &config.profile, &shown), None)
         };
+        // With answer_only the system message is the prompt alone
+        // (srd024-the-tool-kinds R7.12).
+        let system = if config.answer_only {
+            prompt.clone()
+        } else {
+            system
+        };
         Ok(Self {
             config,
             provider,
@@ -341,7 +357,7 @@ impl Invoke {
         ChatRequest {
             url: format!("{base}{}", provider.path),
             body: provider.body(&values).into_bytes(),
-            timeout: config.max_time,
+            timeout: config.call_time,
             max_response_bytes: MAX_RESPONSE,
         }
     }
@@ -441,11 +457,12 @@ pub(super) fn rejected(tool: &str, fault: &str) -> Decided {
 
 #[cfg(test)]
 mod tests {
-    use super::{ChatTool, Conversation, rejected, trimmed};
+    use super::{ChatTool, Conversation, StepLog, rejected, trimmed};
 
     #[test]
     fn done_says_that_the_task_is_completed() {
-        let done = ChatTool::Done.request("done", &mut Conversation::default(), None, None);
+        let log = StepLog::default();
+        let done = ChatTool::Done.request("done", &mut Conversation::default(), &log, None);
         let done = done.expect_err("the tool needs no host");
         assert_eq!(done.signal.as_deref(), Some("TaskCompleted"));
         assert_eq!(done.output, b"task completed");

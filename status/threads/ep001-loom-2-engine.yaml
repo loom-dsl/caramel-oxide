@@ -5,6 +5,10 @@ document: ep001-loom-2-engine
 history:
   - date: "2026-12-07"
     source: issue
+    ref: mesh-intelligence/caramel-oxide#384
+    text: 'A loaded machine keeps about a third of the bytes a state: boxed rare parts and one shared machine'
+  - date: "2026-12-07"
+    source: issue
     ref: mesh-intelligence/caramel-oxide#389
     text: ARCHITECTURE names cap as the allocator that counts in the core's growth tests
   - date: "2026-12-07"

@@ -60,12 +60,13 @@ fn gather_machine(labels: usize) -> Vec<(String, String)> {
         let next = if index + 1 == labels {
             "Gather".to_owned()
         } else {
-            format!("S{}", index + 1)
+            let next_index = index + 1;
+            format!("S{next_index}")
         };
         let state = if index == 0 {
             "Idle".to_owned()
         } else {
-            format!("S{}", index)
+            format!("S{index}")
         };
         let signal = if index == 0 { "Seed" } else { "Satisfied" };
         let _ = writeln!(

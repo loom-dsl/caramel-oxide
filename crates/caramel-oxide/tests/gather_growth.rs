@@ -121,9 +121,9 @@ fn gather_load_grows_over_five_doubling_sizes() {
             .collect::<Vec<_>>()
     );
     for pair in durations.windows(2) {
-        let ratio = pair[1].as_nanos() as f64 / pair[0].as_nanos().max(1) as f64;
+        let denominator = pair[0].as_nanos().max(1);
         assert!(
-            ratio <= 3.0,
+            pair[1].as_nanos() <= 3 * denominator,
             "gather load ratios rose past linear at {sizes:?}: {durations:?}"
         );
     }

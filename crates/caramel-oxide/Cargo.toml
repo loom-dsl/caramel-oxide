@@ -20,7 +20,7 @@ saphyr-parser = "=0.4.1"
 # document (decision 2), and engine/json.rs writes every value itself, because
 # the form is agent-kernel's. float_roundtrip gives each number the nearest
 # 64-bit float.
-serde_json = { version = "=1.0.154", default-features = false, features = ["std", "float_roundtrip"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["std", "float_roundtrip"] }
 thiserror = "=2.0.20"
 # Reads the `pattern` of a schema that parse_structured holds a value to
 # (srd024-the-tool-kinds R13.2), in the syntax of Go's, with the four escapes

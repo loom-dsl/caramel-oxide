@@ -11,8 +11,7 @@ use caramel_oxide::check::check_texts;
 fn gather_machine(labels: usize) -> Vec<(String, String)> {
     let profile = "kind: agent-profile\nschema_version: 1\nname: gather\nmachine: machine.yaml\n\
                    tools: [tools.yaml]\ntool_declarations: [declarations.yaml]\n";
-    let selection =
-        "kind: tool-selection\nschema_version: 1\ntools: [make, gather]\n";
+    let selection = "kind: tool-selection\nschema_version: 1\ntools: [make, gather]\n";
     let make = "  - name: make\n    type: builtin\n    init: value_predicate\n    category: word\n\
                 \x20   visibility: internal\n    description: Make a value.\n\
                 \x20   signature: {input: builtin.Message, emits: [\
@@ -63,7 +62,11 @@ fn gather_machine(labels: usize) -> Vec<(String, String)> {
         } else {
             format!("S{}", index + 1)
         };
-        let state = if index == 0 { "Idle".to_owned() } else { format!("S{}", index) };
+        let state = if index == 0 {
+            "Idle".to_owned()
+        } else {
+            format!("S{}", index)
+        };
         let signal = if index == 0 { "Seed" } else { "Satisfied" };
         let _ = writeln!(
             machine,
@@ -108,10 +111,7 @@ fn elapsed(labels: usize) -> Duration {
 #[test]
 fn gather_load_grows_over_five_doubling_sizes() {
     let sizes = [256, 512, 1024, 2048, 4096];
-    let durations: Vec<_> = sizes
-        .iter()
-        .map(|&labels| elapsed(labels))
-        .collect();
+    let durations: Vec<_> = sizes.iter().map(|&labels| elapsed(labels)).collect();
     println!(
         "gather_load labels/duration={:?}",
         sizes

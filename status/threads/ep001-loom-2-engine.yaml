@@ -3,6 +3,10 @@
 
 document: ep001-loom-2-engine
 history:
+  - date: "2026-12-08"
+    source: issue
+    ref: mesh-intelligence/caramel-oxide#394
+    text: Loading one step that reads N labels grows as N squared (gather, order 1.89)
   - date: "2026-12-07"
     source: issue
     ref: mesh-intelligence/caramel-oxide#385

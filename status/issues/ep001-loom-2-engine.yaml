@@ -53,13 +53,17 @@ issues:
   mesh-intelligence/caramel-oxide#373:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/373
     title: Where a loaded machine's memory goes, about 35 KB a state
+    who: mesh-intelligence-owner
     opened: "2026-12-06"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#377:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/377
     title: 'Loading a branching machine checks its reads slowly: 43 s and 3.7 GB at 10,001 steps'
+    who: mesh-intelligence-owner
     opened: "2026-12-07"
-    state: open
+    closed: "2026-12-07"
+    state: closed
   mesh-intelligence/caramel-oxide#383:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/383
     title: srd018 R7 says what loading keeps for a state, and that R7.1 holds where roads branch and meet
@@ -87,6 +91,13 @@ issues:
     who: mesh-intelligence-owner
     opened: "2026-12-07"
     closed: "2026-12-07"
+    state: closed
+  mesh-intelligence/caramel-oxide#394:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/394
+    title: Loading one step that reads N labels grows as N squared (gather, order 1.89)
+    who: mesh-intelligence-owner
+    opened: "2026-12-07"
+    closed: "2026-12-08"
     state: closed
   mesh-intelligence/caramel-oxide#90:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/90

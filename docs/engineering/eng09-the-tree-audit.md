@@ -8,7 +8,7 @@ title: "The Tree Audit of caramel-oxide/v0.20261206.0"
 <!-- field: introduction -->
 ## Introduction
 
-This is the audit that st043-the-tree-is-audited R1 and R2.1 ask for, over the tree of caramel-oxide/v0.20261206.0, the one release, tagged on 2026-12-06. It lists each private repository, person, customer, and path on a machine that a file names, and each link that a reader without access cannot open (R1.1). It lists each file that comes from elsewhere with its licence (R1.2). For each kind it recommends to reword the finding here or to leave the file out of the copy, and it says what becomes of the tests that read `.sprint-weaver/` and `status/` (R1.3). The owner records a decision on each kind (R2.1). Each kind decided as reworded becomes an issue here, closed before st044-the-public-copy begins. The check that keeps a decided name out of the copy is st043 R2.2, filed as caramel-oxide#382.
+This is the audit that st043-the-tree-is-audited R1 and R2.1 ask for, over the tree of caramel-oxide/v0.20261206.0, the one release, tagged on 2026-12-06. It lists each private repository, person, customer, and path on a machine that a file names, and each link that a reader without access cannot open (R1.1). It lists each file that comes from elsewhere with its licence (R1.2). For each kind it recommends to reword the finding here or to leave the file out of the copy, and it says what becomes of the tests that read `.sprint-weaver/` and `status/` (R1.3). The owner decided on each kind on 2026-12-16 (R2.1), and the rewordings are #398 to #402, each closed before st044-the-public-copy begins. The check that keeps a decided name out of the copy is st043 R2.2, filed as caramel-oxide#382.
 
 The audit reads the tree and not the history, which the copy does not carry. `status/` is left out of the copy, as in air-apparent's copy (in020 R3.4), and `.sprint-weaver/` is audited as a file from elsewhere. That leaves 740 of the tag's 1682 files, and the counts of the kinds are over those 740.
 
@@ -36,7 +36,7 @@ Table 1: Where `mesh-intelligence` is named.
 | docs | 47 |
 | root | 3 |
 | code | 6 |
-| tests | 26 |
+| tests | 26, of them 18 vendored Loom 2.0 files |
 
 Table 2: The files with the most lines.
 
@@ -54,7 +54,7 @@ The qualified names are, most first: `mesh-intelligence/tpm` (110 times, with it
 
 **Recommendation:** reword. Tests and fixtures name `o/r` or `owner/repo`, as the replies of recorded.json already do; recorded.json is recorded again rather than edited by hand. The code that runs against a repository is kind 2. The docs say "the program" or name the repository without its organization. A doc whose subject is the program's own work, such as eng04 to eng08, is a candidate for leaving out instead (kind 3).
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** reword. #398 rewords the code and its tests, and #399 the documents. The 18 vendored Loom 2.0 files are reworded in loom-specification and taken again at its next release, not edited here.
 
 <!-- section: kind-2-code-that-runs-against-a-private-repository -->
 ## Kind 2: code that runs against a private repository: 6 files
@@ -74,7 +74,7 @@ Table 3: The code that runs against a private repository.
 
 **Recommendation:** reword, each by its own rule. `install.sh` and `xtask/src/release.rs` name the repository of the copy and write no canary list by default. `vendor.rs`, `pin.yaml`, and `compare` are the maintainer's tools over sources a reader of the copy does not have: their names stay, their refusals say that the source is private, and the copy's README says the same.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** reword, each by its rule: #398. Since the tag, `cargo xtask applications` reads the applications' checkouts too, and takes the rule of `compare`.
 
 <!-- section: kind-3-the-other-private-repositories -->
 ## Kind 3: the program's other private repositories, by name: 181 files, 1096 lines
@@ -104,9 +104,9 @@ The repositories of a customer are kinds 4 and 5. `agent-kernel`, named in 140 f
 
 The names fall in two groups. `air-apparent`, `sprint-weaver`, `sdlc-manager`, `loom-specification`, and `tpm` name what the engine is compared with, runs, and is specified by. The code names them in its interface: the choosing program starts `air-apparent` and writes that name into the canary's log (`chooser/src/engine.rs`), and it moves `.sprint-weaver` and `.sdlc-manager`. A change of such a name is a change of the interface. The rest are named only in docs about the program's work, such as the roll of eng06 and the list of the other repositories in eng05. In tests, 28 of the 64 files are the vendored Loom 2.0 files, where `coding-agent-demo` is the name of an application in 25 fixtures.
 
-**Recommendation:** reword the first group with judgement and leave the second out. The first group's names stay as the names of programs, and lose their organization and their links (kinds 1 and 9). The vendored fixtures are not edited here, since they are checked against their pin, and `coding-agent-demo` stays in them as an application's name. The second group's names are in records of the program's work, mainly eng04 to eng08 and the epics and stories under ep003 to ep008. The copy leaves those records out, or rewords the line that names one.
+**Recommendation:** reword the first group with judgement and leave the second out. The first group's names stay as the names of programs, and lose their organization and their links (kinds 1 and 9). The vendored fixtures are not edited here, since they are checked against their pin, and `coding-agent-demo` stays in them as an application's name. The second group's names are in eng04 to eng08, the records of the program's work, which the copy can leave out. They are also in 26 epics, stories, and features and in four other documents (ARCHITECTURE, srd018, README, and AGENTS), which the corpus needs, so those are reworded rather than left out. `tpm-reports` is in the choosing program's tests too.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** keep the five programs' names, without their organization and their links. Leave eng04 to eng08 out of the copy, and reword the rest: #399 for the documents, and #398 for `tpm-reports` in the choosing program's tests. The epics, stories, and features that name the second group stay, since the corpus needs them, among them ep007, st044, and ft001. They are reworded rather than left out.
 
 <!-- section: kind-4-cohere-and-its-demo -->
 ## Kind 4: Cohere and the program's demo for it: 16 files
@@ -121,7 +121,7 @@ The dialect is public: it is Cohere's published API. The demo is not. The two re
 
 **Recommendation:** reword `cohere-demo-private` and `cohere-demo-data` to "the chatbot example" and its data, or leave the records that name them out with kind 3's second group. Leave `Cohere` where it names the dialect, unless the owner holds the relationship itself private. Then st052's id and title change too, and so does every reference to it.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** the relationship is private. `cohere-demo-private`, `CO`, `cohere-demo-data`, and the word Cohere leave the files the copy holds, and st052 is renamed: #400. Since the tag, `xtask/src/applications` and the tests of `data_words` name `cohere-demo-private`, and a test names the dialect `provider: cohere`, a value of the applications' format that air-apparent reads too. That value stays until loom-specification names it otherwise.
 
 <!-- section: kind-5-the-defense-repository -->
 ## Kind 5: `mesh-intelligence-defense`: 3 files
@@ -130,7 +130,7 @@ It is named in `README.md`, `docs/engineering/eng05-two-engines-in-one-repositor
 
 **Recommendation:** reword: the README drops the name from its list, and eng05 and eng06 drop it or are left out with kind 3's second group.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** reword: #399.
 
 <!-- section: kind-6-nokia -->
 ## Kind 6: Nokia: 6 files
@@ -150,7 +150,7 @@ The pin and the copyright line name Nokia as the owner of public, licensed work,
 
 **Recommendation:** leave the pin and the copyright line. Reword the three prose lines with kind 3's `kernel-of-truth`, or leave them out with their records. st043 names Nokia only in a problem that this audit closes, and can be left as it is or reworded with the rest.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** leave the pin and the copyright line, and reword the prose lines that the copy keeps, in ep006 and ep009: #399. eng05 is left out with kind 3.
 
 <!-- section: kind-7-persons -->
 ## Kind 7: persons: 1 person, in 640 files
@@ -167,7 +167,7 @@ No other person's name, account, or address is in the tree. The e-mail addresses
 
 **Recommendation:** leave the name, the account, and the authors. Reword the headers to `Copyright (c) 2026 Petar Djukic`, without "All rights reserved", across the repository, as one issue. The 286 vendored Loom 2.0 files keep theirs until loom-specification changes them.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** leave the name, the account, and the authors, and drop "All rights reserved" from the headers: #401.
 
 <!-- section: kind-8-paths-on-a-machine -->
 ## Kind 8: paths on a machine: 1 file names one person's
@@ -184,7 +184,7 @@ No path names a user's home, such as `/Users/<name>` or `/home/<name>`. No file 
 
 **Recommendation:** reword st001 line 41 to "its local checkout moves with it", or leave st001 out, since it is retired with ep002-move-to-loom-dsl. Leave the rest.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** reword st001 line 41, and leave the rest: #399.
 
 <!-- section: kind-9-links-a-reader-cannot-open -->
 ## Kind 9: links a reader without access cannot open: 32 files, 154 links
@@ -204,7 +204,7 @@ Table 6: Where the links are.
 
 **Recommendation:** reword. The README's install commands name the copy and say that the Go engine and sprint-weaver are not public. The `parent:` of an epic and the source of a requirement are references the corpus format asks for, so the copy keeps the reference and drops the link: `in020-loom-dsl (tpm)` rather than a URL. Code and tests are kind 1's rewording. The link to the archived spindle branch goes.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** reword: #399 for the documents and the README, and #398 for the code and its tests. A field that the corpus format requires as a pinned URL keeps its link here. #399 lists each such field, and st044's command writes the copy without the links.
 
 <!-- section: files-from-elsewhere -->
 ## Files from elsewhere, with their licences
@@ -225,7 +225,7 @@ BSD-3-Clause lets a copy carry a file if the copy keeps the file's copyright not
 
 **Recommendation:** leave `.sprint-weaver/`, the five unlicensed template copies, and the two managed blocks out of the copy until sprint-weaver has a licence. The corpus gate runs from `.sprint-weaver/` and reads `docs/corpus-charter.yaml`, so the copy has no corpus gate until then. The copy's README and AGENTS.md keep only their own text. Keep design.md with its notice and BSD-3-Clause's text. Keep Loom 2.0 once the owner confirms its licence.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** leave `.sprint-weaver/`, the five unlicensed template copies, and the two managed blocks out of the copy until sprint-weaver has a licence. Keep design.md, with BSD-3-Clause's text beside it: #401. Loom 2.0 is the owner's to license under MIT, as its headers say, and the copy keeps it.
 
 <!-- section: the-tests-that-read-what-the-copy-leaves-out -->
 ## The tests that read what the copy leaves out
@@ -247,39 +247,51 @@ Main has moved since the tag. `crates/caramel-oxide/src/check/names.rs` now hold
 
 **Recommendation:** one issue makes the suite of the copy pass without `.sprint-weaver/` and `status/`. It moves what the ten readers need into fixtures written here, or names those tests the ones the copy leaves out, and the copy's `cargo xtask ci` runs what remains. The ft003 test reads a report kept as a fixture of its own, rather than one under `status/`.
 
-**Owner's decision:** _pending_
+**Owner's decision (2026-12-16):** one issue makes the copy's suite pass without them: #402.
 
 <!-- section: summary -->
 ## Summary
 
-Table 9: The kinds, their counts, and the recommendations.
+Table 9: The kinds, their counts, the recommendations, and the decisions.
 
-| kind | count | recommendation |
-| --- | --- | --- |
-| 1. the organization `mesh-intelligence` | 82 files, 318 lines | reword |
-| 2. code that runs against a private repository | 6 files | reword each by its rule; the maintainer's tools keep their sources |
-| 3. the other private repositories, by name | 181 files, 1096 lines | keep the five programs' names without links; leave out or reword the records of the program's work |
-| 4. Cohere and its demo | 16 files | reword the demo's repositories; leave the dialect unless the owner holds the relationship private |
-| 5. `mesh-intelligence-defense` | 3 files | reword |
-| 6. Nokia | 6 files | leave the pin and the copyright; reword the 3 prose lines |
-| 7. persons: the owner | 640 files | leave; drop "All rights reserved" from the headers |
-| 8. paths on a machine | 1 file | reword st001 or leave it out; leave the standard paths |
-| 9. links a reader cannot open | 32 files, 154 links | reword |
-| `.sprint-weaver/`, 5 template copies, 2 managed blocks | 894 files and 7 more | leave out until sprint-weaver has a licence |
-| design.md | 1 file, BSD-3-Clause, Nokia | keep with BSD-3-Clause's text |
-| Loom 2.0 | 286 files, MIT by header | keep once the owner confirms its licence |
-| `trials/` | not in the release | nothing |
-| `status/` | the tracker | leave out |
-| the tests that read `.sprint-weaver/` or `status/` | 10 and 1 | make the copy's suite pass without them |
+| kind | count | recommendation | decision |
+| --- | --- | --- | --- |
+| 1. the organization `mesh-intelligence` | 82 files, 318 lines | reword | reword: #398, #399 |
+| 2. code that runs against a private repository | 6 files | reword each by its rule; the maintainer's tools keep their sources | reword: #398 |
+| 3. the other private repositories, by name | 181 files, 1096 lines | keep the five programs' names without links; leave out or reword the records of the program's work | keep the names; leave eng04 to eng08 out; reword the rest: #398, #399 |
+| 4. Cohere and its demo | 16 files | reword the demo's repositories; leave the dialect unless the owner holds the relationship private | private: reword all, the format's value aside: #400 |
+| 5. `mesh-intelligence-defense` | 3 files | reword | reword: #399 |
+| 6. Nokia | 6 files | leave the pin and the copyright; reword the 3 prose lines | as recommended: #399 |
+| 7. persons: the owner | 640 files | leave; drop "All rights reserved" from the headers | as recommended: #401 |
+| 8. paths on a machine | 1 file | reword st001 or leave it out; leave the standard paths | reword st001: #399 |
+| 9. links a reader cannot open | 32 files, 154 links | reword | reword: #398, #399 |
+| `.sprint-weaver/`, 5 template copies, 2 managed blocks | 894 files and 7 more | leave out until sprint-weaver has a licence | leave out |
+| design.md | 1 file, BSD-3-Clause, Nokia | keep with BSD-3-Clause's text | keep: #401 |
+| Loom 2.0 | 286 files, MIT by header | keep once the owner confirms its licence | keep, MIT confirmed |
+| `trials/` | not in the release | nothing | nothing |
+| `status/` | the tracker | leave out | leave out |
+| the tests that read `.sprint-weaver/` or `status/` | 10 and 1 | make the copy's suite pass without them | one issue: #402 |
 
 <!-- section: the-owners-decision -->
 ## The owner's decision
 
-Each kind above ends in an "Owner's decision" line. The owner records on each line to reword, to leave, or to leave the file out, and confirms Loom 2.0's licence and whether Cohere is a customer. Each kind decided as reworded or left out becomes an issue here, and each issue is closed before st044-the-public-copy begins. The names decided against are those caramel-oxide#382's check looks for.
+The owner decided on each kind on 2026-12-16, as each kind's last line records, and took each recommendation but one: the relationship with Cohere is private, so the word Cohere goes as well as its demo's repositories. The owner confirmed that Loom 2.0 is the owner's to license under MIT. eng04 to eng08 are left out of the copy, and the other documents are reworded.
+
+Table 10: The issues of the rewordings.
+
+| issue | kinds |
+| --- | --- |
+| #398 | 1, 2, 3, and 9 in the code and its tests |
+| #399 | 1, 3, 5, 6, 8, and 9 in the documents |
+| #400 | 4 |
+| #401 | 7, and design.md's BSD-3-Clause |
+| #402 | the tests that read `.sprint-weaver/` and `status/` |
+
+Each is closed before st044-the-public-copy begins. The names decided against are those that #382's check looks for, with the format's value `cohere` allowed where the format puts it.
 
 <!-- field: references -->
 ## References
 
 - st043-the-tree-is-audited, ep007-a-public-copy, and st044-the-public-copy (this repository)
-- caramel-oxide#307 (`trials/` leaves), caramel-oxide#310 (the gates fail rather than skip), caramel-oxide#382 (the check of st043 R2.2)
+- caramel-oxide#307 (`trials/` leaves), caramel-oxide#310 (the gates fail rather than skip), caramel-oxide#382 (the check of st043 R2.2), caramel-oxide#398 to #402 (the rewordings)
 - in020-loom-dsl R3.1 and R3.4 (tpm)

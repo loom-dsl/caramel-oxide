@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A file tool in a machine: the step before it is its message, and a host does
 //! its work and gives back what became of it (srd024-the-tool-kinds R10). The

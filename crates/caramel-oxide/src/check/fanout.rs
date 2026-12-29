@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The fan-out rules the model leaves to check: join signals declared and
 //! routed (R-MACH-016), a dispatch table against its element type and its

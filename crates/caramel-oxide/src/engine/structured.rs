@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `parse_structured`: a text read as JSON and held to a schema
 //! (srd024-the-tool-kinds R13). The core decides it with no effect.

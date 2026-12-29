@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The forms a path takes in a document, and the lexical rules that resolve
 //! one (srd018-the-verdict R1.3).

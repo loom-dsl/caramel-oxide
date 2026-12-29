@@ -3,7 +3,7 @@ id: eng02-the-sans-io-engine
 title: "The Sans-io Engine: Effects, Crates, and Findings"
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: introduction -->
 ## Introduction

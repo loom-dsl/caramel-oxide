@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Where the files of an install lie (ARCHITECTURE decision 17): the names in
 //! `bin`, and the install's directory `share/caramel-oxide`.

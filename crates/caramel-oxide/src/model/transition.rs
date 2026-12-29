@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A machine's transitions, with their fan-outs and expectations: the shape
 //! of R-MACH-011, R-MACH-016, R-MACH-018, R-MACH-020, and R-MACH-021.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The text of the vendored specification's pin, written and read here and not
 //! with a YAML library: `serde_yaml` is archived, so it left the workspace's lock
@@ -18,7 +18,7 @@ use anyhow::{Context, Result, bail, ensure};
 /// The comment the pin opens with.
 const HEADER: &str = "\
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 #
 # Written by `cargo xtask vendor-spec`, which takes v2.0/ from a
 # loom-specification checkout at the tag below; `cargo xtask ci` checks every

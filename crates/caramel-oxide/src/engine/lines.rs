@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Texts by their lines: numbered, as `file_read` shows a file, and cut after so
 //! many (srd024-the-tool-kinds R7.3, R10.4, R10.6, R10.7).

@@ -4,7 +4,7 @@ title: The fixture sweep over Loom 2.0.0's static statements
 release: "99.0"
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: overview -->
 ## Overview

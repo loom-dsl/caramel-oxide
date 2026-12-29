@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What goes through between the caller and the engine, and what the log keeps of
 //! it (st030-tpm-starts-the-rust-engine R1.1, R1.3).

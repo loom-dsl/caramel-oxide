@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The tool-declaration kind: a declaration unit, its imports, its tools, its
 //! types, and its fragment expansions (R-TOOL-005, R-TOOL-006, R-TOOL-009,

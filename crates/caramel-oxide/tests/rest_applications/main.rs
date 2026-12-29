@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The core's REST client and compose beside air-apparent's, over the
 //! applications' own operations (st047-the-rest-client-and-compose-widened R2.2,

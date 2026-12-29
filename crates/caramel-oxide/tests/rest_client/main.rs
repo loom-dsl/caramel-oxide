@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The core's REST client beside agent-kernel's, over each operation of the
 //! vendored .sdlc-workflows/units/github.yaml (srd024-the-tool-kinds R5).

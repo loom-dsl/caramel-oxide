@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Children as real processes: a small shell script in the engine's place, and
 //! every way it can end (srd024-the-tool-kinds R4, srd023-the-run R4.9).

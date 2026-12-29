@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `cargo xtask release`: the release of caramel-oxide, for macOS on arm64
 //! alone (ARCHITECTURE decision 17, st038-a-published-release R1, GH-328).

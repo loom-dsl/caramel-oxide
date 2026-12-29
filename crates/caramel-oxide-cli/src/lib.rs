@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The two command lines of caramel-oxide (ARCHITECTURE interface "The command
 //! line", srd018-the-verdict R1, R3, and R4, srd023-the-run R1 and R2).

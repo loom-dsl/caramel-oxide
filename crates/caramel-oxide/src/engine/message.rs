@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Whether a message fits the type a tool declares for it: the one a step
 //! leaves, and the one it receives (R-TOOL-003, srd023-the-run R4.3, R4.8).

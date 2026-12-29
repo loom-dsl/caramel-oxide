@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `rest_client_invoke`: the request of a tool that calls a REST operation, and
 //! the signal and the output its end gives (srd024-the-tool-kinds R5).

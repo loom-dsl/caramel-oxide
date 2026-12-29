@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The llm-configuration kind: a model dialect, one POST request and its
 //! reply (R-MODEL-007). Every part of the statement is shape, so nothing is

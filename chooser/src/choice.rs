@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Which engine a start gets, and what chose it
 //! (st030-tpm-starts-the-rust-engine R1.1, R1.2, R1.5, st042-the-repositories-move,

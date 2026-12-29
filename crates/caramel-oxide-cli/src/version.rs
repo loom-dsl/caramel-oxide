@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The line that `--version` prints, which names the release and the commit the
 //! program was built from when the build was told them (srd023-the-run R1.8,

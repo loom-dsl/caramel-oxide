@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `value_predicate`: compares two operands and raises one of two signals
 //! (srd024-the-tool-kinds R2). The core decides it with no effect.

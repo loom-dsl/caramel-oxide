@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The names a machine declares and the transitions that use them:
 //! R-MACH-011, R-MACH-012, and R-MACH-014.

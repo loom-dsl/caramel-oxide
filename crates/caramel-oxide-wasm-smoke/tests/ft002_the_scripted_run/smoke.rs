@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The smoke test: a machine composed of two templates, and one that talks with
 //! a model, run from scripted results, have the records that the core's own

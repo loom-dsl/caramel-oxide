@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! install.sh in a temporary home, over release files that the test makes and
 //! serves from a file:// mirror: this build's choosing program, and a script in the

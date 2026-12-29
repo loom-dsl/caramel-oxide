@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The files of a case in a directory of their own, and a program that is run
 //! there: caramel-oxide, or agent-kernel, which has the same command line.

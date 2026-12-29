@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The tool rules the model leaves to check: named types against the units a
 //! unit reaches (R-TOOL-001, R-TOOL-002), an undo that consumes its receipt

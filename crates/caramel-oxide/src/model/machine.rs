@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The machine kind: its states, signals, budget, failure policy, and compose
 //! entries (R-MODEL-001, R-MODEL-004, R-MACH-001, R-MACH-004, R-MACH-012 to

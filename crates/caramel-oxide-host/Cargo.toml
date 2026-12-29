@@ -3,7 +3,7 @@ name = "caramel-oxide-host"
 version = "0.1.0"
 edition = "2024"
 description = "The host of the Loom 2.0 engine: performs the effects the core asks for, with real I/O"
-license = "MIT"
+license = "GPL-3.0-only"
 publish = false
 
 # Versions are pinned exactly (ARCHITECTURE project_structure). Every process,

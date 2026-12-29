@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What is sent to a server: the request the core built, and the one a redirect
 //! makes of it (srd024-the-tool-kinds R5.6, R5.7).

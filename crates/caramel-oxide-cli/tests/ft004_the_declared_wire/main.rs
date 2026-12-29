@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! REST tools of ft004-the-declared-wire in runs of `caramel-oxide`, over the
 //! vendored .sdlc-workflows/units/github.yaml and a server on this host

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `file_read`, `file_write`, `file_edit`, and `file_find`: does the work of a
 //! tool on the files of the workspace, and says what became of it

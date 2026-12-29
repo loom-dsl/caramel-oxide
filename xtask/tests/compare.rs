@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The wrapper of `cargo xtask compare`, run as the suite runs it: this binary
 //! under the name `agent-kernel`, around a small script that stands in for an

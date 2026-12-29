@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The rest-definition kind: REST clients whose operations are words, and
 //! servers whose endpoints raise signals or run machines (the shape of

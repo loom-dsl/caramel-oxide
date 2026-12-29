@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Requests to a model's provider: what is sent, where a redirect leads, and each
 //! way an answer fails (srd024-the-tool-kinds R7.5 to R7.7).

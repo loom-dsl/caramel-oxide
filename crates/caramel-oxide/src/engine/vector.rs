@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `normalize_vector`: the vector at a path of the output of the step that
 //! ended last, as a flat list (srd024-the-tool-kinds R11). The core decides it

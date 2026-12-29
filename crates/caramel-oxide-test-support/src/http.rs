@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A server on this host that stands in for the one a request goes to: it reads
 //! each request whole ([`Request`]) and answers what a test says, byte for byte

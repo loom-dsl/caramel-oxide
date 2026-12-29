@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `provider: ollama` in place of a dialect, and the response profile granite,
 //! in the conversations of `talk/` (srd024-the-tool-kinds R7.1, R7.4).

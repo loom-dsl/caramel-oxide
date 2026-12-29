@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The commands of a person as a person starts them, under the program's own name
 //! `caramel-oxide-chooser` (st038-a-published-release R3.2,

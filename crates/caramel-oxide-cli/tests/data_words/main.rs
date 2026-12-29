@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The data words of st048-data-words-and-the-models-inputs on caramel-oxide
 //! beside air-apparent's: the same output of the step before gives the same

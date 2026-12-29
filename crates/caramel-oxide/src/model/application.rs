@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The application-profile kind: an application's channels and its agent
 //! services (the shape of R-APP-001, R-APP-002, R-APP-007, R-APP-010,

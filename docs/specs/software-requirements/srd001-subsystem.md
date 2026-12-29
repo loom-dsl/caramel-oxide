@@ -4,7 +4,7 @@ title: "Subsystem: caramel-oxide checks and runs Loom 2.0"
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: problem -->
 ## Problem

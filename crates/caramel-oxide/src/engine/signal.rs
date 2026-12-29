@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The names of the signals the engine raises: those of the loop itself
 //! (R-MACH-005), and those of its kinds of tool (srd024-the-tool-kinds).

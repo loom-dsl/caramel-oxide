@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The profile rules the model leaves to check, each over the closure a
 //! profile loads: an action in one `action_channels` entry (R-PROF-005), a

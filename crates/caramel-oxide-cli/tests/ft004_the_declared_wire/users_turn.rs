@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `answer_only` and `user_prompt_from` of `invoke_llm` in runs of
 //! `caramel-oxide`, whose provider is a server on this host

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What is at the paths of a corpus, and the bytes of a file there
 //! (srd024-the-tool-kinds R12). All of this blocks its thread.

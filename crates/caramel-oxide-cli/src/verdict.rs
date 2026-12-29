@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! One run of `caramel check`: the set loaded and checked, its findings
 //! written to standard output in R3.3's order, its I/O errors and unresolved

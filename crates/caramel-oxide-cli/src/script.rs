@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A script of results, and the run of an engine that takes its results from
 //! one (ft002-the-scripted-run R1.2). `caramel run --help` describes the form.

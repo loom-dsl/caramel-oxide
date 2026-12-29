@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Each flag, and every way to fail before a run (srd023-the-run R1, R2.4,
 //! R2.5, R7.3).

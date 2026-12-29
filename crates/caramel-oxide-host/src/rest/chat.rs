@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Asks a model: one request to the provider that the profile names, and its
 //! whole answer (srd024-the-tool-kinds R7.5 to R7.7).

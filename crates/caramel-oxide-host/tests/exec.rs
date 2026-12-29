@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! exec as real processes: every way a program can end, in small shell scripts
 //! (srd024-the-tool-kinds R1.5 to R1.10, srd023-the-run R1.9).

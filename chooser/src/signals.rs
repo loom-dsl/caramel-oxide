@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The signals a program in an engine's place passes on to the engine it started:
 //! the choosing program, and the wrapper of `cargo xtask compare` (GH-310).

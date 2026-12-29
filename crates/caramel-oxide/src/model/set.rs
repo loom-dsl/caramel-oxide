@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The loading exchange: a declaration set gathered with no I/O in the core
 //! (srd018-the-verdict R1.2 to R1.5, ARCHITECTURE decision 1).

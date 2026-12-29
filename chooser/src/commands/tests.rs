@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The commands in an install of the test's own, with scripts in the place of the
 //! programs (st038-a-published-release R3.2). What puts a repository on the list and

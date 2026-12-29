@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The system message of a request, the profile's prompt and how a call is made,
 //! and the tools the model may choose, which stand in it or beside it

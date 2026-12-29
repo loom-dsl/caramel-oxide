@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What an engine reads of a checked set: for each agent-profile its machine
 //! with the templates composed, the tools it selects with their units'

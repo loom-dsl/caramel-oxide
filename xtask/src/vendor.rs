@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The vendored Loom specification: taking it from a loom-specification
 //! checkout at its frozen tag, and checking the copy against its pin.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The work on one file: it is read, written in place, or made
 //! (srd024-the-tool-kinds R10.4 to R10.6). All of this blocks its thread.

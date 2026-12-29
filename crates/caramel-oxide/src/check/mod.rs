@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The processor: each static Loom 2.0 statement checked over a loaded
 //! declaration set (ARCHITECTURE component check).

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The list of agents, the verdicts taken on each, the rows of
 //! eng08-the-gap-of-the-applications that a refusal falls under, and the

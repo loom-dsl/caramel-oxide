@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The agent-profile and tool-selection kinds: what an agent runs, what it
 //! loads, and which of its actions leave their implied transport (the shape

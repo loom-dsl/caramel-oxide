@@ -3,7 +3,7 @@ id: eng07-tpms-daily-work
 title: "The Trial: tpm's Daily Work on caramel-oxide"
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: introduction -->
 ## Introduction

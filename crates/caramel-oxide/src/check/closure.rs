@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What an agent runs with: the machine its profile names, with its templates
 //! composed, the tools its closure declares, with its units' fragments

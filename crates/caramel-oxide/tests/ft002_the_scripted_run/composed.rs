@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A machine composed of two templates, which runs to each of its ends. The
 //! first template is entered on the host's `Seed`, runs the action and the label

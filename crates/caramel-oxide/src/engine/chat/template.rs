@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A JSON value that a model dialect declares, with a slot in each place that a
 //! request fills (R-MODEL-007, srd024-the-tool-kinds R7.2, R7.8).

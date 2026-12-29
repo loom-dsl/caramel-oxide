@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The smoke test: the checker called over declaration texts, with no I/O,
 //! on a failing set, a passing one, and one that names a file it lacks, and

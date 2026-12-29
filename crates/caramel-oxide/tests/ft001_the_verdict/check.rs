@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The check component's purity (st007-the-checker R1.1, srd018-the-verdict
 //! R5.4): the same declaration set gives the same findings, however often it

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The fixture sweep over Loom 2.0.0's static statements, as
 //! docs/specs/test-suites/test-rel99.0-fixture-sweep.md specifies it.

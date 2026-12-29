@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-REST-001: an operation path uses a parameter it does not declare.
 kind: rest-definition
 schema_version: 1

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # A machine that parses a reply into calls and runs each with its tool.
 kind: machine
 schema_version: 1

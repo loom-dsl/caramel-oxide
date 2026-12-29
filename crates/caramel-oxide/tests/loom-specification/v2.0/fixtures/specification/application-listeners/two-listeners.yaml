@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-016: the tracker and the chatbot both listen on tracker-changes.
 # Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-patterns/two-listeners.yaml
 kind: application-profile

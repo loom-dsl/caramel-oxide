@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-009: the launcher launches ghost-executor, which no services entry declares.
 kind: application-profile
 schema_version: 1

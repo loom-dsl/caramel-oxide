@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-008: the coding-agent-demo topology; the publish-subscribe channel is consumed only by the singleton launcher.
 kind: application-profile
 schema_version: 1

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-MACH-025: a machine that requires its loop-signal routes
 # routes CommandError and BudgetExhausted from every state it can be in
 # before it ends, and asks for a failed run to be rolled back.

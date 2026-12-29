@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-010: a reliability outside at-most-once, at-least-once.
 # Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-attributes/unknown-reliability.yaml
 kind: application-profile

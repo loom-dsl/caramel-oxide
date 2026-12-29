@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-017: the tracker may run two instances but listens on request-reply, publish-subscribe, and survey channels, whose guarantees live in one listener process.
 # Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-patterns/scaled-listener.yaml
 kind: application-profile

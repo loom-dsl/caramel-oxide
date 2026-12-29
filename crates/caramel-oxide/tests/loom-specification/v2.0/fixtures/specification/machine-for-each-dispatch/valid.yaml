@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-MACH-018: each listed step runs the tool its kind selects, the step kind is an enum equal to the table's keys, and every dispatched tool's signals are answered.
 kind: agent-profile
 schema_version: 1

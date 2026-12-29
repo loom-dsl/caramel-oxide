@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-MODEL-001: no body of its own and two compose entries, so
 # neither template is adopted whole and no state exists to enter from.
 kind: machine

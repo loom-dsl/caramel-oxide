@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-005: the budget sits on the executor, so the critic-auditor loop avoids it.
 kind: application-profile
 schema_version: 1

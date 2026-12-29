@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # The plan and step types the for-each-dispatch fixtures iterate: a step's kind
 # is an enum, in a matching, a narrower, and a wider variant.
 kind: tool-declaration

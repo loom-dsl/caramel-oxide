@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-TOOL-009: a tool with a precondition declares ToolFailed in
 # its signature, so a machine routes the gate's failure like any other signal.
 kind: tool-declaration

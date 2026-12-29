@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-MACH-012: states and signals mix the short and long forms, and each
 # terminal state carries its run_status.
 kind: machine

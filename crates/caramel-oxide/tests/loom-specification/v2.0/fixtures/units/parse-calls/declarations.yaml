@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # The parse words and note tools the call-dispatch fixtures select.
 kind: tool-declaration
 schema_version: 1

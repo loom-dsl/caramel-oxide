@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-016: ux listens on launch-requests, which it neither emits nor consumes.
 # Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-patterns/listener-off-channel.yaml
 kind: application-profile

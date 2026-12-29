@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # A template the compose-binding fixtures include: it composes the review
 # template whole and passes its own reviewer parameter through the entry's
 # args, the one way a parameter reaches a nested template (R-MODEL-005).

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-MACH-018: the transition names an action and a dispatch table, so two things route the fan-out.
 kind: agent-profile
 schema_version: 1

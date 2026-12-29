@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # A template the param-reference fixtures include: a parameter reference
 # stands as a mapping name, which substitution never touches (R-MACH-008).
 kind: machine

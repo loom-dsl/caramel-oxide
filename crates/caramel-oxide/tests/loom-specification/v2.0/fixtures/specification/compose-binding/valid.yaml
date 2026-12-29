@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-MODEL-005: the host binds reviewer in its entry's args, and the
 # included template passes it through to the review template as $param.
 kind: machine

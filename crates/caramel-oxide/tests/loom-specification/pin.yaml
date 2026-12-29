@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # Written by `cargo xtask vendor-spec`, which takes v2.0/ from a
 # loom-specification checkout at the tag below; `cargo xtask ci` checks every

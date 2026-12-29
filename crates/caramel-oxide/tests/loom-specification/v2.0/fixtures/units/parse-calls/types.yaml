@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # The call lists the call-dispatch fixtures parse: a call names one of the
 # word's tools, and its parameters are whatever that tool's input takes.
 kind: tool-declaration

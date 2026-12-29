@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Each step may change at most two files; a step outside that fails under
 # collect_all and is quarantined, and the join counts it.
 kind: machine

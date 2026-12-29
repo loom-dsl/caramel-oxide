@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-TOOL-005: an import brings pass_through in and the unit overrides it.
 kind: agent-profile
 schema_version: 1

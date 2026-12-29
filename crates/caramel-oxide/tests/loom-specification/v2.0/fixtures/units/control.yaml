@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # A control template the adoption fixtures take whole: launch a server,
 # await the exit request, report how it ended.
 kind: machine

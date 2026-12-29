@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-APP-001: the governance and deployment keynames a repository
 # may keep are legal beside the topology, and none is required.
 kind: application-profile

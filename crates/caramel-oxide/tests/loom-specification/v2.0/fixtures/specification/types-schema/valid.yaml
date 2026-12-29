@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Fixture for R-TOOL-002: types written in the closed schema subset, one generic
 # over a parameter and one binding it through a unit-qualified reference.
 kind: tool-declaration

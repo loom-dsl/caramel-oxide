@@ -4,7 +4,7 @@ title: "Each word with a model runs offline in a test of sdlc-manager"
 status: agreed
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: context | form: "tree" -->

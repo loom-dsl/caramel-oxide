@@ -4,7 +4,7 @@ title: "What the applications' agents need and no document states is specified"
 status: agreed
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: context | form: "tree" -->

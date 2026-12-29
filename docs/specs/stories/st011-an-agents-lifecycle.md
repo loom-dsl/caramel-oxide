@@ -4,7 +4,7 @@ title: "A workflow creates an agent, waits until it is ready, and deletes it"
 status: retired
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: context | form: "tree" -->

@@ -4,7 +4,7 @@ title: "A declaration set parses into the typed model with its spans"
 status: agreed
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: context | form: "tree" -->

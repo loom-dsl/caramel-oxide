@@ -4,7 +4,7 @@ title: "An agent's lifecycle from a workflow is specified, on a cluster and on o
 status: retired
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: context | form: "tree" -->

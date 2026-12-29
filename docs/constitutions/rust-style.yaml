@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# Copyright (C) 2026 Petar Djukic
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Rust Style Constitution
@@ -8,13 +8,22 @@
 # constitution so Claude knows how to write idiomatic, maintainable Rust code.
 
 copyright_header: |
-  Every Rust file must start with the SPDX copyright header before any item:
+  Every Rust file must start with the GPL-3.0-only copyright header before any item:
 
-    // Copyright (c) 2026 Petar Djukic. All rights reserved.
+    // Copyright (C) 2026 Petar Djukic
     // SPDX-License-Identifier: GPL-3.0-only
+    //
+    // This program is free software: you can redistribute it and/or modify
+    // it under the terms of the GNU General Public License as published by
+    // the Free Software Foundation, version 3 of the License.
+    //
+    // This program is distributed in the hope that it will be useful,
+    // but WITHOUT ANY WARRANTY; without even the implied warranty of
+    // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    // GNU General Public License for more details.
 
   This applies to every file under src/, tests/, and any build tooling. The
-  header occupies lines 1-2, followed by a blank line, then the inner module
+  header occupies lines 1-10, followed by a blank line, then the inner module
   documentation (//!) if the file has any, then the items.
 
 edition_and_toolchain: |

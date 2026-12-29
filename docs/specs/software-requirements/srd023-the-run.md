@@ -3,7 +3,7 @@ id: srd023-the-run
 title: "The run of a word: its command, its loop, and its report"
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: problem -->

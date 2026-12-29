@@ -2,7 +2,7 @@
 id: eng06-the-roll
 title: "The Roll: the Members of the Program on caramel-oxide"
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: introduction -->

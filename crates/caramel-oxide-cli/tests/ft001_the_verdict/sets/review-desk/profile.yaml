@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# Copyright (C) 2026 Petar Djukic
 # SPDX-License-Identifier: GPL-3.0-only
 # A review desk no fixture of loom-specification covers: an agent that takes a
 # draft, has it read, and files the reading. Its faults span four files.

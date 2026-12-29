@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# Copyright (C) 2026 Petar Djukic
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Written by `cargo xtask vendor-spec`, which takes v2.0/ from a

@@ -1,0 +1,96 @@
+# Copyright (c) 2026 Nokia
+# SPDX-License-Identifier: BSD-3-Clause
+# The check machine's words (st017 R1.2): the doctor declarations in
+# plugin/units' doctor.yaml, with install's and the scaffolding's they read,
+# and corpus_audit, which runs the corpus-audit profile, agent-core's
+# specification critic over every corpus of the repository, as the check's
+# child (st013; sdlc-manager#335). No tool here names a sdlc-workflows binary.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-check-declarations
+imports:
+  - ../../units/install.yaml
+  - ../../units/scaffold.yaml
+  - ../../units/doctor.yaml
+  - ../backlog-check/declarations.yaml
+tools:
+  - name: corpus_audit
+    type: builtin
+    init: self_invoke
+    visibility: internal
+    category: boundary
+    description: Run agent-core's specification critic over each of the repository's Markdown corpora, the top-level docs/ and each docs/ below the root, and the checks its own corpus-charter.yaml names, as the corpus-audit child on the same agent-kernel (st013; tpm ep001 R6; sdlc-manager#335).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: The corpus-audit child's output, each corpus's verdict and the critic's report on it, or why the audit was skipped.
+    side_effects:
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the corpus-audit machine, which reads the corpora and their charters and writes nothing.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The child reads the corpus and writes nothing; the run reverses nothing.}
+    errors:
+      - {signal: ToolFailed, condition: 'the critic found an error-level problem in a corpus, or could not load it or its charter, or a corpus below the root has no charter', message_shape: '<each corpus''s verdict and the critic''s report, or the failing step''s message>', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: the child cannot start, message_shape: '<tool>: <error>', state_after_failure: nothing ran in a child that did not start}
+    config:
+      profile: ../corpus-audit/profile.yaml
+
+  - name: check_report_input
+    type: builtin
+    init: compose
+    visibility: internal
+    category: word
+    description: "Put doctor's report and the corpus audit's into the one document check_report reads from stdin, since the audit's can be longer than the OS takes as an argument (GH-280)."
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Composed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: Doctor's report, a line of its own between, and the corpus audit's report.
+    side_effects:
+      - {kind: none, target: command_state, description: "Writes the two reports into one document check_report reads."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A document changes nothing.}
+    config:
+      template: "{{ gh335_doctor }}\n===== corpus audit =====\n{{ gh335_audit }}"
+      inputs:
+        gh335_doctor: $from(doctor).$
+        gh335_audit: $from(audit).$
+
+  - name: check_report
+    type: exec
+    binary: jq
+    args:
+      - --raw-input
+      - --slurp
+      - --compact-output
+      - |-
+        index("\n===== corpus audit =====\n") as $at
+        | (.[:$at] | fromjson) as $doctor
+        | .[$at:] | split("\n## ")[0] | split("\n")
+        | [.[] | capture("^- (?<corpus>[^:]*docs/): (?<verdict>passed|failed|skipped)(?:, (?<reason>.*))?$") | with_entries(select(.value != null))]
+        | $doctor + {corpora: .}
+    stdin_source: $from(check_report_input).$
+    visibility: internal
+    category: word
+    description: "The check's report: doctor's, with each corpus the specification critic read and its verdict (sdlc-manager#335)."
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: Reported, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Reported}
+      - {default: CommandError}
+    output:
+      description: "Doctor's report and corpora, each corpus's docs/ directory, its verdict (passed, failed, or skipped), and why."
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the two reports.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or doctor''s report is no JSON', message_shape: 'check_report: <error>', state_after_failure: nothing was written}

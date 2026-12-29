@@ -143,9 +143,9 @@ fn an_empty_home_gets_an_agent_kernel_that_runs_the_check_word() {
     let mut word = Command::new("agent-kernel");
     word.args([
         "--profile",
-        ".sprint-weaver/agents/check/profile.yaml",
+        ".sdlc-workflows/agents/check/profile.yaml",
         "--core-root",
-        ".sprint-weaver/agent-core",
+        ".sdlc-workflows/agent-core",
         "--directory",
     ])
     .arg(repository());

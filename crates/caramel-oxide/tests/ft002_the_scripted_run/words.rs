@@ -337,7 +337,7 @@ fn pop_ends_in_failed_from_each_of_its_templates() {
 }
 
 /// The steps of a `merge` that takes a release and the changes it needs: the
-/// branch changes `docs/`, code, and `.sprint-weaver`, so each gate and each
+/// branch changes `docs/`, code, and `.sdlc-workflows`, so each gate and each
 /// child runs.
 fn merge_steps() -> Vec<Scripted> {
     let policy = r#"{"require_approval": "false", "default_reviewer": "", "scrum": "", "scrum_reviewer": "", "merge_checks": [{"name": "ci", "command": "make ci"}]}"#;

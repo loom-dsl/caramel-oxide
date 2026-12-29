@@ -1,0 +1,811 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# A thread and its record (st016, st017, srd049 R6 to R8, ARCHITECTURE decision
+# 18): sh over git, gh, yq, jq, and jv, with agent-kernel from PATH running
+# corpus-view. thread_document finds the document a request names, for every
+# thread word. thread_history reads what was done under a theme, an initiative,
+# or an epic from the program's repositories as origin holds them, and
+# thread_record_save puts it in status/threads/<id>.yaml, with what a pass sets
+# of it, as one commit on origin's default branch (GH-466). A machine that saves
+# a record runs thread_document labelled document, read_control, thread_system
+# labelled system, and registry_read_system labelled registry before them, since
+# the run may be in any of the program's repositories, and starts over
+# on RecordMoved.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-threads
+imports:
+  - threads-types.yaml
+tools:
+  - name: thread_system
+    type: exec
+    binary: jq
+    args:
+      - -c
+      - '{dir: (if (.control // "") == "" then "." else .control end)}'
+    stdin_source: $from(control).$
+    visibility: internal
+    category: word
+    description: "Name the system repository's checkout read_control found, or the run's own where the program has none."
+    signature:
+      input: builtin.Message<sdlc-workflows-threads-types.ControlInput>
+      emits:
+        - {signal: SystemNamed, message: builtin.Message<sdlc-workflows-threads-types.SystemCheckout>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: SystemNamed, parse: json}
+      - {default: CommandError}
+    output:
+      description: The checkout registry_read_system reads.
+    side_effects:
+      - {kind: none, target: command_state, description: Names a directory.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'thread_system: <error>', state_after_failure: nothing was read or written}
+
+  - name: thread_document
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The theme, initiative, or epic a request names, by its id, its number,
+        # or its path, and where it and its record are read: $1 is the request.
+        # The record is read as origin's default branch holds it, after a fetch.
+        # For a brief so is the document, unless this checkout's branch changed
+        # it. With save true, for a word that saves the record, it is whenever
+        # origin holds it, and a run that cannot fetch is refused.
+        refuse() { printf '%s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C GIT_TERMINAL_PROMPT=0
+        document=$(printf '%s' "$1" | jq -r '.document')
+        here=$(pwd -P)
+        root=$(git rev-parse --show-toplevel 2> /dev/null) || refuse "$here is in no checkout"
+        cd "$root"
+        own=$(git config --get remote.origin.url | sed -E 's|/$||; s|\.git$||; s|^[^:]*://[^/]*/||; s|^[^/:]+:||; s|^/+||; s|/+$||')
+        name=$(basename "$document" | sed -E 's/[.](md|yaml)$//')
+        case $name in
+          th[0-9]*) folder=docs/specs/themes kind=theme ;;
+          in[0-9]*) folder=docs/specs/initiatives kind=initiative ;;
+          obj[0-9]*) folder=docs/specs/objectives kind=initiative ;;
+          ep[0-9]*) folder=docs/specs/epics kind=epic ;;
+          *) refuse "\"$document\" is no theme, initiative, or epic; only they are threads" ;;
+        esac
+        save=$(printf '%s' "$1" | jq -r '.save // false')
+        # The default branch is the one origin names now. Another run's fetch
+        # may hold a ref's lock, so a fetch that fails is made once more.
+        note= main=
+        if git fetch -q origin 2> "$work/err" || { sleep 1; git fetch -q origin 2> "$work/err"; }; then
+          now=$(git ls-remote --symref origin HEAD 2> /dev/null | sed -n -E 's|^ref: refs/heads/(.*)[[:space:]]HEAD$|\1|p')
+          if [ -n "$now" ] && git rev-parse -q --verify "refs/remotes/origin/$now^{commit}" > /dev/null; then main=refs/remotes/origin/$now; fi
+        elif [ "$save" = true ]; then
+          refuse "Not saved, and nothing was changed: origin could not be read, so what it holds now is not known. Run it again when it can be reached. git says: $(grep -v '^$' "$work/err" | head -n 2 | paste -sd ' ' -)"
+        else
+          note="origin was not fetched, so this is as the checkout last had it: $(head -n 1 "$work/err")"
+        fi
+        for r in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master; do
+          if [ -z "$main" ] && git rev-parse -q --verify "$r^{commit}" > /dev/null; then main=$r; fi
+        done
+        ref= default=
+        if [ -n "$main" ]; then
+          ref=$(git rev-parse "$main^{commit}")
+          default=$(git rev-parse --abbrev-ref "$main" | sed 's|^origin/||')
+        elif [ "$save" = true ]; then
+          refuse "Not saved, and nothing was changed: origin has no default branch to save to"
+        fi
+        # changed FILE: whether this checkout changed FILE, committed or not, to
+        # something else than origin holds.
+        changed() {
+          base=$(git merge-base HEAD "$ref") || base=$ref
+          if [ -z "$(git status --porcelain -- "$1")" ] && git diff --quiet "$base" HEAD -- "$1"; then return 1; fi
+          [ -n "$(git ls-files -o -- "$1")" ] || ! git diff --quiet "$ref" -- "$1"
+        }
+        # place FILE: the ref the document is read at, nothing for the checkout.
+        place() {
+          [ -n "$ref" ] || return 0
+          if [ "$save" = true ]; then ! git cat-file -e "$ref:$1" 2> /dev/null || echo "$ref"
+          elif ! changed "$1"; then echo "$ref"; fi
+        }
+        held() { if [ -n "$2" ]; then git cat-file -e "$2:$1" 2> /dev/null; else [ -f "$1" ]; fi; }
+        # A number alone, such as ep005, is the one document it numbers. A record
+        # is saved for the one origin numbers, where it has one.
+        if printf '%s\n' "$name" | grep -Eq '^[a-z]+[0-9]+$'; then
+          numbered() { sed -n -E "s/^($name-.*)[.](md|yaml)\$/\1/p"; }
+          if [ -n "$ref" ]; then git ls-tree --name-only "$ref" "$folder/" | sed 's|^.*/||' | numbered; fi > "$work/numbers"
+          if [ "$save" != true ] || [ ! -s "$work/numbers" ]; then { ls "$folder" 2> /dev/null || true; } | numbered >> "$work/numbers"; fi
+          sort -u "$work/numbers" > "$work/numbered"
+          n=$(wc -l < "$work/numbered" | tr -d ' ')
+          [ "$n" -eq 1 ] || refuse "$folder holds $n documents numbered $name; name one by its id"
+          name=$(cat "$work/numbered")
+        fi
+        path=
+        for f in "$folder/$name.md" "$folder/$name.yaml"; do
+          at=$(place "$f")
+          if held "$f" "$at"; then path=$f; break; fi
+        done
+        [ -n "$path" ] || refuse "$root holds no document $document; run the word in the checkout of the repository that holds it"
+        # A document only this checkout holds is a new one, not one origin dropped
+        # or renamed since.
+        if [ "$save" = true ] && [ -z "$at" ] && git cat-file -e "$(git merge-base HEAD "$ref"):$path" 2> /dev/null; then
+          refuse "Not saved, and nothing was changed: origin's $default no longer holds $path; bring this checkout up to date and name the document it holds now"
+        fi
+        record=status/threads/$name.yaml
+        own_record=false
+        if [ -n "$ref" ] && changed "$record"; then own_record=true; fi
+        jq -n -c --arg document "$name" --arg path "$path" --arg kind "$kind" --arg ref "$at" --arg record "$record" --arg record_ref "$ref" --argjson own_record "$own_record" \
+          --arg repository "$own" --arg root "$root" --arg branch "$(git branch --show-current)" --arg default "$default" --arg note "$note" \
+          '{document: $document, path: $path, kind: $kind, ref: $ref, record: $record, record_ref: $record_ref, own_record: $own_record, repository: $repository, root: $root, branch: $branch, default: $default, note: $note}'
+      - thread-document
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+    visibility: internal
+    category: word
+    description: "Find the theme, initiative, or epic a request names by its id, its number, or its path in the checkout the run is in, and the commit of origin's default branch at which its record is read, and the document too, unless this branch changed it and the request saves no record."
+    signature:
+      input: builtin.Message<sdlc-workflows-threads-types.DocumentInput>
+      emits:
+        - {signal: DocumentFound, message: builtin.Message<sdlc-workflows-threads-types.ThreadDocument>}
+        - {signal: DocumentRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: DocumentFound, parse: json}
+      - {exit: 1, signal: DocumentRefused}
+      - {default: CommandError}
+    output:
+      description: The document, its record, and where each is read.
+    side_effects:
+      - {kind: filesystem_write, target: the checkout's git directory, description: 'Fetches origin.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
+    errors:
+      - {signal: DocumentRefused, condition: "the run is in no checkout, or the document is no theme, initiative, or epic there, or its number is several, or a record is to be saved and origin cannot be fetched, or no longer holds the document", message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh, git, or jq cannot run', message_shape: 'thread_document: <error>', state_after_failure: nothing was written}
+
+  - name: thread_history
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # A thread's history (srd049 R6) from the program's repositories: $1 is
+        # thread_document's output, and the registry is stdin. No brace parameter
+        # expansion: agent-kernel expands each dollar-brace reference in a
+        # declaration before the shell reads it.
+        refuse() { printf '%s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        # agent-kernel reads stderr with stdout: the log holds it, and only a
+        # failure other than a refusal prints it.
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C GIT_TERMINAL_PROMPT=0
+        cat > "$work/registry.json"
+        field() { printf '%s' "$1" | jq -r --arg f "$2" '.[$f]'; }
+        name=$(field "$1" document) path=$(field "$1" path) kind=$(field "$1" kind) root=$(field "$1" root) at_ref=$(field "$1" ref) record_ref=$(field "$1" record_ref)
+        stem=$(printf '%s' "$path" | sed -E 's/[.](md|yaml)$//')
+        cd "$root"
+        project_path() { printf '%s' "$1" | sed -E 's|/$||; s|\.git$||; s|^[^:]*://[^/]*/||; s|^[^/:]+:||; s|^/+||; s|/+$||'; }
+        own=$(project_path "$(git config --get remote.origin.url || true)")
+        printf '%s' "$own" | grep -Eq '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$' || refuse "$root has no origin naming its repository, so nothing in its history can be named"
+        agents=$(printenv SDLC_WORKFLOWS_AGENTS || printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)
+        if [ -z "$agents" ]; then
+          for a in "$root/.sdlc-workflows/agents" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+            if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
+          done
+        fi
+        [ -n "$agents" ] && [ -f "$agents/corpus-view/profile.yaml" ] || refuse "no corpus-view profile is vendored in $root; vendor the release"
+
+        # view DIR REF OUT PATH...: each document's tree under OUT, at REF, or in
+        # the working tree when REF is empty, as JSON.
+        view() {
+          v_dir=$1 v_ref=$2 v_out=$3
+          shift 3
+          printf '%s\n' "$@" | jq -Rsc --arg dir "$v_dir" --arg ref "$v_ref" --arg out "$v_out" --arg agents "$agents" \
+            '{dir: $dir, ref: $ref, out: $out, profiles: $agents, paths: (split("\n") | map(select(. != "")))}' > "$v_out.json"
+          agent-kernel --profile "$agents/corpus-view/profile.yaml" --directory "$root" --request "$v_out.json" < /dev/null > "$v_out.out" 2> "$v_out.err"
+        }
+        # Why a view does not hold a document. The encrypted ones are counted, as
+        # a checkout without the key refuses them all.
+        why() {
+          jq -rR 'fromjson? | .refused // [] | map(select(endswith(": is encrypted, and this checkout has no key to read it"))) as $l
+            | (. - $l) + (if $l | length > 1 then ["\($l | length) of its documents are encrypted, and this checkout has no key to read them"] else $l end) | join("; ")' "$1.out" 2> /dev/null | grep . || head -c 300 "$1.out"
+        }
+        # The document as origin holds it, or in the working tree while only this
+        # branch does, so a thread can have a record before it is merged.
+        view "$root" "$at_ref" "$work/own" "$stem" || refuse "$(why "$work/own")"
+        [ "$(jq -r '.id // ""' "$work/own/$stem.yaml")" = "$name" ] || refuse "$path does not hold the id $name"
+
+        # What a planning document cites, as the history needs it: a decision by
+        # its number, "ARCHITECTURE decision 8" or "sdlc-workflows's ARCHITECTURE
+        # decisions 8 and 9", with the repository it names, if any. What it names
+        # as no goal of its own is not its work.
+        cat > "$work/threads.jq" <<'JQ'
+        def one: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+        # A text without what a conversion or a new pin changes.
+        def bare: ascii_downcase | gsub("blob/[^ ()]*?/docs/"; "docs/") | gsub("(?<d>docs/[^ ()#\"]*)[.](md|yaml)"; "\(.d)") | gsub("[^a-z0-9]+"; "");
+        def cites: del(.non_goals) | [.. | strings] | join("\n") | gsub("\\s+"; " ")
+          | [scan("(?:([A-Za-z0-9_./-]+?)(?:'s)? (?:docs/)?ARCHITECTURE(?:[.]md|[.]yaml)?,? )?[Dd]ecisions? ((?:[0-9]{1,3}(?:, and | and |, ))*[0-9]{1,3})(?![0-9A-Za-z-])")
+             | (.[0] // "") as $of | .[1] | scan("[0-9]+") | {of: $of, n: .}] | unique;
+        def document($p): (.id // "" | tostring) as $id
+          | {p: $p, id: $id, kind: ({th: "theme", in: "initiative", ob: "initiative", ep: "epic", ft: "feature", st: "story"}[$id[:2]] // ""),
+             status: (.status // "" | tostring), parent: (.context.parent // "" | tostring), cites: cites} | select(.kind != "");
+        # A decision is known by its number, under its heading's title.
+        def decisions: [(.design_decisions // [])[] | {n: (.id | tostring), title: (.title | one | sub("^[0-9]+ - "; "")),
+          text: ([.title, .decision, (.benefits // [])[], (.alternatives_rejected // [])[]] | map(tostring) | join("\n"))}];
+        # What a link names: its repository and the document's id, from a bare id
+        # or a pinned URL.
+        def link($own): tostring
+          | if test("://") then (sub("[?#].*$"; "") | sub("^[^:]*://[^/]*/"; "") | split("/")) as $s | {p: ($s[:2] | join("/")), id: ($s[-1] // "")} else {p: $own, id: sub("#.*$"; "")} end
+          | .id |= (sub("^.*/"; "") | sub("[.](md|yaml)$"; ""));
+        def key: .p + " " + .id;
+        # An issue's links to the planning documents: its Implements lines, what
+        # its title names, by id or by number, and the epics, features, and
+        # stories its body says it is for, by their whole ids: "the epic ep005-x",
+        # "serves st028-y", "part of st012-z", "ep005-x R6", "ep005-x plans". One
+        # only mentioned, as "the runs on ep002-cat", is not.
+        def links($title; $body): {implements: [$body | scan("(?m)^[ \t]*Implements:[ \t]*([^ \t\r\n]+)") | .[0]],
+          titled: [$title | scan("(?<![A-Za-z0-9-])(?:th|in|ep|ft|st)[0-9]{3}(?:-[a-z0-9-]*[a-z0-9])?(?![A-Za-z0-9])")],
+          named: ([$body | (scan("(?i)(?:\\b(?:epics?|features?|story|stories|serves|advances|builds|under|part of)\\b(?!')[^.;\n]{0,60}?(?<![a-z0-9-])|\\([a-z0-9_.-]+/[a-z0-9_.-]+#[0-9]+, )((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])"),
+            scan("(?<![A-Za-z0-9-])((?:ep|ft|st)[0-9]{3}-[a-z0-9-]*[a-z0-9])(?:,? [(]?R[0-9]| plans\\b)")) | .[0]] | unique)};
+        # The issues a commit's subject says it delivers: the one it names, then
+        # each it closes. A repository keeps its issues' numbers when it is
+        # renamed, so a first one of an unknown repository is this one's.
+        def delivers($p; $known): . as $s
+          | if test("^Merge pull request #") then [($s | scan("^Merge pull request #[0-9]+ from [^ ]*/(?:gh-)?([0-9]+)-") | .[0])] | map("\($p)#\(.)")
+            else [$s | scan("([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]+)")] as $full
+              | if ($full | length) > 0 then [$full | to_entries[] | .key as $i | .value as [$of, $n]
+                  | if $known | index([$of]) then "\($of)#\($n)" elif $i == 0 then "\($p)#\($n)" else empty end]
+                else [$s | scan("\\(#([0-9]+)\\)$") | "\($p)#\(.[0])"] end
+            end | unique;
+        JQ
+
+        # ref_of DIR: what origin's default branch holds, else the checkout's HEAD.
+        ref_of() {
+          for r in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master HEAD; do
+            if git -C "$1" rev-parse -q --verify "$r^{commit}" > /dev/null; then echo "$r"; return 0; fi
+          done
+          return 1
+        }
+        # read_one PROJECT DIR OUT: one repository's documents, decisions, merges,
+        # tags, and closed issues, each a file of JSON lines in OUT. What cannot
+        # be read is a note, and the repository is named in unread, so that the
+        # lines an earlier run wrote from it stay, and in blind when its documents
+        # are not read, since they place the other repositories' issues too. Of
+        # another program's repository, with theirs, it reads the merges and the
+        # issues that name a document of this program by its URL (srd049 R2.3).
+        read_one() {
+          p=$1 dir=$2 out=$3 theirs=$4
+          for f in docs since arch merges tags issues records road notes unread blind line; do : > "$out/$f"; done
+          unread() { printf '%s\n' "$1" >> "$out/notes"; printf '%s\n' "$p" > "$out/unread"; }
+          blind() { unread "$1"; printf '%s\n' "$p" > "$out/blind"; }
+          ref=
+          if [ -z "$dir" ] && [ -n "$theirs" ]; then
+            unread "$p, another program, is not checked out, so what was merged there under a document of this one is not read"
+          elif [ -z "$dir" ]; then
+            blind "$p is not checked out, so nothing merged or released there is read; the checkouts profile lays it down"
+          else
+            git -C "$dir" fetch -q --tags origin 2> "$out/err" || { sleep 1; git -C "$dir" fetch -q --tags origin 2> "$out/err"; } || unread "$p was not fetched, so it is as its checkout last had it: $(head -n 1 "$out/err")"
+            ref=$(ref_of "$dir") || blind "$p's checkout holds no commit"
+          fi
+          printf '%s\n' "$ref" > "$out/ref"
+          # The default branch's own commits, oldest first, each by its place, with
+          # what each delivers.
+          if [ -n "$ref" ]; then
+            git -C "$dir" log --first-parent --reverse --format='%H%x1f%ct%x1f%s' "$ref" | awk '{ print NR "\037" $0 }' > "$out/line"
+            jq -c -R -L "$work" --arg p "$p" --slurpfile known "$work/known.json" 'include "threads"; split("\u001f") as [$i, $h, $t, $s] | {p: $p, at: ($i | tonumber), time: ($t | tonumber), refs: ($s | delivers($p; $known[0]))} | select(.refs != [])' "$out/line" > "$out/merges"
+          fi
+          if [ -n "$ref" ] && [ -z "$theirs" ]; then
+            if ! view "$dir" "$ref" "$out/view" docs/ARCHITECTURE docs/specs/themes docs/specs/initiatives docs/specs/objectives docs/specs/epics docs/specs/features docs/specs/stories; then
+              blind "$p: a document does not read: $(why "$out/view")"
+            fi
+            if [ -d "$out/view/docs/specs" ]; then find "$out/view/docs/specs" -name '*.yaml' | sort | xargs jq -c -L "$work" --arg p "$p" 'include "threads"; document($p)' > "$out/docs"; fi
+            # When each document's file was first there, as a number names only a
+            # document that existed.
+            git -C "$dir" log --first-parent --diff-filter=A --format='@%ct' --name-only "$ref" -- docs/specs \
+              | awk '/^@/ { t = substr($0, 2); next } /[.](md|yaml)$/ { f = $0; sub(/^.*\//, "", f); sub(/[.](md|yaml)$/, "", f); at[f] = t } END { for (f in at) print f "\037" at[f] }' \
+              | jq -R 'split("\u001f") | {key: .[0], value: (.[1] | tonumber)}' | jq -s --arg p "$p" 'from_entries | {p: $p, since: .}' > "$out/since"
+            if [ -f "$out/view/docs/ARCHITECTURE.yaml" ]; then jq -c -L "$work" --arg p "$p" 'include "threads"; decisions[] | . + {p: $p}' "$out/view/docs/ARCHITECTURE.yaml" > "$out/arch"; fi
+            # Each release tag at the place of the last of those commits it holds.
+            git -C "$dir" for-each-ref --format='%(refname:short)%1f%(creatordate:unix)%1f%(*objectname)%1f%(objectname)' refs/tags \
+              | awk -F '\037' '$1 ~ /(^|\/)v?[0-9]+([.][0-9]+)+$/ { print $1 "\037" $2 "\037" ($3 == "" ? $4 : $3) }' > "$out/release-tags"
+            cut -d "$sep" -f 3 "$out/release-tags" | sort -u | while IFS= read -r c; do
+              at=$(git -C "$dir" rev-list "$c" | awk -F '\037' 'NR == FNR { at[$2] = $1; next } $1 in at { print at[$1]; exit }' "$out/line" -)
+              [ -z "$at" ] || printf '%s\037%s\n' "$c" "$at"
+            done > "$out/places"
+            awk -F '\037' 'NR == FNR { at[$1] = $2; next } $3 in at { print $1 "\037" $2 "\037" at[$3] }' "$out/places" "$out/release-tags" \
+              | jq -c -R --arg p "$p" 'split("\u001f") as [$n, $t, $i] | {p: $p, name: $n, time: ($t | tonumber), at: ($i | tonumber)}' > "$out/tags"
+            git -C "$dir" ls-tree -r --name-only "$ref" -- status/issues | grep '[.]yaml$' | while IFS= read -r f; do
+              git -C "$dir" cat-file --filters "$ref:$f" | yq -o=json -I=0 '.' > "$out/record" || { unread "$p: $f does not read as YAML"; break; }
+              jq -c --arg p "$p" '(.id // "" | tostring) as $id | (.issues // {}) | to_entries[] | select(.value.state == "closed")
+                | {p: $p, ref: .key, title: (.value.title // .key), opened: (.value.opened // ""), implements: [$id], titled: [], named: []}' "$out/record" >> "$out/records"
+            done
+            if git -C "$dir" cat-file -e "$ref:docs/road-map.yaml" 2> /dev/null; then
+              git -C "$dir" cat-file --filters "$ref:docs/road-map.yaml" | yq -o=json -I=0 '.' > "$out/record" || unread "$p: docs/road-map.yaml does not read as YAML"
+              jq -c --arg p "$p" '(.releases // [])[] | select(.status == "released") | {p: $p, version: (.version | tostring), tag: (.release.publication.tag // "" | tostring), deliverables: [(.deliverables // [])[] | tostring]} | select(.tag != "" and .deliverables != [])' "$out/record" > "$out/road" || : > "$out/road"
+            fi
+          fi
+          # One that was not planned did nothing. As backlog-record, it reads the
+          # newest thousand, and the issues records hold the older ones.
+          if [ -n "$theirs" ]; then set -- --label plane::data; else set --; fi
+          if gh issue list -R "$p" --state closed --limit 1000 "$@" --json number,title,body,createdAt,stateReason > "$out/gh" 2> "$out/err"; then
+            jq -c -L "$work" --arg p "$p" 'include "threads"; .[] | select((.stateReason // "" | ascii_upcase) | IN("NOT_PLANNED", "DUPLICATE") | not)
+              | {p: $p, ref: "\($p)#\(.number)", title, opened: (.createdAt // "")} + links(.title; .body // "")' "$out/gh" > "$out/issues"
+            if [ -n "$theirs" ]; then
+              jq -c --slurpfile own "$work/own.json" '.implements |= map(select(test("://") and ((sub("^[^:]*://[^/]*/"; "") | split("/")[:2] | join("/")) as $of | $own[0] | index([$of]) != null))) | select(.implements != []) | .titled = [] | .named = []' "$out/issues" > "$out/ours"
+              mv "$out/ours" "$out/issues"
+            fi
+          else
+            unread "$p: its closed issues are not read: $(head -n 1 "$out/err")"
+          fi
+        }
+
+        # The system repository, then each registered one; this checkout stands
+        # for its own repository, and alone where there is no registry.
+        sep=$(printf '\037')
+        jq -r --arg own "$own" --arg root "$root" '[{project: $own, checkout: $root}]
+          + (if (.refusal // "") == "" then [{project: .system, checkout: .root}] + [.repositories[] | select(.role != "checkout")] + [(.other_programs // [])[] | . + {theirs: "theirs"}] else [] end | map(select(.project != $own)))
+          | .[] | [.project, .checkout, .theirs // ""] | join("\u001f")' "$work/registry.json" > "$work/repos"
+        jq -R 'split("\u001f")[0]' "$work/repos" | jq -s . > "$work/known.json"
+        jq -R 'split("\u001f") | select(.[2] == "") | .[0]' "$work/repos" | jq -s . > "$work/own.json"
+        system=$(jq -r --arg own "$own" 'if (.refusal // "") == "" then .system else $own end' "$work/registry.json")
+        n=0
+        while IFS="$sep" read -r project dir theirs; do
+          n=$((n + 1))
+          mkdir -p "$work/r$n"
+          (read_one "$project" "$dir" "$work/r$n" "$theirs" || { echo "read_one $project failed"; : > "$work/broken"; }) < /dev/null >&2 &
+          [ $((n % 6)) -ne 0 ] || wait
+        done < "$work/repos"
+        wait
+        [ ! -f "$work/broken" ] || exit 2
+        for f in docs since arch merges tags issues records road notes unread blind; do
+          i=0
+          while [ "$i" -lt "$n" ]; do i=$((i + 1)); cat "$work/r$i/$f"; done > "$work/$f"
+        done
+        note() { printf '%s\n' "$1" >> "$work/notes"; }
+        if [ "$system" = "$own" ] && [ "$(jq length "$work/own.json")" -eq 1 ]; then note "no registry names the program's other repositories, so only $own is read: $(jq -r '.refusal // "" | if . == "" then "the system repository registers none" else . end' "$work/registry.json")"; fi
+        # The document's own tree is the one viewed above.
+        jq -c -L "$work" --arg p "$own" 'include "threads"; document($p)' "$work/own/$stem.yaml" > "$work/self"
+        jq -c --slurpfile self "$work/self" 'select(.p != $self[0].p or .id != $self[0].id)' "$work/docs" > "$work/others"
+        cat "$work/self" "$work/others" > "$work/docs"
+
+        # What is under the document, and what each source says of it.
+        jq -n -c -L "$work" --arg system "$system" --slurpfile docs "$work/docs" --slurpfile since "$work/since" --slurpfile arch "$work/arch" --slurpfile merges "$work/merges" --slurpfile tags "$work/tags" \
+          --slurpfile issues "$work/issues" --slurpfile records "$work/records" --slurpfile road "$work/road" '
+          include "threads";
+          ($docs | map({key: key, value: .}) | from_entries) as $by
+          | ($docs | group_by(.id) | map({key: .[0].id, value: map(key)}) | from_entries) as $ids
+          | (reduce ($docs[] | select(.status != "retired")) as $d ({}; .[$d.id] += [$d | key])) as $live
+          # The document a link names: where it says, else in the system
+          # repository, else the only one of that id in the program, since a
+          # repository that moved keeps its ids.
+          | def find: key as $k | "\($system) \(.id)" as $s
+              | if $by[$k] then $k elif $by[$s] then $s elif (($live[.id] // []) | length) == 1 then $live[.id][0] elif (($ids[.id] // []) | length) == 1 then $ids[.id][0] else null end;
+          (reduce ($docs[] | select(.parent != "")) as $d ({}; ($d.p as $own | $d.parent | link($own) | find) as $up | if $up and $up != ($d | key) then .[$up] += [$d | key] else . end)) as $children
+          | def below($depth): . as $k | if $depth == 0 then empty else ($children[$k] // [])[] | ., below($depth - 1) end;
+          ($docs[0] | key) as $self
+          | (reduce ($self, ($self | below(6))) as $k ({}; .[$k] = true)) as $under
+          | ($since | map({key: .p, value: .since}) | from_entries) as $from
+          | (reduce $docs[] as $d ({}; .["\($d.p) \($d.id[:5])"] += [$d])) as $numbered
+          | (reduce ($children | to_entries[]) as $c ({}; reduce $c.value[] as $k (.; .[$k] = $c.key))) as $parent
+          | def above: def up($d): if . == null or $d == 0 then empty else ., ($parent[.] | up($d - 1)) end; [up(7)];
+          # What a title names: a document by its id, or by its number when its
+          # repository, else the system repository, had it by then. A theme'"'"'s and
+          # an initiative'"'"'s number is the system repository'"'"'s.
+          def titled($p; $time): . as $x
+            | if test("^[a-z]+[0-9]+-") then {p: $p, id: $x} | find
+              else first((if test("^(th|in)") then $system, $p else $p, $system end) as $at | ($numbered["\($at) \($x)"] // [])[] | select(($from[$at][.id] // infinite) <= $time) | key) // null end;
+          # What an issue is under: what its Implements lines name, else what its
+          # title does, else the epic, feature, or story its body says it is
+          # for, when all those are on one line of parents.
+          def targets($time): . as $i | ([.implements[] | link($i.p) | find // empty]) as $a
+            | if $a != [] then $a else ([.titled[] | titled($i.p; $time) // empty]) as $b
+              | if $b != [] then $b else ([.named[] | {p: $i.p, id: .} | find // empty] | unique) as $c
+                | [$c[] | . as $k | above as $line | select(all($c[]; . as $o | $line | index([$o])))] end end;
+          # The issues merged under it: closed, under one of these documents, and
+          # cited by a commit of a default branch made after they were opened.
+          (reduce ($merges[] | . as $m | .refs[] | {ref: ., m: $m}) as $r ({}; if (.[$r.ref].time // 0) <= $r.m.time then .[$r.ref] = {p: $r.m.p, at: $r.m.at, time: $r.m.time} else . end)) as $merged
+          | def opened: if .opened | test("T") then .opened | sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 elif .opened != "" then "\(.opened)T00:00:00Z" | fromdateiso8601 else 0 end;
+          ([($records + $issues)[] | $merged[.ref] as $m | select($m != null and $m.time >= opened) | select(any(targets($m.time)[]; $under[.]))
+              | {ref, title, p: $m.p, at: $m.at, time: $m.time}] | group_by(.ref) | map(last)) as $done
+          # The first release that holds each, the tag with the shortest name where
+          # one release has several.
+          | (reduce ($tags | group_by([.p, .at])[] | sort_by((.name | length), .time, .name) | first) as $t ({}; .[$t.p] += [$t])) as $releases
+          | def short($p): if startswith($p + "#") then .[($p | length):] else . end;
+          ([$done[] | . as $i | ([($releases[.p] // [])[] | select(.at >= $i.at)] | min_by(.at)) | select(. != null) | {p, name, time, with: ($i.ref | short($i.p)), order: $i.at}]
+            # A release the road map says delivers a requirement of one of them.
+            + [$road[] | . as $r | .deliverables[] | (split("#")[1:] | join("#")) as $req | (link($r.p) | find) as $k | select($k != null and $under[$k])
+                | ((if $k == $self then "" else $by[$k].id + " " end) + $req | sub(" $"; "")) as $with | first($tags[] | select(.p == $r.p and .name == $r.tag)) | {p, name, time, with: $with, order: 0}]
+            | group_by([.p, .name]) | map({date: .[0].time, source: "release", ref: "\(.[0].p)@\(.[0].name)",
+                text: "\(.[0].name) released with \(sort_by(.order, .with) | reduce .[].with as $w ([]; if $w == "" or index([$w]) then . else . + [$w] end) | join(", "))"})) as $released
+          # A decision is this thread'"'"'s when a planning document under it cites
+          # its number, of the architecture it names, else its own repository'"'"'s,
+          # else the system'"'"'s; or when the decision names one of them. A theme'"'"'s
+          # or an initiative'"'"'s number is the program'"'"'s; an epic'"'"'s is its
+          # repository'"'"'s, so only its whole id names it.
+          | ($arch | map({key: "\(.p) \(.n)", value: true}) | from_entries) as $held
+          | ([$arch[].p] | unique) as $architectures
+          | ([$docs[] | select($under[key]) | .p as $own | .cites[] | .n as $n | (.of | ascii_downcase | sub("^.*/"; "")) as $of
+              | first((($architectures[] | select($of != "" and (ascii_downcase | sub("^.*/"; "")) == $of)), $own, $system) | select($held["\(.) \($n)"])) | "\(.) \($n)"]) as $cited
+          | ([$docs[] | select($under[key]) | .id, (select(.kind == "theme" or .kind == "initiative") | .id | scan("^[a-z]+[0-9]+"))] | unique | join("|")) as $names
+          | ($cited + [$arch[] | select(.text | test("(^|[^A-Za-z0-9-])(" + $names + ")($|[^A-Za-z0-9-])")) | "\(.p) \(.n)"] | unique) as $decisions
+          | {self: $self,
+             threads: [($children[$self] // []) | unique[] | $by[.] | select((.kind | IN("theme", "initiative", "epic")) and .status != "retired") | {repository: .p, id}] | sort_by(.id, .repository),
+             lines: ([$done[] | {date: .time, source: "issue", ref, text: (.title | one)}] + $released),
+             decisions: ($decisions | map(split(" ") | {p: .[0], n: .[1]}) | group_by(.p) | map({p: .[0].p, n: map(.n)})),
+             titles: ([($records + $issues)[] | {key: .ref, value: (.title | one)}] | from_entries),
+             tags: [($releases[$self | split(" ")[0]] // [])[]] | sort_by(.at)}' > "$work/facts"
+
+        # at_each OUT DIR LINE STEM...: the documents at the stems at each commit
+        # of the line that changed one, as JSON lines in OUT: the commit, what it
+        # delivers, and the tree, null when the commit holds none of them. The
+        # Markdown form is the document while both are held, and one that did
+        # not read is passed over.
+        at_each() {
+          a_out=$1 a_dir=$2 a_line=$3
+          shift 3
+          files=$(for s in "$@"; do printf '%s\n' "$s.md" "$s.yaml"; done)
+          git -C "$a_dir" log --first-parent --format=%H "$(cat "$(dirname "$a_line")/ref")" -- $files > "$work/touched"
+          awk -F '\037' 'NR == FNR { t[$1] = 1; next } $2 in t' "$work/touched" "$a_line" > "$work/commits"
+          : > "$a_out"
+          while IFS="$sep" read -r at commit time subject; do
+            tree=null
+            for f in $files; do
+              if git -C "$a_dir" cat-file -e "$commit:$f" 2> /dev/null; then
+                rm -rf "$work/at"
+                at_tree=$work/at/$(printf '%s' "$f" | sed -E 's/[.](md|yaml)$//').yaml
+                if view "$a_dir" "$commit" "$work/at" "$f" && [ -f "$at_tree" ]; then tree=$(cat "$at_tree"); else tree=; fi
+                break
+              fi
+            done
+            [ -n "$tree" ] || continue
+            printf '%s' "$tree" | jq -c --argjson at "$at" --arg commit "$commit" --argjson time "$time" --arg subject "$subject" '{at: $at, commit: $commit, time: $time, subject: $subject, tree: .}' >> "$a_out"
+          done < "$work/commits"
+        }
+        # The line of the repository at each place of repos.
+        place() { cut -d "$sep" -f 1 "$work/repos" | grep -nxF "$1" | cut -d: -f1; }
+        checkout() { sed -n "$1p" "$work/repos" | cut -d "$sep" -f 2; }
+
+        # Each decision's own history, from each version of its architecture.
+        : > "$work/lines"
+        jq -r '.decisions[].p' "$work/facts" | while IFS= read -r p; do
+          i=$(place "$p")
+          at_each "$work/versions" "$(checkout "$i")" "$work/r$i/line" docs/ARCHITECTURE
+          jq -n -c -L "$work" --arg p "$p" --slurpfile facts "$work/facts" --slurpfile known "$work/known.json" --slurpfile versions "$work/versions" '
+            include "threads";
+            def words: ascii_downcase | [scan("[a-z0-9]{4,}")];
+            ($facts[0].decisions[] | select(.p == $p) | .n[]) as $n
+            # A number whose title has no word of the one before is another
+            # decision under it, so what came before is not of this one.
+            | reduce $versions[] as $v ({held: null, lines: []};
+                ([($v.tree // {}) | decisions[] | select(.n == $n)] | first // null) as $now
+                | (($v.subject | delivers($p; $known[0]) | first) // "\($p)@\($v.commit[:12])") as $ref
+                | {date: $v.time, source: "decision", ref: $ref} as $line
+                | ($facts[0].titles[$ref] // $v.subject) as $by
+                | if $now == null then if .held != null then .lines += [$line + {text: "ARCHITECTURE decision \($n) withdrawn: \(.held.title)"}] | .held = null else . end
+                  elif .held == null then .held = $now | .lines += [$line + {text: "ARCHITECTURE decision \($n) taken: \($now.title)"}]
+                  elif (.held.text | bare) == ($now.text | bare) then .held = $now
+                  elif (.held.title | words) as $w | all($now.title | words[]; . as $x | $w | index([$x]) | not) then .held = $now | .lines = [$line + {text: "ARCHITECTURE decision \($n) taken: \($now.title)"}]
+                  else .held = $now | .lines += [$line + {text: "ARCHITECTURE decision \($n) changed, \($now.title): \($by)"}] end)
+            | .lines[]' >> "$work/lines"
+        done
+
+        # The document's own requirements, at each commit of its default branch
+        # that changed it, under the names it has had.
+        ref=$(cat "$work/r1/ref")
+        stems=$stem cur=$stem
+        while [ -n "$ref" ] && [ "$(printf '%s\n' "$stems" | wc -l)" -lt 6 ]; do
+          first=$(git log --first-parent --format=%H "$ref" -- "$cur.md" "$cur.yaml" | tail -n 1)
+          [ -n "$first" ] && git rev-parse -q --verify "$first^" > /dev/null || break
+          was=$(git diff-tree -r -M50% --diff-filter=R --name-status "$first^" "$first" -- docs/specs | awk -F '\t' -v a="$cur.md" -v b="$cur.yaml" '$3 == a || $3 == b { print $2; exit }' | sed -E 's/[.](md|yaml)$//')
+          [ -n "$was" ] && [ "$was" != "$cur" ] || break
+          stems=$(printf '%s\n%s' "$stems" "$was") cur=$was
+        done
+        : > "$work/versions"
+        if [ -n "$ref" ]; then at_each "$work/versions" "$root" "$work/r1/line" $stems; fi
+        if [ "$(jq '.tags | length' "$work/facts")" -eq 0 ]; then note "$own has no release tag, so no change to a requirement is in the history"; fi
+        jq -n -c -L "$work" --arg p "$own" --slurpfile facts "$work/facts" --slurpfile known "$work/known.json" --slurpfile versions "$work/versions" '
+          include "threads";
+          def items: [((. // {}).requirements // {}) | to_entries[] | .value.items // [] | .[]
+            | if has("id") and has("text") then {key: (.id | tostring), value: {text: (.text | one), retired: ((.status // "") == "retired" or ((.retired_in // "") | tostring) != "")}}
+              else to_entries[0] | {key, value: {text: (.value | one), retired: false}} end] | from_entries;
+          # What became of each requirement from one version to the next.
+          def changes($a; $b): [($a + $b | keys)[] as $id | $a[$id] as $was | $b[$id] as $now
+            | (if $was == null or ($was.retired and $now != null and ($now.retired | not)) then "added" elif $now == null or ($now.retired and ($was.retired | not)) then "dropped"
+               elif ($was.text | bare) != ($now.text | bare) then "changed" else empty end) | {id: $id, what: ., text: (if . == "dropped" then $was.text else $now.text end)}]
+            | map(select((.what == "dropped" and ($a[.id].retired)) | not));
+          def ordered: sort_by([scan("[0-9]+") | tonumber]);
+          ($versions | map(.items = (.tree | items))) as $v
+          | $facts[0].tags as $tags
+          | range(0; $tags | length) as $i | $tags[$i] as $tag | (if $i == 0 then 0 else $tags[$i - 1].at end) as $from
+          | [$v[] | select(.at <= $from)] as $before | [$v[] | select(.at > $from and .at <= $tag.at)] as $within | select($within != [])
+          | ($before | last) as $old | ($within | last) as $new
+          # Each change is dated by the last commit between the tags that made one
+          # to the same requirement.
+          | [changes($old.items // {}; $new.items)[] | . as $c
+              | (last(range(0; $within | length) as $k | (if $k == 0 then $old.items // {} else $within[$k - 1].items end) as $a | select(($a[$c.id]) != ($within[$k].items[$c.id])) | $within[$k]) // $new) as $at
+              | $c + {commit: $at}]
+          | (($old.items // {}) == {}) as $first
+          | group_by([.what, .commit.at])[] | .[0].commit as $commit | .[0].what as $what
+          | (($commit.subject | delivers($p; $known[0]) | first) // "\($p)@\($commit.commit[:12])") as $ref
+          | ($facts[0].titles[$ref] // $commit.subject) as $by
+          | {date: $commit.time, source: "requirement", ref: $ref} as $line
+          | (map(.id) | ordered | join(", ")) as $ids
+          | if $what == "dropped" then (sort_by([.id | scan("[0-9]+") | tonumber]) | .[] | $line + {text: "\(.id) dropped at \($tag.name) (\($by)): \(.text)"})
+            elif $first then $line + {text: "The document'"'"'s first requirements at \($tag.name), \($ids): \($by)"}
+            else $line + {text: "\($ids) \($what) at \($tag.name): \($by)"} end' >> "$work/lines"
+
+        # The ideas that ended, where idea-end wrote them.
+        ideas=status/ideas/$name.yaml
+        if git cat-file -e "$record_ref:$ideas" 2> /dev/null; then
+          git cat-file --filters "$record_ref:$ideas" | yq -o=json -I=0 '.ideas // []' > "$work/ideas" || refuse "$ideas does not read as YAML"
+          jq -c --arg ref "$own:$ideas" '.[] | {date: ("\(.ended)T23:59:59Z" | fromdateiso8601), source: "idea", ref: $ref,
+            text: ((if .end == "promoted" then "Idea promoted to \(.requirement): " else "Idea dropped, \(.reason | sub("[.]$"; "")): " end) + .text | gsub("\\s+"; " "))}' "$work/ideas" >> "$work/lines"
+        fi
+
+        # The lines an earlier run wrote of a repository this one did not read
+        # stand as they are, in place of what this one worked out of it, and with
+        # a repository whose documents are not read every earlier line stands. A
+        # line that stands keeps its place in its day. An idea is in this
+        # repository, so it is always read.
+        echo '{}' > "$work/held"
+        record=status/threads/$name.yaml
+        if git cat-file -e "$record_ref:$record" 2> /dev/null; then git cat-file --filters "$record_ref:$record" | yq -o=json -I=0 '.' > "$work/held" || refuse "$record does not read as YAML"; fi
+        for f in unread blind notes; do jq -R . "$work/$f" | jq -s . > "$work/$f.json"; done
+        jq -n -c --arg id "$name" --arg path "$path" --arg kind "$kind" --slurpfile facts "$work/facts" --slurpfile lines "$work/lines" --slurpfile held "$work/held" \
+          --slurpfile unread "$work/unread.json" --slurpfile blind "$work/blind.json" --slurpfile notes "$work/notes.json" '
+          def of: .ref | split("[#@:]"; "")[0];
+          def what: [.source, .ref];
+          (($held[0] // {}).history // []) as $was
+          | [($facts[0].lines + $lines)[] | .at = .date | .date = (.date | todateiso8601[:10])] as $now
+          | [$was[] | select(.source != "idea") | select($blind[0] != [] or (of as $p | $unread[0] | index([$p])))] as $kept
+          | (if $blind[0] != [] then [$kept[] | what] else [] end) as $stand
+          | ([$kept[] | of] | unique | if $blind[0] != [] then [] else . end) as $stands
+          | [$now[] | select(.source == "idea" or (what as $w | of as $p | ($stand | index([$w])) or ($stands | index([$p])) | not))] as $fresh
+          | (reduce $was[] as $l ({at: null, date: "", out: []};
+              ($fresh | map(select({date, source, ref, text} == ($l | {date, source, ref, text}))) | first) as $f
+              | (if $f then $f.at elif .date == $l.date then .at - 0.001 else ("\($l.date)T23:59:59Z" | fromdateiso8601) end) as $at
+              | .at = $at | .date = $l.date | if ($f | not) and ($kept | index([$l])) then .out += [$l + {at: $at}] else . end) | .out) as $old
+          | ($fresh + $old)
+          | sort_by([-.at, (.source as $s | ["idea", "release", "issue", "requirement", "decision"] | index($s)), .ref, .text]) | map({date, source, ref, text}) | reduce .[] as $l ([]; if index([$l]) then . else . + [$l] end)
+          | {document: $id, path: $path, kind: $kind, history: ., notes: $notes[0],
+             threads: ($facts[0].threads + [(($held[0] // {}).threads // [])[] | select(.repository as $p | $blind[0] | index([$p])) | {repository, id}] | unique | sort_by(.id, .repository))}'
+      - thread-history
+    stdin_source: $from(registry).$
+    argv:
+      - {field: document, positional: true, position: 1, source: $from(document).$}
+    visibility: internal
+    category: word
+    description: "Read what was done and decided under a theme, an initiative, or an epic (srd049 R6), newest first, from the program's repositories at the default branch origin holds: the issues merged under it, the ARCHITECTURE decisions it cites or that name it, the releases that first hold one of the issues or deliver one of its requirements, its requirements added, changed, and dropped between release tags, and its ideas that ended. A repository that cannot be read is a note, and the lines the record holds from it stand."
+    signature:
+      input: builtin.Message<sdlc-workflows-threads-types.HistoryInput>
+      emits:
+        - {signal: HistoryRead, message: builtin.Message<sdlc-workflows-threads-types.ThreadHistory>}
+        - {signal: HistoryRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: HistoryRead, parse: json}
+      - {exit: 1, signal: HistoryRefused}
+      - {default: CommandError}
+    output:
+      description: The document, the threads under it, its history's lines, and what could not be read.
+    side_effects:
+      - {kind: external_api, target: github.issues, state: read_only, description: "Lists each repository's closed issues with gh."}
+      - {kind: filesystem_write, target: 'each checkout''s git directory', description: 'Fetches origin with its tags, and caches the trees of the documents read.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: A fetch moves no branch and no file of a checkout.}
+    errors:
+      - {signal: HistoryRefused, condition: "the checkout has no origin that names its repository, or the document or its record does not read", message_shape: <the reason>, state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sh, git, yq, jq, or agent-kernel cannot run', message_shape: 'thread_history: <error>', state_after_failure: nothing was written}
+
+  - name: thread_record_save
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # Put the history read into status/threads/<id>.yaml, and that file alone
+        # into one commit on origin's default branch, which is pushed (srd049 R6,
+        # R8, GH-466): $1 is the request, whose set holds the fields a pass
+        # or a mark sets (and requirement the one that is marked met), and whose
+        # finished the steps that are over, $2 is thread_document's output, and
+        # thread_history's is stdin. Only document, threads, history, and those fields are written;
+        # the rest of the record origin holds, and its comments, stay as they are.
+        #
+        # The commit is made with an index of its own on origin's commit, so no
+        # checkout, index, or branch of the person's takes part in it, and a run
+        # that ends early leaves nothing behind.
+        refuse() { printf '%s\n' "$*"; exit 1; }
+        work=$(mktemp -d)
+        # Exit 3 says that origin's record is another one than the run read.
+        trap 'status=$?; if [ "$status" -gt 1 ] && [ "$status" -ne 3 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C GIT_TERMINAL_PROMPT=0
+        cat > "$work/read.json"
+        printf '%s' "$1" > "$work/request.json"
+        printf '%s' "$2" > "$work/document.json"
+        d() { jq -r --arg f "$1" '.[$f]' "$work/document.json"; }
+        root=$(d root) rec=$(d record) start=$(d record_ref) branch=$(d default) id=$(d document)
+        cd "$root"
+        agents=$(printenv SDLC_WORKFLOWS_AGENTS || printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)
+        if [ -z "$agents" ]; then
+          for a in "$root/.sdlc-workflows/agents" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents"; do
+            if [ -f "$a/corpus-view/profile.yaml" ]; then agents=$a; break; fi
+          done
+        fi
+        schema=$(dirname "$agents")/schemas/threads_record.schema.yaml
+        [ -f "$schema" ] || refuse "$schema is not there; take the release that has the thread record with the upgrade"
+        # blob COMMIT: the record COMMIT holds, as git names its content.
+        blob() { git rev-parse -q --verify "$1:$rec" || echo none; }
+        echo '{}' > "$work/before.json"
+        if [ "$(blob "$start")" != none ]; then
+          git cat-file --filters "$start:$rec" > "$work/held.yaml"
+          yq -o=json -I=0 '.' "$work/held.yaml" > "$work/before.json" || refuse "$rec does not read as YAML"
+        fi
+        # An epic has no thread under it, so a list in its record is not the
+        # documents' to write. The active slice and the next step are taken out
+        # where the request names their text as finished (srd049 R14.3), so one
+        # that another pass saved meanwhile is another text, and stays.
+        jq -c --slurpfile r "$work/request.json" 'def plain: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+          ($r[0].set // {}) as $set | [$r[0].finished // [] | .[] | plain] as $over
+          | . // {} | {active, next} | with_entries(select(.value != null and (.key as $k | $set | has($k) | not) and (.value | plain | IN($over[]))))' "$work/before.json" > "$work/taken.json"
+        jq -c --slurpfile taken "$work/taken.json" '($taken[0] | map_values(null)) + (.set // {})' "$work/request.json" > "$work/set.json"
+        jq -c --slurpfile r "$work/read.json" --slurpfile set "$work/set.json" '((. // {}) + $set[0] | with_entries(select(.value != null))) + ($r[0] | {document, threads, history} | if .threads == [] then del(.threads) else . end)
+          | if $r[0].kind != "epic" and $r[0].threads == [] then del(.threads) else . end' "$work/before.json" > "$work/after.json"
+        # What this checkout's own change of the record has waiting and the saved
+        # one has not.
+        echo '[]' > "$work/apart.json"
+        if [ "$(d own_record)" = true ] && [ -f "$rec" ] && yq -o=json -I=0 '.waiting // []' "$rec" > "$work/own.json"; then
+          jq -c --slurpfile a "$work/after.json" 'def plain: tostring | ascii_downcase | gsub("\\s+"; " ");
+            [$a[0].waiting // [] | .[].text | plain] as $saved | [.[] | select(.text | plain | IN($saved[]) | not)]' "$work/own.json" > "$work/apart.json" || echo '[]' > "$work/apart.json"
+        fi
+        # report ACTION COMMIT CHECKOUT
+        report() {
+          jq -c --slurpfile taken "$work/taken.json" --arg record "$rec" --arg action "$1" --arg commit "$2" --arg checkout "$3" --arg branch "$branch" --slurpfile d "$work/document.json" --slurpfile apart "$work/apart.json" '{document, record: $record, action: $action,
+            lines: (reduce .history[] as $l ({issue: 0, decision: 0, release: 0, requirement: 0, idea: 0}; .[$l.source] += 1)),
+            branch: $branch, commit: $commit, checkout: $checkout, merged: ($d[0].ref != ""), own_record: $d[0].own_record, apart: $apart[0], notes, taken_out: $taken[0]} | if .commit == "" then del(.commit, .checkout) else . end' "$work/read.json"
+        }
+        if jq -e -n --slurpfile a "$work/before.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null; then report unchanged "" ""; exit 0; fi
+        if ! jv "$schema" "$work/after.json" > "$work/jv" 2>&1; then
+          refuse "$rec would fail its schema, so it is as it was: $(grep "^ *- at '" "$work/jv" | sed -E 's/^ *- //' | paste -sd ';' - | head -c 400)"
+        fi
+        action=updated
+        if [ -f "$work/held.yaml" ]; then cp "$work/held.yaml" "$work/record.yaml"; else
+          action=created
+          # Headed by its document's license comments, as an issues record is.
+          path=$(d path) ref=$(d ref)
+          if [ -n "$ref" ]; then git cat-file --filters "$ref:$path"; else cat "$path"; fi > "$work/source"
+          case "$path" in
+            *.md) sed -n -E 's/^<!-- ((Copyright |SPDX-License-Identifier:).*) -->[[:space:]]*$/# \1/p' "$work/source" ;;
+            *) grep -E '^# (Copyright |SPDX-License-Identifier:)' "$work/source" || true ;;
+          esac > "$work/head"
+          { if [ -s "$work/head" ]; then cat "$work/head"; echo; fi; printf 'document: %s\n' "$id"; } > "$work/record.yaml"
+        fi
+        jq -c '.history' "$work/after.json" > "$work/history.json"
+        jq -c '.threads // null' "$work/after.json" > "$work/threads.json"
+        # A field a pass sets is written where its value changed, and null takes
+        # it out.
+        jq -c --slurpfile b "$work/before.json" 'with_entries(select(.value != ($b[0] // {})[.key]))' "$work/set.json" > "$work/changed.json"
+        for key in $(jq -r 'keys[]' "$work/changed.json"); do
+          jq -c --arg key "$key" '.[$key]' "$work/changed.json" > "$work/value.json"
+          if [ "$(cat "$work/value.json")" = null ]; then KEY=$key yq -i 'del(.[strenv(KEY)])' "$work/record.yaml"; continue; fi
+          KEY=$key VALUE=$work/value.json yq -i '.[strenv(KEY)] = load(strenv(VALUE)) | (.[strenv(KEY)] | ..) style = ""
+            | (.[strenv(KEY)] | .. | select(tag == "!!map") | .[] | key) style = "" | (.[strenv(KEY)] | select(tag == "!!seq") | .[] | .date) style = "double" | (.[strenv(KEY)] | select(tag == "!!map") | .date) style = "double"' "$work/record.yaml"
+        done
+        ID=$id THREADS=$work/threads.json HISTORY=$work/history.json yq -i '
+          .document = strenv(ID) | .threads = load(strenv(THREADS)) | .history = load(strenv(HISTORY))
+          | (.threads | ..) style = "" | (.history | ..) style = "" | (.history[] | .date) style = "double"
+          | (.threads | .. | select(tag == "!!map") | .[] | key) style = "" | (.history | .. | select(tag == "!!map") | .[] | key) style = ""
+          | del(.threads | select(. == null))
+          | pick((["document", "session", "mark", "met", "phase", "active", "threads", "next", "waiting", "history"] - (["document", "session", "mark", "met", "phase", "active", "threads", "next", "waiting", "history"] - keys)))' "$work/record.yaml"
+        yq -o=json -I=0 '.' "$work/record.yaml" > "$work/written.json"
+        jq -e -n --slurpfile a "$work/written.json" --slurpfile b "$work/after.json" '$a[0] == $b[0]' > /dev/null || { echo "$rec does not read back as it was meant" >&2; exit 2; }
+
+        # The content as git stores the file here, its filters applied.
+        content=$(git hash-object -w --path="$rec" "$work/record.yaml")
+        message=$(printf '%s' "$1" | jq -r --arg id "$id" 'if .set and (.set | has("mark")) then "\($id): " + (if .set.mark == null then "its mark is taken off" elif .set.mark.state == "done" then "it is done" else "it is on hold" end) + " (the thread-mark profile)"
+          elif .set and (.set | has("met")) then .requirement as $r | "\($id): \($r) is " + (if any(.set.met[]?; .requirement == $r) then "met" else "no longer marked met" end) + " (the requirement-met profile)"
+          elif .set then "\($id): a pass ended, and the thread is in \(.set.phase) (the pass-end profile)" else "\($id): its thread record (the thread-record profile)" end')
+        sign=
+        if [ "$(git config --type=bool commit.gpgSign || true)" = true ]; then sign=-S; fi
+        # commit_on COMMIT: a commit on COMMIT that changes the record alone.
+        commit_on() {
+          rm -f "$work/index"
+          GIT_INDEX_FILE=$work/index git read-tree "$1"
+          GIT_INDEX_FILE=$work/index git update-index --add --cacheinfo "100644,$content,$rec"
+          git commit-tree $sign -p "$1" -m "$message" "$(GIT_INDEX_FILE=$work/index git write-tree)"
+        }
+        # said FILE: what git says in it, without its advice.
+        said() { sed -E 's/^remote: *//; s/[[:space:]]+/ /g; s/^ //; s/ $//; /^(hint:|To |error: failed to push|$)/d' "$1" | head -n 6 | paste -sd ' ' - | head -c 600; }
+        # not_saved FILE: why the push failed, as git says in FILE.
+        not_saved() {
+          if grep -Eiq 'protected branch|GH006|GH013|rule violations|hook declined' "$1"; then why="origin does not let this login push to $branch, which a rule or a hook there protects"
+          elif grep -Eiq 'permission .*denied|denied to|error: 40[13]|authentication failed|could not read (username|password)|write access|repository not found' "$1"; then why="this login may not push to the repository"
+          elif grep -Eiq 'could not resolve|unable to access|could not read from remote|connection|network|timed out|does not appear to be a git repository|hung up' "$1"; then why="origin could not be reached; run it again when it can be"
+          else why="git did not push it"; fi
+          refuse "Not saved, and nothing was changed: $why. git says: $(said "$1")"
+        }
+        # The push takes the one commit: no tag, and no submodule. One that fails
+        # is made again on what origin holds then, as long as origin moves.
+        base=$start tries=0
+        while :; do
+          commit=$(commit_on "$base" 2> "$work/made") || refuse "Not saved, and nothing was changed: git did not make the commit. git says: $(said "$work/made")"
+          if git push -q --no-follow-tags --recurse-submodules=no origin "$commit:refs/heads/$branch" 2> "$work/push"; then break; fi
+          git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2> "$work/fetch" || { sleep 1; git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2> "$work/fetch"; } || not_saved "$work/push"
+          now=$(git rev-parse "refs/remotes/origin/$branch")
+          # An answer that was lost: origin holds the commit.
+          if git merge-base --is-ancestor "$commit" "$now"; then break; fi
+          tries=$((tries + 1))
+          if [ "$now" = "$base" ]; then
+            # Nothing moved: only another push at the same moment is worth a try.
+            if [ "$tries" -gt 5 ] || ! grep -Eiq 'cannot lock ref|failed to update ref|incorrect old value|fetch first|non-fast-forward' "$work/push"; then not_saved "$work/push"; fi
+            sleep 1
+          elif [ "$(blob "$now")" != "$(blob "$start")" ]; then
+            echo "another push changed $rec, so this is worked out again over it"
+            exit 3
+          fi
+          [ "$tries" -le 30 ] || refuse "Not saved, and nothing was changed: other pushes reached $branch first $tries times; run it again"
+          base=$now
+        done
+
+        # The checkout on the default branch follows where git can move it without
+        # touching what the person changed there, a file git ignores among it.
+        # Another run that saves a record of this repository may hold its lock.
+        forward() {
+          for again in 1 2 3 4 5; do
+            git -C "$dir" -c merge.autoStash=false merge -q --ff-only --no-overwrite-ignore "$commit" > "$work/forward" 2>&1 && return 0
+            if git -C "$dir" merge-base --is-ancestor "$commit" HEAD; then return 0; fi
+            grep -Eiq '[.]lock|cannot lock ref' "$work/forward" || return 1
+            sleep 1
+          done
+          return 1
+        }
+        dir=$(git worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree / { d = substr($0, 10) } $0 == b { print d; exit }')
+        if [ -z "$dir" ] || [ ! -d "$dir" ]; then checkout="No checkout here is on $branch, so none was moved."
+        elif git -C "$dir" merge-base --is-ancestor "$commit" HEAD; then checkout="$dir holds it too."
+        elif ! git -C "$dir" merge-base --is-ancestor HEAD "$commit"; then checkout="$dir was left as it is, since its $branch has commits origin does not."
+        elif forward; then checkout="$dir holds it too."
+        else checkout="$dir was left as it is, since what came in touches what is changed there; git pull brings it once that is committed or put away."; fi
+        report "$action" "$commit" "$checkout"
+      - thread-record-save
+    stdin_source: $from(history).$
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+      - {field: document, positional: true, position: 2, source: $from(document).$}
+    visibility: internal
+    category: word
+    description: "Save a thread's record, status/threads/<id>.yaml (srd049 R6, R8), in one commit of that file alone on origin's default branch, and push it: the document, the threads under it, and its history as thread_history read them, created where there is none. Its phase, active slice, next step, and the decisions waiting are written where a pass sets them, and its mark and the requirements that are met where one is set or taken off, and stay as origin's record holds them where none is, as its session always does. Its active slice and its next step are taken out where the request names their text as finished. A push another one beat is made again on what origin holds then, and where that push changed the record the run starts over. Nothing else of the person's is committed, pushed, or changed. A record that already holds what was read is not written."
+    signature:
+      input: builtin.Message<sdlc-workflows-threads-types.HistoryInput>
+      emits:
+        - {signal: RecordSaved, message: builtin.Message<sdlc-workflows-threads-types.ThreadRecord>}
+        - {signal: RecordRefused, message: builtin.Message<builtin.Text>}
+        - {signal: RecordMoved, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RecordSaved, parse: json}
+      - {exit: 1, signal: RecordRefused}
+      - {exit: 3, signal: RecordMoved}
+      - {default: CommandError}
+    output:
+      description: The record, whether it was created, updated, or unchanged, how many lines came from each source, the commit and its branch, what became of the checkout on that branch, whether this checkout changed the record itself and what waits in that copy alone, what could not be read, and the finished slice and step that were taken out.
+    side_effects:
+      - {kind: filesystem_write, target: the checkout's git directory, description: 'Writes the commit and origin''s refs, and fast-forwards the checkout on the default branch where git can without touching a change of the person''s.'}
+      - {kind: external_api, target: origin, state: mutating, description: "Pushes one commit of the one record to origin's default branch."}
+    reversibility:
+      classification: irreversible
+      requires_confirmation: false
+    undo:
+      strategy: noop
+      description: "The history follows the tracker, and the next run writes it again. git holds the fields before, and a person sets them back with another pass."
+    errors:
+      - {signal: RecordRefused, condition: "the record does not read, or would fail its schema, as with a phase that is none, or origin cannot be reached, protects its default branch, or refuses the login", message_shape: 'Not saved, and nothing was changed: <the reason>', state_after_failure: 'origin, the checkout, and its branches are as they were'}
+      - {signal: RecordMoved, condition: "another push changed the record after the run read it", message_shape: <the record>, state_after_failure: 'nothing of this run was pushed, and the run starts over'}
+      - {signal: CommandError, condition: 'sh, git, yq, jq, or jv cannot run', message_shape: 'thread_record_save: <error>', state_after_failure: 'origin holds the record as it was, or the whole commit'}

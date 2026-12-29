@@ -165,11 +165,11 @@ mod tests {
 
     /// agent-core's templates without a name, as sprint-weaver vendors them.
     const EMBED_QUERY: &str =
-        include_str!("../../../../.sprint-weaver/agent-core/tools/machines/embed-query.yaml");
+        include_str!("../../../../.sdlc-workflows/agent-core/tools/machines/embed-query.yaml");
     const EMBED_DOCUMENT: &str =
-        include_str!("../../../../.sprint-weaver/agent-core/tools/machines/embed-document.yaml");
+        include_str!("../../../../.sdlc-workflows/agent-core/tools/machines/embed-document.yaml");
     const RERANK: &str =
-        include_str!("../../../../.sprint-weaver/agent-core/tools/machines/rerank.yaml");
+        include_str!("../../../../.sdlc-workflows/agent-core/tools/machines/rerank.yaml");
 
     /// The template signals a host declares, as the applications' hosts do.
     const SIGNALS: &str = "Seed, Ran, QueryEmbedded, ProviderUnauthorized, ProviderThrottled, \

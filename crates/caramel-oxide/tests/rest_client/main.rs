@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! The core's REST client beside agent-kernel's, over each operation of the
-//! vendored .sprint-weaver/units/github.yaml (srd024-the-tool-kinds R5).
+//! vendored .sdlc-workflows/units/github.yaml (srd024-the-tool-kinds R5).
 //!
 //! [`cases`](mod@cases) holds what each step reads and how its server answers, and
 //! recorded.json what agent-kernel sent and how the step ended. The tests hold

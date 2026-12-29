@@ -26,3 +26,5 @@ target
 .sdlc-manager.yaml
 # This host's sprint-weaver settings: its home, and the control checkout and ref
 .sprint-weaver.yaml
+# This host's sdlc-workflows settings: its home, and the control checkout and ref
+.sdlc-workflows.yaml

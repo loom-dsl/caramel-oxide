@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! REST tools of ft004-the-declared-wire in runs of `caramel-oxide`, over the
-//! vendored .sprint-weaver/units/github.yaml and a server on this host
+//! vendored .sdlc-workflows/units/github.yaml and a server on this host
 //! (srd024-the-tool-kinds R5, and st026).
 //!
 //! The cases, the profile they run, and the server are those of the core's tests,

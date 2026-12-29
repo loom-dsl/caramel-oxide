@@ -3,10 +3,10 @@
 
 //! The checker and the engine over every word this repository runs (st021
 //! R1.4): each agent-profile of the sprint-weaver release vendored under
-//! .sprint-weaver.
+//! .sdlc-workflows.
 //!
 //! Each profile is the one entry of its own declaration set, as `caramel check
-//! --core-root .sprint-weaver/agent-core <profile>` loads it. The checker passes
+//! --core-root .sdlc-workflows/agent-core <profile>` loads it. The checker passes
 //! every word, and each yields the agent an engine runs, with no parameter
 //! reference left in it. The engine builds every tool of such an agent of a kind
 //! it has, so nothing it refuses on its own stands in a word
@@ -31,10 +31,10 @@ use caramel_oxide_test_support::loading::{self, Disk, Files};
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 /// Where the vendored release keeps a directory for each word.
-const WORDS: &str = ".sprint-weaver/agents";
+const WORDS: &str = ".sdlc-workflows/agents";
 
 /// The standard library the release was vendored with.
-const CORE: &str = ".sprint-weaver/agent-core";
+const CORE: &str = ".sdlc-workflows/agent-core";
 
 /// How many words the release has, so a listing that finds none is no pass.
 const COUNT: usize = 96;

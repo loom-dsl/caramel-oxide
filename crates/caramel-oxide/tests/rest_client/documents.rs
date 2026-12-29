@@ -34,10 +34,10 @@ const SIGNALS: [&str; 10] = [
     "CommandError",
 ];
 
-/// Returns .sprint-weaver/units/github.yaml, which reads its parameters from the
+/// Returns .sdlc-workflows/units/github.yaml, which reads its parameters from the
 /// run's request here.
 pub fn vendored() -> String {
-    let path = format!("{ROOT}/.sprint-weaver/units/github.yaml");
+    let path = format!("{ROOT}/.sdlc-workflows/units/github.yaml");
     let text = fs::read_to_string(path).expect("the unit is vendored");
     text.replace("$from(request)", "$from(seed)")
 }

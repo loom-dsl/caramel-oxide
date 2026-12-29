@@ -18,7 +18,7 @@ use super::cases::{self, Case, Search};
 
 const CORE_ROOT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../.sprint-weaver/agent-core"
+    "/../../.sdlc-workflows/agent-core"
 );
 
 /// The workspace, and beside it what is no part of a case: the profile and the

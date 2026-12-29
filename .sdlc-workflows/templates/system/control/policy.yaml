@@ -1,0 +1,63 @@
+id: policy
+title: Policy
+version: 1
+admission:
+  require_milestone: true
+  require_acceptance_criteria: true
+  require_approval: false
+  # The check is the corpus gate the merge runs on a docs/ change. A
+  # repository's code gates are its merge checks, run on a branch that
+  # changes anything outside docs/, merged with the default branch; default
+  # holds those of any repository not named (sdlc-manager#87, #321):
+  # merge_checks:
+  #   owner/name:
+  #     - name: tests
+  #       command: go test ./...
+  #   default:
+  #     - name: tests
+  #       command: make test
+  rules:
+    - one-plane
+    - one-type
+    - one-component
+    - one-op
+    - kind-on-data
+    - data-milestone
+    - work-sections
+    - management-filers
+    # With names-document, an issue a person or the specify skill files names
+    # the story, the epic, or the initiative it belongs to, or says why it
+    # belongs to none; without it, it need not (srd013 R1.1):
+    # - names-document
+escalation:
+  blocker_age_days: 14
+  waiting_chain_length: 3
+  slip_releases: 2
+  evidence_age_days: 7
+releases:
+  # semver takes the bump the commits since the latest tag call for; date
+  # numbers a release 0.YYYYMMDD.N, its UTC day and a count from 0.
+  scheme: semver
+  breaking: major-and-minor-before-1.0
+  tag_format: '{artifact}/v{version}'
+  # An artifact numbered or tagged in its own way takes its own scheme,
+  # tag_format, or both, the format with {version}, and without {artifact}
+  # only when its repository releases no other artifact:
+  # artifacts:
+  #   <artifact>:
+  #     scheme: date
+  #     tag_format: 'v{version}'
+architecture_checks: warn
+area_checks: warn
+definition_of_done:
+  corpus:
+    - kind: tests
+      environment: local
+      suite: hierarchy
+      command: agent-kernel --profile .sdlc-workflows/agents/backlog-check/profile.yaml --core-root .sdlc-workflows/agent-core --directory .
+    - kind: peer-read
+  default:
+    - kind: tests
+      environment: local
+      suite: hierarchy
+      command: agent-kernel --profile .sdlc-workflows/agents/backlog-check/profile.yaml --core-root .sdlc-workflows/agent-core --directory .

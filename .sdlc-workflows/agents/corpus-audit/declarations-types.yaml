@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of declarations.yaml's tool (srd065).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-corpus-audit-declarations-types
+types:
+  - name: CorporaAuditInput
+    schema:
+      type: object
+      properties:
+        corpora:
+          description: The corpora to audit, each its docs/ directory from the root, such as applications/docs/, comma-separated; empty audits every one.
+          type: string
+        ref:
+          description: The commit to audit; empty audits what the run's directory holds.
+          type: string

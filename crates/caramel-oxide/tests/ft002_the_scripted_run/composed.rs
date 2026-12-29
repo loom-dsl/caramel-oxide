@@ -1,5 +1,14 @@
-// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// Copyright (C) 2026 Petar Djukic
 // SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
 
 //! A machine composed of two templates, which runs to each of its ends. The
 //! first template is entered on the host's `Seed`, runs the action and the label

@@ -3,7 +3,7 @@ id: test-rel99.0-fixture-sweep
 title: The fixture sweep over Loom 2.0.0's static statements
 release: "99.0"
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: overview -->

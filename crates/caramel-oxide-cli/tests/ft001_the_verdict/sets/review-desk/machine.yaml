@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# Copyright (C) 2026 Petar Djukic
 # SPDX-License-Identifier: GPL-3.0-only
 # The desk's machine: Reading routes Read to a state it never declares, on a
 # line whose label counts its accented letters as one column each, and nothing

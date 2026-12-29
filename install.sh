@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# Copyright (C) 2026 Petar Djukic
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Puts a release of caramel-oxide in place under a prefix, ~/.local unless

@@ -3,7 +3,7 @@ id: srd001-subsystem
 title: "Subsystem: caramel-oxide checks and runs Loom 2.0"
 authors: petar-djukic
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: problem -->

@@ -2,7 +2,7 @@
 id: eng05-two-engines-in-one-repository
 title: "Two Engines in One Repository: Who Starts Which, and Which Repository Moves First"
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: introduction -->

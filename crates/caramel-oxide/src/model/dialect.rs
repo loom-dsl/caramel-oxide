@@ -1,5 +1,14 @@
-// Copyright (c) 2026 Petar Djukic. All rights reserved.
+// Copyright (C) 2026 Petar Djukic
 // SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
 
 //! The llm-configuration kind: a model dialect, one POST request and its
 //! reply (R-MODEL-007). Every part of the statement is shape, so nothing is

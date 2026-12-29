@@ -2,7 +2,7 @@
 id: eng04-two-engines-over-a-release
 title: "The Words of a Release on Two Engines: agent-kernel and caramel-oxide"
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: introduction -->

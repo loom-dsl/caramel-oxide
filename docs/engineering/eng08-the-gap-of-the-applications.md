@@ -2,7 +2,7 @@
 id: eng08-the-gap-of-the-applications
 title: "The Gap of the Applications: What caramel-oxide Lacks to Run Their Agents, and What It Builds"
 ---
-<!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
+<!-- Copyright (C) 2026 Petar Djukic -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: introduction -->

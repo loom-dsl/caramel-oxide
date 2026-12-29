@@ -1,0 +1,209 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The thread-update machine's own words (st025, srd049 R14): its request, and the
+# run that saves the records above the issues. Where an issue is placed, and what
+# is finished, is the plate's to say, and a record is thread-record's to save, so
+# thread_update runs both profiles with agent-kernel from PATH.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-thread-update-declarations
+imports:
+  - ../../units/threads-types.yaml
+  - ../../units/control.yaml
+tools:
+  - name: update_request
+    type: exec
+    binary: jq
+    args:
+      - -cn
+      - |-
+        def refuse($why): ($why + "\n") | halt_error(1);
+        # "-" is a field the request does not set.
+        def field($i): ($ARGS.positional[$i] // "-") | gsub("^\\s+|\\s+$"; "") | if . == "-" then "" else . end;
+        {issues: (reduce (field(0) | splits("[,\\s]+") | select(. != "")) as $i ([]; if index([$i]) then . else . + [$i] end)), limit: (field(2) | if . == "" then "0" else . end), control: field(1), ref: "", system: ""}
+        | if .issues == [] then refuse("name the closed issues as issues, each owner/name#12, with commas between")
+          elif any(.issues[]; test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+$") | not) then refuse("issues is a list of owner/name#12, with commas between, not \(.issues | join(",") | @json)")
+          elif .limit | test("^[0-9]+$") | not then refuse("limit is how many seconds the run may take, not \(.limit | @json)")
+          else . end
+      - --args
+      - --
+    argv:
+      - {field: issues, positional: true, position: 1, source: $from(seed).issues, optional: true, default: "-"}
+      - {field: control, positional: true, position: 2, source: $from(seed).control, optional: true, default: "-"}
+      - {field: limit, positional: true, position: 3, source: $from(seed).limit, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Read thread-update's request: the closed issues, the system repository's checkout when the request names it, and how long the run may take."
+    signature:
+      input: builtin.Message<sdlc-workflows-threads-types.UpdateInput>
+      emits:
+        - {signal: RequestRead, message: builtin.Message<sdlc-workflows-threads-types.UpdateRequest>}
+        - {signal: RequestRefused, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RequestRead, parse: json}
+      - {exit: 1, signal: RequestRefused}
+      - {default: CommandError}
+    output:
+      description: The request's fields.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads the request.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: RequestRefused, condition: 'the request names no issue, one in another form, or a limit that is no number', message_shape: <the reason>, state_after_failure: nothing was read or written}
+      - {signal: CommandError, condition: jq cannot start, message_shape: 'update_request: <error>', state_after_failure: nothing was read or written}
+
+  - name: thread_update
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |
+        set -eu
+        # The records above the issues a merge closed (srd049 R14): $1 is the
+        # request, and read_control's output is stdin. Each record is saved or not
+        # by itself, and the report names the ones that are not, with why and what
+        # to run. No brace parameter expansion: agent-kernel expands each
+        # dollar-brace reference in a declaration before the shell reads it.
+        from=$(date +%s)
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -gt 1 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 2' HUP INT TERM
+        exec 2> "$work/log"
+        export LC_ALL=C GIT_TERMINAL_PROMPT=0
+        system=$(jq -r '.control // ""')
+        printf '%s' "$1" > "$work/request.json"
+        limit=$(jq -r '.limit' "$work/request.json") issues=$(jq -r '.issues | join(",")' "$work/request.json")
+        : > "$work/saved"
+        : > "$work/left"
+        echo '{"documents": [], "left": [], "ask": [], "notes": []}' > "$work/plan.json"
+        again="thread-update in $system with $(jq -n -c --arg issues "$issues" '{issues: $issues}')"
+        report() {
+          jq -n -c --slurpfile request "$work/request.json" --slurpfile plan "$work/plan.json" --slurpfile saved "$work/saved" --slurpfile left "$work/left" \
+            '{issues: $request[0].issues, saved: $saved, not_saved: ($plan[0].left + $left), ask: $plan[0].ask, notes: $plan[0].notes}' > "$work/report.json"
+          cat "$work/report.json"
+          jq -e '.not_saved == []' "$work/report.json" > /dev/null || exit 1
+          exit 0
+        }
+        # left WHY RUN: nothing is saved, and why.
+        left() { jq -n -c --arg why "$1" --arg run "$2" '{why: $why, run: $run}' >> "$work/left"; report; }
+        # A repository of no program has no document above its issues.
+        [ -n "$system" ] || report
+        here=$(git rev-parse --show-toplevel 2> /dev/null || pwd -P)
+        agents=$(printenv SDLC_WORKFLOWS_AGENTS || printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)
+        if [ -z "$agents" ]; then
+          for a in "$here/.sdlc-workflows/agents" "$here/.sprint-weaver/agents" "$here/.sdlc-manager/agents" "$here/plugin/agents" "$system/.sdlc-workflows/agents" "$system/.sprint-weaver/agents" "$system/.sdlc-manager/agents"; do
+            if [ -f "$a/plate/profile.yaml" ] && [ -f "$a/thread-record/profile.yaml" ]; then agents=$a; break; fi
+          done
+        fi
+        [ -n "$agents" ] && [ -f "$agents/plate/profile.yaml" ] || left "no plate profile is vendored in $here to say what is above the issues" "the upgrade there, then $again"
+        export SDLC_WORKFLOWS_AGENTS="$agents"
+        # start NAME DIR RUN: starts the profile NAME in DIR over the request
+        # RUN.json, its output in RUN.out, as the process $pid.
+        start() {
+          agent-kernel --profile "$agents/$1/profile.yaml" --directory "$2" --request "$3.json" < /dev/null > "$3.out" 2>&1 &
+          pid=$!
+        }
+        # await PID RUN: waits for a run, and ends one that is over the limit. The
+        # merge has a limit of its own for this run, which would end it with no
+        # report.
+        await() {
+          if [ "$limit" -gt 0 ]; then
+            while kill -0 "$1" 2> /dev/null; do
+              if [ $(($(date +%s) - from)) -ge "$limit" ]; then kill "$1" 2> /dev/null || true; : > "$2.late"; break; fi
+              sleep 0.2 2> /dev/null || sleep 1
+            done
+          fi
+          wait "$1" || true
+        }
+        # why RUN: why it ended as it did: the limit, what the engine says of the
+        # state it ended in and a predicate's reason within it, or its last line.
+        why() {
+          if [ -f "$1.late" ]; then echo "it took longer than the $limit seconds this run had"; return 0; fi
+          said=$(sed -n -E 's/^.* run failed at [^:]*: [^:]*: //p' "$1.out" | head -n 1 | jq -rR '. as $l | (fromjson? | .left? // empty) // $l' | head -c 600)
+          [ -n "$said" ] || said="its run failed: $(grep -v '^$' "$1.out" | tail -n 1 | head -c 300)"
+          printf '%s\n' "$said"
+        }
+
+        jq -n -c --arg issues "$issues" '{format: "json", others: "false", issues: $issues}' > "$work/plate.json"
+        start plate "$system" "$work/plate"
+        await "$pid" "$work/plate"
+        grep '^{"programs":' "$work/plate.out" | tail -n 1 | jq -c '.programs[0] // empty' > "$work/program.json" || true
+        [ -s "$work/program.json" ] || left "the plate, which says what is above the issues, did not read: $(why "$work/plate")" "$again"
+        # What is to be saved: each theme, initiative, and epic above a closed
+        # issue, the lowest first, with the saved steps that are over. A step is
+        # over when it names something, these issues closed or finished one of the
+        # things, and none of them is open. Where a repository's open issues do not
+        # read, nothing is known to be finished.
+        jq -c --arg again "$again" '
+          . as $p | (.blind == []) as $sure
+          | [.issues[] | select(.state == "closed" and .planned)] as $closed
+          | ([$closed[].ref] + [$closed[].documents[] | select(.finished) | "\(.repository) \(.id)"]) as $mine
+          | ([$closed[].documents[] | select(.kind | IN("epic", "initiative", "theme"))] | unique_by([.repository, .id]) | sort_by(.kind as $k | ["epic", "initiative", "theme"] | index($k))) as $documents
+          | def named: {epic: "an epic", initiative: "an initiative", theme: "a theme"}[.kind];
+          {documents: [$documents[] | {document: .id, title, repository, checkout,
+             finished: [if $sure then .steps[] else empty end | select(.names != [] and all(.names[]; .over) and any(.names[]; .name as $n | $mine | index([$n]))) | .text] | unique}],
+           ask: [$documents[] | select($sure and .finished and .mark == null) | {document: .id, title, repository,
+             question: "Every slice of \(.title | @json), \(named) in \(.repository), is done. Is the \(.kind) done?",
+             run: "thread-mark in \(.checkout) with \({document: .id, state: "done", reason: "<why, in the words of the owner>"} | tojson)"}],
+           left: [.issues[] | {issue: .ref, why: (if .state == "" then "it does not read" elif .state == "open" then "it is open, so it has finished nothing"
+               elif .planned and .documents == [] and (.retired | not) and .implements != [] then "it implements \(.implements | join(", ")), which the plate does not find" + (if $p.notes == [] then "" else " (\($p.notes[:3] | join("; ")))" end)
+               else empty end), run: $again}],
+           notes: (if $sure then [] else ["The open issues of \($p.blind | join(", ")) are not read, so no step was taken out and nothing is asked. \($again) does both once they are."] end)}' "$work/program.json" > "$work/plan.json"
+
+        # Each record is its own commit, and a push that another beat is made again
+        # on what it left (srd049 R8.7), so the runs go side by side, four at once.
+        n=$(jq '.documents | length' "$work/plan.json") i=0
+        while [ "$i" -lt "$n" ]; do
+          running=
+          while [ "$i" -lt "$n" ] && [ "$(printf '%s' "$running" | wc -w)" -lt 4 ]; do
+            run=$work/record$i
+            jq -c --argjson i "$i" '.documents[$i]' "$work/plan.json" > "$run.of"
+            jq -c --arg control "$system" '{document, control: $control} + (if .finished == [] then {} else {finished: (.finished | map(gsub("\\s+"; " ")) | join("\n"))} end)' "$run.of" > "$run.json"
+            dir=$(jq -r '.checkout' "$run.of")
+            if [ -d "$dir" ]; then start thread-record "$dir" "$run"; running="$running $pid:$i"; else echo "its repository has no checkout here" > "$run.why"; fi
+            i=$((i + 1))
+          done
+          for r in $running; do await "$(echo "$r" | cut -d : -f 1)" "$work/record$(echo "$r" | cut -d : -f 2)"; done
+        done
+        i=0
+        while [ "$i" -lt "$n" ]; do
+          run=$work/record$i
+          if [ -f "$run.out" ] && grep '^{"document":' "$run.out" | tail -n 1 | jq -e -c --slurpfile of "$run.of" 'select(.action) | ($of[0] | {document, title, repository}) + {action}
+              + (if .taken_out == {} then {} else {taken_out} end) + (if .notes == [] then {} else {notes} end)' > "$run.saved"; then cat "$run.saved" >> "$work/saved"
+          else
+            [ -f "$run.why" ] || why "$run" > "$run.why"
+            jq -c --arg again "$again" --rawfile why "$run.why" '{document, title, repository, why: ($why | sub("\n$"; "") | sub("^Not saved, and nothing was changed: "; "")), run: $again}' "$run.of" >> "$work/left"
+          fi
+          i=$((i + 1))
+        done
+        report
+      - thread-update
+    stdin_source: $from(control).$
+    argv:
+      - {field: request, positional: true, position: 1, source: $from(request).$}
+    visibility: internal
+    category: word
+    description: "Save the record of each theme, initiative, and epic above closed issues (srd049 R14): run the plate once in the system checkout for where the issues are placed and what is finished, then thread-record once for each document, in the checkout of its repository, four at once. A saved next step or active slice that the issues finished is taken out. A record that is not saved is in the report, with why and what to run, and so is the question whether a document whose last work this was is done."
+    signature:
+      input: builtin.Message<sdlc-workflows-threads-types.UpdateInput>
+      emits:
+        - {signal: RecordsSaved, message: builtin.Message<sdlc-workflows-threads-types.RecordsUpdated>}
+        - {signal: RecordsLeft, message: builtin.Message<sdlc-workflows-threads-types.RecordsUpdated>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: RecordsSaved, parse: json}
+      - {exit: 1, signal: RecordsLeft, parse: json}
+      - {default: CommandError}
+    output:
+      description: The issues, the records saved, the ones not saved with why and what to run, the documents to ask about, and what was not known.
+    side_effects:
+      - {kind: external_api, target: github.issues, state: read_only, description: 'The child runs read the issues of each repository of the program.'}
+      - {kind: external_api, target: origin, state: mutating, description: "Each thread-record pushes one commit of one record to the default branch of the document's repository."}
+      - {kind: filesystem_write, target: 'each checkout''s git directory', description: 'The child runs fetch origin, and fast-forward a checkout on the default branch where git can without touching a change of the person''s.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: 'A record''s history follows the tracker, and the next run writes it again. A step that was taken out is in git, and a person sets it back with a pass.'}
+    errors:
+      - {signal: RecordsLeft, condition: 'the plate does not read, an issue is open or does not read, or a record is not saved', message_shape: 'the same report, with not_saved', state_after_failure: the records the report names as saved are at origin}
+      - {signal: CommandError, condition: 'sh, git, or jq cannot run', message_shape: 'thread_update: <error>', state_after_failure: origin holds each record as it was or as it was saved}

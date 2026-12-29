@@ -1,0 +1,66 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of code.yaml's tools (srd065; sdlc-manager#371).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-code-types
+types:
+  - name: CodeInput
+    schema:
+      type: object
+      properties:
+        control:
+          description: The control checkout read_control found, or - for none.
+          type: string
+        ref:
+          description: The ref read_control reads the control files at, or - for the control checkout's origin default branch, else its working tree.
+          type: string
+        project:
+          description: The request's project, the repository where the checkout's origin names none.
+          type: string
+        branch_project:
+          description: The repository of the branch a merge's request names, read before the origin's; a request without one leaves it out.
+          type: string
+  - name: CodeCheck
+    schema:
+      description: One command of a directory, in the order the gates run them.
+      type: object
+      required: [name, step, command]
+      properties:
+        name:
+          description: What a report calls it, the directory but for the root, the language, and the step.
+          type: string
+        step:
+          enum: [build, test, validate]
+        command:
+          description: What sh runs from the repository's root, changing into the directory first.
+          type: string
+  - name: CodeDirectory
+    schema:
+      description: One directory the repository declares, with the checks its language and its entry give it.
+      type: object
+      required: [directory, language, watches, checks]
+      properties:
+        directory:
+          description: The directory from the repository's root; . is the root.
+          type: string
+        language: {type: string}
+        watches:
+          description: Other paths whose change runs its checks too.
+          type: array
+          items: {type: string}
+        checks:
+          type: array
+          items: {type: object, description: One CodeCheck.}
+  - name: Code
+    schema:
+      type: object
+      required: [repository, directories]
+      properties:
+        repository:
+          description: The checkout's repository as control/code.yaml names it, its origin's project path or the request's project.
+          type: string
+        directories:
+          description: The directories control/code.yaml declares for it, in its order; empty when the file is absent or does not name it.
+          type: array
+          items: {type: object, description: One CodeDirectory.}

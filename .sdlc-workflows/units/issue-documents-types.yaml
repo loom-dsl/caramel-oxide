@@ -1,0 +1,87 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of issue-documents.yaml's tools (srd065).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-issue-documents-types
+types:
+  - name: AskedInput
+    schema:
+      description: The fields a request may say what its issue belongs to with, one of them at most.
+      type: object
+      properties:
+        document: {type: string, description: "The story, the epic, or the initiative, by its id, its number, such as ep005, or its URL."}
+        unplanned: {type: string, description: Why the issue belongs to no document.}
+        initiative: {type: string, description: "The initiative, as document names one; issue-link's alone."}
+        story: {type: string, description: "The story issue-link names; with it, the request gives none of the others."}
+        epic: {type: string, description: "The epic issue-link names; with it, the request gives none of the others."}
+        tag: {type: string, description: "The tag to name another repository's document at; issue-link's alone."}
+  - name: Asked
+    schema:
+      description: What the request says the issue belongs to.
+      type: object
+      required: [document, unplanned, kind, tag]
+      properties:
+        document: {type: string, description: "The document as the request names it; empty when the request gives a reason for none."}
+        unplanned: {type: string, description: Why the issue belongs to none; empty when the request names a document.}
+        kind: {type: string, description: The kind the document has to be; empty is any.}
+        tag: {type: string, description: "The tag to name another repository's document at; empty is the newest that holds it."}
+  - name: ReadInput
+    schema:
+      type: object
+      properties:
+        project: {type: string, description: "The issue's repository, owner/name."}
+        unplanned: {type: string, description: "The request's reason for no document, with which nothing is read."}
+  - name: Documents
+    schema:
+      description: The program's stories, epics, and initiatives that are not retired, as origin's default branches hold them.
+      type: object
+      required: [documents, repositories, notes]
+      properties:
+        documents:
+          type: array
+          items:
+            type: object
+            required: [id, kind, title, repository, path, parent, over]
+            properties:
+              id: {type: string}
+              kind: {type: string, enum: [story, epic, initiative]}
+              title: {type: string}
+              repository: {type: string, description: 'The repository that holds it, owner/name.'}
+              path: {type: string}
+              parent: {type: string, description: "The id of the document above it; empty for none."}
+              over: {type: boolean, description: 'Whether it is marked done or on hold, or is a story whose issues are all closed.'}
+        repositories:
+          type: array
+          items:
+            type: object
+            required: [repository, checkout, branch]
+            properties:
+              repository: {type: string}
+              checkout: {type: string}
+              branch: {type: string, description: Its default branch.}
+        notes:
+          description: What was not read, and why.
+          type: array
+          items: {type: string}
+  - name: PickInput
+    schema:
+      type: object
+      properties:
+        asked: {type: string, description: "document_asked's output, as JSON."}
+        project: {type: string, description: "The issue's repository, owner/name."}
+        system: {type: string, description: "The system repository, owner/name."}
+  - name: Line
+    schema:
+      description: The line of an issue's body that says what it belongs to.
+      type: object
+      required: [key, target, kind]
+      properties:
+        key: {type: string, enum: [Implements, Unplanned]}
+        target: {type: string, description: "The document's id in its own repository, else its URL; or the reason for none."}
+        kind: {type: string, description: "story, epic, or initiative; empty for none."}
+  - name: OfferInput
+    schema:
+      type: object
+      properties:
+        request: {type: string, description: "The issue's project, title, and text, as JSON."}

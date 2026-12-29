@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of declarations.yaml's tool (srd065).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-corpus-read-declarations-types
+types:
+  - name: ReadDocumentInput
+    schema:
+      type: object
+      properties:
+        path:
+          description: The staged document, a Markdown file under docs/, relative to the run's directory.
+          type: string

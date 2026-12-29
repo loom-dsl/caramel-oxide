@@ -1,0 +1,90 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# The types of sprint-end.yaml's tools (srd065).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-sprint-end-types
+types:
+  - name: GoalsInput
+    schema:
+      type: object
+      properties:
+        request: {type: string, description: 'reports_request''s output, as JSON.'}
+        program: {type: string, description: 'reports_program''s output, as JSON.'}
+  - name: PlateInput
+    schema:
+      type: object
+      properties:
+        control: {type: string, description: 'read_control''s output, as JSON.'}
+  - name: PlateFacts
+    schema:
+      type: object
+      required: [read]
+      properties:
+        read: {type: boolean, description: Whether the plate read the program.}
+        why: {type: string, description: Why it did not.}
+        sprint: {type: string, description: The running sprint's name.}
+        unplaced:
+          description: 'By repository, the issues closed in the running sprint that should name a document (closed), how many of them no document holds (unplaced), the newest of those, and how many more say they are unplanned.'
+          type: array
+          items: {type: object}
+        old_records: {description: 'Each document whose record is older than the last work under it, with both days, saved and worked.', type: array, items: {type: object}}
+        not_read: {description: 'What the plate could not read, and why.', type: array, items: {type: string}}
+  - name: ComposeInput
+    schema:
+      type: object
+      properties:
+        request: {type: string}
+        aggregation: {type: string, description: 'reports_aggregate''s output, as JSON.'}
+        goals: {type: string, description: 'sprint_end_goals'' output, as JSON.'}
+        latest: {type: string, description: 'release_latest''s output, as JSON.'}
+        candidate: {type: string, description: 'release_recommend''s output, as JSON, or why there is nothing to release.'}
+        plate: {type: string, description: 'sprint_end_plate''s output, as JSON, or why it could not run.'}
+  - name: SprintEndFacts
+    schema:
+      description: What sdlc-workflows sprint-end facts gave (srd038 R1).
+      type: object
+      required: [project, aggregate, sprint_goals, plate, next, recommended_version]
+      properties:
+        project: {type: string}
+        aggregate: {type: object, description: The period's aggregate.}
+        sprint_goals:
+          type: array
+          items:
+            type: object
+            required: [issue, serves, release, title, state, reported_complete, met, outcome, ledger, stories]
+            properties:
+              issue: {type: string, description: project#number.}
+              serves: {type: array, items: {type: string}}
+              legacy: {type: boolean}
+              release: {type: string}
+              title: {type: string}
+              state: {type: string, description: opened or closed.}
+              reported: {type: string}
+              reported_complete: {type: boolean}
+              met: {type: boolean}
+              met_needs: {type: string}
+              outcome: {type: string, description: 'met, reported complete, or not complete.'}
+              ledger: {type: array, items: {type: string}}
+              stories: {type: array, items: {type: string}}
+        plate: {type: object, description: 'What the plate says of the program, or why it did not read (PlateFacts).'}
+        next: {type: object, description: 'release next''s report.'}
+        recommended_version: {type: string, description: The version release next recommends; empty when there is nothing to release.}
+  - name: StoriesInput
+    schema:
+      type: object
+      properties:
+        dir: {type: string}
+        release: {type: string}
+        done: {type: string}
+        project: {type: string}
+        summary: {type: string, description: 'The summary''s prose; given, the word writes the whole summary.'}
+        title: {type: string, description: 'The summary''s heading, written with its prose; empty is none.'}
+  - name: StoriesRecord
+    schema:
+      type: object
+      required: [path, done, changed]
+      properties:
+        path: {type: string}
+        done: {type: array, items: {type: string}}
+        changed: {type: boolean}

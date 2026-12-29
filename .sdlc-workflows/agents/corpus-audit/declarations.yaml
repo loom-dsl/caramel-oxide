@@ -1,0 +1,210 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# corpus-audit's one word (st013; sdlc-manager#335): it finds the corpora of
+# the repository in the run's directory and runs agent-core's specification
+# critic, the corpus-critic profile, over each, calling agent-kernel from PATH
+# as program.yaml's reconcile runs the doctor, since agent-core's self_invoke
+# fixes a child's directory when the profile loads. The rooting is
+# merge_branch_facts' (GH-153): a change to one is a change to both.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-corpus-audit-declarations
+imports:
+  - declarations-types.yaml
+tools:
+  - name: corpora_audit
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        set -eu
+        work=$(mktemp -d)
+        # A command that fails before the verdicts are out is no finding: the
+        # run ends in 4 with what it printed.
+        ended=no
+        tree=
+        trap 'status=$?; if [ -n "$tree" ]; then git -C "$main" worktree remove --force "$tree" || true; rm -rf "$tree"; fi; if [ "$ended" = no ]; then cat "$work/log"; status=4; fi; rm -rf "$work"; exit "$status"' EXIT
+        trap 'exit 4' HUP INT TERM
+        exec 2> "$work/log"
+        end() { ended=yes; exit "$1"; }
+        refuse() { echo "corpus audit: $*"; end 2; }
+        # The script writes no brace parameter expansion: agent-kernel expands
+        # each dollar-brace reference in a declaration before the shell reads it.
+        only=
+        ref=
+        from=$(pwd -P)
+        if [ $# -ge 1 ] && [ "$1" != - ]; then only=$1; fi
+        if [ $# -ge 2 ] && [ "$2" != - ]; then ref=$2; fi
+        # The commit a ref names is read where the run's directory holds it and
+        # nothing else, else in a worktree of its own beside the main checkout,
+        # removed when the audit ends: a merge may run from the main checkout and
+        # name its branch (sdlc-manager#331). backlog_check opens one the same
+        # way: a change to one is a change to both.
+        if [ -n "$ref" ]; then
+          at=$(git rev-parse --verify -q "$ref^{commit}") || refuse "$ref is no commit of $(pwd -P)"
+          if [ "$at" != "$(git rev-parse HEAD)" ] || [ -n "$(git --no-optional-locks status --porcelain)" ]; then
+            common=$(git rev-parse --path-format=absolute --git-common-dir)
+            main=$(printf '%s' "$common" | sed 's|/[.]git$||')
+            tree=$(mktemp -d "$main-merge-docs.XXXXXX")
+            git -C "$main" worktree add -q --no-checkout --detach "$tree" "$at"
+            if [ -d "$common/git-crypt" ]; then
+              own=$(git -C "$tree" rev-parse --path-format=absolute --git-dir)
+              [ -e "$own/git-crypt" ] || ln -s "$common/git-crypt" "$own/git-crypt"
+            fi
+            git -C "$tree" checkout -q
+            cd "$tree"
+          fi
+        fi
+        root=$(pwd -P)
+        # The repository's files: what git tracks and what it does not ignore,
+        # so a nested checkout or worktree is none of them, else every file
+        # under a directory that is no checkout.
+        if [ "$(git rev-parse --show-toplevel 2> /dev/null || true)" = "$root" ]; then
+          git -c core.quotePath=false ls-files --cached --others --exclude-standard > "$work/files"
+        else
+          find . -name .git -prune -o -name node_modules -prune -o -type f -print | sed 's|^\./||' > "$work/files"
+        fi
+        # Each file's corpus, the docs/ it roots in, and its path in it: the
+        # first docs/ on the path, below no directory that holds no corpus of
+        # the repository's, as merge_branch_facts roots a branch's changes.
+        LC_ALL=C sort -u "$work/files" | awk -F/ '
+          function out(s) { return s ~ /^([.]git|[.]sdlc-manager|[.]sprint-weaver|[.]sdlc-workflows|worktrees|testdata|templates|vendor|third_party|node_modules)$/ }
+          { for (i = 1; i < NF; i++) {
+              if (out($i)) next
+              if ($i == "docs") { s = ""; for (j = 1; j <= i; j++) s = s $j "/"; print s "\t" substr($0, length(s) - 4); next }
+            } }' > "$work/rooted"
+        # The Markdown corpus documents, at the locations of the kinds the
+        # corpus moves between YAML and Markdown (eng06): the foundation
+        # documents, engineering documents, SRDs, and the hierarchy's levels.
+        # Use cases and test suites, which no conversion touched, stay Markdown
+        # in a YAML corpus, so they alone make none: the critic over YAML SRDs
+        # would read no SRD and find every touchpoint dangling.
+        tab=$(printf '\t')
+        { grep -E \
+            -e "$tab"'docs/(VISION|ARCHITECTURE|SPECIFICATIONS|road-map)\.md$' \
+            -e "$tab"'docs/engineering/eng[0-9]+-[a-z0-9-]+\.md$' \
+            -e "$tab"'docs/specs/software-requirements/srd[0-9]+-[a-z0-9-]+\.md$' \
+            -e "$tab"'docs/specs/(themes/th|initiatives/in|objectives/obj|epics/ep|features/ft|stories/st)[0-9]{3}-[a-z0-9-]+\.md$' \
+            "$work/rooted" || true; } | while IFS="$tab" read -r c rel; do
+          # A document git still tracks and the checkout no longer holds is none.
+          if [ -f "$(printf '%s' "$c" | sed 's|docs/$||')$rel" ]; then printf '%s\n' "$c"; fi
+        done | uniq -c | awk '{ n = $1; sub(/^ *[0-9]+ /, ""); print n "\t" $0 }' > "$work/corpora"
+        # The corpora the request names, each with its closing slash.
+        if [ -n "$only" ]; then
+          printf '%s\n' "$only" | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' -e 's|/*$|/|' | { grep -vx / || true; } | LC_ALL=C sort -u > "$work/only"
+          awk -F '\t' 'NR == FNR { want[$0] = 1; next } want[$2]' "$work/only" "$work/corpora" > "$work/some"
+          awk -F '\t' 'NR == FNR { have[$2] = 1; next } !have[$0]' "$work/some" "$work/only" > "$work/without"
+          mv "$work/some" "$work/corpora"
+        else
+          : > "$work/without"
+          if ! cut -f 2 "$work/corpora" | grep -qx 'docs/'; then echo docs/ > "$work/without"; fi
+        fi
+        : > "$work/verdicts"
+        : > "$work/reports"
+        passed=0 failed=0
+        agents= core=
+        find_critic() {
+          [ -z "$agents" ] || return 0
+          command -v agent-kernel > /dev/null || refuse "agent-kernel is not on PATH to run the specification critic with"
+          command -v spec-corpus > /dev/null || refuse "spec-corpus, the specification critic, is not on PATH; air-apparent's install.sh installs it beside agent-kernel"
+          # The profiles are SDLC_WORKFLOWS_AGENTS', else the vendored release's,
+          # else this repository's own, else the main checkout's.
+          main=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null | sed 's|/[.]git$||' || true)
+          for a in "$(printenv SDLC_WORKFLOWS_AGENTS || printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)" "$root/.sdlc-workflows/agents" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents" "$main/.sdlc-workflows/agents" "$main/.sprint-weaver/agents" "$main/.sdlc-manager/agents"; do
+            if [ -n "$a" ] && [ -f "$a/corpus-critic/profile.yaml" ]; then agents=$(cd "$a" && pwd -P); break; fi
+          done
+          [ -n "$agents" ] || refuse "no corpus-critic profile is vendored here to read the corpora with; take the release that holds it with the upgrade, or name its agents in SDLC_WORKFLOWS_AGENTS"
+          # The agent-core tools the critic and the audited agents name: the
+          # checkout's own when it is agent-core's repository, whose agents are
+          # written against them, else those vendored with the profiles, else
+          # those beside the source checkout the profiles are in. With none, the
+          # critic reads the installed ones. The critic's request names them,
+          # since the critic is a command, which agent-kernel's --core-root does
+          # not reach.
+          for c in "$root/agent-core" "$agents/../agent-core" "$agents/../../.sdlc-workflows/agent-core" "$agents/../../.sprint-weaver/agent-core" "$agents/../../.sdlc-manager/agent-core" "$agents/../../../declarative-agents/agent-core"; do
+            if [ -d "$c/tools/builtin" ]; then core=$(cd "$c" && pwd -P); break; fi
+          done
+          jq -n --arg core "$core" '{core_root: $core}' > "$work/critic.json"
+        }
+        # critic <corpus> <documents>: the critic over one corpus, in the
+        # directory that holds it.
+        critic() {
+          find_critic
+          dir=$root/$(printf '%s' "$1" | sed 's|docs/$||')
+          # The checkouts this host resolves external references in are a file
+          # of the checkout's that git ignores, so a commit's worktree lacks it.
+          if [ -f "$from/$1"external-checkouts.yaml ] && [ ! -e "$root/$1"external-checkouts.yaml ]; then
+            cp "$from/$1"external-checkouts.yaml "$root/$1"external-checkouts.yaml
+          fi
+          set -- "$1" "$2" --profile "$agents/corpus-critic/profile.yaml" --directory "$dir"
+          if [ -n "$core" ]; then set -- "$@" --core-root "$core" --request "$work/critic.json"; fi
+          c=$1 n=$2
+          shift 2
+          status=0
+          agent-kernel "$@" < /dev/null > "$work/out" 2> "$work/err" || status=$?
+          if [ "$status" -eq 0 ] && cat "$work/out" "$work/err" | grep -qx 'final machine state: Passed'; then
+            passed=$((passed + 1))
+            echo "- $c: passed, $n Markdown corpus documents" >> "$work/verdicts"
+          else
+            failed=$((failed + 1))
+            echo "- $c: failed, $n Markdown corpus documents" >> "$work/verdicts"
+          fi
+          {
+            echo
+            echo "## $c"
+            echo
+            cat "$work/out"
+            # A critic that stopped before its report says why on stderr.
+            grep -q '^validate: ' "$work/out" || cat "$work/err"
+          } >> "$work/reports"
+        }
+        while IFS="$tab" read -r n c; do
+          if [ -f "$c"corpus-charter.yaml ]; then
+            critic "$c" "$n"
+          elif [ "$c" = docs/ ]; then
+            echo "- $c: skipped, no docs/corpus-charter.yaml names the checks the specification critic gates on" >> "$work/verdicts"
+          else
+            failed=$((failed + 1))
+            echo "- $c: failed, $n Markdown corpus documents and no $c""corpus-charter.yaml naming the checks the specification critic gates on; add one (sdlc-manager#335)" >> "$work/verdicts"
+          fi
+        done < "$work/corpora"
+        sed 's|$|: skipped, it holds no Markdown corpus document for the specification critic to read|; s|^|- |' "$work/without" >> "$work/verdicts"
+        if [ $((passed + failed)) -eq 0 ]; then
+          echo "corpus audit: skipped, no corpus to audit"
+          cat "$work/verdicts"
+          end 3
+        fi
+        echo "corpus audit: $passed passed, $failed failed"
+        cat "$work/verdicts" "$work/reports"
+        [ "$failed" -eq 0 ] || end 1
+        end 0
+      - corpora_audit
+    argv:
+      - {field: corpora, positional: true, position: 1, source: $from(seed).corpora, optional: true, default: "-"}
+      - {field: ref, positional: true, position: 2, source: $from(seed).ref, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: Run agent-core's specification critic over every Markdown corpus of the repository, or the ones the request names - the top-level docs/ and each docs/ below the root, each gated on the checks its own corpus-charter.yaml names - and report each one's verdict (st013; sdlc-manager#335).
+    signature:
+      input: builtin.Message<sdlc-workflows-corpus-audit-declarations-types.CorporaAuditInput>
+      emits:
+        - {signal: Passed, message: builtin.Message<builtin.Text>}
+        - {signal: Findings, message: builtin.Message<builtin.Text>}
+        - {signal: Skipped, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Passed}
+      - {exit: 1, signal: Findings}
+      - {exit: 3, signal: Skipped}
+      - {default: ToolFailed}
+    output:
+      description: How many corpora passed and failed, each corpus's verdict, and the critic's report on each one it read.
+    side_effects:
+      - {kind: child_process, target: 'sh, git, jq, and agent-kernel running the corpus-critic profile once for each corpus', state: read_only, description: 'Reads the corpora, their charters, and the agents and tags they cite; writes only its own temporary directory, and opens and removes a worktree when the request names a commit the checkout does not hold.'}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: The audit writes nothing to reverse.}
+    errors:
+      - {signal: ToolFailed, condition: 'the corpus-critic profile, agent-kernel, or spec-corpus cannot be found, or a command fails outside the critic''s findings', message_shape: 'corpus audit: <reason>, or the failing command''s output', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: the shell cannot start, message_shape: 'corpora_audit: <error>', state_after_failure: nothing ran}

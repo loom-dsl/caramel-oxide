@@ -32,7 +32,7 @@ const CARAMEL_OXIDE: &str = env!("CARGO_BIN_EXE_caramel-oxide");
 const RESOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data_words/resource");
 const CORE_ROOT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../.sprint-weaver/agent-core"
+    "/../../.sdlc-workflows/agent-core"
 );
 /// How many cases the file has, so one that reads as empty is no pass.
 const CASES: usize = 162;

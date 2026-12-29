@@ -21,7 +21,7 @@ const CARAMEL_OXIDE: &str = env!("CARGO_BIN_EXE_caramel-oxide");
 const VECTOR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data_words/vector");
 const CORE_ROOT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../.sprint-weaver/agent-core"
+    "/../../.sdlc-workflows/agent-core"
 );
 /// The config of the profile, which a case may replace.
 const CONFIG: &str = "      path: mapped.embedding\n      signal: VectorNormalized\n";

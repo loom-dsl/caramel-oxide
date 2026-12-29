@@ -30,7 +30,7 @@ const CARAMEL_OXIDE: &str = env!("CARGO_BIN_EXE_caramel-oxide");
 const STRUCTURED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data_words/structured");
 const CORE_ROOT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../.sprint-weaver/agent-core"
+    "/../../.sdlc-workflows/agent-core"
 );
 /// The directory that holds caramel-oxide's checkout and the applications'.
 const CHECKOUTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
@@ -93,7 +93,7 @@ fn declarations(directory: &Path, found: &mut Vec<(String, Located<Value>)>) {
             .and_then(|name| name.to_str())
             .unwrap_or("");
         if path.is_dir() {
-            if ![".git", ".sprint-weaver", "target", "tests", "node_modules"].contains(&name) {
+            if ![".git", ".sdlc-workflows", "target", "tests", "node_modules"].contains(&name) {
                 declarations(&path, found);
             }
             continue;

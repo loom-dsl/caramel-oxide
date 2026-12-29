@@ -159,7 +159,7 @@ pub fn play(agent: Checked<Agent>, request: Option<&str>, script: &[Scripted]) -
 /// with the vendored release's agent-core as the core root.
 pub fn with_core(texts: &[(&str, &str)]) -> Checked<Agent> {
     let mut loading = Loading::new();
-    loading.core_root(".sprint-weaver/agent-core");
+    loading.core_root(".sdlc-workflows/agent-core");
     for (path, _) in texts {
         loading.name_file(path);
     }
@@ -192,9 +192,9 @@ impl Files for Given<'_> {
 
 /// Returns the agent of a word of the vendored release.
 pub fn word(name: &str) -> Checked<Agent> {
-    let profile = format!(".sprint-weaver/agents/{name}/profile.yaml");
+    let profile = format!(".sdlc-workflows/agents/{name}/profile.yaml");
     let mut loading = Loading::new();
-    loading.core_root(".sprint-weaver/agent-core");
+    loading.core_root(".sdlc-workflows/agent-core");
     loading.name_file(&profile);
     agent(loading::gather(loading, &Disk::at(ROOT)), &profile)
 }

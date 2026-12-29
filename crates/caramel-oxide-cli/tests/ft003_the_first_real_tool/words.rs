@@ -5,7 +5,7 @@
 //! `caramel-oxide`: backlog-guide, reports-init, and reports-validate
 //! (st023-the-first-words-run AC1).
 //!
-//! They are those of the release vendored under .sprint-weaver, and the engine is
+//! They are those of the release vendored under .sdlc-workflows, and the engine is
 //! the one that [`go_engine`] finds. Without one the test says so and compares
 //! nothing.
 
@@ -20,7 +20,7 @@ use super::desk::{Desk, run};
 use super::go_engine::go_engine;
 
 /// The vendored release.
-const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.sprint-weaver");
+const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.sdlc-workflows");
 
 /// A report that breaks nothing under the one name, and is refused under the
 /// other.
@@ -128,12 +128,12 @@ fn each_word_with_a_model_is_taken_without_a_switch() {
             .expect("a word has a name")
             .to_string_lossy();
         let desk = Desk::new();
-        symlink(RELEASE, desk.path(".sprint-weaver")).expect("a link");
-        let profile = format!(".sprint-weaver/agents/{name}/profile.yaml");
+        symlink(RELEASE, desk.path(".sdlc-workflows")).expect("a link");
+        let profile = format!(".sdlc-workflows/agents/{name}/profile.yaml");
         let done = run(desk
             .bare()
             .args(["--profile", &profile])
-            .args(["--core-root", ".sprint-weaver/agent-core"])
+            .args(["--core-root", ".sdlc-workflows/agent-core"])
             .args(["--directory", ".", "--validate-config"]));
         assert_eq!(done.code, Some(0), "{name}: {}", done.stderr);
         let valid = format!("config valid: profile {profile}\n");
@@ -210,15 +210,15 @@ fn on_one_day<T>(both: impl Fn() -> T) -> T {
 /// Runs a word in a directory of its own.
 fn run_word(program: &str, case: &Case) -> Outcome {
     let desk = Desk::new();
-    symlink(RELEASE, desk.path(".sprint-weaver")).expect("a link");
+    symlink(RELEASE, desk.path(".sdlc-workflows")).expect("a link");
     desk.write(REPORT, REPORT_TEXT);
     desk.write(MISNAMED, REPORT_TEXT);
     desk.write("request.json", case.request);
-    let profile = format!(".sprint-weaver/agents/{}/profile.yaml", case.word);
+    let profile = format!(".sdlc-workflows/agents/{}/profile.yaml", case.word);
     // No request here needs GitHub, and no credential reaches a word.
     let done = run(Command::new(program)
         .args(["--profile", &profile])
-        .args(["--core-root", ".sprint-weaver/agent-core"])
+        .args(["--core-root", ".sdlc-workflows/agent-core"])
         .args(["--directory", ".", "--request", "request.json"])
         .current_dir(desk.path(""))
         .env("HOME", desk.path("word"))

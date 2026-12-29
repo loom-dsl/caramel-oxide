@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `list_resource` and `read_resource` (srd024-the-tool-kinds R12, rows D2 and
 //! D3).

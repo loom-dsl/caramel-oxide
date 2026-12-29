@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! How a repository comes on the list of those whose words run on caramel-oxide, and
 //! off it again (st042-the-repositories-move, st038-a-published-release R3.2).

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-010: a transport outside rest, ws, udp.
 # Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-attributes/unknown-transport.yaml
 kind: application-profile

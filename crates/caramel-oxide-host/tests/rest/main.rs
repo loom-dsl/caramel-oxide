@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! REST requests as real exchanges with a server on this host: the credential,
 //! the redirects, the network policy, each way an exchange can end, and the

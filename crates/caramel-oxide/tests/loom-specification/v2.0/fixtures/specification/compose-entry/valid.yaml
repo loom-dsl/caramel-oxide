@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-MODEL-004: a host composing a review template after its
 # Done state, with a prefix, arguments, an enter, and an exit.
 kind: machine

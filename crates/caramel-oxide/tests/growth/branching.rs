@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Branching machines for the growth tests of srd018-the-verdict R7.1 (AC8),
 //! and the bytes that loading and checking one allocates and keeps.

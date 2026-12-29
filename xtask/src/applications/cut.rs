@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Cut copies: the files an agent's set holds, copied into a temporary
 //! directory under the same paths below the directory of the checkouts, with

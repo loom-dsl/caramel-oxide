@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! One run of `caramel run`: the profile loaded and checked as `caramel check`
 //! does, its machine run against a script, and the record written to standard

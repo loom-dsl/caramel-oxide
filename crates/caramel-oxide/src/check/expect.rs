@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The expectation rules the model leaves to check: field paths against a
 //! decided output type (R-MACH-021), where `otherwise.signal` lands

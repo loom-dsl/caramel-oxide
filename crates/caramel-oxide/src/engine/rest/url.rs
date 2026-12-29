@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The URL of a request: the host it goes to, and how a value is written in its
 //! path and its query (srd024-the-tool-kinds R5.2).

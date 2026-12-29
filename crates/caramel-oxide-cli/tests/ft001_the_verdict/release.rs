@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `caramel check` over every word of the sprint-weaver release vendored under
 //! .sdlc-workflows, each profile alone, as the engine checks it before a run.

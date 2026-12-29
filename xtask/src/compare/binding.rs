@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Where a word says which provider its model is at, and how a run is made to
 //! ask a relay there instead (st036-every-word-the-same R1.2).

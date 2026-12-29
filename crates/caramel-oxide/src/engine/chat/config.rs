@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The `config` of the tools of a conversation, and why one is refused
 //! (srd024-the-tool-kinds R7.1, R7.12 to R7.14, R8.1, R9).

@@ -3,7 +3,7 @@ name = "caramel-oxide-test-support"
 version = "0.1.0"
 edition = "2024"
 description = "What the workspace's tests share: the loading exchange they drive, the HTTP server that stands in for a host's, and the model and the word of xtask's tests"
-license = "MIT"
+license = "GPL-3.0-only"
 publish = false
 
 # Only a dev-dependency of the crates whose tests use it, so no program and no

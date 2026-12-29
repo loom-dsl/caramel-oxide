@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-005 (GH-805): a asks b and b's run asks a back, both over request-reply. Each
 # requester waits on its reply while the request comes back to it, so the cycle deadlocks whatever its budgets.
 kind: application-profile

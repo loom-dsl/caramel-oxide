@@ -4,7 +4,7 @@ title: "The run of a word: its command, its loop, and its report"
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: problem -->
 ## Problem

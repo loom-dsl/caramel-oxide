@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # A library unit: the tool the library-import fixtures reach.
 kind: tool-declaration
 schema_version: 1

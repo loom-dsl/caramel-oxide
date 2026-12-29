@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Parameters a template or a declaration fragment declares, the arguments a
 //! compose or expand entry binds, and where a `$param` reference may stand

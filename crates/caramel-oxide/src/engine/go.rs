@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Go's forms of a value, which agent-kernel writes: `%v`, which writes it bare,
 //! `%q`, which quotes a text, and `%T`, which names its type. Every kind of tool

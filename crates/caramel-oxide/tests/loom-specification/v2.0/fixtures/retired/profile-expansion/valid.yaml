@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-PROF-002: an agent-profile document expanding one blueprint.
 name: chatbot
 expand:

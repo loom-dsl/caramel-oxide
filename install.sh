@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 #
 # Puts a release of caramel-oxide in place under a prefix, ~/.local unless
 # --prefix names another, and keeps an engine that is there as air-apparent

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A provider as its model dialect describes it: the body of a request, and
 //! where the answer has its text, its tokens, and its native calls (R-MODEL-007,

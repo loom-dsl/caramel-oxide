@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A tool's contract and an exec tool's outcome table: the shape of R-TOOL-007
 //! and R-TOOL-009.

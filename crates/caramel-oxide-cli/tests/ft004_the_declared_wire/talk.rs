@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Words with a model on `caramel-oxide`, whose provider is a server on this host
 //! (srd023-the-run R9, srd024-the-tool-kinds R7, and st034).

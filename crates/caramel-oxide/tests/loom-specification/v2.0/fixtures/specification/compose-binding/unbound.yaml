@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-MODEL-005: the entry binds nothing and reviewer has no
 # default, so the composed template is open and the machine cannot run.
 kind: machine

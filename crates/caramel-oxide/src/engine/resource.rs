@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `list_resource` and `read_resource`: the files of a corpus, a directory that
 //! the profile names, and nothing outside it (srd024-the-tool-kinds R12).

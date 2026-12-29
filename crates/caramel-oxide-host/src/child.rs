@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `self_invoke`: runs a child, another profile in a process of its own, and
 //! says how it ended (srd024-the-tool-kinds R4).

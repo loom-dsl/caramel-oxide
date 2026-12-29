@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # A template the param-reference fixtures include: its reviewing
 # transition references a parameter it does not declare (R-MACH-008).
 kind: machine

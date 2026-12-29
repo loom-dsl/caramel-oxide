@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The body of a request to a model: what is taken out of it before it is
 //! compared, and where two bodies part (st036-every-word-the-same R1.2).

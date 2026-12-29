@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Where a path leads, and whether that is in the workspace
 //! (srd024-the-tool-kinds R10.2, R10.3).

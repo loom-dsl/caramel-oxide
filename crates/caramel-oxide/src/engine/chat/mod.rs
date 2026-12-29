@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The six builtins of a conversation with a model: `invoke_llm` asks it,
 //! `parse_response` reads its reply as the call of a tool, and the four small

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A loaded set's documents as they are used: each machine with its templates
 //! composed ([`super::compose`]) and each unit with its fragments expanded

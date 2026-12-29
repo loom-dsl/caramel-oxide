@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A document: its header, read before its body (R-INTRO-003), and the
 //! document-level refusals of R-INTRO-001 and R-INTRO-005.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `compose`: a text built from a template and values that were read
 //! (srd024-the-tool-kinds R3). The core builds it with no effect.

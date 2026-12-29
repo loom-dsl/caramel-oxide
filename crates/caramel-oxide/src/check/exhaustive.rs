@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! R-MACH-015: a machine checked against the tools its profile selects, both
 //! ways. Each state's arrivals are gathered in one pass over the transitions;

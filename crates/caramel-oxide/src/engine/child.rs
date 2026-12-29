@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `self_invoke`: the effect of a tool that runs a child, another profile in a
 //! process of its own, and the signal and the output the child's end gives

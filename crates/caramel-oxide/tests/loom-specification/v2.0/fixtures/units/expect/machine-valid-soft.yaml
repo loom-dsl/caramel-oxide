@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Soft mode: a plan outside the expectation raises PlanSuspect and stays readable.
 kind: machine
 schema_version: 1

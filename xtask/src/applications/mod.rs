@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `cargo xtask applications`: how caramel-oxide and air-apparent load the
 //! applications' agents, side by side (st046-the-loader-reads-the-applications

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # The plan type the exhaustiveness fixtures carry on their custom signals.
 kind: tool-declaration
 schema_version: 1

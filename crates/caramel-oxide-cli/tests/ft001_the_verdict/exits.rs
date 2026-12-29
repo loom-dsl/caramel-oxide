@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! How `caramel check` exits, and what it writes where (srd018-the-verdict
 //! R3.4, R4): 0 for a set that loaded completely with no finding, 1 for a

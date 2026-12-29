@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Native tool calls: the tools that a request declares, the call that a reply
 //! makes, and the messages that both have in the history, in the form of the

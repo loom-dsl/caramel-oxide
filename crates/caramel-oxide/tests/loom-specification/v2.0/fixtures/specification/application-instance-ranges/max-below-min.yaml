@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-007: the implement-executor range declares max 1 below min 3.
 kind: application-profile
 schema_version: 1

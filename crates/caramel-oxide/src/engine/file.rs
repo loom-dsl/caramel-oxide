@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `file_read`, `file_write`, `file_edit`, and `file_find`: the effect of a tool
 //! that works on files, and the signal and the text of each end

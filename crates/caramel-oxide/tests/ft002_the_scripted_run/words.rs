@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Words of the vendored sprint-weaver release, run to each terminal state that
 //! a result leads to (st022-the-engine-loop AC1). `backlog-template` is one step

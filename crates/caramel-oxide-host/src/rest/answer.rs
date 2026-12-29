@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What a server answers: the status, the headers, and the body up to its limit,
 //! decompressed (srd024-the-tool-kinds R5.11).

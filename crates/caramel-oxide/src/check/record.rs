@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The machine-readable form of a finding, srd018-the-verdict R3.2's JSON
 //! object, written from the finding's own fields so a host with no CLI, the

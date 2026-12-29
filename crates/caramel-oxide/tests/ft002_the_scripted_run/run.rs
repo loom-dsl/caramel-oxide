@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The loop over small machines: the exchange with a host, the messages, the
 //! limits, the summary, the reported fields, and the ends (srd023-the-run R2 to

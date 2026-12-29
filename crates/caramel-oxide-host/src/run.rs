@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A run from its first effect to its end: the engine says what is to be done,
 //! and [`Host`] does it, whatever its kind (docs/engineering/eng02, the effect

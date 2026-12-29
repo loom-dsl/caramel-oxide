@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What bounds a request: where it may go, which redirects it follows, how long
 //! it may take, and how large it and its answer may be (srd024-the-tool-kinds

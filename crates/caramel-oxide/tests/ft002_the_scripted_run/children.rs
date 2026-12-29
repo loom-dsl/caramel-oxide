@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A machine that runs children: each way a child ends is a transition of the
 //! parent's, and the profiles of the children are checked before a run

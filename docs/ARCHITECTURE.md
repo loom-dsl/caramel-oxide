@@ -4,7 +4,7 @@ title: caramel-oxide Architecture
 authors: petar-djukic
 ---
 <!-- Copyright (c) 2026 Petar Djukic. All rights reserved. -->
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <!-- field: overview -->
 ## Overview

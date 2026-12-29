@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The REST rules the model leaves to check: a client's profiles declared
 //! and every path parameter declared (R-REST-001), and no two endpoints of

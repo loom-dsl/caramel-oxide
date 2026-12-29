@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-TOOL-008: a reversible tool that writes the filesystem declares an
 # undo that consumes no receipt, so a restart could not reverse it.
 kind: tool-declaration

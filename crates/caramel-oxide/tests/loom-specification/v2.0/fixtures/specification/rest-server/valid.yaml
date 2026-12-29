@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-REST-002: a loopback server whose endpoint raises a signal from
 # a typed path parameter.
 kind: rest-definition

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # A desk that reaches the standard library in both forms: its unit of words by
 # the package, and the types that unit names under /opt/agent-core/.
 kind: agent-profile

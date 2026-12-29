@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A finding written for a reader, through miette (srd018-the-verdict
 //! R3.1). The JSON object a program reads (R3.2) is the core's

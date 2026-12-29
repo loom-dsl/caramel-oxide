@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The file I/O behind the core's loading exchange (srd018-the-verdict R1.1,
 //! R1.4, R1.5).

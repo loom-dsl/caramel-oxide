@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # The otherwise signal claims CommandError, which the engine raises itself.
 kind: machine
 schema_version: 1

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # A stage fragment in the retired grammar, referenced by the machine-reuse
 # refusal fixture: a machine that still writes expand is refused before this
 # file is read, and the file exists so the path resolves.

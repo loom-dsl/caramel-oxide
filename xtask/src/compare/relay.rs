@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The relay between an engine and the suite's stand-in for a model, which keeps
 //! each request (st036-every-word-the-same R1.2).

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The arguments of `caramel` and of `caramel-oxide`, parsed once by clap
 //! (srd018-the-verdict R1.1, srd023-the-run R1.1).

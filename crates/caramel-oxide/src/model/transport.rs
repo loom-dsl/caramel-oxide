@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Transports and rate limits, which a channel (R-APP-010) and an action's
 //! `action_channels` entry (R-PROF-005) write the same way.

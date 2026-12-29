@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The checker and the engine over every word this repository runs (st021
 //! R1.4): each agent-profile of the sprint-weaver release vendored under

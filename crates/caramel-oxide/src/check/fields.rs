@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Which fields a step's message has, as far as its declaration says, for a
 //! selector's path to be decided against (R-MACH-009, R-TOOL-002).

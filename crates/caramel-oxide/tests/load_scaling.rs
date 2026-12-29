@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! How loading grows (srd018-the-verdict R7.1, AC7): a generated chain machine
 //! of 5,000 states loads and checks in about five times the time of one of

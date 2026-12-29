@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-MACH-004: a machine splicing a fragment through expand, the
 # reuse form a machine no longer has.
 kind: machine

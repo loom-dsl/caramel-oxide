@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # A review template the compose-entry and machine-composition fixtures
 # include: one open parameter, a start state, and two final states.
 kind: machine

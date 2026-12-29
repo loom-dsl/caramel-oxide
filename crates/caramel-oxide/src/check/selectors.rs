@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! R-MACH-009: each `$from` selector read against the steps that come before
 //! it on every path, as [`super::reach`] follows them and [`super::messages`]

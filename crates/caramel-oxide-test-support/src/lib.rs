@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What the workspace's tests share, so that no test keeps a copy of its own
 //! (GH-310): the loading exchange a test drives for the core ([`loading`]), a

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Conversations with a model: a machine of two parts that each have their own
 //! tools, with a provider's answers from a script (srd023-the-run R9,

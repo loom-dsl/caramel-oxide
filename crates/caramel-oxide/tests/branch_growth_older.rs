@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! How loading grows where roads branch and meet (srd018-the-verdict R7.1,
 //! AC8): a generated machine whose roads part and meet at each of 400

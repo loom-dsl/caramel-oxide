@@ -3,7 +3,7 @@ name = "caramel-oxide-wasm-smoke"
 version = "0.1.0"
 edition = "2024"
 description = "The smoke test that calls the core's checker and engine from a wasm32 build (st008 R1.3, ft002 R1.3)"
-license = "MIT"
+license = "GPL-3.0-only"
 publish = false
 
 # A crate of its own so the core gains no dependency for the test: its tests

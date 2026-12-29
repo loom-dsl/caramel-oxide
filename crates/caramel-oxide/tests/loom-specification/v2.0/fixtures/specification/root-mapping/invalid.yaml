@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-INTRO-001: the root node is a sequence, not a mapping.
 - name: example
 - purpose: root node is a sequence

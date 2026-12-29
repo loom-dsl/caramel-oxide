@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The schemas of the applications' `parse_structured` tools, and their
 //! patterns beside air-apparent's answers (srd024-the-tool-kinds R13.2).

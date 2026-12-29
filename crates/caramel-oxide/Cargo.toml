@@ -3,7 +3,7 @@ name = "caramel-oxide"
 version = "0.1.0"
 edition = "2024"
 description = "The Loom 2.0 engine's core: syntax, model, check, and engine, with no I/O"
-license = "MIT"
+license = "GPL-3.0-only"
 publish = false
 
 # The core performs no I/O and builds for wasm32-unknown-unknown (ARCHITECTURE

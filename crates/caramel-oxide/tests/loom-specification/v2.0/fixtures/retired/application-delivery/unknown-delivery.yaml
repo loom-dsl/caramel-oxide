@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-006: `broadcast` is not a delivery; only queue and topic exist.
 kind: application-profile
 schema_version: 1

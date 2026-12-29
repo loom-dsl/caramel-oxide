@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The file tools on a real disk: what a path may lead to in each kind of
 //! workspace, how a file is written, what is left of work that is given up, and

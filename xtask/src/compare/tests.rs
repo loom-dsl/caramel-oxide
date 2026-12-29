@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What the comparison finds in records, with no engine and no suite
 //! (st024-two-engines-compared AC2). How the wrapper makes a record is in

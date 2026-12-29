@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The files and the records of the choosing program of caramel-oxide's release, by
 //! which the words of some repositories run on caramel-oxide and all others on the

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The one index of a set that every check reads (decision 5,
 //! srd018-the-verdict R7.1): each machine's states with the transitions that

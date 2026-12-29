@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The choosing program of caramel-oxide's release (ARCHITECTURE decisions 16 and
 //! 17). What it does depends on the name that it is started under:

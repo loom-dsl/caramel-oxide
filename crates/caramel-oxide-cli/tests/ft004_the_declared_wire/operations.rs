@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What `caramel-oxide` sends for each operation and how the step ends, beside
 //! agent-kernel (st026-the-rest-client AC1, AC2).

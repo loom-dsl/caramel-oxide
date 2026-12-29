@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Findings: the data every refusal and every check produces (ARCHITECTURE
 //! decision 6, the "Documents and Findings" interface).

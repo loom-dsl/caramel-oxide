@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A declaration set gathered from texts its host already holds, such as a
 //! wasm32 host's editor buffers (srd018-the-verdict R1.4, R5.2).

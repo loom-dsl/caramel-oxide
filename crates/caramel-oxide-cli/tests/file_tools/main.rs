@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The four file tools of caramel-oxide beside agent-kernel's: the same calls
 //! give the same texts and the same files (srd024-the-tool-kinds R10,

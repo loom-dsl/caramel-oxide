@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `exec`: runs the program of an exec tool and says how it ended
 //! (srd024-the-tool-kinds R1).

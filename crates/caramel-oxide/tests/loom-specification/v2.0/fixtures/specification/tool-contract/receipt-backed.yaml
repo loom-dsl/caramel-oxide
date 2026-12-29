@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-TOOL-008: the reversible writer's undo restores from its receipt,
 # so a restart can reverse it; the read-only and irreversible tools need none.
 kind: tool-declaration

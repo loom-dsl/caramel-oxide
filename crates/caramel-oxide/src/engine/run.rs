@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The loop: from a signal to its transition, the step it runs, and the next
 //! signal (srd023-the-run R4 to R6).

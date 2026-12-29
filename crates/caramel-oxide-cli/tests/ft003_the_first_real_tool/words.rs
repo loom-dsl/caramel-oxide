@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The three words that need nothing but exec, on the Go engine and on
 //! `caramel-oxide`: backlog-guide, reports-init, and reports-validate

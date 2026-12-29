@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The tools a model may choose in each state, and the states that the tools on
 //! the way to a `$tool` transition have to name (R-MACH-010, R-TOOL-010,

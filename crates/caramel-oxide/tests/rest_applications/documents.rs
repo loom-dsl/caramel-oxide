@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The profile both programs run for a case: an exec step prints the seed, and
 //! the step of the case reads it, over the applications' operations in

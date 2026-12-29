@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The machine-readable findings, fixed by snapshots (ft001 R1.4 and AC2,
 //! srd018-the-verdict R3.2, R3.3): `caramel check --format json` over a

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 kind: tool-selection
 schema_version: 1
 tools: [start, echo_it, opt, three, change, hand_over, close, ask, read_reply, ask_last, read_last, report_parse_error, reset_history, nudge_reread]

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The cases: what an exec step prints, the step that reads it, and what the
 //! server answers (st047-the-rest-client-and-compose-widened R2.2).

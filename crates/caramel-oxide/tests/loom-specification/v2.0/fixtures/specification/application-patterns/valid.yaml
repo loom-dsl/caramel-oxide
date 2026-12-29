@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-015: the #156 worked example; every channel's pattern is in the vocabulary (the tracker listens on request-reply, publish-subscribe, and survey channels, the launcher on push-pull).
 # Source: mesh-intelligence/declarative-agents applications/catalog/testdata/manifest-critic/application-channel-patterns/valid.yaml
 kind: application-profile

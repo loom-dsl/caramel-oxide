@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The schema of a `parse_structured`, and the faults of a value that it does
 //! not accept (srd024-the-tool-kinds R13.2, R13.3).

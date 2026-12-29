@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A checked agent as the loop runs it: each state's transitions by their
 //! signal, the tools they run, and the machine's limits.

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The graph questions, each a small search over the machine's own state
 //! names and the index of its routes (decision 5): the cycles an exhausted

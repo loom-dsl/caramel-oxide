@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A word that runs another one in a process of its own, on `caramel-oxide` at
 //! both ends, and the same on the Go engine where there is one

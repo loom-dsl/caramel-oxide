@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! An index of packages, the file packages.yaml, and where the loading
 //! exchange looks for one (srd023-the-run R13).

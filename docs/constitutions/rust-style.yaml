@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 #
 # Rust Style Constitution
 #
@@ -11,7 +11,7 @@ copyright_header: |
   Every Rust file must start with the SPDX copyright header before any item:
 
     // Copyright (c) 2026 Petar Djukic. All rights reserved.
-    // SPDX-License-Identifier: MIT
+    // SPDX-License-Identifier: GPL-3.0-only
 
   This applies to every file under src/, tests/, and any build tooling. The
   header occupies lines 1-2, followed by a blank line, then the inner module

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-INTRO-005: two endpoints repeat their shared block written out.
 kind: rest-definition
 schema_version: 1

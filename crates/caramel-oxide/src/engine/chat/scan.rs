@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The first fault of a text that should be JSON, in agent-kernel's words, and
 //! the members of one that is an object (srd024-the-tool-kinds R8.3, R8.4).

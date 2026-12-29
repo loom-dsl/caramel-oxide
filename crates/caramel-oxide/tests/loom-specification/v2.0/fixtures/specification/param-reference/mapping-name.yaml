@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-MACH-008: the included template puts a parameter reference
 # where a mapping name stands, which substitution never fills.
 kind: machine

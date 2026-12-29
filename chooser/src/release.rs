@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The release that is installed, as the installer wrote it down: the line that
 //! its caramel-oxide prints for `--version` (ARCHITECTURE decision 17,

@@ -3,7 +3,7 @@ name = "caramel-oxide-chooser"
 version = "0.1.0"
 edition = "2024"
 description = "The choosing program of caramel-oxide's release: under the name agent-kernel it starts caramel-oxide for a word of the repositories on its list and the Go engine for any other, and under its own name it moves a repository onto the list and back"
-license = "MIT"
+license = "GPL-3.0-only"
 publish = false
 
 # It is part of caramel-oxide's release and lies outside the engine's component

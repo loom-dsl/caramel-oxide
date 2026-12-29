@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Schemas: a declaration unit's named types (R-TOOL-002) and a channel
 //! schema's body (R-TOOL-004), written in the closed subset so a selector path

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Finds a program on the `PATH`, as agent-kernel does
 //! (srd024-the-tool-kinds R1.1, R1.9).

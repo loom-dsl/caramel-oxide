@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-005 (GH-805): the request-reply ping-pong with b's budget on its cycle; the engine
 # carries the hop count on the request into b's run and stops the chain at b (R-RUN-005).
 kind: application-profile

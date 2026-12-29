@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The typed Loom kinds, mapped by hand from the spanned tree (ARCHITECTURE
 //! component model, decision 2).

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! How a server is reached: with TLS when its URL says so, and directly, or
 //! through the proxy that the environment names (srd024-the-tool-kinds R5.6).

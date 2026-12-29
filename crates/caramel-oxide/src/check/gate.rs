@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The type gate (decision 3, srd018-the-verdict R5.3): check consumes a
 //! loaded set and returns either a [`Checked`] value of it or its refusal,

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-APP-005 (GH-805): a asks b over request-reply, and the run each request starts at b pokes a
 # one-way, so a asks again. The request is an edge, the cycle a -[ask]-> b -[poke]-> a has no budget.
 kind: application-profile

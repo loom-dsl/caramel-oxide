@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-PROF-005: a review action moved onto a declared request-reply
 # channel, a child agent hosted in process, and a rate-limited model call.
 kind: agent-profile

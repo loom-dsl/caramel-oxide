@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The body of a request, with the parameters' values in their places, and the
 //! form a value takes inside a text (srd024-the-tool-kinds R5.3, R5.4).

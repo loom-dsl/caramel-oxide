@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What a run with a REST step leaves and what ends it: no credential in any
 //! output, no request for a path that leads elsewhere, the output of a child's

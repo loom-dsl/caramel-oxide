@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The credential of a request: one header on its way out, and `[redacted]` on
 //! its way back (srd024-the-tool-kinds R5.5).

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Words with a model that makes native tool calls (srd024-the-tool-kinds R7.8 to
 //! R7.11, and st037).

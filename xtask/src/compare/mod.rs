@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `cargo xtask compare`: whether each word of a sprint-weaver release does the
 //! same on two engines (st024-two-engines-compared).

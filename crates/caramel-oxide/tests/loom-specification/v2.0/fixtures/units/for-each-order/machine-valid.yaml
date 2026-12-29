@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # The machine of the valid fixture: edits precede tests and tests precede
 # reviews, and a refused plan goes back to the planner under the budget.
 kind: machine

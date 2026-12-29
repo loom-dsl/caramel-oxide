@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The Go engine, for a test that runs a case on both engines. The tests of
 //! caramel-oxide-cli use this file too.

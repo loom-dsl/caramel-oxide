@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The loading exchange a test drives, as a host does: the test names its entries
 //! on a [`Loading`], and [`gather`] answers each need from [`Files`], on disk or in

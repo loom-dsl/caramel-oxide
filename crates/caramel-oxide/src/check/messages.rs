@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What a step a label addresses may end with: its signals, and the fields of
 //! each one's message (R-MACH-009, R-TOOL-001).

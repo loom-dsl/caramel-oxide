@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! In an empty home, install.sh gives an `agent-kernel` that runs the check word:
 //! the first half of st038-a-published-release AC1, and ep009-the-engine-is-released

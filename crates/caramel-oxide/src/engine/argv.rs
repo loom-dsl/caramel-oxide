@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! An exec tool's `argv`: how the fields of its input become arguments
 //! (srd024-the-tool-kinds R1.2 to R1.4).

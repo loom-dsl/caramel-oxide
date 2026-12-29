@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! The application rules the model leaves to check: channel ids unique and
 //! no channel listed twice (R-APP-002), every channel named declared

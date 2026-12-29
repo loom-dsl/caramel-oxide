@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-TOOL-007: a reversible writer declares a strategy that only a
 # compensatable tool runs.
 kind: tool-declaration

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Support for the checks' unit tests: one statement's findings over a set
 //! gathered from texts in memory, each as its file, start, and node path.

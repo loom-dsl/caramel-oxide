@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! JSON of a provider that goes back to it or to a tool with each number as it
 //! was written (srd024-the-tool-kinds R7.10, R7.11).

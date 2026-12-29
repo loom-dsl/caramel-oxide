@@ -3,7 +3,7 @@ name = "caramel-oxide-cli"
 version = "0.1.0"
 edition = "2024"
 description = "The commands caramel, which checks a declaration set, and caramel-oxide, which runs a word as agent-kernel does"
-license = "MIT"
+license = "GPL-3.0-only"
 publish = false
 
 [[bin]]

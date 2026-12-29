@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Fixture for R-MACH-011: transitions naming declared states and signals, one with
 # an action and a label, the others moving with no action.
 kind: machine

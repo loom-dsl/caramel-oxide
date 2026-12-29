@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A selector that no step can have published what it reads, which ends the
 //! program before a step runs (R-MACH-009, srd023-the-run R2.5).

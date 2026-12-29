@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! What loading keeps for a state (srd018-the-verdict R7.2, AC9): a generated
 //! chain of 2,000 states and one of 4,000 each keep under a bound of bytes a

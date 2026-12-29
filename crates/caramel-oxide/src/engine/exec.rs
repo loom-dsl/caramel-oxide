@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! `exec`: the effect of a tool that runs a program, and the signal and the
 //! output the program's end gives (srd024-the-tool-kinds R1).

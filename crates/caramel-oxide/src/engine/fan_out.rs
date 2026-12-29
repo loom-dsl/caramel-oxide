@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! A `for_each` that runs: its elements one after the other, and the join that
 //! follows the last one (srd023-the-run R6).

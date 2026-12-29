@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Petar Djukic. All rights reserved.
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Selectors, which read the output of an earlier step (R-MACH-009). The one
 //! reading of their text and of their path, which the check component and the

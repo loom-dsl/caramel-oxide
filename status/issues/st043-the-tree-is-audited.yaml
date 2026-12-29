@@ -6,10 +6,36 @@ issues:
   mesh-intelligence/caramel-oxide#381:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/381
     title: The audit of caramel-oxide/v0.20261206.0's tree is recorded, with the owner's decision on each kind
+    who: mesh-intelligence-owner
     opened: "2026-12-07"
     state: open
   mesh-intelligence/caramel-oxide#382:
     url: https://github.com/mesh-intelligence/caramel-oxide/issues/382
     title: A check finds a name the owner decided against in the files the public copy holds
     opened: "2026-12-07"
+    state: open
+  mesh-intelligence/caramel-oxide#398:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/398
+    title: The code and its tests name no private repository but the sources of the maintainer's tools
+    opened: "2026-12-17"
+    state: open
+  mesh-intelligence/caramel-oxide#399:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/399
+    title: The documents the copy keeps name no private repository but the five programs, and link none
+    opened: "2026-12-17"
+    state: open
+  mesh-intelligence/caramel-oxide#400:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/400
+    title: Cohere, its demo, and its data are named in no file the copy holds, but where the format names the provider
+    opened: "2026-12-17"
+    state: open
+  mesh-intelligence/caramel-oxide#401:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/401
+    title: The headers say MIT without All rights reserved, and design.md's BSD-3-Clause travels with its text
+    opened: "2026-12-17"
+    state: open
+  mesh-intelligence/caramel-oxide#402:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/402
+    title: The suite passes without .sprint-weaver/ and status/, as the public copy runs it
+    opened: "2026-12-17"
     state: open

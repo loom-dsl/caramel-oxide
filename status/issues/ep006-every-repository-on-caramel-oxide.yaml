@@ -59,3 +59,9 @@ issues:
     opened: "2026-12-06"
     closed: "2026-12-06"
     state: closed
+  mesh-intelligence/caramel-oxide#415:
+    url: https://github.com/mesh-intelligence/caramel-oxide/issues/415
+    title: Vendor unnamed machine test fixtures in crates/caramel-oxide instead of include_str! from .sdlc-workflows
+    who: petar-djukic
+    opened: "2026-12-31"
+    state: open

@@ -46,3 +46,13 @@ types:
         worktree:
           description: The worktree's path.
           type: string
+  - name: ReleaseInput
+    schema:
+      type: object
+      properties:
+        checkout:
+          description: The checkout whose .sdlc-workflows/ the worktree links.
+          type: string
+        worktree:
+          description: The worktree to link them into.
+          type: string

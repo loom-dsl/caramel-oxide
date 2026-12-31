@@ -165,6 +165,11 @@ tools:
             drop
             entry "$project" failed "$vendored" "$issue" "$branch" "" "the upgrade profile did not finish: $(grep 'final machine state\|run failed' "$work/upgrade" | tr '\n' ' ')"; continue
           fi
+          # Only what the upgrade changes the repository's own files to: the
+          # release vendored beside it is this host's, git-ignored and taken
+          # from the pin, so the commit never takes .sdlc-workflows/, nor an
+          # old name's tree (GH-551, GH-562).
+          git -C "$wt" reset -q -- .sdlc-workflows .sdlc-workflows.yaml .sprint-weaver .sprint-weaver.yaml .sdlc-manager .sdlc-manager.yaml 2> /dev/null || true
           git -C "$wt" add -A && git -C "$wt" commit -q -m "Take $program release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
           pushed=$?
           drop

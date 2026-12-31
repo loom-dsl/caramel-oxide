@@ -13,6 +13,16 @@ purpose: |-
   refuses the issue's author as a value predicate, reads the issue's
   comments with gh, and posts the peer-read comment once. The project and
   issue parameters name the release issue.
+
+  A peer read of a release reads the semantic navigation tags its changes
+  add and keeps (GH-566), the set the guide semantic-navigation states:
+  BOOK, INVARIANT, DECISION, BOUNDARY, PERF, EXTEND, TODO, and FIXME. The
+  reviewer refuses a tag inside a ///, //! or /** */ doc comment, which
+  publishes it as API documentation; a committed QUESTION tag, which is a
+  person's and never the repository's; a tag that cites no ARCHITECTURE.md
+  decision, eng0X document, or issue; and a TODO or a FIXME whose work the
+  release finished. A tag the change moved is kept where it still tells the
+  truth, and an uppercase tag needs no schema, so the corpus gate passes it.
 configuration:
   machine: plugin/agents/peer-read/machine.yaml
   tools: plugin/agents/peer-read/tools.yaml

@@ -16,6 +16,7 @@ imports:
   - ../../units/request.yaml
   - ../../units/control.yaml
   - ../../units/admission.yaml
+  - ../../units/sprint.yaml
   - ../../units/predicate-types.yaml
   - ../../units/github-words.yaml
 tools:
@@ -98,7 +99,9 @@ tools:
             milestone: ($i.milestone.title // ""),
             author: ($i.user.login // ""),
             current: $current,
-            labeled: $labeled
+            labeled: $labeled,
+            needs_milestone: (if (any($current[]; . == "plane::data")) and (any($current[]; startswith("type::")) | not) and (($i.milestone.title // "") == "") then "true" else "false" end),
+            milestone_number: 0
           }
       - --jsonargs
     argv:
@@ -125,6 +128,75 @@ tools:
     errors:
       - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'lint_subject: <error>', state_after_failure: nothing was written}
 
+  - name: lint_needs_milestone
+    type: builtin
+    init: value_predicate
+    visibility: internal
+    category: word
+    description: Whether a non-typed data issue lacks a milestone and should be assigned an open milestone covering today (#548).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: MilestoneNeeded, message: builtin.Message<sdlc-workflows-predicate-types.Comparison>}
+        - {signal: MilestoneNotNeeded, message: builtin.Message<sdlc-workflows-predicate-types.Comparison>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      left: $from(subject).needs_milestone
+      op: eq
+      right: "true"
+      operand_type: string
+      satisfied: MilestoneNeeded
+      unsatisfied: MilestoneNotNeeded
+
+  - name: lint_milestone
+    type: exec
+    binary: jq
+    args:
+      - -n
+      - --compact-output
+      - |-
+        def holds($x): any(.[]; . == $x);
+        def view:
+          {number, title, start: ((.description | capture("(?m)^Start: (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})") | .d) // ""), due: (.due_on // "" | .[0:10])};
+        def sprint_milestone($all; $ended; $day; $cuts):
+          ([$all[] | select(.state == "open") | view] | sort_by(.due + "\u0000" + .title)) as $ms
+          | (reduce $ms[] as $m ({covering: [], closed: [], next: null};
+              if $m.start == "" or $m.due == "" or (.covering | holds($m.title)) then .
+              elif ($ended | holds($m.title)) and ($cuts | not) then
+                (if $m.start <= $day and $day <= $m.due then .closed += [$m.title] else . end)
+              elif $m.start <= $day and $day <= $m.due then .covering += [$m.title]
+              elif $m.start > $day and (.next == null or $m.start < .next.start) then .next = $m
+              else . end)) as $s
+          | if ($s.covering | length) == 0 and ($s.closed | length) > 0 and $s.next != null then $s.next
+            elif ($s.covering | length) == 1 then ([$ms[] | select(.title == $s.covering[0])] | first)
+            else null end;
+        $ARGS.positional[0] as $s | $ARGS.positional[1] as $f
+        | sprint_milestone($f.milestones; $f.released; $f.today; ($s.labels | holds("kind::release"))) as $m
+        | if $m != null then $s + {milestone: $m.title, milestone_number: $m.number} else $s end
+      - --jsonargs
+    argv:
+      - {field: subject, positional: true, position: 1, source: $from(subject).$}
+      - {field: facts, positional: true, position: 2, source: $from(facts).$}
+    visibility: internal
+    category: word
+    description: Assign the open milestone covering today to a data issue that has none (#548).
+    signature:
+      input: builtin.Message<sdlc-workflows-issue-lint-declarations-types.MilestoneInput>
+      emits:
+        - {signal: SubjectRead, message: builtin.Message<sdlc-workflows-issue-lint-declarations-types.LintSubject>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: SubjectRead, parse: json}
+      - {default: CommandError}
+    output:
+      description: The issue subject with its assigned milestone and milestone number when one covers today.
+    side_effects:
+      - {kind: none, target: command_state, description: 'Reads subject and sprint facts; nothing is written.'}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A computation changes nothing.}
+    errors:
+      - {signal: CommandError, condition: 'jq cannot start, or a step''s output is not JSON', message_shape: 'lint_milestone: <error>', state_after_failure: nothing was written}
+
   - name: lint_plan
     type: exec
     binary: jq
@@ -150,7 +222,8 @@ tools:
             remove: $remove,
             remove_count: (if $remove == "" then 0 else 1 end),
             note: $note,
-            changed: (($s.labeled | length) > 0
+            milestone_number: ($s.milestone_number // 0),
+            changed: (($s.labeled | length) > 0 or ($s.milestone_number // 0) > 0
               or (if $l.admitted then $remove != "" else ($l.triaged | not) or $last != ($l.note | trim | unnamed) end))
           }
       - --jsonargs
@@ -198,6 +271,26 @@ tools:
       operand_type: number
       satisfied: AddNeeded
       unsatisfied: AddNotNeeded
+
+  - name: lint_moves
+    type: builtin
+    init: value_predicate
+    visibility: internal
+    category: word
+    description: Whether lint chose an open milestone covering today to put on the issue (#548).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: MoveNeeded, message: builtin.Message<sdlc-workflows-predicate-types.Comparison>}
+        - {signal: MoveNotNeeded, message: builtin.Message<sdlc-workflows-predicate-types.Comparison>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    config:
+      left: $from(plan).milestone_number
+      op: gt
+      right: 0
+      operand_type: number
+      satisfied: MoveNeeded
+      unsatisfied: MoveNotNeeded
 
   - name: lint_removes
     type: builtin

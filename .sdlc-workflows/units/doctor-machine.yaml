@@ -38,6 +38,7 @@ states:
 - {name: Facts, meaning: 'doctor_facts reads the level, the release vendored, the pin, and the release to repair to.'}
 - {name: Found, meaning: 'doctor_found refuses a directory that is no clone, no program repository, or a corpus in Markdown.'}
 - {name: Kind, meaning: doctor_site_level asks whether it is a site repository.}
+- {name: Migrate, meaning: 'doctor_migrate untracks a release a past release tracked and removes an unedited constitution (GH-551, GH-563).'}
 - {name: Request, meaning: scaffold_request_doctor names the level the missing files are laid down at.}
 - {name: Render, meaning: install_skills_render renders the release's skills.}
 - {name: Skills, meaning: install_skills_plan decides which installed skills differ from the release.}
@@ -69,6 +70,8 @@ signals:
 - {name: DoctorNotFound, trigger: It cannot.}
 - {name: SiteLevel, trigger: A site repository.}
 - {name: ProgramLevel, trigger: A system or subsystem repository.}
+- {name: Migrated, trigger: 'A past release''s release and constitution are migrated, or there are none.'}
+- {name: MigrationUnread, trigger: The migration could not run.}
 - {name: ScaffoldRequested, trigger: The level is named.}
 - {name: SkillsRendered, trigger: The skills are rendered.}
 - {name: SkillsUnrendered, trigger: They could not be.}
@@ -87,8 +90,11 @@ transitions:
 - {state: Found, signal: DoctorNotFound, next: Refused}
 - {state: Found, signal: CommandError, next: Failed}
 - {state: Kind, signal: SiteLevel, next: Plan, action: doctor_site, label: doctor_plan}
-- {state: Kind, signal: ProgramLevel, next: Request, action: scaffold_request_doctor, label: scaffold_request}
+- {state: Kind, signal: ProgramLevel, next: Migrate, action: doctor_migrate, label: migration}
 - {state: Kind, signal: CommandError, next: Failed}
+- {state: Migrate, signal: Migrated, next: Request, action: scaffold_request_doctor, label: scaffold_request}
+- {state: Migrate, signal: MigrationUnread, next: NotPlanned}
+- {state: Migrate, signal: CommandError, next: Failed}
 - {state: Request, signal: ScaffoldRequested, next: Render, action: install_skills_render, label: skills_render}
 - {state: Request, signal: CommandError, next: Failed}
 - {state: Render, signal: SkillsRendered, next: Skills, action: install_skills_plan, label: skills_plan}

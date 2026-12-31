@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
 # The corpus-read machine's one word (st003, ARCHITECTURE decision 17,
-# eng06): spec-corpus read, the command air-apparent releases beside
-# agent-kernel, which parses a Markdown document at a location the format's
-# design constitution declares into the tree its declaration gives it. It is
-# the parser agent-kernel's read_resource builtin holds, run as a program, so
-# the word runs on an engine that holds no corpus reader (sdlc-manager#414).
-# corpus-view stages the document in the run's directory; the request names
-# its path there.
+# eng06; GH-588): sdlc-corpus read, the command this release ships, which
+# parses a Markdown document at a location the format's design constitution
+# declares into the tree its declaration gives it. It replaces spec-corpus, so
+# the program reads a corpus on a command it owns, with no air-apparent
+# dependency. It ignores the uppercase semantic navigation tags natively
+# (GH-550), so no staging filter is needed. corpus-view stages the document in
+# the run's directory; the request names its path there.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-workflows-corpus-read-declarations
@@ -16,7 +16,7 @@ imports:
 tools:
   - name: read_document
     type: exec
-    binary: spec-corpus
+    binary: sdlc-corpus
     args: [read, --]
     argv:
       - {field: path, positional: true, position: 1, source: $from(seed).path, optional: true, default: ""}
@@ -47,4 +47,4 @@ tools:
       - {signal: DocumentMissing, condition: no document is at the request's path, message_shape: resource not found, state_after_failure: nothing was read}
       - {signal: DocumentResourceDenied, condition: the path is outside docs/ or not Markdown, message_shape: 'resource_denied: <reason>', state_after_failure: nothing was read}
       - {signal: DocumentParseFailed, condition: the document does not parse in its format, message_shape: 'parse_failed: <the first finding>', state_after_failure: nothing was read}
-      - {signal: CommandError, condition: 'spec-corpus is not on PATH, or the read fails otherwise', message_shape: 'read_document: <error>, or the command''s reason', state_after_failure: nothing was read}
+      - {signal: CommandError, condition: 'sdlc-corpus is not on PATH, or the read fails otherwise', message_shape: 'read_document: <error>, or the command''s reason', state_after_failure: nothing was read}

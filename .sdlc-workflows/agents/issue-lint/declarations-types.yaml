@@ -68,6 +68,19 @@ types:
           description: The component label lint adds, the one the issue's repository is declared as, when it carries none (GH-67).
           type: array
           items: {type: string}
+        needs_milestone:
+          description: '"true" when the issue is a non-typed data issue with no milestone, so lint checks open milestones covering today (#548).'
+          type: string
+        milestone_number:
+          description: The GitHub milestone number to assign when lint finds an open milestone covering today, or 0.
+          type: integer
+  - name: MilestoneInput
+    schema:
+      type: object
+      required: [subject, facts]
+      properties:
+        subject: {description: "The issue as lint_subject read it.", type: string}
+        facts: {description: "The repository's milestones and ended sprints as sprint_facts read them.", type: string}
   - name: PlanInput
     schema:
       type: object
@@ -98,6 +111,9 @@ types:
         changed:
           description: Whether the lint changes the issue.
           type: boolean
+        milestone_number:
+          description: The milestone number to put on the issue, or 0 when unchanged.
+          type: integer
   - name: ReportInput
     schema:
       type: object

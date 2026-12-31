@@ -222,12 +222,17 @@ tools:
                else refuse("project work needs a kind (one of build, experiment, research, review, consume, handoff, release, defect, request, question)") end
            else null end) as $classified
         # program.Derive: what the request gives wins; a stated kind makes a
-        # data issue whatever plane the paths alone would give.
-        | (if $classified == null then {plane: $r.plane, kind: $r.kind, derived: null}
-           elif $r.kind == "" then {plane: $classified.plane, kind: ($classified.kind // ""), derived: $classified}
-           elif $classified.plane != "data" then
-             {plane: "data", kind: $r.kind, derived: {plane: "data", kind: $r.kind, reason: ("a stated kind makes a data issue; " + $classified.reason)}}
-           else {plane: $classified.plane, kind: $r.kind, derived: $classified} end) as $d
+        # data issue whatever plane the paths alone would give. When plane is
+        # explicitly "data" and kind is omitted, docs/ paths (including
+        # docs/road-map.yaml) derive kind::spec (#548).
+        | (if $classified != null then
+             if $r.kind == "" then {plane: $classified.plane, kind: ($classified.kind // ""), derived: $classified}
+             elif $classified.plane != "data" then
+               {plane: "data", kind: $r.kind, derived: {plane: "data", kind: $r.kind, reason: ("a stated kind makes a data issue; " + $classified.reason)}}
+             else {plane: $classified.plane, kind: $r.kind, derived: $classified} end
+           elif $r.plane == "data" and $r.kind == "" and ($r.paths | length) > 0 and all($r.paths[] | ltrimstr("./") | pclean; . == "docs" or startswith("docs/")) then
+             {plane: "data", kind: "spec", derived: {plane: "data", kind: "spec", reason: deciding($r.paths; "is a requirements or planning document"; "are requirements or planning documents")}}
+           else {plane: $r.plane, kind: $r.kind, derived: null} end) as $d
         | (if $d.plane == "" then "data" else $d.plane end) as $plane
         | (if $r.component != "" then $r.component else component_for($r.project; $c.subsystems) end) as $component
         | (if ($r.labels // []) | length > 0 then $r.labels

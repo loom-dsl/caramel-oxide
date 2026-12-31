@@ -51,6 +51,10 @@ tools:
         fi
         worktree=$(git -C "$main" worktree list --porcelain | awk -v want="branch refs/heads/$branch" '/^worktree /{w=substr($0, 10)} $0 == want {print w}')
         [ -n "$worktree" ] && [ "$(cd "$worktree" 2>/dev/null && pwd -P)" = "$(cd "$main" && pwd -P)" ] && worktree=
+        # Git-ignored .sdlc-workflows/ and this host's settings are no change a
+        # person made, which pop links into the worktree (GH-560): status reads
+        # what git tracks, so a worktree holding the branch's committed files
+        # is clean.
         dirty=false
         [ -n "$worktree" ] && [ -n "$(git -C "$worktree" status --porcelain 2>&1)" ] && dirty=true
         remote=unread

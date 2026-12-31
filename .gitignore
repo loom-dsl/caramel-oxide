@@ -28,3 +28,5 @@ target
 .sprint-weaver.yaml
 # This host's sdlc-workflows settings: its home, and the control checkout and ref
 .sdlc-workflows.yaml
+# The release this repository runs, vendored locally and taken from its pin:
+/.sdlc-workflows/

@@ -6,6 +6,11 @@
 kind: tool-selection
 schema_version: 1
 tools:
+  # The design guide the model reads first, with the survey and the request
+  # (GH-558)
+  - backlog_guide
+  - guide_request
+
   # words -- model-invoked
   - backlog_list
   - backlog_check

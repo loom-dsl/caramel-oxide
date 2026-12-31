@@ -58,12 +58,17 @@ states:
 - {name: Control, meaning: read_control reads the program's control files and subsystem SRDs.}
 - {name: Issue, meaning: github_get_issue reads the issue.}
 - {name: Subject, meaning: lint_subject reads the issue as admission does.}
+- {name: MilestoneCheck, meaning: lint_needs_milestone asks whether a data issue lacks a milestone.}
+- {name: Facts, meaning: sprint_facts reads the repository's milestones and ended sprints.}
+- {name: SubjectMilestone, meaning: 'lint_milestone chooses the open milestone covering today, if any.'}
 - {name: Held, meaning: 'implements_held reads whether the document the Implements line names is there (GH-278).'}
 - {name: Lint, meaning: admission_lint checks the issue.}
 - {name: Comments, meaning: github_list_comments reads the issue's comments.}
 - {name: Plan, meaning: lint_plan decides the writes the verdict asks for.}
 - {name: Adding, meaning: lint_adds compares the labels to add with none.}
 - {name: Add, meaning: github_add_labels adds them.}
+- {name: Moving, meaning: lint_moves asks whether lint chose a covering milestone to put on the issue.}
+- {name: Move, meaning: github_set_milestone puts the issue in the covering milestone.}
 - {name: Removing, meaning: lint_removes compares the label to drop with none.}
 - {name: Remove, meaning: github_remove_label drops needs-triage.}
 - {name: Noting, meaning: lint_notes compares the comment to post with nothing.}
@@ -97,6 +102,12 @@ signals:
 - {name: NoBody, trigger: 'The request names no body; the issue is linted as it is.'}
 - {name: BodyRefused, trigger: The body file the request names cannot be read.}
 - {name: SubjectRead, trigger: The issue is read as admission reads it.}
+- {name: MilestoneNeeded, trigger: A non-typed data issue lacks a milestone.}
+- {name: MilestoneNotNeeded, trigger: The issue already has a milestone or needs none.}
+- {name: FactsRead, trigger: GitHub's milestones and ended sprints are read.}
+- {name: FactsRefused, trigger: 'gh could not read the milestones; lint continues without assigning one.'}
+- {name: MoveNeeded, trigger: Lint chose a covering milestone to put on the issue.}
+- {name: MoveNotNeeded, trigger: No milestone write is needed.}
 - {name: Linted, trigger: Admission checked the issue.}
 - {name: Planned, trigger: The writes are decided.}
 - {name: AddNeeded, trigger: The verdict adds labels.}
@@ -143,7 +154,15 @@ transitions:
 - {state: Issue, signal: GitHubUnavailable, next: Failed}
 - {state: Issue, signal: GitHubRefused, next: Failed}
 - {state: Issue, signal: CommandError, next: Failed}
-- {state: Subject, signal: SubjectRead, next: Held, action: implements_held, label: held, summary: true}
+- {state: Subject, signal: SubjectRead, next: MilestoneCheck, action: lint_needs_milestone, summary: true}
+- {state: MilestoneCheck, signal: MilestoneNeeded, next: Facts, action: sprint_facts, label: facts, summary: true}
+- {state: MilestoneCheck, signal: MilestoneNotNeeded, next: Held, action: implements_held, label: held, summary: true}
+- {state: MilestoneCheck, signal: CommandError, next: Failed}
+- {state: Facts, signal: FactsRead, next: SubjectMilestone, action: lint_milestone, label: subject, summary: true}
+- {state: Facts, signal: FactsRefused, next: Held, action: implements_held, label: held, summary: true}
+- {state: Facts, signal: CommandError, next: Failed}
+- {state: SubjectMilestone, signal: SubjectRead, next: Held, action: implements_held, label: held, summary: true}
+- {state: SubjectMilestone, signal: CommandError, next: Failed}
 - {state: Held, signal: HeldRead, next: Lint, action: admission_lint, label: lint, summary: true}
 - {state: Held, signal: HeldUnread, next: Refused}
 - {state: Held, signal: CommandError, next: Failed}
@@ -160,9 +179,9 @@ transitions:
 - {state: Plan, signal: Planned, next: Adding, action: lint_adds, summary: true}
 - {state: Plan, signal: CommandError, next: Failed}
 - {state: Adding, signal: AddNeeded, next: Add, action: github_add_labels, label: added, summary: true}
-- {state: Adding, signal: AddNotNeeded, next: Removing, action: lint_removes, summary: true}
+- {state: Adding, signal: AddNotNeeded, next: Moving, action: lint_moves, summary: true}
 - {state: Adding, signal: CommandError, next: Failed}
-- {state: Add, signal: GitHubWritten, next: Removing, action: lint_removes, summary: true}
+- {state: Add, signal: GitHubWritten, next: Moving, action: lint_moves, summary: true}
 - {state: Add, signal: GitHubMissing, next: Refused}
 - {state: Add, signal: GitHubUnauthorized, next: Refused}
 - {state: Add, signal: GitHubForbidden, next: Refused}
@@ -170,6 +189,17 @@ transitions:
 - {state: Add, signal: GitHubUnavailable, next: Failed}
 - {state: Add, signal: GitHubRefused, next: Failed}
 - {state: Add, signal: CommandError, next: Failed}
+- {state: Moving, signal: MoveNeeded, next: Move, action: github_set_milestone, label: moved, summary: true}
+- {state: Moving, signal: MoveNotNeeded, next: Removing, action: lint_removes, summary: true}
+- {state: Moving, signal: CommandError, next: Failed}
+- {state: Move, signal: GitHubWritten, next: Removing, action: lint_removes, summary: true}
+- {state: Move, signal: GitHubMissing, next: Refused}
+- {state: Move, signal: GitHubUnauthorized, next: Refused}
+- {state: Move, signal: GitHubForbidden, next: Refused}
+- {state: Move, signal: GitHubRejected, next: Refused}
+- {state: Move, signal: GitHubUnavailable, next: Failed}
+- {state: Move, signal: GitHubRefused, next: Failed}
+- {state: Move, signal: CommandError, next: Failed}
 - {state: Removing, signal: RemoveNeeded, next: Remove, action: github_remove_label, label: removed, summary: true}
 - {state: Removing, signal: RemoveNotNeeded, next: Noting, action: lint_notes, summary: true}
 - {state: Removing, signal: CommandError, next: Failed}

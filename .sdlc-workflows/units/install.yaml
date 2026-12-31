@@ -42,10 +42,10 @@ tools:
       - -cn
       - --arg
       - default_agent
-      - detect
+      - none
       - --arg
       - default_if_any
-      - "false"
+      - "true"
       - |-
         $ARGS.positional as $v
         | def field($i; $default): ($v[$i] // "-") | if . == "-" or . == "" then $default else . end;
@@ -66,7 +66,7 @@ tools:
       - {field: home, positional: true, position: 6, source: $from(seed).home, optional: true, default: "-"}
     visibility: internal
     category: word
-    description: "Read the install request (st017 R1.3) - the agents whose skills install (cursor, claude, copilot, all, or detect, the default, the agents the repository already uses), whether a repository using none passes (if_any), force, dry_run, and release_dir, the release to vendor, else home, the directory install.sh installed it into (GH-192) - filling in the defaults."
+    description: "Read the install request (st017 R1.3, GH-569) - the agents whose skills install (none by default since skills are specified in AGENTS.md; or cursor, claude, copilot, all, detect when explicitly requested), whether a repository using none passes (if_any), force, dry_run, and release_dir, the release to vendor, else home, the directory install.sh installed it into (GH-192) - filling in the defaults."
     signature:
       input: builtin.Message<sdlc-workflows-install-types.RequestInput>
       emits:
@@ -91,7 +91,7 @@ tools:
       - -cn
       - --arg
       - default_agent
-      - detect
+      - none
       - --arg
       - default_if_any
       - "true"
@@ -140,10 +140,10 @@ tools:
       - -cn
       - --arg
       - default_agent
-      - all
+      - none
       - --arg
       - default_if_any
-      - "false"
+      - "true"
       - |-
         $ARGS.positional as $v
         | def field($i; $default): ($v[$i] // "-") | if . == "-" or . == "" then $default else . end;
@@ -220,10 +220,10 @@ tools:
           release=source:$root
           agents=$root/plugin/agents units=$root/plugin/units schemas=$root/plugin/schemas
           roster=$root/plugin/roster.yaml templates=$root/plugin/templates
-          for c in "$root/../declarative-agents/agent-core/tools" "$root/agent-core/tools"; do
-            if [ -d "$c" ]; then core=$(cd "$c" && pwd) || exit 1; break; fi
-          done
-          [ -n "$core" ] || core=$root/../declarative-agents/agent-core/tools
+          # The release's own agent-core declarations, vendored under
+          # plugin/agent-core/tools (GH-587): no profile reads a
+          # declarative-agents checkout, so none is looked for.
+          core=$root/plugin/agent-core/tools
         elif [ -d "$root/agents" ] && [ -f "$root/release" ]; then
           root=$(cd "$root" && pwd) || exit 1
           release=$(tr -d ' \n' < "$root/release")
@@ -693,15 +693,31 @@ tools:
         done
 
         values=$(printf '%s' "$agent" | tr ',' ' ')
-        [ -n "$values" ] || values=detect
+        [ -n "$values" ] || values=none
         agents=
-        if [ "$values" = installed ]; then
+        clean_claude=false
+        if [ "$values" = none ]; then
+          # Skills are specified in AGENTS.md by default (GH-569): write no
+          # tool-specific skill files, and clean up any legacy stamped
+          # .claude/skills (or .claude/commands) files left from earlier releases.
+          if awk -F '\t' '$1 == "claude" && ($4 == "skills" || $4 == "legacy") { found = 1 } END { exit !found }' "$work/stamped"; then
+            clean_claude=true
+          else
+            jq -cn '{refusal: "", agents: [], none: true, writes: [], removes: [], skills: {}, exclude: null,
+              results: [{agent: "", skill: "", path: ".", action: "none", reason: "skills are specified in AGENTS.md; no agent skill files written"}]}'
+            exit 0
+          fi
+        elif [ "$values" = installed ]; then
           # The agents whose skills are installed here: a file carrying the stamp in
-          # any of their layouts, as doctor checks them (srd043 R4.3).
-          for a in cursor claude copilot; do
+          # any of their layouts, as doctor checks them (srd043 R4.3). Legacy
+          # stamped .claude/skills files are cleaned up rather than refreshed (GH-569).
+          for a in cursor copilot; do
             cut -f1 "$work/stamped" | grep -qx "$a" && agents="$agents $a"
           done
-          if [ -z "$agents" ]; then
+          if awk -F '\t' '$1 == "claude" && ($4 == "skills" || $4 == "legacy") { found = 1 } END { exit !found }' "$work/stamped"; then
+            clean_claude=true
+          fi
+          if [ -z "$agents" ] && [ "$clean_claude" = false ]; then
             jq -cn '{refusal: "", agents: [], none: true, writes: [], removes: [], skills: {}, exclude: null,
               results: [{agent: "", skill: "", path: ".", action: "none", reason: "no skills are installed here"}]}'
             exit 0
@@ -724,7 +740,7 @@ tools:
             case $v in
               all) agents=" cursor claude copilot"; break ;;
               cursor | claude | copilot) case " $agents " in *" $v "*) ;; *) agents="$agents $v" ;; esac ;;
-              *) plan "unknown agent \"$v\"; use cursor, claude, copilot, or all" ""; exit 0 ;;
+              *) plan "unknown agent \"$v\"; use cursor, claude, copilot, all, or none" ""; exit 0 ;;
             esac
           done
         fi
@@ -792,6 +808,20 @@ tools:
           done < "$work/stamped"
         done
 
+        if [ "$clean_claude" = true ]; then
+          while IFS="$(printf '\t')" read -r sa name path layout edited; do
+            [ "$sa" = claude ] || continue
+            [ "$layout" = skills ] || [ "$layout" = legacy ] || continue
+            if [ "$edited" = true ]; then
+              reason="no longer shipped but edited; remove it by hand"
+              [ "$layout" = legacy ] && reason="an earlier release's command file, edited since; remove it by hand"
+              printf '%s\t%s\t%s\tkept\t%s\n' "$sa" "$name" "$path" "$reason" >> "$work/results"
+            else
+              printf '%s\t%s\t%s\tremoved\t%s\n' "$sa" "$name" "$path" "$layout" >> "$work/results"
+            fi
+          done < "$work/stamped"
+        fi
+
         # The claude agent's hook entries in the project's .claude/settings.json
         # (GH-224): every other key and hook kept, and sprint-weaver's own entries,
         # those running a .claude/hooks/sprint-weaver- script, or an sdlc-manager-
@@ -828,13 +858,31 @@ tools:
           fi ;;
         esac
 
+        # A worktree shares .git/info/exclude with the rest of the clone: keep
+        # a removed path ignored while another secondary worktree still holds
+        # it (GH-569); when running inside a secondary worktree, the main
+        # worktree is cleaned by merge_skills_back, so skip it here.
+        : > "$work/other-wt"
+        here=$(pwd -P)
+        main_wt=$(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | head -n 1)
+        main_real=
+        [ -n "$main_wt" ] && main_real=$(cd "$main_wt" 2>/dev/null && pwd -P) || true
+        git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r wt; do
+          wt_real=$(cd "$wt" 2>/dev/null && pwd -P) || continue
+          [ "$wt_real" = "$here" ] && continue
+          if [ "$here" != "$main_real" ] && [ "$wt_real" = "$main_real" ]; then continue; fi
+          awk -F '\t' '$4 == "removed" { print $3 }' "$work/results" | while IFS= read -r rp; do
+            [ -f "$wt_real/$rp" ] && printf '/%s\n' "$rp"
+          done
+        done | LC_ALL=C sort -u > "$work/other-wt"
+        jq -R . "$work/other-wt" | jq -s . > "$work/other-wt.json" || exit 1
         lines=null exists=false
         if [ -f "$exclude" ]; then exists=true lines=$(jq -Rs 'sub("\n$"; "") | split("\n")' "$exclude") || exit 1; fi
         jq -R . "$work/names" | jq -s . > "$work/names.json" || exit 1
         (cd "$work/want" && for n in *; do [ -f "$n" ] && jq -Rs --arg n "$n" '{key: $n, value: .}' "$n"; done) | jq -s 'from_entries' > "$work/skills.json" || exit 1
         jq -R 'split("\t") | {path: .[2]}' "$work/stamped" | jq -s . > "$work/stamped.json" || exit 1
         jq -R 'split("\t") | {agent: .[0], skill: .[1], path: .[2], action: .[3], reason: (.[4] // "")}' "$work/results" | jq -s . > "$work/results.json" || exit 1
-        jq -cn --slurpfile results "$work/results.json" --slurpfile stamped "$work/stamped.json" --slurpfile skills "$work/skills.json" \
+        jq -cn --slurpfile results "$work/results.json" --slurpfile stamped "$work/stamped.json" --slurpfile skills "$work/skills.json" --slurpfile other_wt "$work/other-wt.json" \
           --argjson lines "$lines" --argjson exists "$exists" --arg exclude "$exclude" --arg agents "$agents" '
           "# skill install: the skill files the init and onboard profiles install" as $begin
           | "# end skill install" as $end
@@ -848,6 +896,7 @@ tools:
              else ($lines[$block[0]:] | index($block[1])) as $close
                | if $close == null then {before: $lines[:$block[0]], entries: $lines[$block[0] + 1:], after: []}
                  else {before: $lines[:$block[0]], entries: $lines[$block[0] + 1:$block[0] + $close], after: $lines[$block[0] + $close + 1:]} end end) as $file
+          | ($owned + $other_wt[0] + ([$file.entries[] | select(. == "/.claude/settings.json")] - [$results[] | select(.action == "removed") | "/" + .path]) | unique | sort) as $owned
           | (if $file.entries == $owned and (($owned | length) > 0 or $exists) then null
              else ($file.before
                    + (if ($owned | length) > 0 then (if ($file.before | length) > 0 and $file.before[-1] != "" then [""] else [] end) + [$begin] + $owned + [$end] else [] end)
@@ -936,6 +985,32 @@ tools:
           if ! cmp -s "$work/manifest.json" "$v/manifest.json"; then
             mkdir -p "$v" && cp "$work/manifest.json" "$v/manifest.json" || exit 1
           fi
+          # A repository init or onboard lays down keeps .sdlc-workflows/ out of
+          # git, the release its host's to take from the pin and not a change of
+          # the repository's; its other lines, and a line it already has, stay
+          # (GH-561). A repository that already tracks .sdlc-workflows/ commits
+          # its own copies, so an ignore line there would be a lie, and worse:
+          # git add -A on the roll's branch skips a new file under an ignored
+          # path while staging a tracked one it changed, which dropped the
+          # vendoring's new files from sdlc-workflows/v0.20261230.0 (GH-597). So
+          # the line goes in only where nothing under the path is tracked, and
+          # comes out where a release is.
+          ignore_release() { grep -qxE '[[:space:]]*/?\.sdlc-workflows/[/[:space:]]*' .gitignore 2> /dev/null; }
+          tracks_release() { [ -n "$(git ls-files -- .sdlc-workflows 2> /dev/null)" ]; }
+          if tracks_release; then
+            # A repository that tracks its release takes the line out, with the
+            # comment above it, since it would hide the files it commits.
+            if ignore_release; then
+              grep -vxE '[[:space:]]*/?\.sdlc-workflows/[/[:space:]]*|#[[:space:]]*The release this repository runs, vendored locally and taken from its pin:' \
+                .gitignore > "$work/gitignore" || exit 1
+              cp "$work/gitignore" .gitignore || exit 1
+            fi
+          elif ! ignore_release; then
+            { if [ -f .gitignore ]; then cat .gitignore && { [ -z "$(tail -c 1 .gitignore)" ] || echo; }; fi
+              printf '%s\n' "# The release this repository runs, vendored locally and taken from its pin:"
+              printf '%s\n' /.sdlc-workflows/; } > "$work/gitignore" || exit 1
+            cp "$work/gitignore" .gitignore || exit 1
+          fi
         fi
         jq -c --arg dry "$dry" '{release, dry_run: ($dry == "true"), files: [.ops[] | del(.src)], unchanged, total,
           summary: ("vendored \(.release) into .sdlc-workflows: \(.total) files, \(.unchanged) unchanged"
@@ -990,7 +1065,11 @@ tools:
           jq -r '.removes[] | .path + "\t" + (.legacy | tostring)' "$work/plan.json" > "$work/removes" || exit 1
           while IFS="$tab" read -r path legacy; do
             rm -f "$path" || exit 1
-            [ "$legacy" = true ] || rmdir "$(dirname "$path")" 2>/dev/null || true
+            if [ "$legacy" != true ]; then
+              d=$(dirname "$path")
+              rmdir "$d" 2>/dev/null || true
+              rmdir "$(dirname "$d")" 2>/dev/null || true
+            fi
           done < "$work/removes"
           if jq -e '.exclude != null' "$work/plan.json" > /dev/null; then
             path=$(jq -r '.exclude.path' "$work/plan.json") || exit 1

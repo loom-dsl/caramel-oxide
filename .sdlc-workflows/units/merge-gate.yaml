@@ -330,7 +330,13 @@ tools:
             fi
             # Anything outside every corpus is code the merge checks test.
             grep -qx code "$work/roots" && code=true
-            grep -Eq '^[.](sdlc-manager|sprint-weaver|sdlc-workflows)/' "$work/paths" && sprint_weaver_changed=true
+            # A branch changes the release only where it is tracked: a
+            # .sdlc-workflows/ git ignores is no commit's, and the diff names
+            # none of it (GH-551, GH-562). The path is read at the branch's ref,
+            # where its tracked files are, not the main checkout's index.
+            for p in $(grep -E '^[.](sdlc-manager|sprint-weaver|sdlc-workflows)/' "$work/paths" || true); do
+              if git -C "$main" cat-file -e "$ref:$p" 2> /dev/null; then sprint_weaver_changed=true; break; fi
+            done
             # git-crypt stores an empty file as a 22-byte blob, its header and
             # nonce, which git counts as changed for good in every checkout
             # and which locks the merge out (sdlc-manager#289): a branch that
@@ -638,7 +644,7 @@ tools:
         if [ "$(get merged)" != true ] && [ "$(get docs)" = true ]; then
           # The paths come from git, not the facts, which carry no list of them
           # (GH-280).
-          git -C "$main" diff --name-only "$upstream...$ref" > "$work/paths" || exit 2
+          git -C "$main" diff --name-only "$upstream...$ref" > "$work/paths" 2> /dev/null || exit 2
           signed() {
             case "$1" in *.md|*.yaml) ;; *) return 1 ;; esac
             case "$1" in

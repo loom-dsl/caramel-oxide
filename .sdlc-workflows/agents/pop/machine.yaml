@@ -50,7 +50,8 @@ lifecycle: |-
      or opens its draft pull request
   3. Claim → Refused (a refusal): its signal ends the run
   4. Branch → Worktree (Opened): add-worktree (add-worktree-machine.yaml)
-     opens or reuses the sibling worktree on the branch
+     opens or reuses the sibling worktree on the branch, and links the
+     checkout's .sdlc-workflows/ and settings into it
   5. Worktree → Install (Added): install-skills (install-skills-machine.yaml)
      copies the checkout's installed skills into the worktree
   6. Install → Done (Installed); Install → SkillsNotInstalled (NotInstalled):

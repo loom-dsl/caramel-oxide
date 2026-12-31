@@ -1,10 +1,9 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# The corpus-critic machine's one word (st013, eng06): spec-corpus critic, the
-# command air-apparent releases beside agent-kernel, over the corpus in the
-# run's directory. It runs the critic agent-kernel's builtins run - the load,
-# the graph checks, the charter's scans, and the report - as one program, so
-# the word runs on an engine that holds no critic (sdlc-manager#414). It reads
+# The corpus-critic machine's one word (st013, eng06; GH-588): sdlc-corpus
+# critic, the command this release ships, over the corpus in the run's
+# directory. It replaces air-apparent's spec-corpus critic, so the program
+# audits a corpus on a command it owns. It reads
 # docs/corpus-charter.yaml as its suite (GH-2310, GH-2346) and takes the corpus
 # as optional: a program's road map stays YAML, and a team's repository may
 # hold no SRD, so a document the critic would index and does not find is no
@@ -17,7 +16,7 @@ imports:
 tools:
   - name: critic_report
     type: exec
-    binary: spec-corpus
+    binary: sdlc-corpus
     args: [critic]
     argv:
       - {field: core_root, flag: --core-root, position: 1, source: $from(seed).core_root, optional: true}
@@ -43,4 +42,4 @@ tools:
     undo: {strategy: noop, description: The critic writes nothing to reverse.}
     errors:
       - {signal: ValidationFailed, condition: a finding is at error level, message_shape: the report, state_after_failure: nothing was written}
-      - {signal: CommandError, condition: 'spec-corpus or a program of the charter''s scans is not on PATH, or the corpus or its charter does not load', message_shape: 'critic_report: <error>, or the command''s reason', state_after_failure: nothing was written}
+      - {signal: CommandError, condition: 'sdlc-corpus or a program of the charter''s scans is not on PATH, or the corpus or its charter does not load', message_shape: 'critic_report: <error>, or the command''s reason', state_after_failure: nothing was written}

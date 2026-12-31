@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 # The corpus_view word (st003, ARCHITECTURE decision 17, eng06): sh over git,
 # yq, jq, awk, and jv, with agent-kernel from PATH running corpus-read, the
-# engine's own format parser as the command spec-corpus (sdlc-manager#414); no
-# sdlc-workflows binary. Its parameters come from the run's request.
+# corpus reader as the command sdlc-corpus, which this release ships (GH-588);
+# no sdlc-workflows binary. Its parameters come from the run's request.
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-workflows-corpus-view-declarations
@@ -44,7 +44,7 @@ tools:
         reader=$profiles/corpus-read/profile.yaml
         [ -f "$reader" ] || refuse "no corpus-read profile under $profiles; name profiles, the directory holding the release's agents"
         command -v agent-kernel > /dev/null || refuse "agent-kernel is not on PATH to run corpus-read with"
-        command -v spec-corpus > /dev/null || refuse "spec-corpus is not on PATH to read the corpus with; air-apparent's install.sh installs it beside agent-kernel"
+        command -v sdlc-corpus > /dev/null || refuse "sdlc-corpus is not on PATH to read the corpus with; the release installs it beside agent-kernel"
         if [ -n "$ref" ]; then
           git -C "$dir" rev-parse --verify -q "$ref^{commit}" > /dev/null || refuse "$dir has no ref $ref"
         fi
@@ -60,7 +60,7 @@ tools:
           cache=$work/cache
         fi
         mkdir -p "$cache"
-        parser=$(spec-corpus --version 2> /dev/null | head -1 | git hash-object --stdin | cut -c1-12)
+        parser=$(printf '%s\nsemtag-v2\n' "$(sdlc-corpus --version 2> /dev/null | head -1)" | git hash-object --stdin | cut -c1-12)
 
         # kind names how a document's stem, its path without extension, is read:
         # place (its own declaration, at its own path), staged (the srd declaration
@@ -165,8 +165,9 @@ tools:
             ;;
           docs/sprint-ends/*)
             awk '
-              BEGIN { part = "summary" }
-              /^<!-- (Copyright |SPDX-License-Identifier:).*-->[ \t]*$/ { next }
+              BEGIN { part = "summary"; fence = 0 }
+              /^```/ { fence = !fence }
+              !fence && /^[ \t]*<!--[ \t]*(Copyright |SPDX-License-Identifier:|[A-Z][A-Z0-9_-]*(\([^)]*\))?:).*-->[ \t]*$/ { next }
               part == "summary" && /^## Stories done[ \t]*$/ { part = "stories"; next }
               part == "summary" { print > summary; next }
               part == "stories" && /^## / { print "section " $0 > "/dev/stderr"; exit 3 }
@@ -181,19 +182,23 @@ tools:
               '(if $title != "" then {title: $title} else {} end) + {summary: ($summary | sub("^\\s+"; "") | sub("\\s+$"; "")), stories_done: [$ids | split("\n")[] | select(. != "")]}' > "$stage/.tree"
             ;;
           *)
+            # The reader takes the semantic navigation tags natively (GH-588,
+            # GH-550), so the staged copy is what the checkout holds; no
+            # filter strips a tag.
+            cp "$src" "$stage/.filtered"
             at=$f
             case "$how" in
               staged)
-                id=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^id:/ { sub(/^id:[ \t]*/, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }' "$src")
+                id=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^id:/ { sub(/^id:[ \t]*/, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }' "$stage/.filtered")
                 base=$(basename "$stem")
                 [ "$id" = "$base" ] || fail "frontmatter-id-mismatch: expected id $base (the file name), found $id"
                 at=docs/specs/software-requirements/srd000-$base.md
                 mkdir -p "$stage/$(dirname "$at")"
-                awk -v id="srd000-$base" 'NR == 1 && /^---$/ { fm = 1; print; next } fm && /^---$/ { fm = 0 } fm && /^id:/ { print "id: " id; next } { print }' "$src" > "$stage/$at"
+                awk -v id="srd000-$base" 'NR == 1 && /^---$/ { fm = 1; print; next } fm && /^---$/ { fm = 0 } fm && /^id:/ { print "id: " id; next } { print }' "$stage/.filtered" > "$stage/$at"
                 ;;
               *)
                 mkdir -p "$stage/$(dirname "$at")"
-                cp "$src" "$stage/$at"
+                cp "$stage/.filtered" "$stage/$at"
                 ;;
             esac
             jq -n -c --arg path "$at" '{path: $path}' > "$stage/.req"
@@ -279,6 +284,6 @@ tools:
         message_shape: '<the word>: <the reason, naming the document>'
         state_after_failure: nothing in the repository changed
       - signal: CommandError
-        condition: sh, git, yq, jq, awk, jv, agent-kernel, or spec-corpus cannot run
+        condition: sh, git, yq, jq, awk, jv, agent-kernel, or sdlc-corpus cannot run
         message_shape: 'corpus_view: <error>'
         state_after_failure: nothing in the repository changed

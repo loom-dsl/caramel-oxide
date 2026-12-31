@@ -1,9 +1,8 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# agent-core's specification critic over one corpus, the docs/ in the run's
-# directory (st013; tpm ep001 R6). The critic is the command spec-corpus, which
-# air-apparent builds from the library agent-kernel's builtins run and releases
-# beside it (sdlc-manager#414), and it gates on the corpus's own
+# the specification critic over one corpus, the docs/ in the run's directory
+# (st013; tpm ep001 R6; GH-588). The critic is the command sdlc-corpus, which
+# this release ships, and it gates on the corpus's own
 # docs/corpus-charter.yaml. The corpus-audit profile finds a repository's
 # corpora and runs this one in the directory that holds each, so it is no word
 # a person or the check runs by itself (sdlc-manager#335).

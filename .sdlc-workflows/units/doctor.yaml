@@ -247,6 +247,102 @@ tools:
     errors:
       - {signal: CommandError, condition: "jq cannot start", message_shape: "'doctor_site: <error>'", state_after_failure: "nothing was written"}
 
+  - name: doctor_migrate
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        exec 2> "$work/log"
+        dry=$1 templates=$2
+        [ "$templates" != - ] || templates=
+        [ -d "$templates/corpus" ] || templates=$(dirname "$templates")
+        untracked= removed= kept= spec= arch=
+        : > "$work/untracked"
+        # The release and this host's settings a past release tracked, which
+        # the release now takes from its pin (GH-551, GH-563): each is
+        # untracked, git rm -r --cached, and left on disk, and the
+        # .gitignore line the scaffold writes keeps it out.
+        for d in .sdlc-workflows .sprint-weaver .sdlc-manager; do
+          git ls-files -- "$d" | head -n 1 > /dev/null 2>&1 || continue
+          [ -n "$(git ls-files -- "$d")" ] || continue
+          printf '%s\n' "$d" >> "$work/untracked"
+        done
+        for f in .sdlc-workflows.yaml .sprint-weaver.yaml .sdlc-manager.yaml; do
+          git ls-files --error-unmatch -- "$f" > /dev/null 2>&1 && printf '%s\n' "$f" >> "$work/untracked"
+        done
+        untracked=$(paste -sd, "$work/untracked" | sed 's/,/, /g')
+        # The constitution, docs/constitutions/design.md, whose copy a past
+        # release laid down, its digest in the templates' corpus-copies.sha256,
+        # goes: the design guide ships in the release's guides (GH-558,
+        # GH-563); one a person edited stays, named.
+        design=docs/constitutions/design.md
+        remove_design=false spec_edit=false arch_edit=false
+        if [ -f "$design" ]; then
+          sha() { if command -v sha256sum > /dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+          if [ -f "$templates/corpus-copies.sha256" ] && grep -qxF "$(sha < "$design")  $design" "$templates/corpus-copies.sha256"; then
+            remove_design=true
+          else
+            kept=$design
+          fi
+        fi
+        [ -f docs/SPECIFICATIONS.md ] && grep -q 'docs/constitutions/design.md' docs/SPECIFICATIONS.md && spec_edit=true
+        [ -f docs/ARCHITECTURE.md ] && grep -q 'docs/constitutions/design.md' docs/ARCHITECTURE.md && arch_edit=true
+        if [ "$dry" != true ]; then
+          while IFS= read -r e; do [ -n "$e" ] && git rm -r -q --cached -- "$e" || true; done < "$work/untracked"
+          if [ "$remove_design" = true ]; then rm -f "$design"; rmdir docs/constitutions 2> /dev/null || true; fi
+          # Its rows go: the SPECIFICATIONS foundation document's row and the
+          # ARCHITECTURE related document, the paths to the file the release
+          # no longer lays down (GH-558, GH-563).
+          if [ "$spec_edit" = true ]; then
+            grep -v 'docs/constitutions/design.md' docs/SPECIFICATIONS.md > "$work/spec" && mv "$work/spec" docs/SPECIFICATIONS.md || exit 1
+          fi
+          if [ "$arch_edit" = true ]; then
+            grep -v '^- docs/constitutions/design.md$' docs/ARCHITECTURE.md > "$work/arch" && mv "$work/arch" docs/ARCHITECTURE.md || exit 1
+          fi
+          removed=$( [ "$remove_design" = true ] && printf '%s' "$design" )
+          spec=$( [ "$spec_edit" = true ] && printf 'docs/SPECIFICATIONS.md' )
+          arch=$( [ "$arch_edit" = true ] && printf 'docs/ARCHITECTURE.md' )
+          untracked=
+        fi
+        report=$(jq -nc --arg untracked "$untracked" --arg removed "$removed" --arg kept "$kept" --arg spec "$spec" --arg arch "$arch" --arg dry "$dry" '
+          {dry_run: ($dry == "true"), untracked: ($untracked | if . == "" then [] else split(", ") end),
+           removed: $removed, kept: $kept, edited: (($spec + " " + $arch) | split(" ") | map(select(. != ""))),
+           drift: ((if $untracked == "" then [] else ["untracked " + $untracked] end)
+             + (if $removed != "" then ["removed " + $removed] else [] end)
+             + (if $spec != "" then ["edited " + $spec] else [] end)
+             + (if $arch != "" then ["edited " + $arch] else [] end)
+             + (if $kept != "" then ["kept " + $kept + ", edited by a person"] else [] end))}')
+        printf '%s\n' "$report"
+      - doctor_migrate
+    argv:
+      - {field: dry_run, positional: true, position: 1, source: $from(install_request).dry_run, optional: true, default: "-"}
+      - {field: templates, positional: true, position: 2, source: $from(source).templates, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Migrate a repository a past release laid down (GH-551, GH-563): untrack .sdlc-workflows/ and this host's settings where the repository tracks them, keeping them on disk; and remove docs/constitutions/design.md where a past release laid it down unedited, with its SPECIFICATIONS row and ARCHITECTURE related document, keeping one a person edited. A dry run reports what it would do and writes nothing."
+    signature:
+      input: builtin.Message<sdlc-workflows-doctor-types.MigrationInput>
+      emits:
+        - {signal: Migrated, message: builtin.Message<sdlc-workflows-doctor-types.Migration>}
+        - {signal: MigrationUnread, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: Migrated, parse: json}
+      - {exit: 1, signal: MigrationUnread}
+      - {default: CommandError}
+    output:
+      description: "What the migration did or would do: untracked, removed, kept, and edited, with each drift line."
+    side_effects:
+      - {kind: filesystem_write, target: repository, description: "Untracks the release from the git index, leaving it on disk, and removes an unedited constitution and its rows; nothing is committed."}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: "The change is the checkout's, a person's to commit; a re-run finds nothing to do."}
+    errors:
+      - {signal: MigrationUnread, condition: "git or a document cannot be read or written", message_shape: "'<the output>'", state_after_failure: "the migration stopped where it failed; a re-run finishes"}
+      - {signal: CommandError, condition: "sh or jq cannot start", message_shape: "'doctor_migrate: <error>'", state_after_failure: "nothing was written"}
+
   - name: scaffold_request_doctor
     type: exec
     binary: jq
@@ -621,6 +717,12 @@ tools:
             [ -z "$left" ] || printf '%s\n' "$was, the tree of the program's old name, stays with what was edited there: $left; move those edits into .sdlc-workflows, then remove $was" >> "$work/advice"
           fi
         done
+        # A constitution a person edited stays, named: the release lays none
+        # down, and the migration kept this one (GH-558, GH-563). Advice, no
+        # drift.
+        if [ -f docs/constitutions/design.md ]; then
+          printf '%s\n' "docs/constitutions/design.md, the constitution a past release laid down, stays with what was edited there; the design guide the release ships replaces it, so move those edits into the guide and remove the copy" >> "$work/advice"
+        fi
         jq -c --rawfile advice "$work/advice" '.advice = ($advice | split("\n") | map(select(. != "")))' "$work/plan.json" > "$work/advised.json" && mv "$work/advised.json" "$work/plan.json" || exit 1
 
         # Each file's action: the scaffold's, else extended or repaired where the
@@ -717,7 +819,11 @@ tools:
             jq -r '(.removes // [])[] | .path + "\t" + (.legacy | tostring)' "$work/skills.json" > "$work/skill-removes" || exit 1
             while IFS="$tab" read -r path legacy; do
               rm -f "$path" || exit 1
-              [ "$legacy" = true ] || rmdir "$(dirname "$path")" 2>/dev/null || true
+              if [ "$legacy" != true ]; then
+                d=$(dirname "$path")
+                rmdir "$d" 2>/dev/null || true
+                rmdir "$(dirname "$d")" 2>/dev/null || true
+              fi
             done < "$work/skill-removes"
             if jq -e '.exclude != null' "$work/skills.json" > /dev/null; then
               path=$(jq -r '.exclude.path' "$work/skills.json") || exit 1

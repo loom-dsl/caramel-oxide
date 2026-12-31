@@ -10,12 +10,17 @@ tools:
   - read_control
   - github_get_issue
   - lint_subject
+  - lint_needs_milestone
+  - sprint_facts
+  - lint_milestone
   - implements_held
   - admission_lint
   - github_list_comments
   - lint_plan
   - lint_adds
   - github_add_labels
+  - lint_moves
+  - github_set_milestone
   - lint_removes
   - github_remove_label
   - lint_notes

@@ -1,20 +1,81 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The draft workflow's words (GH-198, st019 R1.4): the survey the machine
-# runs first and the check and template the model dispatches in the
-# Converse state, each a ported profile run as its child on the same
-# agent-kernel — backlog-list, backlog-check, and backlog-template (st010)
-# — and draft-check (st007 R1.4), which names the form a new document is
-# written in and reads the written one back through the corpus unit's view
-# held to its level's schema, seeded from the model's call, and the survey
-# from the run's directory. None is a sdlc-workflows binary. A child's
-# refusal is fed back to the model (design.md D14).
+# The draft workflow's words (GH-198, st019 R1.4): the design guide and the
+# survey the machine runs first, and the check and template the model
+# dispatches in the Converse state, each a ported profile run as its child on
+# the same agent-kernel — backlog-guide (st010), backlog-list (st010),
+# backlog-check and backlog-template (st010) — and draft-check (st007 R1.4),
+# which names the form a new document is written in and reads the written one
+# back through the corpus unit's view held to its level's schema, seeded from
+# the model's call, and the guide and survey from the run's directory. The
+# design guide lists each level's fields (GH-558). None is a sdlc-workflows
+# binary. A child's refusal is fed back to the model (design.md D14).
 kind: tool-declaration
 schema_version: 1
 unit: sdlc-workflows-draft-declarations
 imports:
   - declarations-types.yaml
 tools:
+  - name: backlog_guide
+    type: builtin
+    init: self_invoke
+    visibility: internal
+    category: boundary
+    description: Print the design guide the release ships, which lists each level's fields, before the survey (GH-558, srd046).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    output:
+      description: The backlog-guide child's output, the design guide's text.
+    side_effects:
+      - {kind: child_agent_execution, target: agent_cli, description: 'Runs the backlog-guide machine, which reads the guide and writes nothing.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The child reads the guide and writes nothing; the run reverses nothing.}
+    errors:
+      - {signal: ToolFailed, condition: 'the backlog-guide machine refuses: the checkout has no release''s guides vendored', message_shape: '<tool> failed: <status/output>', state_after_failure: nothing was read by the model}
+      - {signal: CommandError, condition: the child cannot start, message_shape: '<tool>: <error>', state_after_failure: nothing ran in a child that did not start}
+    config:
+      profile: ../backlog-guide/profile.yaml
+      seed:
+        parameters:
+          name: design
+  - name: guide_request
+    type: builtin
+    init: compose
+    visibility: internal
+    category: word
+    description: Put the design guide, the hierarchy survey, and the request before the model, its first message (GH-59, GH-558).
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+    output:
+      description: A line telling the model to follow the guide, the guide, the hierarchy, and the request.
+    config:
+      template: |-
+        Read the design guide below before acting: it lists the fields each level of the hierarchy may hold, and your document follows it.
+
+        {{ guide }}
+
+        ---
+
+        The hierarchy as it stands:
+
+        {{ survey }}
+
+        ---
+
+        The request:
+
+        {{ request }}
+      inputs:
+        guide: $from(guide).$
+        survey: $from(survey).$
+        request: $from(seed).$
+      signal: ToolDone
   - name: backlog_check
     type: builtin
     init: self_invoke

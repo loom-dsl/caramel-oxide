@@ -165,7 +165,23 @@ tools:
             drop
             entry "$project" failed "$vendored" "$issue" "$branch" "" "the upgrade profile did not finish: $(grep 'final machine state\|run failed' "$work/upgrade" | tr '\n' ' ')"; continue
           fi
-          git -C "$wt" add -A && git -C "$wt" commit -q -m "Take $program release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
+          # Only what the upgrade changes the repository's own files to: the
+          # release vendored beside it is this host's, git-ignored and taken
+          # from the pin, so the commit never takes a .sdlc-workflows/ the
+          # branch's base does not track, nor an old name's tree (GH-551,
+          # GH-562). A repository that does track .sdlc-workflows/, laid down
+          # before it was ignored, commits its own release's copies, and
+          # git add -A skips a new file under an ignored or a reset path while
+          # it stages a tracked one it changed, so the tracked paths go in by
+          # name with -f, and with no -f a path the base does not track stays
+          # out (GH-597).
+          if [ -n "$(git -C "$wt" ls-tree -r --name-only HEAD -- .sdlc-workflows 2> /dev/null)" ]; then
+            git -C "$wt" add -A && git -C "$wt" add -f .sdlc-workflows \
+              && git -C "$wt" commit -q -m "Take $program release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
+          else
+            git -C "$wt" reset -q -- .sdlc-workflows .sdlc-workflows.yaml .sprint-weaver .sprint-weaver.yaml .sdlc-manager .sdlc-manager.yaml 2> /dev/null || true
+            git -C "$wt" add -A && git -C "$wt" commit -q -m "Take $program release $release ($issue)" && out=$(git -C "$wt" push -q origin "HEAD:refs/heads/$branch" 2>&1)
+          fi
           pushed=$?
           drop
           if [ "$pushed" -ne 0 ]; then entry "$project" failed "$vendored" "$issue" "$branch" "" "push: $out"; continue; fi

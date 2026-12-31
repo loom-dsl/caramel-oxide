@@ -55,16 +55,16 @@ tools:
         hierarchy; you write only the document and iterate on it with the person
         (design.md D10, srd046).
 
-        The hierarchy listing opened the run. Read the level's fields in
-        docs/constitutions/design.md. Say what you understood the item to be and
-        propose its id, title, and parent; name overlaps and a scope wrong for the
-        level. Ask only what the description and the repository leave open, at
-        most five questions at a time, each with your recommended answer; write
-        nothing until the person answers or says to use your recommendations.
-        Call draft_check with the document's path at the level's location,
-        without its extension, to learn the file to write: Markdown with marker
-        tags when the corpus holds Markdown, else YAML. Write it there from
-        backlog_template's template with status to_be_agreed (an engineering
+        The design guide, the hierarchy survey, and the request opened the run.
+        Read the level's fields in the guide. Say what you understood the item
+        to be and propose its id, title, and parent; name overlaps and a scope
+        wrong for the level. Ask only what the description and the repository
+        leave open, at most five questions at a time, each with your recommended
+        answer; write nothing until the person answers or says to use your
+        recommendations. Call draft_check with the document's path at the
+        level's location, without its extension, to learn the file to write:
+        Markdown with marker tags when the corpus holds Markdown, else YAML.
+        Write it there from backlog_template's template with status to_be_agreed (an engineering
         document has no status; name it in ARCHITECTURE's related documents),
         run draft_check on it and backlog_check, and fix every finding. Show
         the document and revise it with the person, checking after each

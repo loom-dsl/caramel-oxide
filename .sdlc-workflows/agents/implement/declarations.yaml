@@ -15,6 +15,7 @@ schema_version: 1
 unit: sdlc-workflows-implement-declarations
 imports:
   - ../../units/merge-gate.yaml
+  - ../../units/implement-cli.yaml
 tools:
   - name: issue_pop
     type: builtin

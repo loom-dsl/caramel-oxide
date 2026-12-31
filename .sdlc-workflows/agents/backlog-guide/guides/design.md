@@ -21,7 +21,7 @@ Specifications lead implementation. A new skill or a change to one starts with a
 <!-- article: D2 -->
 ### D2 - Every file is Markdown with tags
 
-Every file is Markdown with marker tags. Structured artifacts use the format the pinned declarative-agents release declares (its eng10): VISION, ARCHITECTURE, SPECIFICATIONS, road-map, SRDs, use cases, test suites, semantic models, config formats, constitutions including this one, engineering guidelines, and a program's hierarchy documents (themes, initiatives, epics, features, and stories), which are SRDs in that format. A document holds only the fields the pinned release declares, in its order; data the process needs that no field is named for goes in the declared field the schema below names for it. sdlc-workflows's configuration files are config documents (D11). Prose a person reads start to finish is Markdown under docs/guides, except a program repository's orientation files, which the init and onboard profiles write where a first-time reader looks: README.md and AGENTS.md at the root and a README.md in each hierarchy folder and in docs/engineering/ (srd043 R1.6, R2.4). Four files are not Markdown because a consumer outside this corpus requires their format: docs/external-checkouts.yaml, which a person writes to name where this host holds another repository and git ignores; docs/corpus-charter.yaml, whose checks the check's corpus audit gates on; plugin/plugin.json, which the Agent Plugins 1.0 standard names; and .golangci.yml, which the repository's lint gate reads by path. A program repository the init profile lays down also keeps docs/external-pins.yaml, pinning the release of this repository its corpus follows (srd043 R3.3); this corpus needs none while the format library and the audit are siblings in this repository (GH-190), and keeps one, read by path, when it builds against a pinned runtime release instead (GH-2754, GH-2763). The declarative-agents profiles under plugin/agents/ are YAML for the same reason: the pinned runtime reads them (D14).
+Every file is Markdown with marker tags. Structured artifacts use the format the pinned declarative-agents release declares (its eng10): VISION, ARCHITECTURE, SPECIFICATIONS, road-map, SRDs, use cases, test suites, semantic models, config formats, constitutions including this guide, engineering guidelines, and a program's hierarchy documents (themes, initiatives, epics, features, and stories), which are SRDs in that format. A document holds only the fields the pinned release declares, in its order; data the process needs that no field is named for goes in the declared field the schema below names for it. sdlc-workflows's configuration files are config documents (D11). Prose a person reads start to finish is Markdown under docs/guides, except a program repository's orientation files, which the init and onboard profiles write where a first-time reader looks: README.md and AGENTS.md at the root and a README.md in each hierarchy folder and in docs/engineering/ (srd043 R1.6, R2.4). Four files are not Markdown because a consumer outside this corpus requires their format: docs/external-checkouts.yaml, which a person writes to name where this host holds another repository and git ignores; docs/corpus-charter.yaml, whose checks the check's corpus audit gates on; plugin/plugin.json, which the Agent Plugins 1.0 standard names; and .golangci.yml, which the repository's lint gate reads by path. A program repository the init profile lays down also keeps docs/external-pins.yaml, pinning the release of this repository its corpus follows (srd043 R3.3); this corpus needs none while the format library and the audit are siblings in this repository (GH-190), and keeps one, read by path, when it builds against a pinned runtime release instead (GH-2754, GH-2763). The declarative-agents profiles under plugin/agents/ are YAML for the same reason: the pinned runtime reads them (D14).
 
 <!-- article: D3 -->
 ### D3 - Traceability
@@ -46,7 +46,7 @@ No document names a person, an organization, a product, or a project. Examples u
 <!-- article: D7 -->
 ### D7 - Same corpus at every level
 
-Every repository of a program, at system, subsystem, component, or test-subsystem level, carries the same docs/ corpus: SRDs, a road-map, and this constitution, checked by the same gate: the check profile, which runs the backlog check and then the corpus audit, the specification critic over every corpus the repository holds (docs/guides/corpus-audit.md). The merge runs both on a change to a corpus. Levels differ only by which SRDs their owner writes. Repository layout is declared, not inferred: a subsystem SRD names its components by repository URL and path, and an environment is an SRD in the test-subsystem repository.
+Every repository of a program, at system, subsystem, component, or test-subsystem level, carries the same docs/ corpus: SRDs, a road-map, and the design guide the release ships, checked by the same gate: the check profile, which runs the backlog check and then the corpus audit, the specification critic over every corpus the repository holds (docs/guides/corpus-audit.md). The merge runs both on a change to a corpus. Levels differ only by which SRDs their owner writes. Repository layout is declared, not inferred: a subsystem SRD names its components by repository URL and path, and an environment is an SRD in the test-subsystem repository.
 
 <!-- article: D8 -->
 ### D8 - Acceptance criteria name their evidence
@@ -496,12 +496,12 @@ ARCHITECTURE declares the intended state and release tags hold the actual state,
     1. purpose
   - purpose: Defines a machine-readable format the scripts read or write.
 - constitution:
-  - location: docs/constitutions/name.md
+  - location: docs/guides/name.md, this guide among them
   - required_fields:
     1. id
     1. title
     1. purpose
-  - purpose: Defines rules for agents and contributors working in this repository; this constitution holds the schema of every document type.
+  - purpose: Defines rules for agents and contributors working in this repository; this constitution holds the schema of every document type. A program repository the release lays down carries no copy of it; the guide is the release's own, printed by the backlog-guide profile (GH-558).
 - config_document:
   - location: control/labels.md and control/policy.md in a program repository, reports.md in the reports repository, person.md in the person's configuration directory, release-gates.md in this repository
   - required_fields:

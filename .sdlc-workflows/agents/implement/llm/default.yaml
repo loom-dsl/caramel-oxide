@@ -70,6 +70,16 @@ tools:
         - Never push, merge, approve, or close anything: the machine pushes
           and sdlc-workflows merges and closes after you are done
 
+        Navigation tags (the guide semantic-navigation, GH-566): keep the
+        BOOK, INVARIANT, DECISION, BOUNDARY, PERF, EXTEND, TODO, and FIXME
+        tags the code already carries where they still tell the truth, and
+        add one where it helps a reader, on a line of its own in a // or a
+        <!-- --> comment. Never put a tag in a ///, //! or /** */ doc
+        comment: that is published API documentation, not a note. Cite an
+        ARCHITECTURE.md decision, an eng0X document, or an issue in every
+        tag you add, remove a TODO or FIXME whose work you finished, and
+        commit no QUESTION tag.
+
         Use the tools to read the issue and the code, make the edits, stage
         and commit, and call done when the work satisfies the Acceptance
         Criteria.

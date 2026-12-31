@@ -41,4 +41,3 @@ The Product Owner writes here what is built and what is next.
 - docs/SPECIFICATIONS.md
 - docs/road-map.yaml
 - docs/engineering/README.md
-- docs/constitutions/design.md

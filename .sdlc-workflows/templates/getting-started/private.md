@@ -1,8 +1,8 @@
-Cloning this repository is the first step. To work in it, install agent-kernel, the engine, from loom-dsl/air-apparent, and the sdlc-workflows release this repository runs, from mesh-intelligence/sdlc-workflows; then get the program's other repositories and the skills. Both repositories are private, so GitHub's command line (gh) fetches each installer and each release, and its login must read both:
+Cloning this repository is the first step. To work in it, install agent-kernel, the engine, from caramel-oxide, and the sdlc-workflows release this repository runs, from mesh-intelligence/sdlc-workflows; then get the program's other repositories and the skills. Both repositories are private, so GitHub's command line (gh) fetches each installer and each release, and its login must read both. The sdlc-workflows release brings sdlc-corpus, the corpus checker its profiles read a Markdown corpus with, so a host needs no other program:
 
 ```bash
 gh auth login
-gh api repos/loom-dsl/air-apparent/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/mesh-intelligence/caramel-oxide/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
 gh api repos/mesh-intelligence/sdlc-workflows/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
 agent-kernel --profile .sdlc-workflows/agents/setup/profile.yaml --core-root .sdlc-workflows/agent-core --directory .
 ```

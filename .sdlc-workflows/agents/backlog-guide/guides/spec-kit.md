@@ -24,7 +24,7 @@ Table 1: Spec Kit commands and their counterparts here.
 
 | Spec Kit | Purpose | This process |
 |---|---|---|
-| `/constitution` | Governing principles | `docs/constitutions/design.md`, written once with `bootstrap` |
+| `/constitution` | Governing principles | the design guide the release ships (`design`), its fields read by every document there |
 | `/specify` | What to build and why | SRDs: problem, goals, requirements, acceptance criteria |
 | `/clarify` | Structured questions about what is unclear | Skills ask bounded questions; tasks proposes and people agree before anything is filed |
 | `/plan` | Technology and architecture | `ARCHITECTURE.md` and each issue's Design Decisions; how the plan relates to the architecture is [plan-vs-architecture.md](plan-vs-architecture.md) |

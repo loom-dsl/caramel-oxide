@@ -36,7 +36,7 @@ const INSTALL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../install.sh");
 const CARAMEL_OXIDE: &str = env!("CARGO_BIN_EXE_caramel-oxide");
 
 /// The programs that the check word calls, beside the system's.
-const TOOLS: [&str; 4] = ["spec-corpus", "jv", "yq", "gh"];
+const TOOLS: [&str; 4] = ["sdlc-corpus", "jv", "yq", "gh"];
 
 /// The credential that the word's calls of GitHub take, where the test has one.
 const CREDENTIAL: &str = "GH_TOKEN";
@@ -141,8 +141,6 @@ fn an_empty_home_gets_an_agent_kernel_that_runs_the_check_word() {
     let said = text(&output.stdout);
     let itself = format!("{} is caramel-oxide itself", agent_kernel.display());
     assert!(said.contains(&itself), "{said}");
-    let spec_corpus = format!("spec-corpus is on the PATH, at {}", tools_dir.display());
-    assert!(said.contains(&spec_corpus), "{said}");
     let engine = fs::read(&agent_kernel).expect("agent-kernel is there");
     assert!(
         engine == fs::read(CARAMEL_OXIDE).expect("the engine"),

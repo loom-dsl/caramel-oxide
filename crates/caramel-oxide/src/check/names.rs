@@ -172,13 +172,10 @@ mod tests {
     use crate::finding::Statement;
     use crate::model::{Body, gather};
 
-    /// agent-core's templates without a name, as sprint-weaver vendors them.
-    const EMBED_QUERY: &str =
-        include_str!("../../../../.sdlc-workflows/agent-core/tools/machines/embed-query.yaml");
-    const EMBED_DOCUMENT: &str =
-        include_str!("../../../../.sdlc-workflows/agent-core/tools/machines/embed-document.yaml");
-    const RERANK: &str =
-        include_str!("../../../../.sdlc-workflows/agent-core/tools/machines/rerank.yaml");
+    /// Unnamed machine templates vendored as local test fixtures.
+    const EMBED_QUERY: &str = include_str!("fixtures/embed-query.yaml");
+    const EMBED_DOCUMENT: &str = include_str!("fixtures/embed-document.yaml");
+    const RERANK: &str = include_str!("fixtures/rerank.yaml");
 
     /// The template signals a host declares, as the applications' hosts do.
     const SIGNALS: &str = "Seed, Ran, QueryEmbedded, ProviderUnauthorized, ProviderThrottled, \

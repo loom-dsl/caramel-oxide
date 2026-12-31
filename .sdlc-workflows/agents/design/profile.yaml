@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The design skill as a declarative-agents profile (GH-58, design.md D14,
+# The design skill as an agent-kernel profile (GH-58, design.md D14,
 # srd047): the machine around the one model step, words as its tools, the
 # model acting only in the Design state. sdlc-workflows install renders the SKILL.md from this
 # machine, and the

@@ -9,7 +9,7 @@
 # agent-kernel from PATH (st007, ARCHITECTURE decision 17).
 #
 # reconcile runs each checkout's vendored doctor, dry, by calling
-# agent-kernel from PATH, where declarative-agents' install.sh puts it:
+# agent-kernel from PATH, where caramel-oxide's install.sh puts it:
 # agent-core's self_invoke fixes a child's directory when the profile loads,
 # so a child run over a checkout chosen at run time is an exec of the kernel.
 # Every exec tool diverts stderr to a log it prints only on failure (st016)

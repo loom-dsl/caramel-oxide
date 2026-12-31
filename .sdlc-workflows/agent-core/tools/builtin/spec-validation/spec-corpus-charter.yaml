@@ -1,8 +1,0 @@
-# Copyright (c) 2026 Nokia
-# SPDX-License-Identifier: BSD-3-Clause
-id: builtin-spec-corpus
-title: Built-in Specification Corpus Checks
-checks:
-  - id: spec-corpus
-    kind: spec_corpus
-    severity: error

@@ -232,13 +232,33 @@ tools:
     binary: sh
     args:
       - -c
-      - git -C "$1" checkout
+      - |-
+        # git refuses the checkout over a file already in the way, naming each
+        # as a tab and its path, and leaves the worktree with its tracked files
+        # staged as deleted (GH-612). A link the release before this word made
+        # is no file of the worktree's, so the checkout takes what the branch
+        # tracks in its place; a file a person put there is kept, and git's
+        # refusal is the one that stands. A worktree with nothing in the way is
+        # checked out once, as before.
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        status=0
+        git -C "$1" checkout 2> "$work/err" || status=$?
+        [ "$status" -eq 0 ] && exit 0
+        sed -n 's/^	//p' "$work/err" > "$work/paths"
+        if [ -s "$work/paths" ]; then
+          while IFS= read -r p; do
+            [ -L "$1/$p" ] && rm -f "$1/$p"
+          done < "$work/paths"
+        fi
+        cat "$work/err" >&2
+        git -C "$1" checkout || exit "$status"
       - worktree_checkout
     argv:
       - {field: worktree, positional: true, source: $from(place).worktree}
     visibility: internal
     category: boundary
-    description: Check the worktree's files out, running the repository's smudge filters.
+    description: Check the worktree's files out, running the repository's smudge filters, and where a link this word's release made stands in a tracked file's place, take the branch's file over it, so a checkout never leaves the worktree half written.
     signature:
       input: builtin.Message<sdlc-workflows-add-worktree-types.WorktreeInput>
       emits:
@@ -258,3 +278,75 @@ tools:
     errors:
       - {signal: NotCheckedOut, condition: 'git cannot check the files out, as when a smudge filter fails', message_shape: '<git''s output>', state_after_failure: the worktree is registered with its files partly checked out}
       - {signal: CommandError, condition: sh cannot start, message_shape: 'worktree_checkout: <error>', state_after_failure: the worktree is as it was}
+
+  - name: worktree_release
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        # The release and this host's settings beside the checkout, which a
+        # worktree added from a commit holds none of, are linked into the
+        # worktree so a profile run there, check or merge, finds them
+        # (GH-551, GH-560). Each is a directory of symlinked entries, or a
+        # symlinked file, not one symlink to the whole tree: git matches the
+        # checkout's /.sdlc-workflows/ line, which ends in a slash, to a
+        # directory, and a directory of links is one, so the worktree git
+        # status reads is clean and no exclude line is needed. A
+        # .sdlc-workflows/ already there is the worktree's own, one this word
+        # copied or a person made, and is kept; a checkout with none links
+        # nothing.
+        #
+        # A release the branch itself tracks is no link: the checkout that
+        # follows writes those files, and a linked one in their place makes it
+        # refuse with "untracked working tree files would be overwritten",
+        # which left the worktree with every tracked file staged as deleted
+        # (GH-612). It is linked only where the branch holds nothing there,
+        # as in a repository that git-ignores it (GH-560).
+        tracks() { [ -n "$(git -C "$2" ls-tree -r --name-only HEAD -- "$1" 2> /dev/null)" ]; }
+        linked=
+        for entry in .sdlc-workflows .sprint-weaver .sdlc-manager; do
+          [ -d "$1/$entry" ] || continue
+          [ -e "$2/$entry" ] && continue
+          tracks "$entry" "$2" && continue
+          mkdir -p "$2/$entry" || exit 1
+          for child in "$1/$entry"/* "$1/$entry"/.[!.]*; do
+            [ -e "$child" ] || continue
+            [ -e "$2/$entry/$(basename "$child")" ] && continue
+            ln -s "$child" "$2/$entry/$(basename "$child")" || exit 1
+          done
+          linked="$linked $entry"
+        done
+        for entry in .sdlc-workflows.yaml .sprint-weaver.yaml .sdlc-manager.yaml; do
+          [ -f "$1/$entry" ] || continue
+          [ -e "$2/$entry" ] && continue
+          tracks "$entry" "$2" && continue
+          ln -s "$1/$entry" "$2/$entry" || exit 1
+          linked="$linked $entry"
+        done
+      - worktree_release
+    argv:
+      - {field: checkout, positional: true, position: 1, source: $from(place).checkout}
+      - {field: worktree, positional: true, position: 2, source: $from(place).worktree}
+    visibility: internal
+    category: word
+    description: Link the checkout's .sdlc-workflows/ and this host's settings into the worktree as a directory of symlinked entries, so a profile run there finds them and the worktree stays clean (srd037 R6.3, GH-560).
+    signature:
+      input: builtin.Message<sdlc-workflows-add-worktree-types.ReleaseInput>
+      emits:
+        - {signal: ReleaseLinked, message: builtin.Message<builtin.Text>}
+        - {signal: ReleaseUnlinked, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ReleaseLinked}
+      - {exit: 1, signal: ReleaseUnlinked}
+      - {default: CommandError}
+    output:
+      description: Nothing on success.
+    side_effects:
+      - {kind: filesystem_write, target: worktree, description: 'Links the checkout''s release and settings into the worktree.'}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: The links go with the worktree.}
+    errors:
+      - {signal: ReleaseUnlinked, condition: 'a link cannot be made, as when the worktree is not writable', message_shape: '<the output>', state_after_failure: the worktree holds the links made before the failure}
+      - {signal: CommandError, condition: sh cannot start, message_shape: 'worktree_release: <error>', state_after_failure: nothing was linked}

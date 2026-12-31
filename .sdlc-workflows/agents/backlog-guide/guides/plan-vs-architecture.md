@@ -315,7 +315,7 @@ READMEs that init and onboard write (srd043) are the orientation layer: a
 first-time reader learns there that intent is versioned by release and
 where the status view is.
 
-Agents are readers too. The skills run as declarative-agents profiles
+Agents are readers too. The skills run as agent-kernel profiles
 (design.md D14), and an agent planning or implementing needs this model —
 which elements are intended, which exist, which mode it is in — as much
 as a person does. Today a guide reaches an agent only through the corpus

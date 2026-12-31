@@ -11,9 +11,15 @@ purpose: |-
   Invoking this profile starts the conversation. The words read and check
   the hierarchy, each a ported profile run as its child; the model writes
   only the document and iterates on it with the person, asking what the
-  description leaves open (design.md D10, srd046).
+  description leaves open (design.md D10, srd046). The design guide the
+  release ships gives the fields each level may hold.
   The input is the description (a file or text) and the level to write. A
   question the skill allows is asked in the conversation that invoked it.
+  Before you run it, check that `agent-kernel --version` reports caramel-oxide:
+  the profiles run on caramel-oxide's agent-kernel alone (GH-611). If it
+  reports anything else, stop and install caramel-oxide's agent-kernel, as
+  the doctor skill and install.sh say.
+
 configuration:
   machine: plugin/agents/draft/machine.yaml
   tools: plugin/agents/draft/tools.yaml
@@ -23,12 +29,17 @@ invariants:
 - The model acts only in the Converse state, through the declared tools
 - Nothing is written until the person answers or accepts the recommendations
 - The document never commits or merges here; it reaches main through the repository's own issue
+external_labels:
+- seed
 lifecycle: |-
-  1. Idle → Survey (Seed): backlog_list runs the backlog-list profile as its
-     child, which reads the hierarchy
-  2. Survey → Converse (ToolDone): the model drafts with the person
-  3. Survey → Refused (ToolFailed): the word refused the survey; its reason ends
-     the run
+  1. Idle → Guide (Seed): backlog_guide runs the backlog-guide profile as its
+     child for the design guide, which lists each level's fields, and
+     Guide → Refused (ToolFailed) ends the run when it cannot be read
+  2. Guide → Survey (ToolDone): backlog_list runs the backlog-list profile as
+     its child, which reads the hierarchy; Survey → Refused (ToolFailed) ends
+     the run when the survey is refused
+  3. Survey → Converse (ToolDone): guide_request puts the guide, the survey,
+     and the request before the model, its first message
   4. Converse ↔ Parse: the model loop — invoke_llm, parse_response, $tool;
      backlog_check and backlog_template run their ported profiles as
      children, seeded from the model's call (st019 R1.4), and draft_check
@@ -42,17 +53,22 @@ budget:
   max_consecutive_parse_errors: 5
 states:
 - name: Idle
-  meaning: Initial state before the hierarchy is read.
+  meaning: Initial state before the design guide is read.
+- name: Guide
+  meaning: |
+    The guide word: backlog_guide prints the design guide the release
+    ships, which lists each level's fields, and guide_request puts it before
+    the survey and the request, the model's first message, so the draft lands
+    under the right parent with the fields its level requires (srd046).
 - name: Survey
   meaning: |
-    Read the hierarchy with backlog_list and the level's fields in
-    docs/constitutions/design.md, so the draft lands under the right parent
-    with the fields its level requires (srd046).
+    Read the hierarchy with backlog_list, so the draft lands under the right
+    parent (srd046).
 - name: Converse
   meaning: |
     Draft the document with its owner.
-    1. Read the level's fields in docs/constitutions/design.md; the hierarchy
-       came from the survey.
+    1. Read the level's fields in the design guide the first message holds;
+       the hierarchy came from the survey.
     2. Say in a few lines what you understood the item to be, and propose its
        id, title, and parent. Name any document it overlaps, and a scope too
        large or too small for the level, with a split, merge, or other level.
@@ -97,8 +113,8 @@ states:
 - name: Refused
   run_status: failed
   meaning: |
-    Terminal. the word refused the hierarchy survey, and the refusal's reason, as
-    the word printed it, is the run's last output.
+    Terminal. the word refused the design guide or the hierarchy survey, and
+    the refusal's reason, as the word printed it, is the run's last output.
 - name: Failed
   run_status: failed
   meaning: Terminal. An infrastructure error outside the word's refusals.
@@ -134,13 +150,25 @@ signals:
 transitions:
 - state: Idle
   signal: Seed
+  next: Guide
+  action: backlog_guide
+  label: guide
+- state: Guide
+  signal: ToolDone
   next: Survey
   action: backlog_list
+  label: survey
   summary: true
+- state: Guide
+  signal: ToolFailed
+  next: Refused
+- state: Guide
+  signal: CommandError
+  next: Failed
 - state: Survey
   signal: ToolDone
   next: Converse
-  action: invoke_llm
+  action: guide_request
 - state: Survey
   signal: ToolFailed
   next: Refused

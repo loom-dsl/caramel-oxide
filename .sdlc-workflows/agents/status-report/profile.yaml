@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The status-report skill as a declarative-agents profile (srd018 R12, R14; GH-2725): the workflow
+# The status-report skill as an agent-kernel profile (srd018 R12, R14; GH-2725): the workflow
 # around the writing is this machine, its words are its tools, and the model
 # acts only in the Report state (design.md D10). sdlc-workflows install --agent renders
 # the SKILL.md agents read from this profile's machine, and the magefile

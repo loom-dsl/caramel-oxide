@@ -22,7 +22,6 @@ The technical program manager writes here how the specifications are organized a
 | --- | --- |
 | docs/VISION.md | [program-vision](VISION.md) |
 | docs/ARCHITECTURE.md | [program-architecture](ARCHITECTURE.md) |
-| docs/constitutions/design.md | [design](constitutions/design.md) |
 | docs/road-map.yaml | program-roadmap |
 
 <!-- field: srd_index -->

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# The people-unreview workflow as a declarative-agents profile (st014, design.md
+# The people-unreview workflow as an agent-kernel profile (st014, design.md
 # D14): a model-free machine of sh, yq, and jq over control/people.yaml,
 # which a skill runs with the stock agent-kernel. No word is a sdlc-workflows
 # binary.

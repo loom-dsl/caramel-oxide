@@ -10,10 +10,24 @@ purpose: |-
 
   Invoking this profile takes the work. The pop profile, run as a child of
   the stock agent-kernel (st011 R1.5), decides whether it can be taken; the
-  model acts only in the Work state and closes nothing itself (design.md
-  D10, srd036). The run starts in the issue's worktree and ends once git
-  push publishes the branch; a word's refusal ends it in Refused with its
-  report.
+  coding agent acts only in the Work state and closes nothing itself (design.md
+  D10, srd036). When an external CLI coding agent is configured (e.g. opencode
+  via coding_agent in .sdlc-workflows.yaml or the request; GH-570), ExternalWork
+  runs that CLI inside the popped worktree, Push publishes the branch, and Merge
+  runs the merge profile via type: exec (avoiding the 10-minute self_invoke
+  child cap). If merge refuses, the run stops cleanly in Pushed with the pushed
+  branch, PR, and refusal report intact, and on approval refusal marks the draft
+  PR ready for review and requests the configured reviewer. When no external CLI
+  coding agent is configured, Work runs the stock built-in invoke_llm loop
+  unchanged and stops after Push.
+
+  Host-agent workflow (GH-570): when a person asks to take or implement an issue
+  without specifying a runner, ask whether to delegate to the configured
+  external CLI coding agent or use a native subagent. Invoke implement for the
+  pop -> Work -> push -> merge loop. After merge succeeds, audit the merged
+  changes against the issue description, Requirements, Acceptance Criteria, and
+  linked specifications, and propose filing a follow-up issue if any gaps are
+  found.
 
   Once the run ends in Done, finish with the merge profile, run from the
   issue's worktree as its own top-level run with the same request (st035),
@@ -54,6 +68,23 @@ purpose: |-
   and anything uncommitted. The person then continues in a fresh session
   started in the worktree, which reads the issue's latest hand-off comment
   first. A reset after a merge needs none: the merge closed the issue.
+
+  The work keeps and adds the semantic navigation tags the guide
+  semantic-navigation states (GH-566): BOOK, INVARIANT, DECISION, BOUNDARY,
+  PERF, EXTEND, TODO, and FIXME, each on a line of its own in a // or a
+  <!-- --> comment, never in a ///, //! or /** */ doc comment, which is the
+  published API, and each citing an ARCHITECTURE.md decision, an eng0X
+  document, or an issue. A tag the code already carries is kept where it
+  still tells the truth, and a TODO or a FIXME the work finishes leaves with
+  it. An uppercase tag is navigation and no schema marker, so the corpus
+  gate passes it; a lowercase marker is the corpus's structure, and the
+  profile writes no new one. A QUESTION tag is a person's, and none is
+  committed.
+  Before you run it, check that `agent-kernel --version` reports caramel-oxide:
+  the profiles run on caramel-oxide's agent-kernel alone (GH-611). If it
+  reports anything else, stop and install caramel-oxide's agent-kernel, as
+  the doctor skill and install.sh say.
+
 configuration:
   machine: plugin/agents/implement/machine.yaml
   tools: plugin/agents/implement/tools.yaml
@@ -70,19 +101,26 @@ lifecycle: |-
      merge_request read the request as the merge reads it
   2. Request → Pop (RequestRead): the pop profile takes the issue, reusing the
      branch and the worktree the run started in
-  3. Pop → Work (ToolDone): the model builds the change in the worktree
-  4. Pop → Refused (ToolFailed): the pop refused; its report ends the run
-  5. Work ↔ Parse: the model loop — invoke_llm, parse_response, $tool dispatch
-  6. Parse → Push (TaskCompleted): the model called done; git push publishes
-     the branch
-  7. Push → Done (ToolDone): the branch is pushed; the merge profile runs
-     next as its own top-level run
+  3. Pop → WorkMode (ToolDone): coding_agent_config checks whether an external
+     CLI coding agent is configured
+  4. WorkMode → Work (BuiltinWork): stock built-in invoke_llm / parse_response
+     loop builds the change in the worktree
+  5. WorkMode → ExternalWork (ExternalWork): the configured external CLI coding
+     agent runs inside the popped worktree
+  6. Pop → Refused (ToolFailed): the pop refused; its report ends the run
+  7. Work ↔ Parse: the built-in model loop — invoke_llm, parse_response, $tool
+  8. Parse → Push (TaskCompleted) / ExternalWork → Push (ToolDone): git push
+     publishes the branch
+  9. Push → MergeGate (ToolDone): implement_merge_check decides whether to run Merge
+  10. MergeGate → Merge (MergeEnabled): run_merge invokes agent-kernel over the
+      merge profile via type: exec; MergeDone → Done, MergeRefused → Pushed
+  11. MergeGate → Done (MergeSkipped): stock invoke_llm run finishes at Push
 external_labels:
 - seed
 initial_state: Idle
 budget:
-  command_timeout: 16m
-  max_iterations: 100
+  command_timeout: 60m
+  max_iterations: 103
   max_consecutive_parse_errors: 5
 states:
 - name: Idle
@@ -99,6 +137,17 @@ states:
     reuses the branch <iid>-<slug>, its pull request, and its worktree, the
     one the run started in (srd013 R7). The pop, not the model, decides
     whether the issue can be taken (srd036 R2.1, R4.1).
+- name: WorkMode
+  meaning: |
+    coding_agent_config checks the request, .sdlc-workflows.yaml, and
+    SDLC_WORKFLOWS_CODING_AGENT to route to ExternalWork when a CLI coding
+    agent is configured, or to the stock built-in invoke_llm Work loop.
+- name: ExternalWork
+  meaning: |
+    Run the configured external CLI coding agent inside the popped worktree
+    with the issue specification, Requirements, Acceptance Criteria, and
+    AGENTS.md constraints (GH-570). Exit 0 proceeds to Push; exit 2 routes to
+    Refused; any other non-zero exit routes to Failed.
 - name: Work
   meaning: |
     Build the change in the worktree, and only there. The issue's Requirements
@@ -119,11 +168,30 @@ states:
     reviewer, not the author, reads the pushed tip against the Acceptance
     Criteria and approves its pull request with the approve skill (srd036
     R3.1); the merge refuses an unapproved or outdated approval.
+- name: MergeGate
+  meaning: |
+    implement_merge_check decides whether to proceed to Merge (enabled by default when
+    an external CLI coding agent is configured or merge=true is requested;
+    skipped for stock built-in invoke_llm runs unless opted in).
+- name: Merge
+  meaning: |
+    run_merge invokes agent-kernel over the merge profile via type: exec
+    (avoiding the 10-minute self_invoke child cap). If merge refuses, it stops
+    cleanly in Pushed with the refusal report intact, and on approval refusal
+    marks the draft PR ready for review and requests the configured reviewer.
 - name: Done
   run_status: succeeded
   meaning: |
-    Terminal. The branch is pushed; the merge, run next as its own top-level
-    run, gates, merges, closes, records, and cleans up (srd036 R3, st035).
+    Terminal. The branch is pushed (and merged when Merge ran); for stock runs
+    without Merge, run the merge profile next as its own top-level run
+    (srd036 R3, st035).
+- name: Pushed
+  run_status: succeeded
+  meaning: |
+    Terminal. The branch and PR are pushed and intact, but merge refused (e.g.
+    missing approval or failed gate); the refusal report is the run's last
+    output, and on approval refusal the draft PR was marked ready for review
+    with the configured reviewer requested (GH-570).
 - name: Refused
   run_status: failed
   meaning: |
@@ -138,6 +206,7 @@ states:
   meaning: Terminal. The iteration or parse-error budget was exhausted.
 terminal_states:
 - Done
+- Pushed
 - Refused
 - Failed
 - BudgetExceeded
@@ -150,6 +219,20 @@ signals:
   trigger: A tool executed successfully.
 - name: ToolFailed
   trigger: A tool executed but reported failure — for the words, a refusal.
+- name: ToolRefused
+  trigger: The external CLI coding agent refused the task (exit 2).
+- name: BuiltinWork
+  trigger: No external CLI coding agent is configured; use stock invoke_llm.
+- name: ExternalWork
+  trigger: An external CLI coding agent is configured; run it in ExternalWork.
+- name: MergeEnabled
+  trigger: Proceed from Push to Merge.
+- name: MergeSkipped
+  trigger: Skip Merge and end in Done after Push.
+- name: MergeDone
+  trigger: The merge profile merged and closed the issue.
+- name: MergeRefused
+  trigger: The merge profile refused; stop cleanly in Pushed with its report.
 - name: OriginRead
   trigger: git read the checkout's origin.
 - name: NoOrigin
@@ -220,11 +303,36 @@ transitions:
   next: Failed
 - state: Pop
   signal: ToolDone
-  next: Work
-  action: invoke_llm
+  next: WorkMode
+  action: coding_agent_config
+  label: coding_agent
 - state: Pop
   signal: ToolFailed
   next: Refused
+- state: WorkMode
+  signal: BuiltinWork
+  next: Work
+  action: invoke_llm
+- state: WorkMode
+  signal: ExternalWork
+  next: ExternalWork
+  action: run_coding_agent
+- state: WorkMode
+  signal: CommandError
+  next: Failed
+- state: ExternalWork
+  signal: ToolDone
+  next: Push
+  action: git_push
+- state: ExternalWork
+  signal: ToolRefused
+  next: Refused
+- state: ExternalWork
+  signal: ToolFailed
+  next: Failed
+- state: ExternalWork
+  signal: CommandError
+  next: Failed
 - state: Work
   signal: LLMResponded
   next: Parse
@@ -259,9 +367,35 @@ transitions:
   action: nudge_reread
 - state: Push
   signal: ToolDone
-  next: Done
+  next: MergeGate
+  action: implement_merge_check
+  label: merge_cfg
 - state: Push
   signal: ToolFailed
+  next: Failed
+- state: MergeGate
+  signal: MergeEnabled
+  next: Merge
+  action: run_merge
+  label: merged
+  summary: true
+- state: MergeGate
+  signal: MergeSkipped
+  next: Done
+- state: MergeGate
+  signal: CommandError
+  next: Failed
+- state: Merge
+  signal: MergeDone
+  next: Done
+- state: Merge
+  signal: MergeRefused
+  next: Pushed
+- state: Merge
+  signal: ToolFailed
+  next: Failed
+- state: Merge
+  signal: CommandError
   next: Failed
 - state: Work
   signal: BudgetExhausted

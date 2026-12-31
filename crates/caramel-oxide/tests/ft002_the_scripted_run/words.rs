@@ -272,6 +272,7 @@ fn pop_steps() -> Vec<Scripted> {
         exit("worktree_fetch", 0, ""),
         exit("worktree_add_tracking", 0, "Preparing worktree\n"),
         exit("worktree_key", 0, ""),
+        exit("worktree_release", 0, ""),
         exit("worktree_checkout", 0, "Your branch is up to date\n"),
         exit(
             "skills_copy",
@@ -289,7 +290,7 @@ fn pop_until(last: Scripted) -> Played {
 #[test]
 fn pop_ends_in_done_with_the_worktree_and_its_skills() {
     let played = play(word("pop"), Some(TAKEN), &pop_steps());
-    assert_eq!(played.end(), "succeeded in Done after 30");
+    assert_eq!(played.end(), "succeeded in Done after 31");
     assert!(played.report().contains(r#""worktree": "/r-4-count""#));
     insta::assert_snapshot!(played.record);
 }
@@ -317,7 +318,7 @@ fn pop_ends_in_no_worktree_when_git_refuses_it() {
 #[test]
 fn pop_stands_when_the_skills_are_not_copied() {
     let played = pop_until(exit("skills_copy", 1, "cp: no space left\n"));
-    assert_eq!(played.end(), "succeeded in SkillsNotInstalled after 30");
+    assert_eq!(played.end(), "succeeded in SkillsNotInstalled after 31");
     assert_eq!(played.report(), "cp: no space left\n");
 }
 
@@ -338,7 +339,7 @@ fn pop_ends_in_failed_from_each_of_its_templates() {
         ),
         (
             exit("skills_copy", 127, "jq: not found\n"),
-            "failed in Failed after 30",
+            "failed in Failed after 31",
         ),
     ] {
         assert_eq!(pop_until(last).end(), end);

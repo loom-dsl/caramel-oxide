@@ -43,6 +43,7 @@ budget:
   max_iterations: 40
 states:
 - {name: Idle, meaning: Initial state before the request is read.}
+- {name: Engine, meaning: "engine_check names the agent-kernel on PATH, and warns when it is not caramel-oxide's, which sdlc-workflows runs on alone (GH-611)."}
 - {name: Request, meaning: "install_request_all reads dry_run and the agents, every agent by default."}
 - {name: System, meaning: "system_checkout finds or clones the system checkout."}
 - {name: Named, meaning: "system_found refuses a checkout that names no system repository."}
@@ -74,6 +75,8 @@ terminal_states:
 - Failed
 signals:
 - {name: Seed, trigger: "Seed"}
+- {name: EngineChecked, trigger: "agent-kernel on PATH is caramel-oxide's."}
+- {name: EngineMismatch, trigger: "agent-kernel on PATH is missing or is not caramel-oxide's; setup warns and goes on (GH-611)."}
 - {name: InstallRequested, trigger: "InstallRequested"}
 - {name: SystemFound, trigger: "SystemFound"}
 - {name: SystemThere, trigger: "SystemThere"}
@@ -95,8 +98,11 @@ signals:
 - {name: SkillsUninstalled, trigger: "SkillsUninstalled"}
 - {name: CommandError, trigger: "CommandError"}
 transitions:
-- {state: Idle, signal: Seed, next: Request, action: install_request_all, label: install_request}
+- {state: Idle, signal: Seed, next: Engine, action: engine_check, label: engine, summary: true}
 - {state: Idle, signal: CommandError, next: Failed}
+- {state: Engine, signal: EngineChecked, next: Request, action: install_request_all, label: install_request}
+- {state: Engine, signal: EngineMismatch, next: Request, action: install_request_all, label: install_request}
+- {state: Engine, signal: CommandError, next: Failed}
 - {state: Request, signal: InstallRequested, next: System, action: system_checkout, label: system}
 - {state: Request, signal: CommandError, next: Failed}
 - {state: System, signal: SystemFound, next: Named, action: system_found}

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# The milestone workflow as a declarative-agents profile (sdlc-manager#293):
+# The milestone workflow as an agent-kernel profile (sdlc-manager#293):
 # a model-free machine of jq and the GitHub rest unit, which a skill runs
 # with agent-kernel, GH_TOKEN holding gh's credential.
 kind: agent-profile

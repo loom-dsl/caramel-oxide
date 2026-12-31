@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The sprint-end skill as a declarative-agents profile (GH-198, design.md D14):
+# The sprint-end skill as an agent-kernel profile (GH-198, design.md D14):
 # the period-closing machine around the owner's confirmations, words as its tools.
 # sdlc-workflows install renders the SKILL.md from this machine, and the magefile
 # tests validate the profile on agent-kernel.

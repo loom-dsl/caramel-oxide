@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The backlog-record workflow as a declarative-agents profile (GH-2844, design.md D14):
+# The backlog-record workflow as an agent-kernel profile (GH-2844, design.md D14):
 # a model-free machine of one word, which a skill runs with the agent.
 kind: agent-profile
 schema_version: 1

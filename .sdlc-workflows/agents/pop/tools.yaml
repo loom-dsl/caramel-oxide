@@ -38,6 +38,7 @@ tools:
   - worktree_fetch
   - worktree_local
   - worktree_add
+  - worktree_release
   - worktree_add_tracking
   - worktree_key
   - worktree_checkout

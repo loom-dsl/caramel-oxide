@@ -1,0 +1,44 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# Types for the implement-cli unit (GH-570).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-implement-cli-types
+types:
+  - name: ConfigInput
+    schema:
+      type: object
+      properties:
+        coding_agent: {type: string, description: "External CLI coding agent command (e.g. opencode)."}
+        coding_agent_args: {type: string, description: "JSON array or space-separated argument template for the CLI coding agent."}
+        coding_agent_model: {type: string, description: "Optional model identifier for the external CLI coding agent (e.g. ollama/deepseek-v4.1-flash:cloud)."}
+        merge: {type: string, description: "Whether to run merge after push (true or false)."}
+        reviewer: {type: string, description: "GitHub reviewer handle to request when merge refuses for missing approval."}
+
+  - name: RunAgentInput
+    schema:
+      type: object
+      properties:
+        project: {type: string, description: "The repository slug (owner/repo)."}
+        issue: {type: string, description: "The issue number."}
+        branch: {type: string, description: "The issue branch name."}
+
+  - name: MergeCheckInput
+    schema:
+      type: object
+      properties:
+        coding_agent: {type: string, description: "External CLI coding agent command, if set in the request."}
+        merge: {type: string, description: "Explicit merge override (true or false)."}
+        reviewer: {type: string, description: "Configured reviewer handle."}
+
+  - name: RunMergeInput
+    schema:
+      type: object
+      properties:
+        project: {type: string, description: "The repository slug (owner/repo)."}
+        issue: {type: string, description: "The issue number."}
+        branch: {type: string, description: "The issue branch name."}
+        reviewer: {type: string, description: "Configured reviewer handle for approval refusals."}
+        control: {type: string, description: "Optional control checkout path."}
+        system: {type: string, description: "Optional system repository slug."}
+        dry_run: {type: string, description: "Optional dry_run flag."}

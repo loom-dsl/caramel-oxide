@@ -1,3 +1,4 @@
-# The parent release this corpus's format follows (srd043 R3.3).
+# The parent release this corpus's format follows (srd043 R3.3): the engine,
+# caramel-oxide, whose agent-kernel runs the profiles (GH-589, GH-611).
 pins:
-  github.com/mesh-intelligence/declarative-agents: v0.20261018.1
+  github.com/mesh-intelligence/caramel-oxide: v0.20261203.0

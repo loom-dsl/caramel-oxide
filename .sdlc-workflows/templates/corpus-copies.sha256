@@ -4,6 +4,13 @@
 # with the release's, and keeps one a person has edited (srd043 R4.2). A change
 # to a template here adds its new digest, and drops none a release shipped:
 # TestCorpusCopiesListEveryRelease holds the file to that.
+#
+# The constitution, docs/constitutions/design.md, is no longer a template the
+# release lays down: its design guide ships in the release's guides, which a
+# repository does not track (GH-558). Its past digests stay listed, so a
+# repository that still holds a copy some release laid down is known for the
+# migration that removes it (GH-563); the doctor refreshes only the digests
+# whose template the release still ships.
 1298d486524e32a098308ffc9a260754218bf2168d5523984cf21948d114f2e7  docs/constitutions/design.md
 9cd9b6c851550876dbe9cc78fd41071cf233365ac3e9c6b23c1aa99c13dcfd8e  docs/constitutions/design.md
 988297286734d833c8f5bcbe7fb8751d636428c88c8ebd78638f4ae68ee8cfaa  docs/constitutions/design.md
@@ -16,3 +23,4 @@ fd276aac0d7adc45ce1644d3f5bc5a6c6cd95c4c57447bdd6307944ee49338ac  docs/constitut
 9f8cd1166f8a48d478c0ff058186174bf4efad70c9ab7f19a034591a04d00895  docs/corpus-charter.yaml
 98a04984d0962ff64b0a8bb3dfda0ed3efa052afdabed7edc0017a1fe69a3d9a  docs/constitutions/design.md
 cb6c9f91338d442f87a23d5284a593d69551056015a043335e3ba097d3ca2a73  docs/constitutions/design.md
+88318596e99db813c02ed83c8b494f94b45368d04a6021397a514462d39f7252  docs/corpus-charter.yaml

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The onboard as a declarative-agents profile (GH-29, design.md D14): a
+# The onboard as an agent-kernel profile (GH-29, design.md D14): a
 # model-free machine of two words — lay down the repository and install
 # its skills, then vendor the profiles and agent-core declarations the
 # skills run into .sdlc-workflows. It is the one workflow a person runs

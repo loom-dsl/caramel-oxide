@@ -13,7 +13,11 @@ tools:
   - merge_head
   - merge_request
   - issue_pop
+  - coding_agent_config
+  - run_coding_agent
   - git_push
+  - implement_merge_check
+  - run_merge
 
   # File words -- model-invoked via $tool dispatch in Work
   - read

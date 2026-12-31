@@ -3,18 +3,24 @@
 # The add-worktree word as a machine template (st009 R1.2; srd064): it
 # starts in Place, awaiting worktree_place, which the word before it runs on
 # leaving with the label place. It opens the issue's sibling worktree on its
-# branch, or reuses the one at the path, and reaches Added on the transition
-# that runs next_action, whose output is the run's report. NotAdded is a
-# worktree git would not add or check out, which a re-run finishes. It reads
-# the label branch the claim publishes, and publishes place.
+# branch, or reuses the one at the path, links the checkout's git-ignored
+# .sdlc-workflows/ and settings into it but for what the branch tracks
+# (GH-612), and reaches Added on the transition that runs next_action, whose
+# output is the run's report. NotAdded is a worktree git would not add or
+# check out, or a release it could not link, which a re-run finishes. It
+# reads the label branch the claim publishes, and publishes place.
 kind: machine
 schema_version: 1
 unit: sdlc-workflows-add-worktree-machine
 name: add-worktree
 purpose: |-
   The worktree word: it opens the sibling worktree for the branch beside
-  the checkout, or reuses one already there, with the branch checked out
-  and a git-crypt key linked where the repository has one.
+  the checkout, or reuses one already there, with the branch checked out,
+  a git-crypt key linked where the repository has one, and the checkout's
+  git-ignored .sdlc-workflows/ and settings linked into it, so a profile
+  run there, check or merge, finds them. A release the branch itself tracks
+  is not linked: the checkout writes it, and linking it first makes the
+  checkout refuse and leaves the worktree half written (GH-612).
 params:
   - name: next_action
     type: string
@@ -32,7 +38,8 @@ states:
 - {name: Local, meaning: worktree_local asks whether the checkout has the branch.}
 - {name: Add, meaning: 'worktree_add or worktree_add_tracking adds the worktree, its files not yet checked out.'}
 - {name: Key, meaning: 'worktree_key links the repository''s git-crypt key where it has one.'}
-- {name: Checkout, meaning: 'worktree_checkout checks the worktree''s files out.'}
+- {name: Release, meaning: 'worktree_release links the checkout''s .sdlc-workflows/ and settings into the worktree, but for what the branch itself tracks (GH-612).'}
+- {name: Checkout, meaning: 'worktree_checkout checks the worktree''s files out, taking the branch''s file over a link the release made in its place.'}
 - name: Added
   run_status: succeeded
   meaning: |
@@ -61,6 +68,8 @@ signals:
 - {name: WorktreeUnadded, trigger: git refused it.}
 - {name: KeyLinked, trigger: 'The git-crypt key is linked, or there is none.'}
 - {name: KeyUnlinked, trigger: The key could not be linked.}
+- {name: ReleaseLinked, trigger: 'The release and settings are linked, or the checkout has none.'}
+- {name: ReleaseUnlinked, trigger: The release or settings could not be linked.}
 - {name: CheckedOut, trigger: 'The worktree''s files are checked out.'}
 - {name: NotCheckedOut, trigger: git could not check them out.}
 - {name: CommandError, trigger: Infrastructure-level error.}
@@ -80,9 +89,12 @@ transitions:
 - {state: Add, signal: WorktreeAdded, next: Key, action: worktree_key}
 - {state: Add, signal: WorktreeUnadded, next: NotAdded}
 - {state: Add, signal: CommandError, next: Failed}
-- {state: Key, signal: KeyLinked, next: Checkout, action: worktree_checkout}
+- {state: Key, signal: KeyLinked, next: Release, action: worktree_release}
 - {state: Key, signal: KeyUnlinked, next: NotAdded}
 - {state: Key, signal: CommandError, next: Failed}
+- {state: Release, signal: ReleaseLinked, next: Checkout, action: worktree_checkout}
+- {state: Release, signal: ReleaseUnlinked, next: NotAdded}
+- {state: Release, signal: CommandError, next: Failed}
 - {state: Checkout, signal: CheckedOut, next: Added, action: $param(next_action), label: $param(next_label), summary: true}
 - {state: Checkout, signal: NotCheckedOut, next: NotAdded}
 - {state: Checkout, signal: CommandError, next: Failed}

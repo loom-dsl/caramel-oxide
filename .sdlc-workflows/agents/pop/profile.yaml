@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The pop as a declarative-agents profile (GH-204, design.md D14): a
+# The pop as an agent-kernel profile (GH-204, design.md D14): a
 # model-free machine — claim, branch, worktree, install, each a word,
 # the branch and paths flowing between words through $from selectors. Each
 # word is a machine template the machine composes, run by the stock

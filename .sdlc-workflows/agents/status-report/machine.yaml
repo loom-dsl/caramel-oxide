@@ -22,6 +22,11 @@ purpose: |-
   own command budget and no child's time limit, so merge checks that run
   past ten minutes still merge. The model closes nothing itself (srd036
   R3.3).
+  Before you run it, check that `agent-kernel --version` reports caramel-oxide:
+  the profiles run on caramel-oxide's agent-kernel alone (GH-611). If it
+  reports anything else, stop and install caramel-oxide's agent-kernel, as
+  the doctor skill and install.sh say.
+
 configuration:
   machine: plugin/agents/status-report/machine.yaml
   tools: plugin/agents/status-report/tools.yaml

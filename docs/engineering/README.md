@@ -13,7 +13,7 @@ a deployment, or a practice such as how its tests or releases work.
 ## Documents here
 
 - Name: `engNN-short-name.md`, numbered in order and never reused.
-- Format: a Markdown document with the engineering format's marker tags, which reads back within .sdlc-workflows/schemas/engineering.schema.yaml, with the fields docs/constitutions/design.md lists for it: an introduction, one or more sections, and references.
+- Format: a Markdown document with the engineering format's marker tags, which reads back within .sdlc-workflows/schemas/engineering.schema.yaml, with the fields the design guide the release ships lists for it: an introduction, one or more sections, and references.
 - Sections: each section is a level-2 heading under its section marker tag, which names the section's short id. Break a long description into more sections.
 - Links: docs/ARCHITECTURE.md names each engineering document in its related documents, and a component or decision that needs more than a paragraph points to the one that describes it.
 - Changes go through an issue and the corpus gate, never a direct edit on main.

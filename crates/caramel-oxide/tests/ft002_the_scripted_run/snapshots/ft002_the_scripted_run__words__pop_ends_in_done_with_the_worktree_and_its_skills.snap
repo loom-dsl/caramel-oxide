@@ -58,9 +58,11 @@ expression: played.record
 {"type":"step","tool":"worktree_add_tracking","label":null,"signal":"WorktreeAdded"}
 {"type":"transition","state":"WorktreeAdd","signal":"WorktreeAdded","tool":"worktree_key","label":null,"next":"WorktreeKey"}
 {"type":"step","tool":"worktree_key","label":null,"signal":"KeyLinked"}
-{"type":"transition","state":"WorktreeKey","signal":"KeyLinked","tool":"worktree_checkout","label":null,"next":"WorktreeCheckout"}
+{"type":"transition","state":"WorktreeKey","signal":"KeyLinked","tool":"worktree_release","label":null,"next":"WorktreeRelease"}
+{"type":"step","tool":"worktree_release","label":null,"signal":"ReleaseLinked"}
+{"type":"transition","state":"WorktreeRelease","signal":"ReleaseLinked","tool":"worktree_checkout","label":null,"next":"WorktreeCheckout"}
 {"type":"step","tool":"worktree_checkout","label":null,"signal":"CheckedOut"}
 {"type":"transition","state":"WorktreeCheckout","signal":"CheckedOut","tool":"skills_copy","label":"skills","next":"InstallCopy"}
 {"type":"step","tool":"skills_copy","label":"skills","signal":"SkillsCopied"}
 {"type":"transition","state":"InstallCopy","signal":"SkillsCopied","tool":null,"label":null,"next":"Done"}
-{"type":"end","state":"Done","status":"succeeded","iterations":30}
+{"type":"end","state":"Done","status":"succeeded","iterations":31}

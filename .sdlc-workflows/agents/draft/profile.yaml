@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The draft skill as a declarative-agents profile (GH-198, design.md D14):
+# The draft skill as an agent-kernel profile (GH-198, design.md D14):
 # the drafting conversation around sdlc-workflows's hierarchy survey and check.
 # sdlc-workflows install renders the SKILL.md from this machine, and the magefile
 # tests validate the profile on agent-kernel.

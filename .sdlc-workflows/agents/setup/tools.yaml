@@ -4,6 +4,7 @@
 kind: tool-selection
 schema_version: 1
 tools:
+  - engine_check
   - install_request_all
   - system_checkout
   - system_found

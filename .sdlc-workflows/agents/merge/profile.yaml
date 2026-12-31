@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The merge delivery as a declarative-agents profile (GH-201, design.md
+# The merge delivery as an agent-kernel profile (GH-201, design.md
 # D14; st011): a machine with no model state. The gates and merge-branch are
 # machine templates the machine composes, and close-delivered,
 # backlog-record, and clean-up are the ported profiles it runs as children,

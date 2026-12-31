@@ -46,12 +46,22 @@ tools:
         # run from the main checkout and name its branch (sdlc-manager#331).
         # corpora_audit opens one the same way: a change to one is a change to
         # both.
+        #
+        # A schema directory the request does not name is found beside the
+        # checkout that runs the check, before the worktree of the commit opens,
+        # since .sdlc-workflows/ is git-ignored and the tree holds only what
+        # commits there (GH-559): the tree's copy is none.
+        if [ -n "$schemas" ] && [ -d "$schemas" ]; then schemas=$(cd "$schemas" && pwd); fi
         if [ -n "$ref" ]; then
-          if [ -n "$schemas" ] && [ -d "$schemas" ]; then schemas=$(cd "$schemas" && pwd); fi
           cd "$dir" 2>/dev/null || { echo "backlog check: $dir is no directory" >&2; exit 2; }
           dir=.
           at=$(git rev-parse --verify -q "$ref^{commit}") || { echo "backlog check: $ref is no commit of $(pwd)" >&2; exit 2; }
           if [ "$at" != "$(git rev-parse HEAD)" ] || [ -n "$(git --no-optional-locks status --porcelain)" ]; then
+            if [ -z "$schemas" ]; then
+              for s in .sdlc-workflows/schemas .sprint-weaver/schemas .sdlc-manager/schemas plugin/schemas; do
+                if [ -d "$s" ]; then schemas=$(cd "$s" && pwd); break; fi
+              done
+            fi
             common=$(git rev-parse --path-format=absolute --git-common-dir)
             main=$(printf '%s' "$common" | sed 's|/[.]git$||')
             tree=$(mktemp -d "$main-merge-docs.XXXXXX")

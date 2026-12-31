@@ -3,8 +3,8 @@
 # Corpus Audit
 
 We audit every corpus of a repository with the specification-corpus audit
-this repository ships: the corpus-audit profile, which runs agent-core's
-specification critic on the stock agent-kernel. It is part of the corpus
+this repository ships: the corpus-audit profile, which runs the specification
+critic on the stock agent-kernel. It is part of the corpus
 gate (st013, eng06): the check runs it after the backlog check, and the
 merge runs it, after the backlog check too, on each corpus a branch changes
 (srd045 R6.8).
@@ -23,11 +23,11 @@ a top-level `docs/` with none is skipped.
 |---|---|
 | Checks that gate a corpus | the `corpus-charter.yaml` in its `docs/` |
 | The agent | the stock agent-kernel on PATH, which runs the check, the corpus-audit profile, and the corpus-critic profile over each corpus |
-| The critic | spec-corpus on PATH, which air-apparent's install.sh installs beside agent-kernel |
+| The critic | `sdlc-corpus` on PATH, which this release ships: a small Rust command, `read` and `critic`, that replaces air-apparent's spec-corpus (GH-588) |
 | Format requirements this corpus derives from | `derived_from` entries in the SRDs, resolved against this repository |
 
 The check builds nothing and downloads nothing: the critic is the command
-spec-corpus, which the corpus-critic profile runs, and it resolves `derived_from` entries against the checkouts beside this one,
+`sdlc-corpus`, which the corpus-critic profile runs, and it resolves `derived_from` entries against the checkouts beside this one,
 which the checkouts skill lays down. A program repository runs the same
 profiles from the release it vendored in `.sdlc-workflows`.
 
@@ -36,6 +36,42 @@ repository's own (`magefiles/tooling/canonical`): it holds the tracking
 database's YAML, `control/`, `status/`, and `docs/road-map.yaml`, to the
 canonical form mage convert and mage markdown write, and builds nothing from a
 release (GH-119). `mage markdownCheck` keeps the Markdown corpus.
+
+## The reader and the critic
+
+The command behind `corpus-read` and `corpus-critic` is `sdlc-corpus`, a
+small Rust program under `tools/sdlc-corpus` in this repository (GH-588). It
+replaces the checker this release used before (GH-588), so a program reads and
+audits a corpus on a command the program owns, and its two subcommands are the
+two the profiles run:
+
+```bash
+sdlc-corpus read docs/specs/software-requirements/srd001-system.md --directory .
+sdlc-corpus critic --directory .
+```
+
+`read` prints one document's path, the tree its kind's declaration gives it,
+and its size, as one line of JSON, in the envelope `sdlc-corpus` printed;
+`critic` prints the report, with each finding under its `charter/check`
+heading and the last line the count of SRDs, use cases, test suites,
+machines, tool declarations, nodes, and edges. `corpus-view` caches each tree
+under the checkout's git directory, keyed by the `sdlc-corpus` binary that
+parsed it and not by what it says of its version: every release of it prints
+a crate version that does not move, so a rebuilt or replaced binary
+invalidates the cache and an upgrade never serves the old one's parses
+(GH-609).
+The exit status is the profiles' signals: 0 a read, or a critic with no error
+finding; 3 no document at the path; 4 a path no corpus document is read from;
+5 a document that does not parse; 6 a critic report with an error finding; 1
+any other error.
+
+The reader takes the semantic navigation tags of
+[semantic-navigation.md](semantic-navigation.md) natively: `<!-- BOOK: ... -->`
+and the rest, on a line of their own and outside a fence, are comments and no
+finding, while an unknown or malformed lowercase marker still fails the
+document. The critic runs the checks a corpus's `docs/corpus-charter.yaml`
+names over the graph the format builds, and reads no network and no
+other repository's checkout for its tools.
 
 ## Running the audit
 

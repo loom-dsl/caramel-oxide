@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
 # The refresh of a checkout's installed skills to the release it vendors as a
-# declarative-agents profile (GH-439, design.md D14): a model-free machine of
+# agent-kernel profile (GH-439, design.md D14): a model-free machine of
 # the doctor's and install's words, which merge runs as its child.
 kind: agent-profile
 schema_version: 1

@@ -390,6 +390,5 @@ As of 2026-12-04 the first slice, ft001-the-verdict, is built: syntax, model, an
 - docs/engineering/eng06-the-roll.md
 - docs/engineering/eng07-tpms-daily-work.md
 - docs/engineering/eng08-the-gap-of-the-applications.md
-- docs/constitutions/design.md
 - docs/constitutions/rust-style.yaml
 - docs/ARCHITECTURE.md

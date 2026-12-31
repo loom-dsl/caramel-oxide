@@ -15,6 +15,11 @@ purpose: |-
   goals-push, backlog-list and backlog-components, and issue-list and
   issue-file — so no step names a sdlc-workflows binary (st015 R1.5). A
   question the skill allows is asked in the conversation that invoked it.
+  Before you run it, check that `agent-kernel --version` reports caramel-oxide:
+  the profiles run on caramel-oxide's agent-kernel alone (GH-611). If it
+  reports anything else, stop and install caramel-oxide's agent-kernel, as
+  the doctor skill and install.sh say.
+
 configuration:
   machine: plugin/agents/tasks/machine.yaml
   tools: plugin/agents/tasks/tools.yaml

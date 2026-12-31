@@ -119,6 +119,7 @@ tools:
         | ($planes | holds("data")) as $data
         | ($c.components_read and ($c.components | length) == 0 and ($components | length) == 0) as $bootstrapping
         | (($labels | holds("op::upgrade")) and ($components | length) == 0) as $upgrade
+        | (($ops | holds("plan")) or ($body | test("docs/road-map\\.(yaml|md)"))) as $roadmap_plan
         | cites($body) as $cites
         | links($body) as $links
         | (($cites | length) > 0 or any($kinds[]; . as $k | $c.require_ac | holds($k))) as $need_ac
@@ -137,7 +138,7 @@ tools:
             "kind-on-data": ((if $data and ($types | length) == 0 and ($kinds | length) != 1 then ["a data issue needs exactly one kind:: label, has \($kinds | length)"] else [] end)
               + (if ($data | not) and ($kinds | length) > 0 then ["only data issues carry a kind:: label"] else [] end)
               + listed("kind"; $kinds; $c.kinds)),
-            "data-milestone": (if $data and ($types | length) == 0 and $c.require_milestone and $milestone == "" then ["a data issue needs a sprint milestone"] else [] end),
+            "data-milestone": (if $data and ($types | length) == 0 and $c.require_milestone and $milestone == "" and ($roadmap_plan | not) then ["a data issue needs a sprint milestone"] else [] end),
             "work-sections": ((if $need_ac and (($req.found | not) or ($req.entries | length) == 0) then ["needs a ## Requirements section with at least one entry"] else [] end)
               + (if $need_ac and (($ac.found | not) or ($ac.entries | length) == 0) then ["needs a ## Acceptance Criteria section with at least one entry"] else [] end)
               + [$ac.entries[] | select(test("\\(test:\\s*[^;)]+;\\s*environment:\\s*[^)]+\\)") | not) | "criterion \(shorten | quote) names no (test: T; environment: E)"]),

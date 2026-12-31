@@ -7,7 +7,7 @@
 id: program-corpus-charter
 title: Program Specification Corpus Checks
 checks:
-  - id: program-spec-corpus
+  - id: program-corpus
     kind: spec_corpus
     severity: error
     checks:

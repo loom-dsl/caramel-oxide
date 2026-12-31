@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# The release-gate workflow as a declarative-agents profile (st013, design.md
+# The release-gate workflow as an agent-kernel profile (st013, design.md
 # D14): a model-free machine of sh, jq, yq, git, gh, agent-core's
 # tree_status, and the GitHub rest unit, which a skill runs with the stock
 # agent-kernel, GH_TOKEN holding gh's credential. No word is a sdlc-workflows binary.

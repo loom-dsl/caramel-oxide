@@ -10,6 +10,7 @@ tools:
   - doctor_found
   - doctor_site_level
   - doctor_site
+  - doctor_migrate
   - scaffold_request_doctor
   - install_skills_render
   - install_skills_plan

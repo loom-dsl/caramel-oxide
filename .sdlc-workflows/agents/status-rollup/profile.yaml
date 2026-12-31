@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The status-rollup skill as a declarative-agents profile (srd018 R13, R15, R17; GH-2725): the workflow
+# The status-rollup skill as an agent-kernel profile (srd018 R13, R15, R17; GH-2725): the workflow
 # around the writing is this machine, its words are its tools, and the model
 # acts only in the Rollup state (design.md D10). sdlc-workflows install --agent renders
 # the SKILL.md agents read from this profile's machine, and the magefile

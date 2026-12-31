@@ -15,6 +15,7 @@ schema_version: 1
 unit: sdlc-workflows-implement-declarations
 imports:
   - ../../units/merge-gate.yaml
+  - ../../units/implement-cli.yaml
 tools:
   - name: issue_pop
     type: builtin
@@ -47,12 +48,15 @@ tools:
 
   - name: git_push
     type: exec
-    binary: git
+    binary: sh
     args:
-      - push
-      - -u
-      - origin
-      - HEAD
+      - -c
+      - |-
+        wt=$(jq -r '(.worktree // "")' 2>/dev/null || true)
+        [ -n "$wt" ] && [ -d "$wt" ] || wt=.
+        exec git -C "$wt" push -u origin HEAD
+      - git_push
+    stdin_source: $from(popped).$
     visibility: internal
     description: Publish the branch so a reviewer can read and approve its tip (srd036 R3.1).
     precondition: git_repo

@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Nokia
+# SPDX-License-Identifier: BSD-3-Clause
+# The engine check (GH-611): sdlc-workflows's profiles run on one engine,
+# caramel-oxide's agent-kernel. The Go agent-kernel prints its own name and
+# refuses the release's provider dialect, so the workflows that start a model
+# run this word first and stop with its reason rather than an unmarshal error.
+# install.sh refuses the same engine, and doctor reports it as advice.
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-engine
+tools:
+  - name: engine_check
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        exec 2> "$work/log"
+        bin=$(command -v agent-kernel || true)
+        if [ -z "$bin" ]; then
+          printf '%s\n' "agent-kernel is not on PATH. sdlc-workflows runs on caramel-oxide's agent-kernel (GH-611). Install it with caramel-oxide's install.sh: gh api repos/mesh-intelligence/caramel-oxide/contents/install.sh -H \"Accept: application/vnd.github.raw\" | sh"
+          exit 1
+        fi
+        version=$("$bin" --version 2>&1 || true)
+        case $version in
+          *caramel-oxide*)
+            printf '%s\n' "agent-kernel: $version ($bin)"
+            exit 0
+            ;;
+          *)
+            printf '%s\n' "$bin is not caramel-oxide's agent-kernel; it reports '$version'. sdlc-workflows runs on caramel-oxide's agent-kernel (GH-611). Install it with caramel-oxide's install.sh: gh api repos/mesh-intelligence/caramel-oxide/contents/install.sh -H \"Accept: application/vnd.github.raw\" | sh"
+            exit 1
+            ;;
+        esac
+      - engine_check
+    visibility: internal
+    category: word
+    description: "Check that agent-kernel on PATH is caramel-oxide's, naming the binary found and how to install it in place (GH-611)."
+    signature:
+      input: builtin.Message
+      emits:
+        - {signal: EngineChecked, message: builtin.Message<builtin.Text>}
+        - {signal: EngineMismatch, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: EngineChecked}
+      - {exit: 1, signal: EngineMismatch}
+      - {default: CommandError}
+    output:
+      description: The engine's version and binary when it is caramel-oxide's, else why it is not and how to install caramel-oxide's.
+    side_effects:
+      - {kind: none, target: command_state, description: Reads agent-kernel's version; writes nothing.}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: EngineMismatch, condition: "agent-kernel is not on PATH, or it is not caramel-oxide's", message_shape: "'<the binary> is not caramel-oxide's agent-kernel: ...'", state_after_failure: "nothing was written"}
+      - {signal: CommandError, condition: "sh cannot start", message_shape: "'engine_check: <error>'", state_after_failure: "nothing was written"}

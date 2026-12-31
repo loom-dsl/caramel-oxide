@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The repository's check as a declarative-agents profile (GH-35, design.md
+# The repository's check as an agent-kernel profile (GH-35, design.md
 # D14): a model-free machine of four words — the corpus gate, the
 # specification critic over every corpus, module corpora included (the
 # corpus-audit profile, its child; st013, sdlc-manager#335), the

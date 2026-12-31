@@ -1,0 +1,460 @@
+# Copyright (c) 2026 Petar Djukic. All rights reserved.
+# SPDX-License-Identifier: MIT
+# External CLI coding agent and post-push merge words for the implement
+# profile (GH-570): YAML-only declarations over sh, git, gh, yq, and jq on the
+# stock agent-kernel, with zero engine changes.
+#
+# When no external CLI coding agent is configured (neither in the request,
+# .sdlc-workflows.yaml, nor SDLC_WORKFLOWS_CODING_AGENT), implement runs its
+# stock built-in invoke_llm Work loop unchanged and stops after Push.
+#
+# When a CLI coding agent is configured (e.g. opencode or any other CLI binary
+# plus args template), implement runs it inside the popped worktree during
+# ExternalWork, pushes the branch in Push, and runs the merge profile via
+# type: exec in Merge (avoiding the 10-minute self_invoke child cap). If merge
+# refuses, implement stops cleanly in Pushed leaving the branch and PR intact
+# with the refusal report, and on approval refusal marks the draft PR ready for
+# review and requests the configured reviewer.
+#
+# Every exec tool avoids dollar-brace references, which agent-kernel expands
+# before sh reads them (st010).
+kind: tool-declaration
+schema_version: 1
+unit: sdlc-workflows-implement-cli
+imports:
+  - implement-cli-types.yaml
+tools:
+  - name: coding_agent_config
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'status=$?; if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then cat "$work/log"; fi; rm -rf "$work"; exit "$status"' EXIT
+        exec 2> "$work/log"
+        cat > "$work/popped" || exit 1
+        req_cmd=$1 req_args=$2 req_merge=$3 req_reviewer=$4 req_model=$5
+        for v in req_cmd req_args req_merge req_reviewer req_model; do eval "[ \"\$$v\" != - ] || $v="; done
+
+        settings=.sdlc-workflows.yaml
+        [ -f "$settings" ] || settings=.sprint-weaver.yaml
+        cfg_cmd= cfg_args= cfg_model= cfg_merge= cfg_reviewer=
+        if [ -f "$settings" ]; then
+          cfg_type=$(yq -r '.coding_agent | type' "$settings" 2>/dev/null || true)
+          if [ "$cfg_type" = "!!str" ]; then
+            cfg_cmd=$(yq -r '.coding_agent // ""' "$settings" 2>/dev/null || true)
+          elif [ "$cfg_type" = "!!map" ]; then
+            cfg_cmd=$(yq -r '.coding_agent.command // ""' "$settings" 2>/dev/null || true)
+            cfg_args=$(yq -o=json '.coding_agent.args // null' "$settings" 2>/dev/null || true)
+            cfg_model=$(yq -r '.coding_agent.model // ""' "$settings" 2>/dev/null || true)
+            cfg_merge=$(yq -r '.coding_agent.merge // ""' "$settings" 2>/dev/null || true)
+            cfg_reviewer=$(yq -r '.coding_agent.reviewer // ""' "$settings" 2>/dev/null || true)
+          fi
+        fi
+
+        cmd=$req_cmd
+        [ -n "$cmd" ] || cmd=$cfg_cmd
+        [ -n "$cmd" ] || cmd=$(printenv SDLC_WORKFLOWS_CODING_AGENT || true)
+
+        # No external CLI coding agent configured: echo the popped report
+        # verbatim so the stock invoke_llm Work loop receives it unchanged.
+        if [ -z "$cmd" ]; then
+          cat "$work/popped"
+          exit 0
+        fi
+
+        model=$req_model
+        [ -n "$model" ] || model=$cfg_model
+        [ -n "$model" ] || model=$(printenv SDLC_WORKFLOWS_CODING_AGENT_MODEL || true)
+
+        args_json=
+        if [ -n "$req_args" ]; then
+          case "$req_args" in
+            \[*) args_json=$req_args ;;
+            *) args_json=$(jq -cn --arg s "$req_args" '$s | split(" ") | map(select(. != ""))') ;;
+          esac
+        elif [ -n "$cfg_args" ] && [ "$cfg_args" != "null" ]; then
+          case "$cfg_args" in
+            \[*) args_json=$cfg_args ;;
+            *) args_json=$(jq -cn --arg s "$cfg_args" '$s | fromjson | if type == "array" then . else [tostring] end' 2>/dev/null || jq -cn --arg s "$cfg_args" '$s | split(" ") | map(select(. != ""))') ;;
+          esac
+        else
+          env_args=$(printenv SDLC_WORKFLOWS_CODING_AGENT_ARGS || true)
+          if [ -n "$env_args" ]; then
+            case "$env_args" in
+              \[*) args_json=$env_args ;;
+              *) args_json=$(jq -cn --arg s "$env_args" '$s | split(" ") | map(select(. != ""))') ;;
+            esac
+          else
+            case "$(basename "$cmd")" in
+              opencode)
+                if [ -n "$model" ]; then
+                  args_json=$(jq -cn --arg m "$model" '["run","--auto","-m",$m,"{{prompt}}"]')
+                else
+                  args_json='["run","--auto","{{prompt}}"]'
+                fi
+                ;;
+              *) args_json='["{{prompt}}"]' ;;
+            esac
+          fi
+        fi
+
+        merge=$req_merge
+        [ -n "$merge" ] || merge=$cfg_merge
+        [ -n "$merge" ] || merge=true
+
+        reviewer=$req_reviewer
+        [ -n "$reviewer" ] || reviewer=$cfg_reviewer
+        [ -n "$reviewer" ] || reviewer=$(printenv SDLC_WORKFLOWS_REVIEWER || true)
+
+        jq -cn --arg command "$cmd" --argjson args "$args_json" --arg model "$model" --arg merge "$merge" --arg reviewer "$reviewer" --rawfile popped "$work/popped" \
+          '{command: $command, args: $args, model: $model, merge: $merge, reviewer: $reviewer, popped: $popped}'
+        exit 2
+      - coding_agent_config
+    stdin_source: $from(popped).$
+    argv:
+      - {field: coding_agent, positional: true, position: 1, source: $from(seed).coding_agent, optional: true, default: "-"}
+      - {field: coding_agent_args, positional: true, position: 2, source: $from(seed).coding_agent_args, optional: true, default: "-"}
+      - {field: merge, positional: true, position: 3, source: $from(seed).merge, optional: true, default: "-"}
+      - {field: reviewer, positional: true, position: 4, source: $from(seed).reviewer, optional: true, default: "-"}
+      - {field: coding_agent_model, positional: true, position: 5, source: $from(seed).coding_agent_model, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Resolve whether Work uses the stock built-in invoke_llm loop (exit 0, BuiltinWork) or a configured external CLI coding agent from the request, .sdlc-workflows.yaml, or SDLC_WORKFLOWS_CODING_AGENT (exit 2, ExternalWork) (GH-570)."
+    signature:
+      input: builtin.Message<sdlc-workflows-implement-cli-types.ConfigInput>
+      emits:
+        - {signal: BuiltinWork, message: builtin.Message<builtin.Text>}
+        - {signal: ExternalWork, message: builtin.Message<builtin.Object>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: BuiltinWork}
+      - {exit: 2, signal: ExternalWork, parse: json}
+      - {default: CommandError}
+    output:
+      description: "The popped report for BuiltinWork, or the resolved external coding agent config JSON for ExternalWork."
+    side_effects:
+      - {kind: none, target: filesystem, description: "Reads .sdlc-workflows.yaml and the request."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: "sh, yq, or jq cannot start or fails", message_shape: "'coding_agent_config: <error>'", state_after_failure: "nothing was written"}
+
+  - name: run_coding_agent
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        cat > "$work/cfg.json" || exit 1
+        project=$1 issue=$2 branch=$3
+        for v in project issue branch; do eval "[ \"\$$v\" != - ] || $v="; done
+        [ -n "$branch" ] || branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+
+        cmd=$(jq -r '.command // ""' "$work/cfg.json") || exit 1
+        [ -n "$cmd" ] || { echo "run_coding_agent: no coding_agent command configured"; exit 1; }
+        wt=$(jq -r '(.popped | fromjson? | .worktree) // ""' "$work/cfg.json" 2>/dev/null || true)
+        [ -n "$wt" ] && [ -d "$wt" ] || wt=$(pwd)
+
+        issue_title= issue_body=
+        if [ -n "$project" ] && [ -n "$issue" ] && command -v gh >/dev/null 2>&1; then
+          if gh issue view "$issue" --repo "$project" --json title,body > "$work/issue.json" 2>/dev/null; then
+            issue_title=$(jq -r '.title // ""' "$work/issue.json")
+            issue_body=$(jq -r '.body // ""' "$work/issue.json")
+          fi
+        fi
+
+        {
+          printf 'Work on issue %s#%s on branch %s in worktree %s.\n\n' "$project" "$issue" "$branch" "$wt"
+          if [ -n "$issue_title" ]; then
+            printf 'Title: %s\n\n' "$issue_title"
+          fi
+          if [ -n "$issue_body" ]; then
+            printf '%s\n\n' "$issue_body"
+          fi
+          printf 'Constraints:\n'
+          printf '%s\n' '- Follow AGENTS.md in this repository.'
+          printf '%s\n' '- Work only inside this worktree; never leave it.'
+          printf '%s\n' '- Implement all Requirements and satisfy all Acceptance Criteria, running targeted builds and tests for the files you change (implement'\''s Merge step runs the full repository merge gate after you commit).'
+          printf '%s\n' "- Commit your changes on this branch with a message ending: Closes $project#$issue"
+          printf '%s\n' '- Do NOT push, merge, approve, or close the issue; implement handles Push and Merge after you finish.'
+          printf '%s\n' '- Keep and add the semantic navigation tags the guide semantic-navigation states (BOOK, INVARIANT, DECISION, BOUNDARY, PERF, EXTEND, TODO, FIXME), each on a line of its own, never in a ///, //! or /** */ doc comment, citing an ARCHITECTURE.md decision, an eng0X document, or an issue, and commit no QUESTION tag (GH-566).'
+        } > "$work/prompt.txt"
+
+        model=$(jq -r '.model // ""' "$work/cfg.json" 2>/dev/null || true)
+        prompt=$(cat "$work/prompt.txt")
+        jq -r --arg prompt "$prompt" --arg wt "$wt" --arg issue "$issue" --arg project "$project" --arg branch "$branch" --arg model "$model" '
+          (.args // ["{{prompt}}"]) | map(
+            gsub("\\{\\{prompt\\}\\}"; $prompt)
+            | gsub("\\{\\{worktree\\}\\}"; $wt)
+            | gsub("\\{\\{issue\\}\\}"; $issue)
+            | gsub("\\{\\{project\\}\\}"; $project)
+            | gsub("\\{\\{branch\\}\\}"; $branch)
+            | gsub("\\{\\{model\\}\\}"; $model)
+          ) | .[] | @sh' "$work/cfg.json" > "$work/argv.sh" || exit 1
+
+        common=$(git -C "$wt" rev-parse --git-common-dir 2>/dev/null || true)
+        if [ -n "$common" ]; then
+          case "$common" in
+            /*) ;;
+            *) common="$wt/$common" ;;
+          esac
+          log_dir="$common/sdlc-workflows"
+        else
+          log_dir="$wt"
+        fi
+        mkdir -p "$log_dir"
+        log_name=coding-agent.log
+        if [ -n "$issue" ]; then
+          log_id=$(printf '%s' "$issue" | sed 's/.*#//' | tr -cd 'A-Za-z0-9._-')
+          [ -n "$log_id" ] && log_name="coding-agent-$log_id.log"
+        fi
+        log_file="$log_dir/$log_name"
+
+        export SDLC_WORKFLOWS_PROMPT="$prompt"
+        export SDLC_WORKFLOWS_WORKTREE="$wt"
+        export SDLC_WORKFLOWS_ISSUE="$issue"
+        export SDLC_WORKFLOWS_PROJECT="$project"
+        export SDLC_WORKFLOWS_BRANCH="$branch"
+        export SDLC_WORKFLOWS_CODING_AGENT_MODEL="$model"
+        export SDLC_WORKFLOWS_AGENT_LOG="$log_file"
+
+        cd "$wt" || exit 1
+        eval "set -- $(tr '\n' ' ' < "$work/argv.sh")"
+        : > "$log_file"
+        ( "$cmd" "$@" 2>&1; printf '%s' "$?" > "$work/rc" ) | tee "$log_file"
+        rc=$(cat "$work/rc" 2>/dev/null || printf '1')
+        exit "$rc"
+      - run_coding_agent
+    stdin_source: $from(coding_agent).$
+    argv:
+      - {field: project, positional: true, position: 1, source: $from(request).branch_project, optional: true, default: "-"}
+      - {field: issue, positional: true, position: 2, source: $from(request).cite, optional: true, default: "-"}
+      - {field: branch, positional: true, position: 3, source: $from(request).branch, optional: true, default: "-"}
+    visibility: internal
+    category: boundary
+    description: "Run the configured external CLI coding agent inside the popped worktree with the issue specification, requirements, acceptance criteria, and AGENTS.md constraints (GH-570). Exit 0 proceeds to Push; exit 2 routes to Refused; any other non-zero exit routes to Failed."
+    signature:
+      input: builtin.Message<sdlc-workflows-implement-cli-types.RunAgentInput>
+      emits:
+        - {signal: ToolDone, message: builtin.Message<builtin.Text>}
+        - {signal: ToolRefused, message: builtin.Message<builtin.Text>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: ToolDone}
+      - {exit: 2, signal: ToolRefused}
+      - {default: ToolFailed}
+    output:
+      description: "Combined output from the external CLI coding agent."
+    side_effects:
+      - {kind: external_command, target: worktree, description: "Runs the configured CLI coding agent inside the popped worktree to edit, test, and commit the issue."}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: "All work stays on the issue's branch in its worktree; nothing is pushed or merged until the machine proceeds."}
+    errors:
+      - {signal: ToolRefused, condition: "the coding agent exited 2 refusing the task", message_shape: "<agent output>", state_after_failure: "nothing was pushed or merged"}
+      - {signal: ToolFailed, condition: "the coding agent exited non-zero", message_shape: "<agent output>", state_after_failure: "nothing was pushed or merged"}
+      - {signal: CommandError, condition: "the shell or binary could not start", message_shape: "'run_coding_agent: <error>'", state_after_failure: "nothing was pushed or merged"}
+
+  - name: implement_merge_check
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        req_cmd=$1 req_merge=$2 req_reviewer=$3
+        for v in req_cmd req_merge req_reviewer; do eval "[ \"\$$v\" != - ] || $v="; done
+
+        settings=.sdlc-workflows.yaml
+        [ -f "$settings" ] || settings=.sprint-weaver.yaml
+        cfg_cmd= cfg_merge= cfg_reviewer=
+        if [ -f "$settings" ]; then
+          cfg_type=$(yq -r '.coding_agent | type' "$settings" 2>/dev/null || true)
+          if [ "$cfg_type" = "!!str" ]; then
+            cfg_cmd=$(yq -r '.coding_agent // ""' "$settings" 2>/dev/null || true)
+          elif [ "$cfg_type" = "!!map" ]; then
+            cfg_cmd=$(yq -r '.coding_agent.command // ""' "$settings" 2>/dev/null || true)
+            cfg_merge=$(yq -r '.coding_agent.merge // ""' "$settings" 2>/dev/null || true)
+            cfg_reviewer=$(yq -r '.coding_agent.reviewer // ""' "$settings" 2>/dev/null || true)
+          fi
+        fi
+
+        cmd=$req_cmd
+        [ -n "$cmd" ] || cmd=$cfg_cmd
+        [ -n "$cmd" ] || cmd=$(printenv SDLC_WORKFLOWS_CODING_AGENT || true)
+
+        merge=$req_merge
+        [ -n "$merge" ] || merge=$cfg_merge
+        if [ -z "$merge" ]; then
+          if [ -n "$cmd" ]; then merge=true; else merge=false; fi
+        fi
+
+        reviewer=$req_reviewer
+        [ -n "$reviewer" ] || reviewer=$cfg_reviewer
+        [ -n "$reviewer" ] || reviewer=$(printenv SDLC_WORKFLOWS_REVIEWER || true)
+
+        if [ "$merge" = "true" ]; then
+          jq -cn --arg merge "true" --arg reviewer "$reviewer" '{merge: $merge, reviewer: $reviewer}'
+          exit 0
+        fi
+        exit 2
+      - implement_merge_check
+    argv:
+      - {field: coding_agent, positional: true, position: 1, source: $from(seed).coding_agent, optional: true, default: "-"}
+      - {field: merge, positional: true, position: 2, source: $from(seed).merge, optional: true, default: "-"}
+      - {field: reviewer, positional: true, position: 3, source: $from(seed).reviewer, optional: true, default: "-"}
+    visibility: internal
+    category: word
+    description: "Decide whether implement proceeds from Push to Merge (true by default when an external CLI coding agent is configured or merge=true is requested; false for stock built-in invoke_llm runs unless opted in) (GH-570)."
+    signature:
+      input: builtin.Message<sdlc-workflows-implement-cli-types.MergeCheckInput>
+      emits:
+        - {signal: MergeEnabled, message: builtin.Message<builtin.Object>}
+        - {signal: MergeSkipped, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: MergeEnabled, parse: json}
+      - {exit: 2, signal: MergeSkipped}
+      - {default: CommandError}
+    output:
+      description: "Resolved merge configuration JSON when Merge runs."
+    side_effects:
+      - {kind: none, target: filesystem, description: "Reads .sdlc-workflows.yaml and the request."}
+    reversibility: {classification: reversible}
+    undo: {strategy: noop, description: A read changes nothing.}
+    errors:
+      - {signal: CommandError, condition: "sh, yq, or jq cannot start", message_shape: "'implement_merge_check: <error>'", state_after_failure: "the branch stays pushed"}
+
+  - name: run_merge
+    type: exec
+    binary: sh
+    args:
+      - -c
+      - |-
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        cat > "$work/popped" || exit 1
+        project=$1 issue=$2 branch=$3 reviewer=$4 control=$5 system=$6 dry_run=$7
+        for v in project issue branch reviewer control system dry_run; do eval "[ \"\$$v\" != - ] || $v="; done
+        wt=$(jq -r '(.worktree // "")' "$work/popped" 2>/dev/null || true)
+        if [ -n "$wt" ] && [ -d "$wt" ]; then
+          wt_branch=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+          [ -n "$wt_branch" ] && [ "$wt_branch" != HEAD ] && branch=$wt_branch
+        else
+          wt=.
+          [ -n "$branch" ] || branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+        fi
+
+        jq -cn --arg project "$project" --arg issue "$issue" --arg branch "$branch" \
+          --arg control "$control" --arg system "$system" --arg dry_run "$dry_run" '
+          {}
+          + (if $project != "" then {project: $project} else {} end)
+          + (if $issue != "" then {issue: $issue} else {} end)
+          + (if $branch != "" then {branch: $branch} else {} end)
+          + (if $control != "" then {control: $control} else {} end)
+          + (if $system != "" then {system: $system} else {} end)
+          + (if $dry_run != "" then {dry_run: $dry_run} else {} end)' > "$work/req.json" || exit 1
+
+        merge_cmd=$(printenv SDLC_WORKFLOWS_MERGE_CMD || true)
+        rc=0
+        if [ -n "$merge_cmd" ]; then
+          (cd "$wt" && "$merge_cmd" "$work/req.json") > "$work/out" 2>&1 || rc=$?
+        else
+          profile=$(printenv SDLC_WORKFLOWS_MERGE_PROFILE || true)
+          [ -n "$profile" ] || { [ -f "$wt/.sdlc-workflows/agents/merge/profile.yaml" ] && profile="$wt/.sdlc-workflows/agents/merge/profile.yaml"; }
+          [ -n "$profile" ] || { [ -f .sdlc-workflows/agents/merge/profile.yaml ] && profile=.sdlc-workflows/agents/merge/profile.yaml; }
+          [ -n "$profile" ] || { [ -f "$HOME/.local/share/sdlc-workflows/agents/merge/profile.yaml" ] && profile="$HOME/.local/share/sdlc-workflows/agents/merge/profile.yaml"; }
+          core=$(printenv SDLC_WORKFLOWS_CORE_ROOT || true)
+          [ -n "$core" ] || { [ -d "$wt/.sdlc-workflows/agent-core" ] && core="$wt/.sdlc-workflows/agent-core"; }
+          [ -n "$core" ] || { [ -d .sdlc-workflows/agent-core ] && core=.sdlc-workflows/agent-core; }
+          [ -n "$core" ] || { [ -d "$HOME/.local/share/sdlc-workflows/agent-core" ] && core="$HOME/.local/share/sdlc-workflows/agent-core"; }
+          if [ -z "$profile" ] || [ ! -f "$profile" ]; then
+            echo "run_merge: merge profile not found (set SDLC_WORKFLOWS_MERGE_PROFILE or vendor .sdlc-workflows)"
+            exit 1
+          fi
+          kernel=$(printenv SDLC_WORKFLOWS_KERNEL || true)
+          [ -n "$kernel" ] || kernel=agent-kernel
+          if ! command -v "$kernel" >/dev/null 2>&1; then
+            echo "run_merge: agent-kernel not found on PATH"
+            exit 1
+          fi
+          # The profiles run on caramel-oxide's agent-kernel alone (GH-611),
+          # before the merge starts rather than in its startup error.
+          kernel_version=$("$kernel" --version 2>&1 || true)
+          case $kernel_version in
+            *caramel-oxide*) ;;
+            *)
+              echo "run_merge: $(command -v "$kernel") is not caramel-oxide's agent-kernel; it reports '$kernel_version'. Install it with caramel-oxide's install.sh: gh api repos/mesh-intelligence/caramel-oxide/contents/install.sh -H \"Accept: application/vnd.github.raw\" | sh"
+              exit 1
+              ;;
+          esac
+          "$kernel" --profile "$profile" --core-root "$core" --directory "$wt" --request "$work/req.json" > "$work/out" 2>&1 || rc=$?
+        fi
+
+        if [ "$rc" -eq 0 ] && ! grep -q "final machine state: Refused" "$work/out"; then
+          cat "$work/out"
+          exit 0
+        fi
+
+        # Merge refused: stop cleanly at Push leaving the pushed branch and PR
+        # intact with the refusal report. On approval refusal, mark the draft PR
+        # ready for review and request the configured reviewer (GH-570).
+        pr_ready=false
+        reviewer_requested=
+        if grep -qiE 'require_approval|approval|not approved|needs approval' "$work/out"; then
+          if command -v gh >/dev/null 2>&1 && [ -n "$branch" ]; then
+            repo_args=
+            [ -n "$project" ] && repo_args="--repo $project"
+            if gh pr ready "$branch" $repo_args >/dev/null 2>&1; then
+              pr_ready=true
+            fi
+            if [ -n "$reviewer" ]; then
+              if gh pr edit "$branch" $repo_args --add-reviewer "$reviewer" >/dev/null 2>&1; then
+                reviewer_requested=$reviewer
+              fi
+            fi
+          fi
+        fi
+
+        jq -cn --arg project "$project" --arg issue "$issue" --arg branch "$branch" \
+          --argjson pr_ready "$pr_ready" --arg reviewer_requested "$reviewer_requested" \
+          --rawfile merge_report "$work/out" \
+          '{status: "pushed_merge_refused", project: $project, issue: $issue, branch: $branch, pr_ready: $pr_ready, reviewer_requested: $reviewer_requested, merge_report: $merge_report}'
+        exit 2
+      - run_merge
+    stdin_source: $from(popped).$
+    argv:
+      - {field: project, positional: true, position: 1, source: $from(request).branch_project, optional: true, default: "-"}
+      - {field: issue, positional: true, position: 2, source: $from(request).cite, optional: true, default: "-"}
+      - {field: branch, positional: true, position: 3, source: $from(request).branch, optional: true, default: "-"}
+      - {field: reviewer, positional: true, position: 4, source: $from(merge_cfg).reviewer, optional: true, default: "-"}
+      - {field: control, positional: true, position: 5, source: $from(seed).control, optional: true, default: "-"}
+      - {field: system, positional: true, position: 6, source: $from(seed).system, optional: true, default: "-"}
+      - {field: dry_run, positional: true, position: 7, source: $from(seed).dry_run, optional: true, default: "-"}
+    visibility: internal
+    category: boundary
+    description: "Run the merge profile as a top-level exec process after Push (avoiding the 10-minute self_invoke child cap) (GH-570). If merge refuses, stop cleanly in Pushed leaving the branch and PR intact with the refusal report, and on approval refusal mark the draft PR ready for review and request the configured reviewer."
+    signature:
+      input: builtin.Message<sdlc-workflows-implement-cli-types.RunMergeInput>
+      emits:
+        - {signal: MergeDone, message: builtin.Message<builtin.Text>}
+        - {signal: MergeRefused, message: builtin.Message<builtin.Object>}
+        - {signal: ToolFailed, message: builtin.Message<builtin.Text>}
+        - {signal: CommandError, message: builtin.Message<builtin.Text>}
+    outcomes:
+      - {exit: 0, signal: MergeDone}
+      - {exit: 2, signal: MergeRefused, parse: json}
+      - {default: ToolFailed}
+    output:
+      description: "The merge report on success, or a structured pushed_merge_refused report (including pr_ready and reviewer_requested) on refusal."
+    side_effects:
+      - {kind: child_agent_execution, target: agent_cli, description: "Runs agent-kernel --profile merge/profile.yaml, and on approval refusal marks the PR ready and requests the configured reviewer via gh."}
+    reversibility: {classification: irreversible, requires_confirmation: false}
+    undo: {strategy: noop, description: "On refusal, the pushed branch and PR stay intact."}
+    errors:
+      - {signal: MergeRefused, condition: "merge refused due to missing approval or a failed gate", message_shape: "JSON pushed_merge_refused report", state_after_failure: "branch and PR remain pushed and intact"}
+      - {signal: ToolFailed, condition: "agent-kernel or the merge profile could not be found or started", message_shape: "'run_merge: <error>'", state_after_failure: "branch and PR remain pushed and intact"}
+      - {signal: CommandError, condition: "the shell could not start", message_shape: "'run_merge: <error>'", state_after_failure: "branch and PR remain pushed and intact"}

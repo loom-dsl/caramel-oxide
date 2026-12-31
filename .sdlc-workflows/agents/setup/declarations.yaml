@@ -8,4 +8,5 @@ unit: sdlc-workflows-setup-declarations
 imports:
   - ../../units/program.yaml
   - ../../units/install.yaml
+  - ../../units/engine.yaml
 tools: []

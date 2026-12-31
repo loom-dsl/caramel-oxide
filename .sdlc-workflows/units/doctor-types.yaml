@@ -30,6 +30,12 @@ types:
       type: object
       properties:
         level: {type: string}
+  - name: MigrationInput
+    schema:
+      type: object
+      properties:
+        dry_run: {description: '"true" writes nothing; read from the request.', type: string}
+        templates: {type: string, description: "The release's templates, whose corpus-copies.sha256 names the copies a past release laid down."}
   - name: SkillsFile
     schema:
       type: object
@@ -59,6 +65,7 @@ types:
         pinned: {type: string}
         drift: {type: array, items: {type: string}, description: What a run would change.}
         drifted: {type: string, description: '"true" when there is drift.'}
+        engine: {type: object, description: 'The agent-kernel on PATH: its binary, version, and why it is not caramel-oxide''s when it is not (GH-611).'}
         advice: {type: array, items: {type: string}, description: 'What a person may move, such as merge checks into control/code.yaml, or the edits the vendoring kept in .sdlc-manager, the tree of the program''s old name; it is no drift, and nothing writes it.'}
         writes: {type: array, items: {type: object}}
   - name: ApplyInput
@@ -80,5 +87,17 @@ types:
         pinned: {type: string}
         drift: {type: array, items: {type: string}}
         drifted: {type: string}
+        engine: {type: object, description: 'The agent-kernel on PATH: its binary, version, and why it is not caramel-oxide''s when it is not (GH-611).'}
         advice: {type: array, items: {type: string}}
         dry_run: {type: boolean}
+  - name: Migration
+    schema:
+      type: object
+      required: [dry_run, untracked, removed, kept, edited, drift]
+      properties:
+        dry_run: {description: "'true' wrote nothing; read from the request."}
+        untracked: {description: "The paths untracked from the git index, .sdlc-workflows/ among them, left on disk (GH-551, GH-563).", type: array, items: {type: string}}
+        removed: {description: "docs/constitutions/design.md when an unedited copy a past release laid down was removed, else empty.", type: string}
+        kept: {description: "docs/constitutions/design.md when a person edited it and it stays, else empty.", type: string}
+        edited: {description: "The documents the migration rewrote to drop their rows for the constitution (GH-558).", type: array, items: {type: string}}
+        drift: {description: "Each change the migration made or would make, a line each.", type: array, items: {type: string}}

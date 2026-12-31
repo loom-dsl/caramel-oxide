@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# The plan-push workflow as a declarative-agents profile (st015, design.md
+# The plan-push workflow as an agent-kernel profile (st015, design.md
 # D14): a model-free machine of jq, yq, gh, the GitHub rest unit, and the
 # issue-file profile, which a skill runs with agent-kernel, GH_TOKEN holding
 # gh's credential.

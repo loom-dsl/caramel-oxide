@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Petar Djukic. All rights reserved.
 # SPDX-License-Identifier: MIT
-# corpus-audit's one word (st013; sdlc-manager#335): it finds the corpora of
-# the repository in the run's directory and runs agent-core's specification
+# corpus-audit's one word (st013; sdlc-manager#335; GH-588): it finds the
+# corpora of the repository in the run's directory and runs the specification
 # critic, the corpus-critic profile, over each, calling agent-kernel from PATH
 # as program.yaml's reconcile runs the doctor, since agent-core's self_invoke
 # fixes a child's directory when the profile loads. The rooting is
@@ -20,6 +20,10 @@ tools:
       - |-
         set -eu
         work=$(mktemp -d)
+        # The checkout the run's own .sdlc-workflows/ is under, which a worktree
+        # of a commit holds none of: the profiles, the tools, and the checkouts
+        # resolve from it, never from the tree (GH-559).
+        from=$(pwd -P)
         # A command that fails before the verdicts are out is no finding: the
         # run ends in 4 with what it printed.
         ended=no
@@ -33,7 +37,6 @@ tools:
         # each dollar-brace reference in a declaration before the shell reads it.
         only=
         ref=
-        from=$(pwd -P)
         if [ $# -ge 1 ] && [ "$1" != - ]; then only=$1; fi
         if [ $# -ge 2 ] && [ "$2" != - ]; then ref=$2; fi
         # The commit a ref names is read where the run's directory holds it and
@@ -107,11 +110,12 @@ tools:
         find_critic() {
           [ -z "$agents" ] || return 0
           command -v agent-kernel > /dev/null || refuse "agent-kernel is not on PATH to run the specification critic with"
-          command -v spec-corpus > /dev/null || refuse "spec-corpus, the specification critic, is not on PATH; air-apparent's install.sh installs it beside agent-kernel"
-          # The profiles are SDLC_WORKFLOWS_AGENTS', else the vendored release's,
-          # else this repository's own, else the main checkout's.
+          command -v sdlc-corpus > /dev/null || refuse "sdlc-corpus, the specification critic, is not on PATH; the release installs it beside agent-kernel"
+          # The profiles are SDLC_WORKFLOWS_AGENTS', else the run's checkout's
+          # .sdlc-workflows/ (a worktree of a commit holds none), else its own
+          # plugin/agents, else the main checkout's.
           main=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null | sed 's|/[.]git$||' || true)
-          for a in "$(printenv SDLC_WORKFLOWS_AGENTS || printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)" "$root/.sdlc-workflows/agents" "$root/.sprint-weaver/agents" "$root/.sdlc-manager/agents" "$root/plugin/agents" "$main/.sdlc-workflows/agents" "$main/.sprint-weaver/agents" "$main/.sdlc-manager/agents"; do
+          for a in "$(printenv SDLC_WORKFLOWS_AGENTS || printenv SPRINT_WEAVER_AGENTS || printenv SDLC_MANAGER_AGENTS || true)" "$from/.sdlc-workflows/agents" "$from/.sprint-weaver/agents" "$from/.sdlc-manager/agents" "$from/plugin/agents" "$main/.sdlc-workflows/agents" "$main/.sprint-weaver/agents" "$main/.sdlc-manager/agents"; do
             if [ -n "$a" ] && [ -f "$a/corpus-critic/profile.yaml" ]; then agents=$(cd "$a" && pwd -P); break; fi
           done
           [ -n "$agents" ] || refuse "no corpus-critic profile is vendored here to read the corpora with; take the release that holds it with the upgrade, or name its agents in SDLC_WORKFLOWS_AGENTS"
@@ -122,7 +126,7 @@ tools:
           # critic reads the installed ones. The critic's request names them,
           # since the critic is a command, which agent-kernel's --core-root does
           # not reach.
-          for c in "$root/agent-core" "$agents/../agent-core" "$agents/../../.sdlc-workflows/agent-core" "$agents/../../.sprint-weaver/agent-core" "$agents/../../.sdlc-manager/agent-core" "$agents/../../../declarative-agents/agent-core"; do
+          for c in "$root/agent-core" "$from/agent-core" "$agents/../agent-core" "$agents/../../.sdlc-workflows/agent-core" "$agents/../../.sprint-weaver/agent-core" "$agents/../../.sdlc-manager/agent-core"; do
             if [ -d "$c/tools/builtin" ]; then core=$(cd "$c" && pwd -P); break; fi
           done
           jq -n --arg core "$core" '{core_root: $core}' > "$work/critic.json"
@@ -137,6 +141,9 @@ tools:
           if [ -f "$from/$1"external-checkouts.yaml ] && [ ! -e "$root/$1"external-checkouts.yaml ]; then
             cp "$from/$1"external-checkouts.yaml "$root/$1"external-checkouts.yaml
           fi
+          # The critic takes the semantic navigation tags natively (GH-588,
+          # GH-550), so it reads the corpus where it is; no staging filter
+          # strips a tag.
           set -- "$1" "$2" --profile "$agents/corpus-critic/profile.yaml" --directory "$dir"
           if [ -n "$core" ]; then set -- "$@" --core-root "$core" --request "$work/critic.json"; fi
           c=$1 n=$2
@@ -206,5 +213,5 @@ tools:
     reversibility: {classification: reversible}
     undo: {strategy: noop, description: The audit writes nothing to reverse.}
     errors:
-      - {signal: ToolFailed, condition: 'the corpus-critic profile, agent-kernel, or spec-corpus cannot be found, or a command fails outside the critic''s findings', message_shape: 'corpus audit: <reason>, or the failing command''s output', state_after_failure: nothing was written}
+      - {signal: ToolFailed, condition: 'the corpus-critic profile, agent-kernel, or sdlc-corpus cannot be found, or a command fails outside the critic''s findings', message_shape: 'corpus audit: <reason>, or the failing command''s output', state_after_failure: nothing was written}
       - {signal: CommandError, condition: the shell cannot start, message_shape: 'corpora_audit: <error>', state_after_failure: nothing ran}

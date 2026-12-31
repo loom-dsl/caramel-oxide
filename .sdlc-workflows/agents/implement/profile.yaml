@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nokia
 # SPDX-License-Identifier: BSD-3-Clause
-# The implement skill as a declarative-agents profile (GH-135): the workflow
+# The implement skill as an agent-kernel profile (GH-135): the workflow
 # around the work is this machine, its words are its tools, and the
 # model acts only in the Work state (design.md D10). sdlc-workflows install --agent
 # renders the SKILL.md agents read from this profile's machine, and mage

@@ -6,6 +6,22 @@ phase: build
 active: st037-native-tool-calls
 next: 'st037-native-tool-calls: the members run caramel-oxide/v0.20261206.0 from its installer since 2026-12-06 (st038, caramel-oxide#334); compare the nine words with a model on it over a sprint-weaver checkout that vendors air-apparent''s agent-core with native tool calls. st038 AC2 waits on sprint-weaver#543 and air-apparent#1098'
 history:
+  - date: "2027-01-01"
+    source: issue
+    ref: mesh-intelligence/sdlc-workflows#544
+    text: The release gate checks the candidate's words on caramel-oxide, and the comparison with the Go engine leaves eng03
+  - date: "2026-12-29"
+    source: release
+    ref: mesh-intelligence/sdlc-workflows@sprint-weaver/v0.20261229.0
+    text: 'sprint-weaver/v0.20261229.0 released with #543'
+  - date: "2026-12-09"
+    source: release
+    ref: mesh-intelligence/tpm@corpus/v0.20261209.0
+    text: 'corpus/v0.20261209.0 released with #398'
+  - date: "2026-12-06"
+    source: issue
+    ref: mesh-intelligence/sdlc-workflows#543
+    text: install.sh names caramel-oxide's installer for the engine and air-apparent's for spec-corpus
   - date: "2026-12-06"
     source: issue
     ref: mesh-intelligence/caramel-oxide#341

@@ -194,18 +194,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "caramel-oxide-chooser"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "serde",
- "serde_json",
- "signal-hook",
- "tempfile",
-]
-
-[[package]]
 name = "caramel-oxide-cli"
 version = "0.1.0"
 dependencies = [
@@ -2140,7 +2128,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "caramel-oxide",
- "caramel-oxide-chooser",
  "caramel-oxide-test-support",
  "clap",
  "serde",

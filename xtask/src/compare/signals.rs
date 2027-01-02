@@ -10,11 +10,8 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 
-//! The signals a program in an engine's place passes on to the engine it started:
-//! the choosing program, and the wrapper of `cargo xtask compare` (GH-310).
-//!
-//! The two differ in when they begin to listen ([`Listen`]) and in how long the
-//! engine has to end by itself before a signal goes on to it.
+//! The signals the wrapper of `cargo xtask compare` passes on to the engine it
+//! started (GH-310).
 
 use std::convert::Infallible;
 use std::io;
@@ -31,47 +28,26 @@ pub const PASSED_ON: [i32; 6] = [SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGU
 
 const KILL: &str = "/bin/kill";
 
-/// When a program begins to listen for the signals it passes on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Listen {
-    /// Before the engine starts, so that no signal is lost between and none ends
-    /// the program meanwhile.
-    AtOnce,
-    /// Not before the engine is there, which is to ignore what the program was told
-    /// to ignore, as `nohup` does. A signal before ends the program, as one that is
-    /// not caught does.
-    OnceTheEngineIsThere,
-}
-
 /// The signals of a program that are to go on to its engine.
 pub struct PassingOn {
     signals: Signals,
-    listen: Listen,
 }
 
 impl PassingOn {
-    /// Begins to listen for the signals that go on, at the moment `listen` says.
+    /// Begins to listen for the signals that go on, before the engine starts,
+    /// so that no signal is lost between and none ends the wrapper meanwhile.
     ///
     /// # Errors
     ///
     /// Returns an error when the signals cannot be listened for.
-    pub fn begin(listen: Listen) -> io::Result<Self> {
-        let signals = match listen {
-            Listen::AtOnce => Signals::new(PASSED_ON)?,
-            Listen::OnceTheEngineIsThere => Signals::new::<_, i32>([])?,
-        };
-        Ok(Self { signals, listen })
+    pub fn begin() -> io::Result<Self> {
+        let signals = Signals::new(PASSED_ON)?;
+        Ok(Self { signals })
     }
 
     /// Sends each signal on to the engine, the process `process`, that it has not
     /// ended within `grace` after, for as long as what is returned is kept.
     pub fn to(self, process: u32, grace: Duration) -> Passing {
-        if self.listen == Listen::OnceTheEngineIsThere {
-            for signal in PASSED_ON {
-                // A signal that is ignored stays so.
-                let _ = self.signals.add_signal(signal);
-            }
-        }
         let (runs, over) = mpsc::channel::<Infallible>();
         let mut signals = self.signals;
         thread::spawn(move || {

@@ -76,16 +76,13 @@ fn tools(directory: &Path) {
     );
 }
 
-/// Writes a release to `place` as a mirror has it: this build of caramel-oxide, a
-/// choosing program, and SHA256SUMS of both.
+/// Writes a release to `place` as a mirror has it: this build of caramel-oxide
+/// and its SHA256SUMS.
 fn release(place: &Path) {
     fs::create_dir_all(place).expect("make the mirror");
     fs::copy(CARAMEL_OXIDE, place.join("caramel-oxide")).expect("copy the engine");
-    // Any file serves as the choosing program: the installer checks it and puts it
-    // in the install's directory, and it starts it in no home that has no engine.
-    fs::write(place.join("caramel-oxide-chooser"), "not started\n").expect("write it");
     let output = Command::new("/usr/bin/shasum")
-        .args(["-a", "256", "caramel-oxide", "caramel-oxide-chooser"])
+        .args(["-a", "256", "caramel-oxide"])
         .current_dir(place)
         .output()
         .expect("shasum runs");

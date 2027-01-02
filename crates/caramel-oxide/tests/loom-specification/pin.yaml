@@ -5,7 +5,7 @@
 # loom-specification checkout at the tag below; `cargo xtask ci` checks every
 # vendored file against its SHA-256 here. Re-vendor rather than edit by hand.
 
-repository: mesh-intelligence/loom-specification
+repository: loom-dsl/loom-specification
 tag: loom-specification/v2.0.0
 commit: 00d15d1d378ac01b306269d736171d0921f52c2f
 directory: v2.0

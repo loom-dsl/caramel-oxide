@@ -13,13 +13,13 @@
 //! `cargo xtask release`: the release of caramel-oxide, for macOS on arm64
 //! alone (ARCHITECTURE decision 17, st038-a-published-release R1, GH-328).
 //!
-//! The task builds the engine and the choosing program with the version of the
-//! tag `caramel-oxide/v0.YYYYMMDD.N` at HEAD, or with none, and with HEAD's
-//! commit when the checkout is unchanged (srd023-the-run R1.8). It lays them out
-//! under target/release-files beside SHA256SUMS and the installer, reads them
-//! back against SHA256SUMS, and asks the built engine for its version. With
+//! The task builds the engine with the version of the tag
+//! `caramel-oxide/v0.YYYYMMDD.N` at HEAD, or with none, and with HEAD's commit
+//! when the checkout is unchanged (srd023-the-run R1.8). It lays it out under
+//! target/release-files beside SHA256SUMS and the installer, reads it back
+//! against SHA256SUMS, and asks the built engine for its version. With
 //! `--publish`, at the tag and in an unchanged checkout, it makes the GitHub
-//! release of the tag with the four files. The release skill tags the commit,
+//! release of the tag with the three files. The release skill tags the commit,
 //! with the owner's yes; this task tags nothing.
 
 use std::collections::BTreeMap;
@@ -38,7 +38,7 @@ use crate::{git, version};
 const TAG_PREFIX: &str = "caramel-oxide/v";
 
 /// The repository whose GitHub release `--publish` makes.
-const REPOSITORY: &str = "mesh-intelligence/caramel-oxide";
+const REPOSITORY: &str = "loom-dsl/caramel-oxide";
 
 /// The system and the processor that a release is built on and for: macOS on
 /// arm64 alone, as Rust names them (decision 17).
@@ -54,11 +54,8 @@ const COMMIT_VARIABLE: &str = "CARAMEL_OXIDE_COMMIT";
 const ENGINE_PACKAGE: &str = "caramel-oxide-cli";
 const ENGINE: &str = "caramel-oxide";
 
-/// The choosing program of decision 16, whose package has its name.
-const CHOOSER: &str = "caramel-oxide-chooser";
-
 /// The programs of a release, in the order of their names.
-const PROGRAMS: [&str; 2] = [ENGINE, CHOOSER];
+const PROGRAMS: [&str; 1] = [ENGINE];
 
 /// The file with the SHA-256 of each program.
 const SUMS: &str = "SHA256SUMS";
@@ -66,8 +63,8 @@ const SUMS: &str = "SHA256SUMS";
 /// The installer, at the root of the repository and in each release.
 const INSTALLER: &str = "install.sh";
 
-/// The four files of a release, as the GitHub release holds them.
-const FILES: [&str; 4] = [ENGINE, CHOOSER, SUMS, INSTALLER];
+/// The three files of a release, as the GitHub release holds them.
+const FILES: [&str; 3] = [ENGINE, SUMS, INSTALLER];
 
 /// Where cargo puts what it builds, and where the files of a release are laid
 /// out, under the workspace's root.
@@ -338,7 +335,6 @@ fn build_command(
         .args(["build", "--release", "--locked", "--target-dir"])
         .arg(target)
         .args(["--package", ENGINE_PACKAGE, "--bin", ENGINE])
-        .args(["--package", CHOOSER, "--bin", CHOOSER])
         .env(
             RELEASE_VARIABLE,
             release.map_or("", |release| &release.version),
@@ -451,9 +447,8 @@ fn notes(release: &Release) -> String {
     format!(
         "caramel-oxide {version}, the Rust engine of Loom, for macOS on arm64.
 
-The release holds four files: `{ENGINE}`, the engine; `{CHOOSER}`, the program that \
-chooses the engine for a word; `{SUMS}`, with the SHA-256 of each of the two; and \
-`{INSTALLER}`, the installer.
+The release holds three files: `{ENGINE}`, the engine; `{SUMS}`, with its \
+SHA-256; and `{INSTALLER}`, the installer.
 
 Install it with:
 
@@ -463,10 +458,8 @@ gh api \"repos/{REPOSITORY}/contents/{INSTALLER}?ref={tag}\" -H \"Accept: applic
 
 Or download `{INSTALLER}` from this release and run `sh {INSTALLER} {tag}`.
 
-The installer checks both programs against `{SUMS}` before it writes anything. It \
-writes under `~/.local` alone. It keeps a Go engine that it finds there as \
-`air-apparent`. `spec-corpus` stays air-apparent's, and air-apparent's installer \
-gives it.
+The installer checks `{ENGINE}` against `{SUMS}` before it writes anything, \
+installs it as `agent-kernel`, and writes under `~/.local` alone.
 "
     )
 }
@@ -581,7 +574,7 @@ mod tests {
         git::fixture(checkout, &["add", "file"]);
         git::fixture(checkout, &["commit", "--quiet", "-m", "one"]);
         assert_eq!(tagged(checkout).expect("git runs"), None);
-        git::fixture(checkout, &["tag", "caramel-oxide-chooser/v1"]);
+        git::fixture(checkout, &["tag", "other/v1"]);
         git::fixture(checkout, &["tag", TAG]);
         assert_eq!(tagged(checkout).expect("git runs"), Some(release()));
         let head = git::run(checkout, &["rev-parse", "HEAD"]).expect("git runs");
@@ -621,7 +614,7 @@ mod tests {
         let cargo = build_command(root, target, Some(&release), Some(HEAD));
         assert_eq!(cargo.get_program(), "cargo");
         let want = "build --release --locked --target-dir root/target --package caramel-oxide-cli \
-                    --bin caramel-oxide --package caramel-oxide-chooser --bin caramel-oxide-chooser";
+                    --bin caramel-oxide";
         assert_eq!(arguments(&cargo).join(" "), want);
         assert_eq!(cargo.get_current_dir(), Some(root));
         assert_eq!(
@@ -679,7 +672,7 @@ mod tests {
         laid_out.sort_unstable();
         let mut want = FILES.map(str::to_owned).to_vec();
         want.sort_unstable();
-        assert_eq!(laid_out, want, "the four files, and nothing of before");
+        assert_eq!(laid_out, want, "the three files, and nothing of before");
         for name in FILES.iter().filter(|name| **name != SUMS) {
             let copied = fs::read(files.join(name)).expect("read");
             let source = if *name == INSTALLER {
@@ -690,7 +683,7 @@ mod tests {
             assert_eq!(copied, fs::read(source).expect("read"), "{name}");
         }
         let sums = fs::read_to_string(files.join(SUMS)).expect("read");
-        assert_eq!(sums.lines().count(), 2, "{sums}");
+        assert_eq!(sums.lines().count(), 1, "{sums}");
         check(&files, &sums).expect("the files match their checksums");
     }
 
@@ -701,18 +694,17 @@ mod tests {
         lay_out(&files, &built, &installer).expect("laid out");
         let sums = fs::read_to_string(files.join(SUMS)).expect("read");
 
-        fs::write(files.join(CHOOSER), "changed").expect("written");
+        fs::write(files.join(ENGINE), "changed").expect("written");
         let error = check(&files, &sums).expect_err("a changed program");
         let message = error.to_string();
         assert!(
-            message.contains(CHOOSER) && message.contains("SHA-256"),
+            message.contains(ENGINE) && message.contains("SHA-256"),
             "{message}"
         );
 
         lay_out(&files, &built, &installer).expect("laid out");
-        let one = format!("{}\n", sums.lines().next().expect("a line"));
-        let error = check(&files, &one).expect_err("a program that is not named");
-        assert!(error.to_string().contains(CHOOSER), "{error}");
+        let error = check(&files, "").expect_err("a program that is not named");
+        assert!(error.to_string().contains(ENGINE), "{error}");
 
         fs::remove_file(files.join(ENGINE)).expect("removed");
         let error = check(&files, &sums).expect_err("a missing program");
@@ -769,15 +761,13 @@ mod tests {
             "caramel-oxide 0.20261206.0",
             "macOS on arm64",
             "`caramel-oxide`, the engine",
-            "`caramel-oxide-chooser`",
             "`SHA256SUMS`",
-            "gh api \"repos/mesh-intelligence/caramel-oxide/contents/install.sh\
+            "gh api \"repos/loom-dsl/caramel-oxide/contents/install.sh\
              ?ref=caramel-oxide/v0.20261206.0\" \
              -H \"Accept: application/vnd.github.raw\" | sh -s -- caramel-oxide/v0.20261206.0",
             "`sh install.sh caramel-oxide/v0.20261206.0`",
+            "`agent-kernel`",
             "`~/.local` alone",
-            "as `air-apparent`",
-            "`spec-corpus` stays air-apparent's",
         ] {
             assert!(notes.contains(said), "{said}: {notes}");
         }

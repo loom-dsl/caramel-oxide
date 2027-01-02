@@ -33,7 +33,7 @@ use crate::git;
 use pin::Pin;
 
 /// The repository the specification is taken from, as the pin records it.
-const REPOSITORY: &str = "mesh-intelligence/loom-specification";
+const REPOSITORY: &str = "loom-dsl/loom-specification";
 
 /// The frozen release tag the copy is taken at. A later release is taken by
 /// changing this and re-vendoring, in its own issue.

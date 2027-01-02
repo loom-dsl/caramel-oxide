@@ -17,7 +17,6 @@
 //! external build tool installed. Native tasks stay plain cargo; this crate
 //! owns the composite gates only.
 
-mod applications;
 mod compare;
 mod git;
 mod release;
@@ -82,12 +81,11 @@ enum Command {
     /// Check the vendored Loom specification against its pin.
     SpecPin,
 
-    /// Build caramel-oxide's release for macOS on arm64: the engine and the
-    /// choosing program, with the version of the tag `caramel-oxide/v*` at HEAD
-    /// or none, and SHA256SUMS of them, under target/release-files
-    /// (ARCHITECTURE decision 17, GH-328).
+    /// Build caramel-oxide's release for macOS on arm64: the engine, with the
+    /// version of the tag `caramel-oxide/v*` at HEAD or none, and SHA256SUMS,
+    /// under target/release-files (ARCHITECTURE decision 17, GH-328).
     Release {
-        /// Then make the GitHub release of the tag at HEAD with the four files.
+        /// Then make the GitHub release of the tag at HEAD with the three files.
         /// It needs the tag and an unchanged checkout.
         #[arg(long)]
         publish: bool,
@@ -96,11 +94,6 @@ enum Command {
     /// Run sdlc-manager's suite on two engines and say for each word whether its
     /// runs do the same on both.
     Compare(compare::Options),
-
-    /// Set the two engines' loads of the applications' agents side by side:
-    /// their verdicts, the rows of eng08 that a refusal falls under, the
-    /// composed machines, and cut copies (st046 R2.2).
-    Applications(applications::Options),
 
     /// Try to leave the fence that `compare` puts around the suite, which starts
     /// this before any test.
@@ -117,7 +110,6 @@ impl Command {
             Self::SpecPin => vendor::check_pin(),
             Self::Release { publish } => release::release(publish),
             Self::Compare(options) => compare::compare(&options),
-            Self::Applications(options) => applications::applications(&options),
             Self::TryTheFence => compare::try_from_behind(),
         }
     }

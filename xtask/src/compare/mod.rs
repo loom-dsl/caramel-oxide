@@ -56,6 +56,7 @@ mod fence;
 mod pairing;
 mod record;
 mod relay;
+mod signals;
 mod suite;
 mod table;
 mod taken_out;
@@ -77,7 +78,6 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use caramel_oxide_chooser::Prefix;
 use signal_hook::consts::{SIGINT, SIGTERM};
 
 use engine::Engine;
@@ -249,26 +249,7 @@ fn engines(named: &[PathBuf], path: Option<OsString>) -> Result<[Engine; 2]> {
         [first, second] => (first.clone(), second.clone()),
         more => bail!("{} engines are named, and two are compared", more.len()),
     };
-    let [first, second] = [first, second].map(behind_the_chooser);
-    Ok([Engine::at(&first?)?, Engine::at(&second?)?])
-}
-
-/// Returns `program`, or the Go engine, `air-apparent` beside it, when it is a
-/// choosing program. That one starts either engine, by the repository it is in
-/// (st030-tpm-starts-the-rust-engine R1.6, ARCHITECTURE decision 17).
-fn behind_the_chooser(program: PathBuf) -> Result<PathBuf> {
-    // What cannot be read is no engine either, which is said where it is asked for
-    // its version.
-    if !caramel_oxide_chooser::is_program(&program).unwrap_or(false) {
-        return Ok(program);
-    }
-    let engine = Prefix::of(&program)?.engine(caramel_oxide_chooser::Engine::AirApparent);
-    eprintln!(
-        "compare: {} is a choosing program, so the Go engine that it would start is compared, {}",
-        program.display(),
-        engine.display()
-    );
-    Ok(engine)
+    Ok([Engine::at(&first)?, Engine::at(&second)?])
 }
 
 /// When each engine's program was written. Another build can have the same

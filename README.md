@@ -82,7 +82,6 @@ crates/
   caramel-oxide-host/    performs the effects the core asks for, from the first to the run's end: an exec tool or a child as a process, a REST tool as a request over HTTP
   caramel-oxide-test-support/  what the tests share: the loading exchange they drive, a stand-in HTTP server, and xtask's stand-in model; a dev-dependency only
   caramel-oxide-wasm-smoke/  calls the core's checker and engine from a wasm32-wasip1 build under wasmtime
-chooser/                 the choosing program `caramel-oxide-chooser`: as `agent-kernel` it starts caramel-oxide for a word of a repository on its list and `air-apparent` for any other, and under its own name it moves a repository onto the list and back
 xtask/                   build automation: ci, advisories, vendor-spec, spec-pin, compare, release
 install.sh               the installer of a release, in POSIX sh (see Install)
 ```
@@ -101,7 +100,7 @@ Before the first build, install:
 - rustup. rust-toolchain.toml pins the toolchain and names the wasm32-unknown-unknown and wasm32-wasip1 targets, which rustup installs on first use.
 - [wasmtime](https://wasmtime.dev), on PATH. The wasm32 smoke stage runs the core's checker under it: `brew install wasmtime`, or `curl https://wasmtime.dev/install.sh -sSf | bash`. `cargo xtask ci` fails at that stage, naming the install, when it is missing.
 - [cargo-audit](https://github.com/rustsec/rustsec), on PATH: `cargo install cargo-audit`. The advisory stage runs it, and `cargo xtask ci` fails at that stage, naming the install, when it is missing.
-- `spec-corpus`, `jv`, `yq`, and `gh`, on PATH. A test installs a build of caramel-oxide with install.sh in an empty home and runs the check word on it, which calls them, and the test fails naming the ones that are missing. `spec-corpus` comes from air-apparent's installer (see [Install](#install)), `jv` from `go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0`, as sprint-weaver's words say, and `brew install yq gh` gives the others. With `GH_TOKEN` set the word runs to `Done`, and without it the test holds that the word ran to its end and the corpus passed.
+- `sdlc-corpus`, `jv`, `yq`, and `gh`, on PATH. A test installs a build of caramel-oxide with install.sh in an empty home and runs the check word on it, which calls them, and the test fails naming the ones that are missing. `sdlc-corpus` comes from `sdlc-workflows`'s installer, `jv` from `go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0`, and `brew install yq gh` gives the others. With `GH_TOKEN` set the word runs to `Done`, and without it the test holds that the word ran to its end and the corpus passed.
 
 One command runs everything:
 
@@ -120,7 +119,7 @@ cargo fmt --check
 
 The Loom specification the engine answers to is vendored, so the tests and the merge gate read it with no checkout beside this one. `cargo xtask vendor-spec` takes `v2.0/` from a loom-specification checkout, the one beside this repository unless `--checkout` names another, reading it with git at the pinned tag and never through its working tree, and writes `pin.yaml` with the repository, the tag, the commit, and each file's SHA-256. `cargo xtask spec-pin` checks the vendored files against that pin with no checkout at all.
 
-`cargo xtask compare` runs sprint-weaver's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, the exit, and what a run sends to its model. It needs the sprint-weaver checkout beside this repository, its release installed in `~/.local/share/sprint-weaver`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. Where the program on the PATH is the choosing program of an [install](#install), it is no engine, and the command says that it takes the Go engine behind it, `air-apparent`. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
+`cargo xtask compare` runs sprint-weaver's own suite on two engines and says for each word of the release whether its runs do the same on both: the transitions, the report, the exit, and what a run sends to its model. It needs the sprint-weaver checkout beside this repository, its release installed in `~/.local/share/sprint-weaver`, Go with the suite's modules fetched, and the tools the words call, so it is no part of `cargo xtask ci`. It takes no credential, and the suite can reach no other machine while it runs. Without `--engine` it compares the `agent-kernel` on the PATH with the `caramel-oxide` that cargo built, so run `cargo build` first; with one program named twice it checks itself, and no word may differ. The table goes to standard output and to `target/compare.md`, and the exit status is 0 when nothing differs.
 
 The model of a word with one is a script of the suite, which answers whatever it is asked, so two engines can take the same way and send it different messages. Therefore the command keeps each request. For the length of a run it points the word's binding, the file that names the provider, at a relay that passes every byte on, and then puts the file back. The requests are compared in order, each as the text it is, so another order of keys or another way to write a number is a difference too. The table names the first one, as `request 3: messages.4.content: ...`, and has the number of requests for each word. The command changes only a copy of the binding that a test made for itself outside any repository. With any other the requests are not kept, and the word counts as different, with the reason.
 
@@ -141,9 +140,9 @@ PATH="$PWD/target/go-engine:$PATH" cargo test --test ft004_the_declared_wire -- 
 
 caramel-oxide is released for macOS on arm64 alone, with the tag `caramel-oxide/v0.YYYYMMDD.N` of the program's date scheme (docs/ARCHITECTURE.md, decision 17). Each tag needs the owner's yes. The release skill then runs the release gate at the commit, `cargo xtask ci` and `cargo xtask release`, which tpm's control/policy.yaml declares, and tags the commit when both pass.
 
-`cargo xtask release` builds the engine and the choosing program with the version of the tag at HEAD, and with HEAD's commit when the checkout is unchanged. Without a tag the build is of no release, and says so. It puts four files in `target/release-files`: `caramel-oxide`, `caramel-oxide-chooser`, `SHA256SUMS` with the SHA-256 of each program, and `install.sh`. It reads them back against `SHA256SUMS`, and checks that the engine names the version that it was built with. On any other machine it refuses.
+`cargo xtask release` builds the engine with the version of the tag at HEAD, and with HEAD's commit when the checkout is unchanged. Without a tag the build is of no release, and says so. It puts three files in `target/release-files`: `caramel-oxide`, `SHA256SUMS` with its SHA-256, and `install.sh`. It reads them back against `SHA256SUMS`, and checks that the engine names the version that it was built with. On any other machine it refuses.
 
-At the tag, in an unchanged checkout, one command more makes the GitHub release of the tag with the four files. It refuses a tag that has a release already.
+At the tag, in an unchanged checkout, one command more makes the GitHub release of the tag with the three files. It refuses a tag that has a release already.
 
 ```bash
 cargo xtask release --publish
@@ -194,10 +193,10 @@ Such a word tells its model to write each call of a tool as a text. With `native
 
 ## Install
 
-caramel-oxide is installed from a release, for macOS on arm64 alone. A release holds four files: the engine `caramel-oxide`, the choosing program `caramel-oxide-chooser`, `SHA256SUMS` with the SHA-256 of each of the two, and the installer `install.sh`. The installer needs no Rust, only what a Mac has, and gh, whose login reads this repository:
+caramel-oxide is installed from a release, for macOS on arm64 alone. A release holds three files: the engine `caramel-oxide`, `SHA256SUMS` with its SHA-256, and the installer `install.sh`. The installer needs no Rust, only what a Mac has, and gh, whose login reads this repository:
 
 ```bash
-gh api repos/mesh-intelligence/caramel-oxide/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
+gh api repos/loom-dsl/caramel-oxide/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
 ```
 
 That takes the latest release. From a checkout, `sh install.sh [tag] [--prefix dir] [--url base]` takes the release that the tag names, installs under another directory than `~/.local`, or takes the files from a mirror through curl, with no gh. A mirror is laid out as GitHub's releases are: `<base>/download/<tag>/<file>`, and `<base>/latest/download/<file>` for the latest. Through the pipe, the arguments go after `sh -s --`:
@@ -205,65 +204,10 @@ That takes the latest release. From a checkout, `sh install.sh [tag] [--prefix d
 ```bash
 sh install.sh caramel-oxide/v0.20261206.0
 sh install.sh --prefix /tmp/loom --url file:///tmp/mirror
-gh api repos/mesh-intelligence/caramel-oxide/contents/install.sh -H "Accept: application/vnd.github.raw" | sh -s -- caramel-oxide/v0.20261206.0
+gh api repos/loom-dsl/caramel-oxide/contents/install.sh -H "Accept: application/vnd.github.raw" | sh -s -- caramel-oxide/v0.20261206.0
 ```
 
-It checks both programs against `SHA256SUMS` before it writes anything, and stops when one does not match. It writes under the prefix alone. The install's directory, `~/.local/share/caramel-oxide`, holds the engine, the choosing program, `release` with the line that the engine prints for `--version`, the list `repositories.json`, and the log `starts.jsonl`. The download lies there too while the installer runs, and goes when it ends. What it puts in `~/.local/bin` depends on what it finds there:
-
-| it finds | `agent-kernel` | `air-apparent` | `caramel-oxide-chooser` |
-| --- | --- | --- | --- |
-| no engine, and no earlier install | caramel-oxide itself | none | none |
-| the Go engine as `agent-kernel` | the choosing program | that engine, moved there | the choosing program |
-| the Go engine as `air-apparent`, or the choosing program or the list of an earlier install | the choosing program | as it was | the choosing program |
-| the canary of the trial, with its directory `~/.local/share/caramel-oxide-canary` | the choosing program | the Go engine that the canary put aside | the choosing program |
-
-Each name in `bin` is a file of its own and never a link, so an installer that writes over one of them changes no other. Over an earlier install or a canary it keeps the list and the log. Over a canary it moves both out of the canary's directory and takes that directory away, with the build of a commit and the canary's state. Where it puts the choosing program in place and finds no list, it writes an empty one. Anything else under the name `agent-kernel` stops it, and it writes nothing. At its end it says what `agent-kernel` is, whether `air-apparent` is there, how many repositories are on the list, whether `bin` is on the `PATH`, and where `spec-corpus` is.
-
-`spec-corpus` stays air-apparent's, and so does the Go engine. air-apparent's installer gives both:
-
-```bash
-gh api repos/mesh-intelligence/air-apparent/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
-```
-
-Until mesh-intelligence/air-apparent#1098, that installer writes the Go engine over `agent-kernel`, and every repository is back on the Go engine with no message. Run caramel-oxide's installer again after it: it moves that engine to `air-apparent`, puts the choosing program back, and keeps the list.
-
-### The choosing program
-
-Where the choosing program is `agent-kernel`, a skill and a word's script start it by that name as before. It looks at the Git remote `origin` of the directory that the word is over, and starts caramel-oxide for a repository on its list and `air-apparent` for any other. What a word starts runs on the word's engine. Under that name it has no arguments of its own and passes all of them to the engine. Where there is no `air-apparent`, it starts no engine for a repository that is not on the list, and its message names both ways out: put the repository on the list, or install the Go engine with air-apparent's installer and then run caramel-oxide's again.
-
-Under its own name it takes the commands of a person, which took the place of the canary's and behave as they did. Move a repository to caramel-oxide by its checkout or a worktree of it, or several at once. The command first loads each word that the checkout vendors (`.sprint-weaver/agents/*/profile.yaml`) on the installed caramel-oxide, and runs none. A repository moves when all of them load. One with a word that does not load stays where it is, and the command names its words, moves the others, and ends with the exit status 1:
-
-```bash
-caramel-oxide-chooser move ../mesh-intelligence-defense
-caramel-oxide-chooser move ../substack ../paperkit
-```
-
-Take a repository back to the Go engine, by its checkout or by its owner and name, or take all back. That is the way back when something goes wrong: nothing is checked for it, and the checkout need not be there:
-
-```bash
-caramel-oxide-chooser back ../substack
-caramel-oxide-chooser back mesh-intelligence/substack
-caramel-oxide-chooser back --all
-```
-
-Either holds from the next word on. A word that runs stays on its engine to the end, with all that it starts. The list is an array of names in JSON, such as `["mesh-intelligence/substack", "mesh-intelligence/tpm"]`, and where there is none, no repository is on it. With a list that does not read, the program starts no engine and names the file, unless the engine is named for the start, and `back --all` writes a new one.
-
-See where it stands. The command names the release, the Go engine, and the repositories on the list, says which engine answers in a directory and why, and sums up the starts of each word: how many there were, how many did not exit with 0, how many a person sent to a named engine, and how long they took. `--help` lists the commands, and a command line that is none ends with the exit status 2.
-
-```bash
-caramel-oxide-chooser status --directory ../tpm
-caramel-oxide-chooser status --since 2026-12-03T14:00:00Z    # count from there on
-```
-
-To get the other engine for one start, name it before the command. What the word starts runs on it too, and the log says that a person named it. `agent-kernel` names the Go engine as well, as it did before the Go engine had a name of its own:
-
-```bash
-AGENT_KERNEL_ENGINE=air-apparent agent-kernel --profile ...     # or caramel-oxide
-```
-
-An application that needs the Go engine starts it as `air-apparent`. It is the engine itself, with no choosing program before it: an `agent-kernel` that the application starts gets the engine that the directory of that start calls for.
-
-The log has one line of JSON for each start: the time, the engine, caramel-oxide's release, what chose the engine (`repository`, `word`, or `person`), the profile, the directory, the exit status or the signal, and the milliseconds it took. It holds nothing of the request, the outputs, or the environment. A child that an engine starts by itself runs on the same engine and has no line. The program exits with 125 when the engine that it chose cannot start, and says why. It never takes the other one instead.
+It checks `caramel-oxide` against `SHA256SUMS` before it writes anything, and stops when it does not match. It writes under the prefix alone: `~/.local/share/caramel-oxide/caramel-oxide`, `~/.local/share/caramel-oxide/release`, and `~/.local/bin/agent-kernel` (a copy of `caramel-oxide`, never a link). The download lies under the prefix while the installer runs, and goes when it ends.
 
 <!-- managed:begin: the init and onboard profiles write the text down to managed:end and refresh it on a rerun; write your own notes outside it -->
 # Team subsystem repository

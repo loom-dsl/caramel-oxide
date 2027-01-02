@@ -41,12 +41,12 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use caramel_oxide_chooser::signals::{Listen, PassingOn};
 
 use super::binding::{Binding, Repointed};
 use super::engine::Engine;
 use super::record::{Exit, Recording, Started, is_last_line};
 use super::relay::Relay;
+use super::signals::PassingOn;
 
 /// The name the suite and the words know the engine by.
 pub const NAME: &str = "agent-kernel";
@@ -171,7 +171,7 @@ fn wrap() -> Result<Exit> {
     let recording = Recording::begin(&station.runs(), &started, &engine)?;
     // Taken before the engine starts, so that no signal is lost between, and before
     // the binding names a relay, so that none ends this process then.
-    let signals = PassingOn::begin(Listen::AtOnce)?;
+    let signals = PassingOn::begin()?;
     let listening = Listening::begin(&station, &started, &recording)?;
 
     let mut command = Command::new(&engine.program);

@@ -24,7 +24,7 @@
 //!
 //! The Go tests skip every run of a word when no checkout of the Go engine lies
 //! beside the suite, also in the installed mode, which never builds it. So each
-//! clone has the directory beside it that they look for ([`lay_beside`]).
+//! Each test gets a shallow local clone of the suite at the release.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -58,17 +58,6 @@ const SOURCE: &str = "src/sdlc-manager";
 const MAGEFILES: &str = "magefiles";
 const MAGE: &str = "github.com/magefile/mage";
 
-/// The engine's library in a home, which every word is run with.
-const LIBRARY: &str = "agent-core";
-
-/// The directory beside the suite that its tests look for, and what they look for
-/// in it.
-const GO_ENGINE: &str = "declarative-agents/agent-core";
-const GO_ENGINE_COMMAND: &str = "cmd/agent-kernel";
-
-/// The declarations in the engine's library, which a home holds too.
-const LIBRARY_TOOLS: &str = "tools";
-
 /// The prefix of the targets that test.
 const INTEGRATION: &str = "integration:";
 
@@ -87,24 +76,10 @@ const NO_TESTS: [(&str, &str); 6] = [
 
 const NO_GITHUB: &str =
     "needs the real GitHub, and the comparison has no credential and no network";
-const NO_GO_ENGINE: &str = "needs the Go engine's source in a declarative-agents checkout beside the suite, to convert a \
-     corpus or to audit one that cites it";
 
 /// What a test says that cannot run to its end for want of something that is not
 /// here, and what that is. Such a test is no failure of an engine.
-const NOT_HERE: [(&str, &str); 5] = [
-    ("gh auth login", NO_GITHUB),
-    ("declarative-agents checkout beside this", NO_GO_ENGINE),
-    (
-        "no checkout of github.com/mesh-intelligence/declarative-agents",
-        NO_GO_ENGINE,
-    ),
-    (
-        "cache for github.com/mesh-intelligence/declarative-agents is missing",
-        NO_GO_ENGINE,
-    ),
-    ("convert the fixture: 0 documents", NO_GO_ENGINE),
-];
+const NOT_HERE: [(&str, &str); 1] = [("gh auth login", NO_GITHUB)];
 
 /// Variables a test keeps from this process: none can hold a credential.
 const KEPT: [&str; 5] = ["USER", "LOGNAME", "LANG", "LC_ALL", "TZ"];
@@ -174,8 +149,6 @@ pub struct Suite {
     wrapper: PathBuf,
     environment: BTreeMap<OsString, OsString>,
     path: OsString,
-    /// The copy of the home that every test reads.
-    home: PathBuf,
     pub release: String,
     /// The names of the release's words, in order.
     pub words: Vec<String>,
@@ -213,7 +186,6 @@ impl Suite {
             targets: work.join("suite.mage"),
             environment: environment(&copied_home)?,
             path: path_without_engine(&work.join("path"))?,
-            home: copied_home,
             source,
             nobody,
             wrapper,
@@ -333,7 +305,6 @@ impl Suite {
         let source = directory.join(SOURCE);
         let beside = source.parent().context("a clone lies in a directory")?;
         clone(&self.source, "--shared", &self.release, &source)?;
-        lay_beside(beside, &self.home)?;
         let mut command = match test.part {
             Part::GoTest => {
                 let mut command = self.command(&self.go_tests, &source.join(MAGEFILES));
@@ -473,16 +444,6 @@ fn clone(checkout: &Path, objects: &str, release: &str, target: &Path) -> Result
     printed(&mut git(Some(target), &["remote", "remove", "origin"])).map(drop)
 }
 
-/// Makes what the Go tests look for beside the suite before they run a word: a
-/// directory named as the Go engine's command, and the engine's library, which
-/// the release holds. There is no source in it.
-fn lay_beside(parent: &Path, home: &Path) -> Result<()> {
-    let engine = parent.join(GO_ENGINE);
-    fs::create_dir_all(engine.join(GO_ENGINE_COMMAND))?;
-    let library = home.join(LIBRARY);
-    copy_tree(&library.join(LIBRARY_TOOLS), &engine.join(LIBRARY_TOOLS))
-}
-
 /// The variables of every test, made from nothing: what Go needs to build from
 /// what is here already, the installed mode, and the names in [`KEPT`].
 fn environment(home: &Path) -> Result<BTreeMap<OsString, OsString>> {
@@ -577,12 +538,6 @@ mod tests {
                 true,
                 "    a_test.go:9: no git\n--- SKIP: TestA (0.1s)\nPASS\n",
                 Outcome::NotRun("a_test.go:9: no git".to_owned()),
-            ),
-            (
-                true,
-                "    kernel_test.go:21: no declarative-agents checkout beside this repository\n\
-                 --- SKIP: TestA (0.1s)\nPASS\n",
-                Outcome::NotRun(NO_GO_ENGINE.to_owned()),
             ),
             (
                 false,
